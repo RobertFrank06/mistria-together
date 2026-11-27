@@ -34,15 +34,35 @@ pub fn data_dir_candidates() -> Vec<PathBuf> {
         }
         if let Some(home) = &home {
             roots.push(home.join(".local/share").join(GAME_DIR));
-            // Windows build under Proton.
+            // Native build under Flatpak or Snap Steam (their own data folders).
+            roots.push(
+                home.join(".var/app/com.valvesoftware.Steam/data")
+                    .join(GAME_DIR),
+            );
+            roots.push(
+                home.join(".var/app/com.valvesoftware.Steam/.local/share")
+                    .join(GAME_DIR),
+            );
+            roots.push(home.join("snap/steam/common/.local/share").join(GAME_DIR));
+            // Windows build under Proton, in every Steam library folder.
+            let mut libraries: Vec<PathBuf> = Vec::new();
             for steam in [
                 ".local/share/Steam",
                 ".steam/steam",
                 ".var/app/com.valvesoftware.Steam/.local/share/Steam",
+                "snap/steam/common/.local/share/Steam",
             ] {
+                let steam = home.join(steam);
+                libraries.push(steam.clone());
+                if let Ok(text) =
+                    std::fs::read_to_string(steam.join("steamapps/libraryfolders.vdf"))
+                {
+                    libraries.extend(library_paths(&text));
+                }
+            }
+            for lib in libraries {
                 roots.push(
-                    home.join(steam)
-                        .join("steamapps/compatdata")
+                    lib.join("steamapps/compatdata")
                         .join(STEAM_APP_ID)
                         .join("pfx/drive_c/users/steamuser/AppData/Local")
                         .join(GAME_DIR),
@@ -70,6 +90,17 @@ pub fn data_dir_candidates() -> Vec<PathBuf> {
     out
 }
 
+/// The `"path"` entries of Steam's `libraryfolders.vdf` (other library folders).
+pub(crate) fn library_paths(vdf: &str) -> Vec<PathBuf> {
+    vdf.lines()
+        .filter_map(|line| {
+            let mut parts = line.split('"').filter(|p| !p.trim().is_empty());
+            (parts.next()? == "path")
+                .then(|| parts.next().map(|p| PathBuf::from(p.replace("\\\\", "/"))))?
+        })
+        .collect()
+}
+
 /// The ipc directory inside a game data directory.
 pub fn ipc_dir(data_dir: &Path, instance: Option<&str>) -> PathBuf {
     let name = match instance {
@@ -90,11 +121,20 @@ pub fn ipc_dirs(explicit: Option<&Path>, instance: Option<&str>) -> Vec<PathBuf>
     }
 }
 
-/// Where the companion remembers the last host/join choice.
-pub fn settings_file(explicit: Option<&Path>) -> Option<PathBuf> {
-    let dir = match explicit {
-        Some(d) => Some(d.to_path_buf()),
-        None => data_dir_candidates().into_iter().find(|d| d.is_dir()),
-    }?;
-    Some(dir.join("mod_data").join(MOD_NAME).join("companion.json"))
+#[cfg(test)]
+mod tests {
+    use super::library_paths;
+    use std::path::PathBuf;
+
+    #[test]
+    fn steam_library_folders_are_read() {
+        let vdf = "\"libraryfolders\"\n{\n\t\"0\"\n\t{\n\t\t\"path\"\t\t\"/home/u/.local/share/Steam\"\n\t}\n\t\"1\"\n\t{\n\t\t\"path\"\t\t\"/mnt/games/SteamLibrary\"\n\t}\n}\n";
+        assert_eq!(
+            library_paths(vdf),
+            vec![
+                PathBuf::from("/home/u/.local/share/Steam"),
+                PathBuf::from("/mnt/games/SteamLibrary")
+            ]
+        );
+    }
 }

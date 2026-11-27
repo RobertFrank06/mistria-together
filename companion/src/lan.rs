@@ -50,7 +50,11 @@ fn reusable_socket(port: u16) -> std::io::Result<UdpSocket> {
 pub async fn listen(published: SharedPublished, own_id: String) {
     let socket = match reusable_socket(BEACON_PORT) {
         Ok(s) => s,
-        Err(_) => return, // port taken by something else: no discovery, everything else works
+        Err(e) => {
+            // Port taken by something else: no discovery, everything else works.
+            crate::log!("nearby-game discovery is off (cannot listen on UDP {BEACON_PORT}: {e})");
+            return;
+        }
     };
     let mut seen: HashMap<String, (LanGame, Instant)> = HashMap::new();
     let mut buf = [0u8; 1024];
@@ -60,8 +64,8 @@ pub async fn listen(published: SharedPublished, own_id: String) {
             res = socket.recv_from(&mut buf) => {
                 let Ok((n, from)) = res else { continue };
                 let Ok(b) = serde_json::from_slice::<Beacon>(&buf[..n]) else { continue };
-                if b.app != BEACON_MAGIC || b.id == own_id || b.name.len() > 64 { continue; }
-                let addr = if b.port == crate::proto::DEFAULT_PORT { from.ip().to_string() } else { format!("{}:{}", from.ip(), b.port) };
+                if b.app != BEACON_MAGIC || b.id == own_id || b.name.len() > 64 || b.farm.len() > 64 || b.farm_id.len() > 32 { continue; }
+                let addr = if b.port == crate::proto::default_port() { from.ip().to_string() } else { format!("{}:{}", from.ip(), b.port) };
                 seen.insert(b.id, (LanGame { name: b.name, addr, players: b.players, locked: b.locked, farm_id: b.farm_id, farm: b.farm }, Instant::now()));
             }
             _ = tick.tick() => {

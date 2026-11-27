@@ -198,6 +198,13 @@ pub struct Bridge {
     /// When a game last showed any sign of life in a candidate directory.
     active_until: Option<Instant>,
     link_written: bool,
+    /// Addresses other players can use to join (shown in the game while hosting).
+    host_addrs: Vec<String>,
+    host_addrs_at: Option<Instant>,
+    /// Look for new game data folders while no game is paired (auto-detection
+    /// only); the value is the `--instance` name.
+    rescan: Option<Option<String>>,
+    last_rescan: Instant,
 }
 
 fn write_atomic(dir: &Path, name: &str, bytes: &[u8]) -> std::io::Result<()> {
@@ -277,6 +284,43 @@ impl Bridge {
             adopt_control,
             active_until: None,
             link_written: false,
+            host_addrs: Vec::new(),
+            host_addrs_at: None,
+            rescan: None,
+            last_rescan: Instant::now(),
+        }
+    }
+
+    /// Enable re-scanning for game folders that appear after start.
+    pub fn with_rescan(mut self, instance: Option<Option<String>>) -> Bridge {
+        self.rescan = instance;
+        self
+    }
+
+    /// A game installed or first started after the companion began has its data
+    /// folder created later (or a beta sub-folder appears): pick it up.
+    fn rescan_dirs(&mut self) {
+        let Some(instance) = self.rescan.clone() else {
+            return;
+        };
+        if self.paired.is_some() || self.last_rescan.elapsed() < Duration::from_secs(5) {
+            return;
+        }
+        self.last_rescan = Instant::now();
+        for dir in crate::paths::ipc_dirs(None, instance.as_deref()) {
+            if self.candidates.iter().any(|c| c.dir == dir) {
+                continue;
+            }
+            log!("also watching {}", dir.display());
+            self.candidates.push(Candidate {
+                dir,
+                last_hb: -1.0,
+                last_sid: String::new(),
+                last_change: None,
+                seen: false,
+                info: None,
+            });
+            self.control_seen.push(None);
         }
     }
 
@@ -290,6 +334,7 @@ impl Bridge {
             let now = Instant::now();
             if now.duration_since(last_scan) >= SCAN_INTERVAL {
                 last_scan = now;
+                self.rescan_dirs();
                 self.scan();
                 self.read_control(first);
                 first = false;
@@ -580,6 +625,18 @@ impl Bridge {
 
     fn write_link(&mut self) {
         self.hb += 1;
+        let hosting = self.published.lock().unwrap().mode == "host";
+        if !hosting {
+            self.host_addrs.clear();
+            self.host_addrs_at = None;
+        } else if self
+            .host_addrs_at
+            .map(|t| t.elapsed() > Duration::from_secs(5))
+            .unwrap_or(true)
+        {
+            self.host_addrs = host_addresses();
+            self.host_addrs_at = Some(Instant::now());
+        }
         let body = {
             let p = self.published.lock().unwrap();
             serde_json::json!({
@@ -589,6 +646,7 @@ impl Bridge {
                 "detail": self.detail,
                 "mode": p.mode,
                 "addr": p.addr,
+                "hosts": self.host_addrs,
                 "lan": p.lan,
                 "info": p.info,
                 "info_addr": p.info_addr,
@@ -613,4 +671,32 @@ impl Bridge {
             }
         }
     }
+}
+
+/// The local address the OS would use to reach `probe` (no packet is sent).
+fn local_addr_towards(probe: &str) -> Option<std::net::IpAddr> {
+    let socket = std::net::UdpSocket::bind("0.0.0.0:0").ok()?;
+    socket.connect(probe).ok()?;
+    socket
+        .local_addr()
+        .ok()
+        .map(|a| a.ip())
+        .filter(|ip| !ip.is_unspecified() && !ip.is_loopback())
+}
+
+/// Addresses other players can try: Tailscale first, then the local network.
+pub fn host_addresses() -> Vec<String> {
+    let tail = local_addr_towards("100.100.100.100:9").filter(|ip| match ip {
+        std::net::IpAddr::V4(v4) => v4.octets()[0] == 100 && (64..128).contains(&v4.octets()[1]),
+        _ => false,
+    });
+    let lan = local_addr_towards("192.0.2.1:9");
+    let mut out = Vec::new();
+    if let Some(ip) = tail {
+        out.push(format!("{ip} (Tailscale)"));
+    }
+    if let Some(ip) = lan.filter(|ip| Some(*ip) != tail) {
+        out.push(format!("{ip} (same network)"));
+    }
+    out
 }

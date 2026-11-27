@@ -17,6 +17,16 @@ pub const MAX_FRAME: usize = 2 * 1024 * 1024;
 pub const MAX_DATAGRAM_PAYLOAD: usize = 1150;
 pub const UDP_MAGIC: [u8; 4] = *b"MTG1";
 pub const DEFAULT_PORT: u16 = 7777;
+
+/// The port used when none is given. `MISTRIA_TOGETHER_DEFAULT_PORT` overrides
+/// it, which lets the test rig run beside a real companion on 7777.
+pub fn default_port() -> u16 {
+    std::env::var("MISTRIA_TOGETHER_DEFAULT_PORT")
+        .ok()
+        .and_then(|v| v.trim().parse::<u16>().ok())
+        .filter(|p| *p != 0)
+        .unwrap_or(DEFAULT_PORT)
+}
 pub const MAX_PEERS: usize = 8;
 
 /// Address meaning "every other peer".

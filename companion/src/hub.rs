@@ -8,6 +8,7 @@ use crate::proto::*;
 use anyhow::{anyhow, bail, Result};
 use std::collections::HashMap;
 use std::net::SocketAddr;
+use std::sync::atomic::{AtomicUsize, Ordering};
 use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
 use tokio::net::{TcpListener, TcpStream, UdpSocket};
@@ -21,11 +22,15 @@ pub struct HubConfig {
 }
 
 const QUEUE_LIMIT: usize = 8192;
+/// Bytes one peer may have queued before it is dropped (a blob frame is ~60 KB,
+/// so counting frames alone allowed hundreds of MB).
+const QUEUE_BYTES_LIMIT: usize = 32 * 1024 * 1024;
 const UDP_FRESH: Duration = Duration::from_secs(8);
 
 struct Peer {
     name: String,
     tx: mpsc::Sender<Arc<Vec<u8>>>,
+    queued: Arc<AtomicUsize>,
     udp_token: u64,
     udp_addr: Option<SocketAddr>,
     udp_seen: Instant,
@@ -133,12 +138,25 @@ fn random_token() -> u64 {
 /// behind to ever catch up, so it is dropped rather than buffering forever.
 fn push(state: &mut State, id: u8, bytes: &Arc<Vec<u8>>) {
     let full = match state.peers.get(&id) {
-        Some(p) => p.tx.try_send(bytes.clone()).is_err(),
+        Some(p) => {
+            if p.queued.load(Ordering::Relaxed) + bytes.len() > QUEUE_BYTES_LIMIT {
+                true
+            } else {
+                p.queued.fetch_add(bytes.len(), Ordering::Relaxed);
+                let failed = p.tx.try_send(bytes.clone()).is_err();
+                if failed {
+                    p.queued.fetch_sub(bytes.len(), Ordering::Relaxed);
+                }
+                failed
+            }
+        }
         None => false,
     };
     if full {
         log!("hub: player {id} cannot keep up, dropping connection");
         state.peers.remove(&id);
+        // Its UDP token must not keep routing datagrams to a dropped peer.
+        state.tokens.retain(|_, peer| *peer != id);
     }
 }
 
@@ -257,7 +275,7 @@ async fn serve(
     cfg: Arc<HubConfig>,
 ) {
     let (mut rd, mut wr) = stream.into_split();
-    let hello = match tokio::time::timeout(Duration::from_secs(8), read_frame(&mut rd)).await {
+    let mut hello = match tokio::time::timeout(Duration::from_secs(8), read_frame(&mut rd)).await {
         Ok(Ok(Frame::Hello(h))) => h,
         Ok(Ok(Frame::Query)) => {
             let reply = {
@@ -265,8 +283,18 @@ async fn serve(
                 match (&st.farm, st.game_proto) {
                     (Some((id, farm, host, ver)), Some(proto)) => Ok(Info {
                         farm_id: id.clone(),
-                        farm_name: farm.clone(),
-                        host_name: host.clone(),
+                        // Anyone can ask before the password is checked: a locked
+                        // session only tells them the id they need, not the names.
+                        farm_name: if cfg.password.is_some() {
+                            String::new()
+                        } else {
+                            farm.clone()
+                        },
+                        host_name: if cfg.password.is_some() {
+                            String::new()
+                        } else {
+                            host.clone()
+                        },
                         players: st.peers.len() as u32,
                         game_proto: proto,
                         mod_version: ver.clone(),
@@ -284,8 +312,11 @@ async fn serve(
         _ => return,
     };
 
+    // Names are shown in menus and logs: keep them short.
+    hello.name = hello.name.chars().take(32).collect();
     let (tx, mut rx) = mpsc::channel::<Arc<Vec<u8>>>(QUEUE_LIMIT);
-    let admitted = admit(&state, &cfg, &hello, tx);
+    let queued = Arc::new(AtomicUsize::new(0));
+    let admitted = admit(&state, &cfg, &hello, tx, queued.clone());
     let (id, welcome) = match admitted {
         Ok(v) => v,
         Err(e) => {
@@ -316,6 +347,7 @@ async fn serve(
     let writer = tokio::spawn(async move {
         use tokio::io::AsyncWriteExt;
         while let Some(bytes) = rx.recv().await {
+            queued.fetch_sub(bytes.len(), Ordering::Relaxed);
             if wr.write_all(&bytes).await.is_err() {
                 break;
             }
@@ -379,6 +411,7 @@ fn admit(
     cfg: &HubConfig,
     hello: &Hello,
     tx: mpsc::Sender<Arc<Vec<u8>>>,
+    queued: Arc<AtomicUsize>,
 ) -> Result<(u8, Welcome)> {
     if hello.wire != WIRE_VERSION {
         bail!("companion version mismatch (theirs speaks protocol {}, this session {WIRE_VERSION}) - update Mistria Together on both sides", hello.wire);
@@ -465,6 +498,7 @@ fn admit(
         Peer {
             name: hello.name.clone(),
             tx,
+            queued,
             udp_token,
             udp_addr: None,
             udp_seen: Instant::now(),
