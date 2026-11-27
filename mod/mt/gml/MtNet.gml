@@ -77,7 +77,7 @@ function mt_net_reset(_reason) {
     mt_items_reset();
     mt_world_reset();
     mt_night_reset();
-    if (_was_online) {
+    if (_was_online && _reason != "reconnected") {
         mt_log("session ended: " + string(_reason));
         mt_ui_toast("Disconnected: " + string(_reason));
     }
@@ -107,6 +107,13 @@ function mt_net_dispatch_system(_t, _d) {
     var _rt = __mt_rt();
     switch (_t) {
         case "welcome":
+            if (_d.id != _d.host && !mt_farm_may_guest()) {
+                // A guest is only ever a farmhand save joined through the title flow.
+                mt_log("refusing to join with a save that is not a farmhand save of this farm");
+                mt_menu_set("off");
+                mt_ui_toast("Your own saves cannot join a farm. Use Multiplayer, then Join, on the title screen.");
+                break;
+            }
             mt_net_reset("reconnected");
             _rt.online = true;
             _rt.self_id = _d.id;

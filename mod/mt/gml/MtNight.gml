@@ -56,7 +56,7 @@ function mt_night_all_ready(_online_ids, _ready_ids) {
 
 function mt_night_active() {
     var _rt = __mt_rt();
-    return _rt.online && array_length(_rt.peer_ids) > 0 && mt_config().sync_world;
+    return _rt.online && array_length(_rt.peer_ids) > 0;
 }
 
 // --- bed takeover ------------------------------------------------------------
@@ -135,8 +135,11 @@ function mt_night_status_text() {
 
 function mt_night_show_popup() {
     var _n = mt_night_state();
+    var _text = mt_night_status_text();
+    // Same text on screen already: keep the popup (and its focus) as it is.
+    if (_n.popup != undefined && _n[$ "popup_text"] == _text) { return; }
     mt_night_close_popup(_n);
-    _n.popup_text = mt_night_status_text();
+    _n.popup_text = _text;
     var _popup = popup_creator(mt_menu_text("In bed"), mt_menu_text(_n.popup_text));
     _popup.create_button(mt_menu_text("Get up"), mt_night_get_up);
     _popup.spawn();
@@ -226,6 +229,7 @@ function mt_night_on_message(_peer, _t, _d) {
 // The night is on: bed players run the game's sleep scene, held players are let go.
 function mt_night_run() {
     var _n = mt_night_state();
+    var _was_held = _n.held;
     _n.gate_open = true;
     mt_night_close_popup(_n);
     mt_night_unlock(_n);
@@ -233,6 +237,11 @@ function mt_night_run() {
         _n.bed = false;
         try { MIST.request_scene("sleep"); }
         catch (_e) { mmapi_warn_rate_limited("mt_night_scene", MT_MOD, "could not start the sleep scene: " + string(_e)); }
+    } else if (!_was_held) {
+        // Neither in bed nor held (for example got up just as the night began):
+        // the night still ends for this player.
+        try { pass_out(true); }
+        catch (_e2) { mmapi_warn_rate_limited("mt_night_pass", MT_MOD, "could not end the day: " + string(_e2)); }
     }
 }
 
@@ -318,9 +327,15 @@ function mt_night_tick_morning() {
     var _m = _n.morning;
     if (_m == undefined) { return; }
     _m.frames += 1;
-    if (mt_sync_state().applied > _m.applied || _m.frames > 900) {
+    if (mt_sync_state().applied > _m.applied || !__mt_rt().online) {
         try { if (_m.popup != undefined) { _m.popup.close(); } } catch (_e) {}
         _n.morning = undefined;
+    } else if (_m.frames > 900) {
+        // Still no morning from the host: keep waiting, and ask again.
+        _m.frames = 0;
+        var _s = mt_sync_state();
+        _s.want_snapshot = true;
+        _s.requested_frame = -100000;
     }
 }
 

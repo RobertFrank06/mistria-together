@@ -53,7 +53,7 @@ function mt_mines_on_runner_created(_ctx) {
             _list.push({ impl: _e.i, gm_room: int64(_e.r), biome: _e.b });
         }
         _ctx.runner.itinerary = _list;
-        mt_log("mines: using the host's itinerary, first room " + string(_e.r));
+        mt_log("mines: using the host's itinerary, " + string(array_length(_w.mine_itin)) + " rooms");
     } catch (_e2) {
         mmapi_warn_rate_limited("mt_mines_itinerary", MT_MOD, "could not use the host's mine rooms: " + string(_e2));
     }

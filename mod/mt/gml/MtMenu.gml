@@ -7,7 +7,20 @@
 // companion obeys; what the companion knows (its state, and the games it has
 // found on the local network) comes back in link.json.
 
-#macro MT_DEFAULT_PORT 7777
+// The port the companion uses when none is given. The test rig overrides it
+// (with the same variable the companion reads) to run beside a real companion.
+function mt_default_port() {
+    var _rt = __mt_rt();
+    if (_rt[$ "default_port"] == undefined) {
+        var _p = 7777;
+        try {
+            var _env = environment_get_variable("MISTRIA_TOGETHER_DEFAULT_PORT");
+            if (is_string(_env) && _env != "") { _p = real(_env); }
+        } catch (_e) {}
+        _rt.default_port = _p;
+    }
+    return _rt.default_port;
+}
 
 function mt_menu_text(_text) {
     return ANCHOR.wrap_for_local(string(_text));
@@ -36,7 +49,7 @@ function mt_menu_set(_mode, _addr = "") {
         nonce: irandom(999999999),
         mode: _mode,
         addr: _addr,
-        port: MT_DEFAULT_PORT,
+        port: mt_default_port(),
         password: _cfg.password,
     }));
     _rt.menu_mode = _mode;
@@ -173,8 +186,7 @@ function mt_menu_friend_join(_index) {
     var _friends = mt_config().friends;
     if (_index < 0 || _index >= array_length(_friends)) { return; }
     var _f = _friends[_index];
-    mt_menu_set("join", _f.address);
-    if (!mt_in_world()) { mt_menu_notice("Multiplayer", "Joining " + _f.name + " starts when you load a save."); }
+    mt_menu_join_address(_f.address);
 }
 
 function mt_menu_friend_remove(_index) {
@@ -185,14 +197,19 @@ function mt_menu_friend_remove(_index) {
     mt_menu_friends();
 }
 
-function mt_menu_settings(_unused = 0) {
+// _back is remembered so the toggles below reopen this menu with the same Back target.
+function mt_menu_settings(_back = 0) {
+    var _rt = __mt_rt();
+    if (is_callable(_back)) { _rt.settings_back = _back; }
+    else if (!is_callable(_rt[$ "settings_back"]) || !_rt.online) { _rt.settings_back = mt_menu_main; }
+    _back = _rt.settings_back;
     var _cfg = mt_config();
     var _menu = mt_menu_list(mt_menu_text("Multiplayer Settings"));
     _menu.option(mt_menu_text("HUD " + (_cfg.show_hud ? "On" : "Off")), mt_menu_toggle_hud);
     _menu.option(mt_menu_text("Names " + (_cfg.name_tags ? "On" : "Off")), mt_menu_toggle_names);
-    _menu.option(mt_menu_text("Smooth " + string(_cfg.smoothing_frames)), mt_menu_smoothing);
+    _menu.option(mt_menu_text("Smoothing: " + string(_cfg.smoothing_frames) + " frames"), mt_menu_smoothing);
     _menu.option(mt_menu_text("Password " + (_cfg.password == "" ? "None" : "Set")), mt_menu_change_password);
-    _menu.option(mt_menu_text("Back"), mt_menu_main);
+    _menu.option(mt_menu_text("Back"), _back);
 }
 
 function mt_menu_toggle_hud(_unused = 0) {
@@ -208,7 +225,12 @@ function mt_menu_toggle_names(_unused = 0) {
 
 function mt_menu_smoothing(_unused = 0) {
     var _cfg = mt_config();
-    _cfg.smoothing_frames = _cfg.smoothing_frames >= 26 ? 2 : _cfg.smoothing_frames + 6;
+    var _steps = [4, 7, 10, 15, 20, 30];
+    var _next = _steps[0];
+    for (var _i = 0; _i < array_length(_steps); _i++) {
+        if (_steps[_i] > _cfg.smoothing_frames) { _next = _steps[_i]; break; }
+    }
+    _cfg.smoothing_frames = _next;
     mt_menu_save_config(); mt_menu_settings();
 }
 
@@ -218,13 +240,25 @@ function mt_menu_change_password(_unused = 0) {
 
 function mt_menu_password_entered(_password) {
     mt_config().password = string(_password);
-    mt_menu_save_config(); mt_menu_settings();
+    mt_menu_save_config();
+    mt_ui_toast("Password saved. It applies the next time you host or join.");
+    mt_menu_settings();
 }
 
-function mt_menu_open() {
+function mt_menu_open(_retried = false) {
     var _rt = __mt_rt();
     if (_rt.dir == undefined) { mt_ipc_init(); }
     var _link = mt_menu_link();
+    if (_link == undefined && _retried != true) {
+        // The companion stops publishing after a long idle time on the title
+        // screen. Give it a sign of life and look again before complaining.
+        _rt.game_wake = (_rt[$ "game_wake"] ?? 0) + 1;
+        mt_ipc_write_game(true);
+        new_chain()
+            .join(LinkId.Timer, 45)
+            .append(LinkId.Function, mt_menu_open_retry);
+        return;
+    }
     if (_link == undefined) {
         mt_menu_notice("Multiplayer", "The Mistria Together helper is not running. Run its installer once (it then starts by itself), and try again.");
         return;
@@ -252,10 +286,23 @@ function mt_menu_open() {
             ? "Joining " + string(_link[$ "addr"]) + "..." + (_link[$ "state"] == "error" ? " (" + _detail + ")" : "")
             : "You join " + string(_link[$ "addr"]) + " as soon as you load a save.";
     }
+    if (_mode == "host") {
+        var _hosts = _link[$ "hosts"];
+        if (is_array(_hosts) && array_length(_hosts) > 0) {
+            _text += " Others can join:";
+            for (var _h = 0; _h < array_length(_hosts); _h++) { _text += " " + string(_hosts[_h]) + ";"; }
+        } else if (_rt.online) {
+            _text += " Others on your network find you by themselves; over the internet they need your address.";
+        }
+    }
     var _status = mt_menu_text_popup(mt_menu_text("Multiplayer"), mt_menu_text(_text));
     _status.create_button(mt_menu_text("Close"));
     _status.create_button(mt_menu_text("Options"), mt_menu_options);
     _status.spawn();
+}
+
+function mt_menu_open_retry() {
+    mt_menu_open(true);
 }
 
 // What the status popup's Options button opens.
@@ -263,13 +310,16 @@ function mt_menu_options(_unused = 0) {
     var _rt = __mt_rt();
     var _menu = mt_menu_list(mt_menu_text("Multiplayer"));
     if (mt_is_host() && _rt.online) {
+        var _mines_on = mt_world_state().mines;
+        _menu.option(mt_menu_text("Shared mines: " + (_mines_on ? "On" : "Off")), mt_menu_toggle_mines, [!_mines_on]);
         var _paused = mt_world_state().st_paused;
         _menu.option(mt_menu_text(_paused ? "Resume game" : "Pause game"), mt_menu_toggle_pause);
         var _wm = mt_money_state();
         var _target = (_wm.pending != "" ? _wm.pending : _wm.mode) == "shared" ? "separate" : "shared";
-        _menu.option(mt_menu_text("Wallet: " + _target), mt_menu_request_wallet, [_target]);
+        var _current = _wm.mode == "shared" ? "shared" : "separate";
+        _menu.option(mt_menu_text("Wallet: " + _current + " (switch to " + _target + ")"), mt_menu_request_wallet, [_target]);
     }
-    _menu.option(mt_menu_text("Settings"), mt_menu_settings);
+    _menu.option(mt_menu_text("Settings"), mt_menu_settings, [mt_menu_options]);
     _menu.option(mt_menu_text("Disconnect"), mt_menu_on_disconnect);
     _menu.option(mt_menu_text("Back"), mt_menu_open);
 }
@@ -277,12 +327,19 @@ function mt_menu_options(_unused = 0) {
 
 function mt_menu_main(_unused = 0) {
     var _menu = mt_menu_list(mt_menu_text("Multiplayer"));
-    _menu.option(mt_menu_text("Join"), mt_menu_join_menu);
-    _menu.option(mt_menu_text("Host"), mt_menu_on_host);
+    if (!__mt_rt().online) {
+        _menu.option(mt_menu_text("Join"), mt_menu_join_menu);
+        _menu.option(mt_menu_text("Host"), mt_menu_on_host);
+    }
     _menu.option(mt_menu_text("Settings"), mt_menu_settings);
 }
 
 function mt_menu_join_menu(_unused = 0) {
+    // With a solo save loaded there is nothing to pick: say so at once.
+    if (mt_in_world() && !mt_farm_is_farmhand()) {
+        mt_menu_notice("Multiplayer", "To join a farm, go to the title screen and choose Multiplayer, then Join. Your own saves are never used for joining.");
+        return;
+    }
     var _menu = mt_menu_list(mt_menu_text("Join Multiplayer"));
     _menu.option(mt_menu_text("Nearby Games"), mt_menu_nearby);
     _menu.option(mt_menu_text("Saved Friends"), mt_menu_friends);
@@ -292,10 +349,20 @@ function mt_menu_join_menu(_unused = 0) {
 }
 
 function mt_menu_on_host() {
+    if (mt_farm_is_farmhand()) {
+        mt_menu_notice("Multiplayer", "A farmhand character cannot host. Host with your own farm from the title screen.");
+        return;
+    }
     mt_menu_set("host");
     if (!mt_in_world()) {
         mt_menu_notice("Multiplayer", "Hosting starts as soon as you load a save. Others on your network will find you by themselves; over the internet they need your address.");
     }
+}
+
+function mt_menu_toggle_mines(_on) {
+    mt_mines_host_set(_on);
+    mt_ui_toast("Shared mines " + (_on ? "on" : "off") + " (applies to the next trip into the mines)");
+    mt_menu_options();
 }
 
 function mt_menu_request_wallet(_mode) {
@@ -307,6 +374,24 @@ function mt_menu_toggle_pause(_unused = 0) {
 }
 
 function mt_menu_on_disconnect() {
+    var _rt = __mt_rt();
+    var _text = "Leave the session?";
+    if (mt_is_host() && _rt.online) {
+        var _n = array_length(_rt.peer_ids);
+        _text = "This ends the session for " + string(_n) + (_n == 1 ? " player." : " players.");
+    }
+    var _popup = mt_menu_text_popup(mt_menu_text("Disconnect"), mt_menu_text(_text));
+    _popup.create_button(mt_menu_text("Cancel"));
+    _popup.create_button(mt_menu_text("Disconnect"), mt_menu_do_disconnect);
+    _popup.spawn();
+}
+
+function mt_menu_do_disconnect() {
+    // A farmhand has no world of its own to stay in: leave to the title.
+    if (mt_farm_is_farmhand() && mt_in_world()) {
+        mt_farm_leave("You left the farm.");
+        return;
+    }
     mt_menu_set("off");
 }
 
@@ -318,7 +403,11 @@ function mt_menu_direct_join(_unused = 0) {
 // outside the screen. Companion discovery refreshes independently.
 function mt_menu_nearby(_page = 0) {
     var _link = mt_menu_link();
-    var _lan = (_link != undefined && is_array(_link[$ "lan"])) ? _link.lan : [];
+    if (_link == undefined) {
+        mt_menu_notice("Multiplayer", "The Mistria Together helper is not running. Run its installer once (it then starts by itself), and try again.");
+        return;
+    }
+    var _lan = is_array(_link[$ "lan"]) ? _link.lan : [];
     var _count = array_length(_lan);
     if (_count == 0) {
         var _empty = mt_menu_text_popup(mt_menu_text("Nearby Games"), mt_menu_text("No nearby games found. Try again or choose a saved friend or direct address."));
@@ -337,13 +426,18 @@ function mt_menu_nearby(_page = 0) {
     for (var _i = _start; _i < _end; _i++) {
         var _game = _lan[_i];
         var _players = _game[$ "players"];
-        var _label = string(_game[$ "name"]);
+        // Farm name first, clipped before the lock marker and player count are
+        // added, so a long name cannot push them off the line.
+        var _farm = _game[$ "farm"];
+        var _label = (is_string(_farm) && _farm != "") ? _farm : string(_game[$ "name"]);
+        if (string_length(_label) > 12) { _label = string_copy(_label, 1, 10) + ".."; }
+        if (_game[$ "locked"] == true) { _label += " [pw]"; }
         if (is_numeric(_players)) { _label += " (" + string(_players) + ")"; }
-        if (string_length(_label) > 16) { _label = string_copy(_label, 1, 13) + "..."; }
         _menu.option(mt_menu_text(_label), mt_menu_join_address, [string(_game[$ "addr"])]);
     }
     if (_page > 0) { _menu.option(mt_menu_text("Previous"), mt_menu_nearby, [_page - 1]); }
     if (_end < _count) { _menu.option(mt_menu_text("Next"), mt_menu_nearby, [_page + 1]); }
+    _menu.option(mt_menu_text("Refresh"), mt_menu_nearby, [0]);
     _menu.option(mt_menu_text("Back"), mt_menu_join_menu);
 }
 
@@ -379,7 +473,9 @@ function mt_menu_title_setup() {
         if (_rt.dir == undefined) { mt_ipc_init(); }
         mt_config();
         // A fresh start of the game never resumes an old session by itself.
-        if (_rt.title_boot) { mt_menu_set("off"); }
+        // Neither does coming back to the title: only a join in progress keeps its mode.
+        var _fs = mt_farm_state();
+        if (_rt.title_boot || (_fs.joining == "" && !is_struct(_fs.join))) { mt_menu_set("off"); }
         mt_ipc_write_game(true);
     } catch (_e) {
         mt_warn("title setup failed: " + string(_e));
