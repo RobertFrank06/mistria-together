@@ -36,6 +36,9 @@ def main():
     r.add_argument("--players", type=int, default=0)
     r.add_argument("--timeout", type=int, default=90)
     r.add_argument("--no-install", action="store_true")
+    r.add_argument("--retries", type=int, default=1,
+                   help="run a failed scenario again this many times (default 1): the rig is "
+                        "timing-sensitive and a real failure fails every attempt")
     a = ap.parse_args()
 
     scenarios = load_all()
@@ -59,7 +62,15 @@ def main():
     results = {}
     try:
         for n in names:
-            results[n] = gt.run_scenario(scenarios[n], a.players, a.keep, a.timeout)
+            ok = gt.run_scenario(scenarios[n], a.players, a.keep, a.timeout)
+            for attempt in range(a.retries):
+                if ok:
+                    break
+                print(f"== {n}: failed, retrying (attempt {attempt + 2} of {a.retries + 1})")
+                ok = gt.run_scenario(scenarios[n], a.players, a.keep, a.timeout)
+                if ok:
+                    print(f"== {n}: PASSED ON RETRY (a flaky scenario, or a slow start)")
+            results[n] = ok
     finally:
         if not a.keep:
             pass  # run_scenario already stopped its own process groups

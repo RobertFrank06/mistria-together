@@ -13,7 +13,6 @@ def run(session):
     host, guest = session.host, session.guests[0]
     guest.cmd({"cmd": "drop"})
     time.sleep(3)
-    print("guest items dbg", guest.cmd({"cmd": "items_dbg"}), "host", host.cmd({"cmd": "items_dbg"}))
     gi = guest.cmd({"cmd": "items_near"})["items"]
     hi = host.cmd({"cmd": "items_near"})["items"]
     expect(any(i["gid"] for i in gi), "the dropped item is tagged on the guest")

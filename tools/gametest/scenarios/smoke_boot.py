@@ -3,6 +3,7 @@ from gametest import expect
 
 NAME = "smoke_boot"
 PLAYERS = 2
+MODES = ["new", "new"]
 
 
 def run(session):
