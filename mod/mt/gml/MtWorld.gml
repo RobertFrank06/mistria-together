@@ -159,6 +159,7 @@ function mt_world_tick() {
         mt_world_follow();
     }
     mt_money_tick();
+    mt_mines_tick();
     mt_progress_tick();
     mt_items_tick();
     mt_sync_tick();
