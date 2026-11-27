@@ -13,7 +13,7 @@ to fail before the feature code is written.**
 
 | Phase | What | State |
 | --- | --- | --- |
-| shipped | Remote players, snapshot + live farm sync, host time/weather, multiplayer menu, background companion, LAN discovery (v1.1.0) | done |
+| shipped | Remote players, snapshot + live farm sync, host time/weather, multiplayer menu, background companion, LAN discovery (v1.2.2) | done |
 | 0 | Test suite | done (spikes were folded into the phase work; their results are in Verified game facts) |
 | 1 | Session clock and host pause | done (spikes folded in; 1.7 asserted to 2:00 only) |
 | 2 | Group day end | done |
@@ -22,13 +22,11 @@ to fail before the feature code is written.**
 | 5 | Shared progress and animals | done (animal scenario only checks a farm with animals exists) |
 | 6 | Dropped items and chest locking | done (items dropped in rooms nobody is in are not arbitrated) |
 | 7 | Scenes and festivals | done (cleared items may also reappear at the next room entry from the game's own lost-items list) |
-| 8 | Mines | done (host setting `mines`, off by default; monsters stay local) |
+| 8 | Mines | done (shared mine floors, a host option in the F9 menu (not saved between sessions), off by default; monsters stay local) |
 
-Known gaps in what is shipped, all closed by the phases below: the host's
-menus pause everyone (Phase 1); a guest can be dragged through the night or
-sleep alone (Phase 2); a guest joins with whatever save is loaded and the
-save guard is an empty stub in `MtSync.gml` (Phase 3); every game pays out the
-full shipping bin (Phase 4).
+The phases below are implemented. Open items from the 1.2.2 code review are
+in `REVIEW.md` (for example item duplication through `lost_items`, night edge
+cases, snapshot de-duplication, companion limits).
 
 ## Ground rules for whoever implements this
 
@@ -188,9 +186,8 @@ before any feature work (they are the regression net).
 CI has no game, so it cannot run scenarios. It can still catch most GML
 mistakes.
 
-- [x] **GML compile gate.** New `tools/check-gml.sh`: builds `momi-gml-check`
-  from the MOMI repository (`tools/checker`, pinned to the MOMI tag the
-  manifest's `minInstallerVersion` names) into `target/tools/`, then runs
+- [x] **GML compile gate.** `tools/check-gml.sh` uses MOMI's existing
+  `momi-gml-check` binary (see the script header for how CI gets it), then runs
   `momi-gml-check unit mod/mt/gml/*.gml`. Add a CI job that runs it on Linux
   and caches the build.
 - [x] **Static rules script** `tools/lint-gml.py` (stdlib): fails on `noone`,
@@ -372,7 +369,7 @@ back.
   record the bed exactly as the game does (`ARI.last_bed_used = {
   location_id, ni }`, `Interact.gml:708`), enter the waiting state, send
   `nr`.
-- [x] **2.4 Waiting state:** the player lies in bed (play the sleep loop
+- [ ] **2.4 Waiting state** (the popup and ready list exist; the character does not yet lie in bed with the sleep loop, and the popup is rebuilt on every change instead of updated in place): the player lies in bed (play the sleep loop
   animation on `obj_ari.par`; block movement by keeping a mod popup open with
   one button, "Get up", and the list of players with ready/not-ready). "Get
   up" clears the state and sends `nr` with `r:0`. The waiting popup refreshes
@@ -387,7 +384,7 @@ back.
   id on `leave`, and broadcasts `ns { ready:[ids], n }` on every change. When
   all online ids (including the host) are ready, the host sets `st_night`,
   broadcasts `ng { day }`, and starts its own night.
-- [x] **2.7 Running the night on each machine:** on `ng`: bed players close
+- [ ] **2.7 Running the night on each machine** (bed and held players are handled; the `pass_out(true)` fallback for the rest is not implemented): on `ng`: bed players close
   the waiting popup and call `MIST.request_scene("sleep")` (the game then
   runs `end_day` -> summary -> `new_day` -> save, `EodMenu.gml:938-972`); held
   players get the button unlocked. Players who are neither (should not happen)
