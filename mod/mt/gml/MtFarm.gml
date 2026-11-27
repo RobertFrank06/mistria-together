@@ -193,6 +193,10 @@ function mt_farm_poll() {
 }
 
 function mt_farm_on_info(_j, _info) {
+    if (string_digits(string(_info[$ "farm_id"] ?? "")) == "") {
+        mt_menu_notice("Multiplayer", "The host sent a farm id this game cannot use, so you cannot join. Check that you both run the same version.");
+        return;
+    }
     // Check the host before anything is created: version, password and room.
     var _hp = _info[$ "game_proto"];
     if (is_numeric(_hp) && _hp != MT_PROTO) {

@@ -63,7 +63,20 @@ function mt_mines_on_build_begin(_ctx) {
     if (!mt_mines_enabled()) { return; }
     var _floor = is_struct(_ctx) && is_numeric(_ctx[$ "floor"]) ? _ctx.floor : mt_mines_floor();
     random_set_seed(mt_world_state().mine_seed + _floor * 7919);
-    mt_mines_state().seeded = true;
+    var _ms = mt_mines_state();
+    _ms.seeded = true;
+    _ms.seeded_frame = __mt_rt().frame;
+}
+
+// If the floor-built event never follows a seeded build, do not leave the
+// game's random numbers seeded: go back to real randomness after a while.
+function mt_mines_tick() {
+    var _m = mt_mines_state();
+    if (_m.seeded && __mt_rt().frame - (_m[$ "seeded_frame"] ?? 0) > 60 * 20) {
+        _m.seeded = false;
+        randomize();
+        mmapi_warn_rate_limited("mt_mines_seed", MT_MOD, "the mine floor was never reported built; random numbers released");
+    }
 }
 
 function mt_mines_on_floor_built(_ctx) {
