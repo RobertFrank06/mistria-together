@@ -32,6 +32,39 @@ pub fn log_to_file(path: Option<PathBuf>) {
     *LOG_FILE.lock().unwrap() = std::fs::File::create(path).ok();
 }
 
+/// "2026-11-27 12:34:56" (UTC) from seconds since 1970, without a date library.
+fn utc_stamp(secs: u64) -> String {
+    let days = (secs / 86_400) as i64;
+    // Days since 1970-01-01 to a civil date (H. Hinnant's algorithm).
+    let z = days + 719_468;
+    let era = z.div_euclid(146_097);
+    let doe = z.rem_euclid(146_097);
+    let yoe = (doe - doe / 1_460 + doe / 36_524 - doe / 146_096) / 365;
+    let doy = doe - (365 * yoe + yoe / 4 - yoe / 100);
+    let mp = (5 * doy + 2) / 153;
+    let day = doy - (153 * mp + 2) / 5 + 1;
+    let month = if mp < 10 { mp + 3 } else { mp - 9 };
+    let year = yoe + era * 400 + i64::from(month <= 2);
+    format!(
+        "{year:04}-{month:02}-{day:02} {:02}:{:02}:{:02}",
+        (secs / 3600) % 24,
+        (secs / 60) % 60,
+        secs % 60
+    )
+}
+
+#[cfg(test)]
+mod stamp_tests {
+    use super::utc_stamp;
+
+    #[test]
+    fn stamps_are_dated() {
+        assert_eq!(utc_stamp(0), "1970-01-01 00:00:00");
+        assert_eq!(utc_stamp(1_800_000_000), "2027-01-15 08:00:00");
+        assert_eq!(utc_stamp(951_782_400), "2000-02-29 00:00:00");
+    }
+}
+
 #[doc(hidden)]
 pub fn log_line(args: std::fmt::Arguments<'_>) {
     use std::io::Write;
@@ -39,13 +72,7 @@ pub fn log_line(args: std::fmt::Arguments<'_>) {
         .duration_since(std::time::UNIX_EPOCH)
         .map(|d| d.as_secs())
         .unwrap_or(0);
-    let line = format!(
-        "[{:02}:{:02}:{:02}] {}",
-        (secs / 3600) % 24,
-        (secs / 60) % 60,
-        secs % 60,
-        args
-    );
+    let line = format!("[{}] {}", utc_stamp(secs), args);
     println!("{line}");
     if let Some(file) = LOG_FILE.lock().unwrap().as_mut() {
         let _ = writeln!(file, "{line}");

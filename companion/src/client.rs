@@ -529,6 +529,10 @@ async fn session(
                 last_frame = Instant::now();
                 match frame {
                     Frame::Relay { peer, kind: RelayKind::Blob, payload } => {
+                        // Only the host sends a world, and the host receives none.
+                        if welcome.host == me || peer != welcome.host {
+                            continue;
+                        }
                         match assembler.push(peer, &payload) {
                             Ok(Some(done)) => system(to_game, json!({
                                 "t": "blob", "from": peer, "kind": done.kind, "file": done.file, "meta": done.meta,

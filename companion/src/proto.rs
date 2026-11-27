@@ -277,10 +277,15 @@ impl Frame {
 }
 
 pub async fn read_frame<R: AsyncRead + Unpin>(r: &mut R) -> Result<Frame> {
+    read_frame_max(r, MAX_FRAME).await
+}
+
+/// Like `read_frame` with a smaller size limit, for a stranger's first frame.
+pub async fn read_frame_max<R: AsyncRead + Unpin>(r: &mut R, max: usize) -> Result<Frame> {
     let mut len = [0u8; 4];
     r.read_exact(&mut len).await?;
     let len = u32::from_be_bytes(len) as usize;
-    if len == 0 || len > MAX_FRAME {
+    if len == 0 || len > max.min(MAX_FRAME) {
         bail!("bad frame length {len}");
     }
     let mut buf = vec![0u8; len];

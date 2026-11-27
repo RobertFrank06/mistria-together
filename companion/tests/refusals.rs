@@ -109,3 +109,13 @@ async fn query_hides_names_only_for_locked_sessions() {
     assert_eq!(locked.host_name, "");
     assert!(locked.locked);
 }
+
+#[tokio::test]
+async fn oversized_first_frame_is_dropped() {
+    use tokio::io::AsyncWriteExt;
+    let (_hub, addr) = start(None).await;
+    let mut s = TcpStream::connect(addr).await.unwrap();
+    // A stranger announces a 100 KB first frame: the hub hangs up instead of reading it.
+    s.write_all(&(100_000u32).to_be_bytes()).await.unwrap();
+    assert!(read_frame(&mut s).await.is_err());
+}
