@@ -440,6 +440,11 @@ pub fn uninstall() -> Result<Vec<String>> {
     let mut report = Vec::new();
     let dir = install_dir()?;
     autostart(&dir.join(exe_name()), false, &mut report)?;
+    // A killed companion leaves its status file behind; the game would read it
+    // as "the helper is running".
+    for ipc in crate::paths::ipc_dirs(None, None) {
+        let _ = std::fs::remove_file(ipc.join("link.json"));
+    }
     match std::fs::remove_dir_all(&dir) {
         Ok(()) => report.push("Background companion removed.".into()),
         Err(e) => report.push(format!(

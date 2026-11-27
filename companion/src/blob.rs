@@ -153,6 +153,8 @@ impl Assembler {
         }
         let key = (from, id);
         if idx == 0 {
+            // One open transfer per peer: a new one replaces any unfinished one.
+            self.partial.retain(|(f, _), _| *f != from);
             self.partial.insert(
                 key,
                 Partial {

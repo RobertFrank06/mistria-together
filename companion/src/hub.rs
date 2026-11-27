@@ -25,6 +25,11 @@ const QUEUE_LIMIT: usize = 8192;
 /// Bytes one peer may have queued before it is dropped (a blob frame is ~60 KB,
 /// so counting frames alone allowed hundreds of MB).
 const QUEUE_BYTES_LIMIT: usize = 32 * 1024 * 1024;
+/// Connections that have not said who they are yet. A public relay must not be
+/// held up by a pile of idle sockets.
+const MAX_PRE_HANDSHAKE: usize = 64;
+/// The first frame (Hello / Query) of a stranger is small.
+const MAX_FIRST_FRAME: usize = 4096;
 const UDP_FRESH: Duration = Duration::from_secs(8);
 
 struct Peer {
@@ -76,10 +81,16 @@ impl Hub {
         let udp_task = tokio::spawn(udp_loop(udp.clone(), state.clone()));
         let stats_task = tokio::spawn(stats_loop(state.clone()));
         let accept_state = state.clone();
+        let pre_handshake = Arc::new(AtomicUsize::new(0));
         let accept_task = tokio::spawn(async move {
             loop {
                 match listener.accept().await {
                     Ok((stream, addr)) => {
+                        if pre_handshake.load(Ordering::Relaxed) >= MAX_PRE_HANDSHAKE {
+                            drop(stream);
+                            continue;
+                        }
+                        pre_handshake.fetch_add(1, Ordering::Relaxed);
                         let _ = stream.set_nodelay(true);
                         tokio::spawn(serve(
                             stream,
@@ -87,6 +98,7 @@ impl Hub {
                             accept_state.clone(),
                             udp.clone(),
                             cfg.clone(),
+                            PreGuard(pre_handshake.clone()),
                         ));
                     }
                     Err(e) => {
@@ -267,15 +279,31 @@ async fn stats_loop(state: Shared) {
     }
 }
 
+/// Counts a connection as "not yet identified" until it is dropped.
+struct PreGuard(Arc<AtomicUsize>);
+
+impl Drop for PreGuard {
+    fn drop(&mut self) {
+        self.0.fetch_sub(1, Ordering::Relaxed);
+    }
+}
+
 async fn serve(
     stream: TcpStream,
     addr: SocketAddr,
     state: Shared,
     udp: Arc<UdpSocket>,
     cfg: Arc<HubConfig>,
+    pre: PreGuard,
 ) {
     let (mut rd, mut wr) = stream.into_split();
-    let mut hello = match tokio::time::timeout(Duration::from_secs(8), read_frame(&mut rd)).await {
+    let first = tokio::time::timeout(
+        Duration::from_secs(8),
+        read_frame_max(&mut rd, MAX_FIRST_FRAME),
+    )
+    .await;
+    drop(pre);
+    let mut hello = match first {
         Ok(Ok(Frame::Hello(h))) => h,
         Ok(Ok(Frame::Query)) => {
             let reply = {
@@ -321,6 +349,10 @@ async fn serve(
         Ok(v) => v,
         Err(e) => {
             log!("hub: refused {} from {addr}: {e}", hello.name);
+            if e.to_string().contains("wrong password") {
+                // Slow down password guessing.
+                tokio::time::sleep(Duration::from_millis(750)).await;
+            }
             let _ = write_frame(
                 &mut wr,
                 &Frame::Bye {
