@@ -240,6 +240,8 @@ function mt_money_on_message(_peer, _t, _d) {
     switch (_t) {
         case "gd":      // guest -> host: a change of the shared balance
             if (!mt_is_host() || _m.mode != "shared") { break; }
+            // Any player can send this: ignore anything that is not a sane amount.
+            if (!is_numeric(_d[$ "a"]) || abs(_d.a) > 100000000) { break; }
             if (ARI.gold + _d.a < 0) {
                 mt_send(_peer.id, { t: "gx", q: _d[$ "q"] });
             } else {
@@ -261,7 +263,7 @@ function mt_money_on_message(_peer, _t, _d) {
             if (_peer.id == _rt.host_id) { mt_money_on_mode(_d); }
             break;
         case "gr":      // guest -> host: own gold, for a later switch to shared
-            if (mt_is_host()) { _m.golds[$ string(_peer.id)] = _d.g; }
+            if (mt_is_host() && is_numeric(_d[$ "g"]) && _d.g >= 0 && _d.g <= 1000000000) { _m.golds[$ string(_peer.id)] = _d.g; }
             break;
     }
 }
