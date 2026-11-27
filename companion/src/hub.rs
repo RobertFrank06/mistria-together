@@ -376,7 +376,7 @@ async fn serve(
         return;
     }
 
-    let writer = tokio::spawn(async move {
+    let mut writer = tokio::spawn(async move {
         use tokio::io::AsyncWriteExt;
         while let Some(bytes) = rx.recv().await {
             queued.fetch_sub(bytes.len(), Ordering::Relaxed);
@@ -387,11 +387,21 @@ async fn serve(
         let _ = wr.shutdown().await;
     });
 
+    let mut writer_done = false;
     loop {
         // A silent connection is a dead one: clients ping every two seconds.
-        let frame = match tokio::time::timeout(Duration::from_secs(20), read_frame(&mut rd)).await {
-            Ok(Ok(f)) => f,
-            _ => break,
+        // If the writer ends first (the peer was dropped for not keeping up, or
+        // cannot be written to) the connection is over: announce it at once
+        // instead of waiting for the next read to time out.
+        let frame = tokio::select! {
+            r = tokio::time::timeout(Duration::from_secs(20), read_frame(&mut rd)) => match r {
+                Ok(Ok(f)) => f,
+                _ => break,
+            },
+            _ = &mut writer => {
+                writer_done = true;
+                break;
+            }
         };
         let mut st = state.lock().unwrap();
         if !st.peers.contains_key(&id) {
@@ -435,7 +445,9 @@ async fn serve(
 
     remove_peer(&state, id, "left");
     // Dropping the peer dropped its sender; the writer drains and exits.
-    let _ = tokio::time::timeout(Duration::from_secs(2), writer).await;
+    if !writer_done {
+        let _ = tokio::time::timeout(Duration::from_secs(2), writer).await;
+    }
 }
 
 fn admit(
