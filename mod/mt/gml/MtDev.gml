@@ -482,6 +482,13 @@ function mt_dev_run(_cmd) {
             else if (_cmd.action == "join") { mt_menu_set("join", _cmd.addr); }
             else if (_cmd.action == "f9join") { mt_menu_join_address(_cmd.addr); }
             else if (_cmd.action == "off") { mt_menu_set("off"); }
+            else if (_cmd.action == "options") { mt_menu_options(); }
+            else if (_cmd.action == "wallet_confirm") { mt_menu_wallet_confirm("shared"); }
+            else if (_cmd.action == "toggle_hud") { mt_menu_toggle_hud(); }
+            else if (_cmd.action == "toggle_names") { mt_menu_toggle_names(); }
+            else if (_cmd.action == "smoothing") { mt_menu_smoothing(); _val = { frames: mt_config().smoothing_frames }; }
+            else if (_cmd.action == "password") { mt_menu_password_entered(_cmd.value); }
+            else if (_cmd.action == "disconnect_confirm") { mt_menu_on_disconnect(); }
             else if (_cmd.action == "friendadd") { array_push(mt_config().friends, { name: string(_cmd.name), address: string(_cmd.addr) }); }
             else if (_cmd.action == "friendjoin") { mt_menu_friend_join(_cmd.index); }
             else if (_cmd.action == "joinlan") {

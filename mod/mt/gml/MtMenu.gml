@@ -197,17 +197,16 @@ function mt_menu_friend_remove(_index) {
     mt_menu_friends();
 }
 
-// _back is remembered so the toggles below reopen this menu with the same Back target.
-function mt_menu_settings(_back = 0) {
-    var _rt = __mt_rt();
-    if (is_callable(_back)) { _rt.settings_back = _back; }
-    else if (!is_callable(_rt[$ "settings_back"]) || !_rt.online) { _rt.settings_back = mt_menu_main; }
-    _back = _rt.settings_back;
+// Back returns to where Settings was opened from: the Options menu during a
+// session, the main menu otherwise. (No type checks: the game's GML runtime
+// does not provide every function, and is_callable is one it lacks.)
+function mt_menu_settings(_unused = 0) {
+    var _back = __mt_rt().online ? mt_menu_options : mt_menu_main;
     var _cfg = mt_config();
     var _menu = mt_menu_list(mt_menu_text("Multiplayer Settings"));
     _menu.option(mt_menu_text("HUD " + (_cfg.show_hud ? "On" : "Off")), mt_menu_toggle_hud);
     _menu.option(mt_menu_text("Names " + (_cfg.name_tags ? "On" : "Off")), mt_menu_toggle_names);
-    _menu.option(mt_menu_text("Smoothing: " + string(_cfg.smoothing_frames) + " frames"), mt_menu_smoothing);
+    _menu.option(mt_menu_text("Smoothing: " + string(_cfg.smoothing_frames)), mt_menu_smoothing);
     _menu.option(mt_menu_text("Password " + (_cfg.password == "" ? "None" : "Set")), mt_menu_change_password);
     _menu.option(mt_menu_text("Back"), _back);
 }
@@ -231,6 +230,7 @@ function mt_menu_smoothing(_unused = 0) {
         if (_steps[_i] > _cfg.smoothing_frames) { _next = _steps[_i]; break; }
     }
     _cfg.smoothing_frames = _next;
+    mt_ui_toast("Other players are drawn " + string(_next) + " frames behind real time");
     mt_menu_save_config(); mt_menu_settings();
 }
 
@@ -289,8 +289,9 @@ function mt_menu_open(_retried = false) {
     if (_mode == "host") {
         var _hosts = _link[$ "hosts"];
         if (is_array(_hosts) && array_length(_hosts) > 0) {
-            _text += " Others can join:";
-            for (var _h = 0; _h < array_length(_hosts); _h++) { _text += " " + string(_hosts[_h]) + ";"; }
+            _text += " Others can join: ";
+            for (var _h = 0; _h < array_length(_hosts); _h++) { _text += (_h > 0 ? ", " : "") + string(_hosts[_h]); }
+            _text += ".";
         } else if (_rt.online) {
             _text += " Others on your network find you by themselves; over the internet they need your address.";
         }
@@ -311,15 +312,15 @@ function mt_menu_options(_unused = 0) {
     var _menu = mt_menu_list(mt_menu_text("Multiplayer"));
     if (mt_is_host() && _rt.online) {
         var _mines_on = mt_world_state().mines;
-        _menu.option(mt_menu_text("Shared mines: " + (_mines_on ? "On" : "Off")), mt_menu_toggle_mines, [!_mines_on]);
+        _menu.option(mt_menu_text("Mines: " + (_mines_on ? "On" : "Off")), mt_menu_toggle_mines, [!_mines_on]);
         var _paused = mt_world_state().st_paused;
         _menu.option(mt_menu_text(_paused ? "Resume game" : "Pause game"), mt_menu_toggle_pause);
         var _wm = mt_money_state();
         var _target = (_wm.pending != "" ? _wm.pending : _wm.mode) == "shared" ? "separate" : "shared";
         var _current = _wm.mode == "shared" ? "shared" : "separate";
-        _menu.option(mt_menu_text("Wallet: " + _current + " (switch to " + _target + ")"), mt_menu_request_wallet, [_target]);
+        _menu.option(mt_menu_text("Wallet: " + _current), mt_menu_wallet_confirm, [_target]);
     }
-    _menu.option(mt_menu_text("Settings"), mt_menu_settings, [mt_menu_options]);
+    _menu.option(mt_menu_text("Settings"), mt_menu_settings);
     _menu.option(mt_menu_text("Disconnect"), mt_menu_on_disconnect);
     _menu.option(mt_menu_text("Back"), mt_menu_open);
 }
@@ -363,6 +364,14 @@ function mt_menu_toggle_mines(_on) {
     mt_mines_host_set(_on);
     mt_ui_toast("Shared mines " + (_on ? "on" : "off") + " (applies to the next trip into the mines)");
     mt_menu_options();
+}
+
+// Asks before switching: the change only takes effect the next morning.
+function mt_menu_wallet_confirm(_target) {
+    var _popup = mt_menu_text_popup(mt_menu_text("Wallet"), mt_menu_text("Switch to the " + _target + " wallet? It takes effect tomorrow morning."));
+    _popup.create_button(mt_menu_text("Cancel"));
+    _popup.create_button(mt_menu_text("Switch"), mt_menu_request_wallet, [_target]);
+    _popup.spawn();
 }
 
 function mt_menu_request_wallet(_mode) {
