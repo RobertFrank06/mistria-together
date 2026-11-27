@@ -117,6 +117,7 @@ async fn host(dir: &Path, password: Option<&str>) -> (Companion, String) {
         },
         password: password.map(String::from),
         ipc_dirs: vec![dir.to_path_buf()],
+        rescan: None,
     })
     .await
     .unwrap();
@@ -129,6 +130,7 @@ async fn join(dir: &Path, addr: &str, password: Option<&str>) -> Companion {
         mode: Mode::Join { addr: addr.into() },
         password: password.map(String::from),
         ipc_dirs: vec![dir.to_path_buf()],
+        rescan: None,
     })
     .await
     .unwrap()
@@ -334,6 +336,7 @@ async fn menu(dir: &Path) -> Companion {
         mode: Mode::Menu,
         password: None,
         ipc_dirs: vec![dir.to_path_buf()],
+        rescan: None,
     })
     .await
     .unwrap()

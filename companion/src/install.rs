@@ -77,12 +77,21 @@ fn mods_folders() -> Vec<PathBuf> {
         for p in [
             ".local/share/Steam",
             ".steam/steam",
+            ".var/app/com.valvesoftware.Steam/.local/share/Steam",
             "snap/steam/common/.local/share/Steam",
             "Library/Application Support/Steam",
         ] {
             steam_roots.push(home.join(p));
         }
     }
+    // Other Steam library folders (a second drive) are listed in Steam's own file.
+    let mut libraries = Vec::new();
+    for root in &steam_roots {
+        if let Ok(text) = std::fs::read_to_string(root.join("steamapps/libraryfolders.vdf")) {
+            libraries.extend(crate::paths::library_paths(&text));
+        }
+    }
+    steam_roots.extend(libraries);
     for root in steam_roots {
         let game = root
             .join("steamapps")
@@ -125,7 +134,11 @@ fn install_mod_dir(source: &Path, mods: &Path) -> Result<()> {
     if stage.exists() {
         std::fs::remove_dir_all(&stage)?;
     }
-    copy_tree(source, &stage)?;
+    if let Err(error) = copy_tree(source, &stage) {
+        // Do not leave a half-copied staging folder in the MOMI mods folder.
+        let _ = std::fs::remove_dir_all(&stage);
+        return Err(error);
+    }
     if backup.exists() {
         std::fs::remove_dir_all(&backup)?;
     }
@@ -239,7 +252,7 @@ fn autostart(exe: &Path, enable: bool, report: &mut Vec<String>) -> Result<()> {
             &unit,
             format!(
                 "[Unit]\nDescription=Mistria Together companion (co-op for Fields of Mistria)\n\n[Service]\nExecStart=\"{}\" daemon\nRestart=on-failure\nRestartSec=5\n\n[Install]\nWantedBy=default.target\n",
-                exe.display()
+                exec_quote(&exe.display().to_string(), true)
             ),
         )?;
         run(Command::new("systemctl").args(["--user", "daemon-reload"]));
@@ -255,7 +268,7 @@ fn autostart(exe: &Path, enable: bool, report: &mut Vec<String>) -> Result<()> {
         std::fs::create_dir_all(desktop.parent().unwrap())?;
         std::fs::write(
             &desktop,
-            format!("[Desktop Entry]\nType=Application\nName=Mistria Together companion\nExec=\"{}\" daemon\nNoDisplay=true\nX-GNOME-Autostart-enabled=true\n", exe.display()),
+            format!("[Desktop Entry]\nType=Application\nName=Mistria Together companion\nExec=\"{}\" daemon\nNoDisplay=true\nX-GNOME-Autostart-enabled=true\n", exec_quote(&exe.display().to_string(), false)),
         )?;
         run(Command::new("pkill").args(["-f", "[m]istria-together daemon"]));
         Command::new(exe)
@@ -284,7 +297,7 @@ fn autostart(exe: &Path, enable: bool, report: &mut Vec<String>) -> Result<()> {
         &plist,
         format!(
             "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<!DOCTYPE plist PUBLIC \"-//Apple//DTD PLIST 1.0//EN\" \"http://www.apple.com/DTDs/PropertyList-1.0.dtd\">\n<plist version=\"1.0\"><dict>\n<key>Label</key><string>{MAC_LABEL}</string>\n<key>ProgramArguments</key><array><string>{}</string><string>daemon</string></array>\n<key>RunAtLoad</key><true/>\n<key>KeepAlive</key><true/>\n</dict></plist>\n",
-            exe.display()
+            xml_escape(&exe.display().to_string())
         ),
     )?;
     if !run(Command::new("launchctl").arg("load").arg(&plist)) {
@@ -313,13 +326,17 @@ fn autostart(exe: &Path, enable: bool, report: &mut Vec<String>) -> Result<()> {
         return Ok(());
     }
     // Window style 0 = hidden: the companion never shows a console.
-    std::fs::write(
-        &vbs,
-        format!(
-            "CreateObject(\"WScript.Shell\").Run \"\"\"{}\"\" daemon\", 0, False\r\n",
-            exe.display()
-        ),
-    )?;
+    // wscript reads the file in the system code page unless it is UTF-16 with
+    // a BOM, which keeps paths such as C:\Users\Jörg working.
+    let script = format!(
+        "CreateObject(\"WScript.Shell\").Run \"\"\"{}\"\" daemon\", 0, False\r\n",
+        exe.display()
+    );
+    let mut bytes = vec![0xFF, 0xFE];
+    for unit in script.encode_utf16() {
+        bytes.extend_from_slice(&unit.to_le_bytes());
+    }
+    std::fs::write(&vbs, bytes)?;
     let value = format!("wscript.exe \"{}\"", vbs.display());
     if !run(Command::new("reg").args([
         "add",
@@ -353,6 +370,24 @@ fn autostart(_exe: &Path, _enable: bool, _report: &mut Vec<String>) -> Result<()
 }
 
 /// Install the background companion and place the mod. Returns lines to show.
+const DATA_DIR_FILE: &str = "data-dir.txt";
+
+/// Remember a `--data-dir` given to `install`, for the background companion
+/// (which is started without arguments).
+pub fn save_data_dir(dir: &Path) -> Result<()> {
+    let install = install_dir()?;
+    std::fs::create_dir_all(&install)?;
+    std::fs::write(install.join(DATA_DIR_FILE), dir.display().to_string())?;
+    Ok(())
+}
+
+/// The data directory saved by `install --data-dir`, if any.
+pub fn saved_data_dir() -> Option<PathBuf> {
+    let text = std::fs::read_to_string(install_dir().ok()?.join(DATA_DIR_FILE)).ok()?;
+    let text = text.trim();
+    (!text.is_empty()).then(|| PathBuf::from(text))
+}
+
 pub fn install() -> Result<Vec<String>> {
     let mut report = Vec::new();
     let dir = install_dir()?;
@@ -377,12 +412,41 @@ pub fn install() -> Result<Vec<String>> {
     Ok(report)
 }
 
+/// Escape a path for the inside of a quoted `Exec=` / `ExecStart=` value:
+/// backslash and double quote, plus `%` (a specifier in both formats).
+#[cfg(target_os = "linux")]
+fn exec_quote(path: &str, systemd: bool) -> String {
+    let mut out = String::new();
+    for c in path.chars() {
+        match c {
+            '\\' => out.push_str("\\\\"),
+            '"' => out.push_str("\\\""),
+            '%' => out.push_str("%%"),
+            '$' if systemd => out.push_str("$$"),
+            _ => out.push(c),
+        }
+    }
+    out
+}
+
+#[cfg(target_os = "macos")]
+fn xml_escape(text: &str) -> String {
+    text.replace('&', "&amp;")
+        .replace('<', "&lt;")
+        .replace('>', "&gt;")
+}
+
 pub fn uninstall() -> Result<Vec<String>> {
     let mut report = Vec::new();
     let dir = install_dir()?;
     autostart(&dir.join(exe_name()), false, &mut report)?;
-    let _ = std::fs::remove_dir_all(&dir);
-    report.push("Background companion removed.".into());
+    match std::fs::remove_dir_all(&dir) {
+        Ok(()) => report.push("Background companion removed.".into()),
+        Err(e) => report.push(format!(
+            "The background companion no longer starts at login, but its folder {} could not be deleted ({e}). Delete it by hand.",
+            dir.display()
+        )),
+    }
     report.push(
         "To remove the mod too, delete the mt folder from your MOMI mods folder and run MOMI."
             .into(),
@@ -393,6 +457,20 @@ pub fn uninstall() -> Result<Vec<String>> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[cfg(target_os = "linux")]
+    #[test]
+    fn paths_are_escaped_for_service_files() {
+        assert_eq!(exec_quote("/a b/c%d", true), "/a b/c%%d");
+        assert_eq!(exec_quote("/a\"b$", true), "/a\\\"b$$");
+        assert_eq!(exec_quote("/a$", false), "/a$");
+    }
+
+    #[cfg(target_os = "macos")]
+    #[test]
+    fn paths_are_escaped_for_plists() {
+        assert_eq!(xml_escape("/a&b<c>"), "/a&amp;b&lt;c&gt;");
+    }
 
     fn mod_tree(root: &Path, name: &str, content: &str) -> PathBuf {
         let path = root.join(name);

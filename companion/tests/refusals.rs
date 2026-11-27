@@ -1,0 +1,111 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+//! The hub's refusal paths, driven with raw frames.
+use mistria_together::hub::{Hub, HubConfig};
+use mistria_together::proto::{read_frame, write_frame, Frame, Hello, Role, WIRE_VERSION};
+use std::net::SocketAddr;
+use tokio::net::TcpStream;
+
+fn hello(role: Role, name: &str, password: Option<&str>, key: Option<&str>) -> Hello {
+    Hello {
+        wire: WIRE_VERSION,
+        game_proto: 1,
+        mod_version: "test".into(),
+        name: name.into(),
+        role,
+        password: password.map(String::from),
+        host_key: key.map(String::from),
+        farm_id: None,
+        farm_name: None,
+    }
+}
+
+async fn start(password: Option<&str>) -> (Hub, SocketAddr) {
+    let hub = Hub::start(
+        SocketAddr::from(([127, 0, 0, 1], 0)),
+        HubConfig {
+            password: password.map(String::from),
+            host_key: Some("key".into()),
+        },
+    )
+    .await
+    .unwrap();
+    let addr = hub.tcp_addr;
+    (hub, addr)
+}
+
+/// Send a Hello and return the reason of the Bye the hub answers with.
+async fn refused(addr: SocketAddr, h: Hello) -> String {
+    let mut s = TcpStream::connect(addr).await.unwrap();
+    write_frame(&mut s, &Frame::Hello(h)).await.unwrap();
+    match read_frame(&mut s).await.unwrap() {
+        Frame::Bye { reason } => reason,
+        other => panic!("expected a refusal, got {other:?}"),
+    }
+}
+
+#[tokio::test]
+async fn wrong_password_is_refused() {
+    let (_hub, addr) = start(Some("secret")).await;
+    let reason = refused(addr, hello(Role::Host, "H", Some("nope"), Some("key"))).await;
+    assert!(reason.contains("wrong password"), "{reason}");
+}
+
+#[tokio::test]
+async fn protocol_mismatch_is_refused() {
+    let (_hub, addr) = start(None).await;
+    let mut h = hello(Role::Host, "H", None, Some("key"));
+    h.wire = WIRE_VERSION + 1;
+    let reason = refused(addr, h).await;
+    assert!(reason.contains("version mismatch"), "{reason}");
+}
+
+#[tokio::test]
+async fn guest_without_host_and_foreign_host_are_refused() {
+    let (_hub, addr) = start(None).await;
+    let reason = refused(addr, hello(Role::Guest, "G", None, None)).await;
+    assert!(reason.contains("host is not in the game"), "{reason}");
+    let reason = refused(addr, hello(Role::Host, "H", None, Some("other"))).await;
+    assert!(reason.contains("started this session"), "{reason}");
+}
+
+async fn host_in(hub_addr: SocketAddr, password: Option<&str>) -> TcpStream {
+    let mut s = TcpStream::connect(hub_addr).await.unwrap();
+    let mut h = hello(Role::Host, "H", password, Some("key"));
+    h.farm_id = Some("42".into());
+    h.farm_name = Some("Sunny Farm".into());
+    write_frame(&mut s, &Frame::Hello(h)).await.unwrap();
+    match read_frame(&mut s).await.unwrap() {
+        Frame::Welcome(_) => s,
+        other => panic!("expected a welcome, got {other:?}"),
+    }
+}
+
+async fn query(addr: SocketAddr) -> mistria_together::proto::Info {
+    let mut s = TcpStream::connect(addr).await.unwrap();
+    write_frame(&mut s, &Frame::Query).await.unwrap();
+    match read_frame(&mut s).await.unwrap() {
+        Frame::Info(i) => i,
+        other => panic!("expected info, got {other:?}"),
+    }
+}
+
+#[tokio::test]
+async fn query_hides_names_only_for_locked_sessions() {
+    let (_open_hub, open_addr) = start(None).await;
+    let _open_host = host_in(open_addr, None).await;
+    let open = query(open_addr).await;
+    assert_eq!(open.farm_id, "42");
+    assert_eq!(open.farm_name, "Sunny Farm");
+    assert!(!open.locked);
+
+    let (_locked_hub, locked_addr) = start(Some("secret")).await;
+    let _locked_host = host_in(locked_addr, Some("secret")).await;
+    let locked = query(locked_addr).await;
+    assert_eq!(
+        locked.farm_id, "42",
+        "the id is still needed to find the farmhand save"
+    );
+    assert_eq!(locked.farm_name, "");
+    assert_eq!(locked.host_name, "");
+    assert!(locked.locked);
+}

@@ -27,6 +27,8 @@ pub fn log_to_file(path: Option<PathBuf>) {
     if let Some(parent) = path.parent() {
         let _ = std::fs::create_dir_all(parent);
     }
+    // Keep the previous run's log next to the new one.
+    let _ = std::fs::rename(&path, path.with_extension("log.old"));
     *LOG_FILE.lock().unwrap() = std::fs::File::create(path).ok();
 }
 
@@ -73,6 +75,9 @@ pub struct Options {
     pub password: Option<String>,
     /// Directories a game may exchange files in.
     pub ipc_dirs: Vec<PathBuf>,
+    /// With auto-detection (no `--data-dir`): keep looking for new game folders
+    /// while idle. The value is the `--instance` name, if any.
+    pub rescan: Option<Option<String>>,
 }
 
 /// A running companion. Dropping it shuts everything down.
@@ -83,10 +88,39 @@ pub struct Companion {
     net: tokio::task::JoinHandle<()>,
     lan: tokio::task::JoinHandle<()>,
     bridge: Option<std::thread::JoinHandle<()>>,
+    /// Exclusive locks on the exchange folders; released when dropped.
+    _locks: Vec<std::fs::File>,
+}
+
+/// Take an exclusive lock per existing exchange folder so two companions never
+/// write the same `link.json`.
+fn lock_dirs(dirs: &[PathBuf]) -> Result<Vec<std::fs::File>> {
+    let mut locks = Vec::new();
+    for dir in dirs {
+        if !dir.is_dir() {
+            continue;
+        }
+        let file = std::fs::OpenOptions::new()
+            .create(true)
+            .truncate(false)
+            .write(true)
+            .open(dir.join("companion.lock"))?;
+        match file.try_lock() {
+            Ok(()) => locks.push(file),
+            Err(std::fs::TryLockError::WouldBlock) => anyhow::bail!(
+                "another companion is already running for {} (the background companion?). \
+                 Use the game's menu, or stop it first",
+                dir.display()
+            ),
+            Err(std::fs::TryLockError::Error(e)) => return Err(e.into()),
+        }
+    }
+    Ok(locks)
 }
 
 impl Companion {
     pub async fn start(opts: Options) -> Result<Companion> {
+        let locks = lock_dirs(&opts.ipc_dirs)?;
         let mut hub = None;
         let mut hub_addr = None;
         let initial = match &opts.mode {
@@ -132,17 +166,20 @@ impl Companion {
             stop.clone(),
             published.clone(),
             adopt,
-        );
+        )
+        .with_rescan(opts.rescan.clone());
         let bridge = std::thread::Builder::new()
             .name("bridge".into())
             .spawn(move || bridge.run())?;
-        let lan = tokio::spawn(lan::listen(published.clone(), bridge::new_epoch()));
+        let beacon_id = bridge::new_epoch();
+        let lan = tokio::spawn(lan::listen(published.clone(), beacon_id.clone()));
         let net = tokio::spawn(client::run(
             client::NetOptions {
                 initial,
                 password: opts.password.clone(),
                 hub,
                 published,
+                beacon_id,
             },
             from_bridge,
             to_game,
@@ -153,6 +190,7 @@ impl Companion {
             net,
             lan,
             bridge: Some(bridge),
+            _locks: locks,
         })
     }
 

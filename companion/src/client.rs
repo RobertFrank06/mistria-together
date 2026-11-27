@@ -49,6 +49,8 @@ pub struct NetOptions {
     /// A hub started ahead of time (so its port is known to the caller).
     pub hub: Option<LocalHub>,
     pub published: SharedPublished,
+    /// Id of our LAN beacon, so the listener can ignore it.
+    pub beacon_id: String,
 }
 
 enum Ended {
@@ -88,7 +90,7 @@ fn desired_from(control: &Control) -> Desired {
     let port = if control.port >= 1.0 && control.port <= 65535.0 {
         control.port as u16
     } else {
-        DEFAULT_PORT
+        crate::proto::default_port()
     };
     match control.mode.as_str() {
         "host" => Desired::Host { port, relay: None },
@@ -187,7 +189,7 @@ pub async fn run(
     let mut hub: Option<LocalHub> = opts.hub;
     let mut hub_password = st.password.clone();
     let published = opts.published;
-    let beacon_id = crate::bridge::new_epoch();
+    let beacon_id = opts.beacon_id.clone();
     loop {
         {
             let mut p = published.lock().unwrap();
@@ -319,8 +321,20 @@ pub async fn run(
             Ended::Lost(reason) => {
                 log!("disconnected: {reason}");
                 system(&to_game, json!({ "t": "bye", "reason": reason }));
-                status(&to_game, "error", format!("{reason} - retrying"));
-                let retry_at = tokio::time::Instant::now() + RETRY_DELAY;
+                // Some refusals can never succeed by trying again: wait for the
+                // player to change something instead of hammering the host.
+                let fatal = is_fatal_refusal(&reason);
+                if fatal {
+                    status(&to_game, "error", reason.clone());
+                } else {
+                    status(&to_game, "error", format!("{reason} - retrying"));
+                }
+                let retry_at = tokio::time::Instant::now()
+                    + if fatal {
+                        Duration::from_secs(24 * 3600)
+                    } else {
+                        RETRY_DELAY
+                    };
                 let before = (st.desired.clone(), st.game.as_ref().map(|g| g.sid.clone()));
                 loop {
                     tokio::select! {
@@ -337,17 +351,34 @@ pub async fn run(
     }
 }
 
-async fn resolve(addr: &str) -> Result<SocketAddr> {
-    let with_port = if addr
+/// Refusals from the host that retrying cannot fix.
+fn is_fatal_refusal(reason: &str) -> bool {
+    ["wrong password", "session is full", "version mismatch"]
+        .iter()
+        .any(|k| reason.contains(k))
+}
+
+/// Add the default port when `addr` has none. A bare IPv6 address such as
+/// `fe80::1` (more than one colon, no brackets) is a host, not host:port.
+fn with_default_port(addr: &str) -> String {
+    let bare_v6 = addr.matches(':').count() > 1 && !addr.starts_with('[');
+    if bare_v6 {
+        return format!("[{addr}]:{}", crate::proto::default_port());
+    }
+    let has_port = addr
         .rsplit_once(':')
         .map(|(_, p)| p.parse::<u16>().is_ok())
         .unwrap_or(false)
-        && !addr.ends_with(']')
-    {
+        && !addr.ends_with(']');
+    if has_port {
         addr.to_string()
     } else {
-        format!("{addr}:{DEFAULT_PORT}")
-    };
+        format!("{addr}:{}", crate::proto::default_port())
+    }
+}
+
+async fn resolve(addr: &str) -> Result<SocketAddr> {
+    let with_port = with_default_port(addr);
     let mut addrs: Vec<SocketAddr> = tokio::net::lookup_host(&with_port)
         .await
         .map_err(|e| anyhow!("cannot resolve {with_port}: {e}"))?
@@ -528,10 +559,10 @@ async fn session(
                         status(to_game, connected_state, format!("{peer_count} player(s) online"));
                     }
                     Frame::Stats { pings } => {
-                        // Latency to another player is our leg plus theirs.
+                        // Round trip to another player: our leg to the hub plus theirs.
                         let own = pings.iter().find(|p| p.id == me).map(|p| p.ms).unwrap_or(rtt_ms);
                         let list: Vec<_> = pings.iter().filter(|p| p.id != me)
-                            .map(|p| json!({ "id": p.id, "ms": (p.ms + own) / 2 })).collect();
+                            .map(|p| json!({ "id": p.id, "ms": p.ms + own })).collect();
                         let _ = to_game.send(ToGame::Msg { from: -1, unreliable: true, json: json!({ "t": "stat", "pings": list }).to_string() });
                     }
                     Frame::Pong { t } => {
@@ -634,4 +665,41 @@ async fn session(
     writer.abort();
     assembler.cleanup();
     ended
+}
+
+#[cfg(test)]
+mod fatal_tests {
+    use super::is_fatal_refusal;
+
+    #[test]
+    fn fatal_refusals_are_not_retried() {
+        assert!(is_fatal_refusal("wrong password"));
+        assert!(is_fatal_refusal("the session is full"));
+        assert!(is_fatal_refusal("mod version mismatch (x)"));
+        assert!(!is_fatal_refusal("connection lost"));
+    }
+}
+
+#[cfg(test)]
+mod addr_tests {
+    use super::{with_default_port, DEFAULT_PORT};
+
+    #[test]
+    fn default_port_is_added_where_missing() {
+        assert_eq!(with_default_port("host"), format!("host:{DEFAULT_PORT}"));
+        assert_eq!(with_default_port("host:9000"), "host:9000");
+        assert_eq!(
+            with_default_port("10.0.0.2"),
+            format!("10.0.0.2:{DEFAULT_PORT}")
+        );
+        assert_eq!(
+            with_default_port("fe80::1"),
+            format!("[fe80::1]:{DEFAULT_PORT}")
+        );
+        assert_eq!(with_default_port("[fe80::1]:9000"), "[fe80::1]:9000");
+        assert_eq!(
+            with_default_port("[fe80::1]"),
+            format!("[fe80::1]:{DEFAULT_PORT}")
+        );
+    }
 }

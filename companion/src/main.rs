@@ -26,7 +26,12 @@ struct Cli {
     instance: Option<String>,
 
     /// Session password. Everyone must use the same one.
-    #[arg(long, global = true)]
+    #[arg(
+        long,
+        global = true,
+        env = "MISTRIA_TOGETHER_PASSWORD",
+        hide_env_values = true
+    )]
     password: Option<String>,
 }
 
@@ -147,7 +152,7 @@ async fn main() -> Result<()> {
         log!("relay listening on {} (TCP + UDP)", hub.tcp_addr);
         log!("host:   mistria-together host --relay <this machine>:{port}");
         log!("guests: mistria-together join <this machine>:{port}");
-        tokio::signal::ctrl_c().await?;
+        wait_for_shutdown().await?;
         return Ok(());
     }
 
@@ -162,15 +167,28 @@ async fn main() -> Result<()> {
             Mode::Menu
         }
         Some(Command::Uninstall) => run_setup(false),
-        Some(Command::Install) | None => run_setup(true),
+        Some(Command::Install) | None => {
+            if let Some(dir) = &cli.data_dir {
+                if let Err(e) = mistria_together::install::save_data_dir(dir) {
+                    eprintln!("could not remember --data-dir: {e:#}");
+                }
+            }
+            run_setup(true)
+        }
         Some(Command::Relay { .. }) => unreachable!(),
     };
 
-    let ipc_dirs = paths::ipc_dirs(cli.data_dir.as_deref(), cli.instance.as_deref());
+    // The background companion has no arguments: use the folder `install --data-dir` saved.
+    let data_dir = cli.data_dir.clone().or_else(|| {
+        matches!(cli.command, Some(Command::Daemon))
+            .then(mistria_together::install::saved_data_dir)
+            .flatten()
+    });
+    let ipc_dirs = paths::ipc_dirs(data_dir.as_deref(), cli.instance.as_deref());
     if ipc_dirs.is_empty() {
         bail!("could not work out where Fields of Mistria keeps its data; pass --data-dir");
     }
-    if let Some(dir) = &cli.data_dir {
+    if let Some(dir) = &data_dir {
         if !dir.is_dir() {
             log!(
                 "note: {} does not exist yet - waiting for the game to create it",
@@ -184,6 +202,7 @@ async fn main() -> Result<()> {
         mode: mode.clone(),
         password: cli.password.clone(),
         ipc_dirs,
+        rescan: data_dir.is_none().then(|| cli.instance.clone()),
     })
     .await
     {
@@ -208,4 +227,21 @@ async fn main() -> Result<()> {
     log!("shutting down");
     companion.stop();
     Ok(())
+}
+
+/// Ctrl+C, and on Unix also SIGTERM (systemctl stop, pkill), so the exchange
+/// folder is cleaned up and the game does not see a stale companion.
+async fn wait_for_shutdown() -> std::io::Result<()> {
+    #[cfg(unix)]
+    {
+        let mut term = tokio::signal::unix::signal(tokio::signal::unix::SignalKind::terminate())?;
+        tokio::select! {
+            r = tokio::signal::ctrl_c() => r,
+            _ = term.recv() => Ok(()),
+        }
+    }
+    #[cfg(not(unix))]
+    {
+        tokio::signal::ctrl_c().await
+    }
 }

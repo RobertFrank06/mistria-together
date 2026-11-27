@@ -19,7 +19,7 @@ use tokio::sync::mpsc::Sender;
 
 const CHUNK: usize = 60 * 1024;
 const MAX_COMPRESSED: usize = 64 * 1024 * 1024;
-const MAX_RAW: u64 = 256 * 1024 * 1024;
+const MAX_RAW: u64 = 64 * 1024 * 1024;
 const MAX_CHUNKS: u32 = (MAX_COMPRESSED / CHUNK) as u32 + 2;
 
 #[derive(Serialize, Deserialize)]
@@ -189,7 +189,7 @@ impl Assembler {
         if !valid_kind(&header.kind) || header.raw_len > MAX_RAW {
             bail!("bad transfer header");
         }
-        let mut raw = Vec::with_capacity(header.raw_len as usize);
+        let mut raw = Vec::with_capacity((header.raw_len as usize).min(1024 * 1024));
         DeflateDecoder::new(&data[4 + header_len..])
             .take(header.raw_len + 1)
             .read_to_end(&mut raw)?;
