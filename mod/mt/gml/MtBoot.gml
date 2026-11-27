@@ -69,7 +69,6 @@ function __mt_rt() {
 
             // --- ui (MtUi.gml) ---
             hud_visible: true,
-            toasts: [],
         };
     }
     return global.__mt;
@@ -105,7 +104,7 @@ function mt_config() {
         last_address: is_string(_last) ? _last : "",
         // Personal connection profiles. The label is user-entered, not a
         // verified Steam identity; endpoint resolution is delegated to Rust.
-        friends: is_array(_src[$ "friends"]) ? _src.friends : [],
+        friends: mt_config_friends(_src[$ "friends"]),
         // How far behind real time other players are drawn, in frames. Higher
         // is smoother on bad connections, lower is more immediate.
         smoothing_frames: mmapi_config_number(_src, "smoothing_frames", 7, 2, 30),
@@ -113,11 +112,20 @@ function mt_config() {
         send_interval: mmapi_config_number(_src, "send_interval", 3, 1, 10),
         // Keep the game running when the window loses focus while online.
         no_focus_pause: mmapi_config_bool(_src, "no_focus_pause", true),
-        // As a guest, adopt the host's farm, time and weather.
-        sync_world: mmapi_config_bool(_src, "sync_world", true),
     };
     mmapi_config_write(MT_MOD, MT_CONFIG_VERSION, _rt.cfg);
     return _rt.cfg;
+}
+
+// Keep only well-formed friend entries; a hand-edited config must not break menus.
+function mt_config_friends(_raw) {
+    var _out = [];
+    if (!is_array(_raw)) { return _out; }
+    for (var _i = 0; _i < array_length(_raw); _i++) {
+        var _e = _raw[_i];
+        if (is_struct(_e) && is_string(_e[$ "name"]) && is_string(_e[$ "address"])) { array_push(_out, _e); }
+    }
+    return _out;
 }
 
 function mt_is_host() {
@@ -157,6 +165,7 @@ function mt_tick() {
     }
 
     mt_ipc_pump();
+    mt_farm_tick_fatal();
 
     if (_rt.online) {
         if (_in_world) {

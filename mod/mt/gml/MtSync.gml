@@ -67,7 +67,7 @@ function mt_sync_reset() {
 }
 
 function mt_sync_enabled() {
-    return mt_config().sync_world;
+    return true;
 }
 
 // ---------------------------------------------------------------------------
@@ -76,12 +76,10 @@ function mt_sync_enabled() {
 
 function mt_sync_on_online() {
     var _s = mt_sync_state();
+    _s.last_snap = 0;   // a new session numbers its snapshots from 1 again
     if (mt_is_guest() && mt_sync_enabled()) {
         _s.want_snapshot = true;
     }
-}
-
-function mt_sync_on_peer_joined(_id) {
 }
 
 // The host's calendar moved on (it slept): a fresh snapshot follows.
@@ -206,6 +204,11 @@ function mt_sync_on_blob(_d) {
         return;
     }
     var _snap = _meta[$ "snap"];
+    if (is_numeric(_snap) && _snap <= (_s[$ "last_snap"] ?? 0)) {
+        // Already applied (or older than what we applied): do not load it again.
+        try { file_delete(_path); } catch (_e3) {}
+        return;
+    }
     if (_s.pending[$ "snap"] != _snap) {
         mt_sync_drop_pending();
         _s.pending = { snap: _snap, world: undefined, terrain: undefined, need_terrain: undefined };
@@ -368,6 +371,16 @@ function mt_sync_apply_snapshot(_snap, _terrain_buffer) {
     }
 
     var _s = mt_sync_state();
+    if (_applied < array_length(_locations)) {
+        // Part of the world did not load: do not treat it as adopted, ask again.
+        _s.apply_failures = (_s[$ "apply_failures"] ?? 0) + 1;
+        mt_warn("world snapshot only partly applied (" + string(_applied) + "/" + string(array_length(_locations)) + ")");
+        if (_s.apply_failures == 3) { mt_ui_toast("Could not load the host's world; still trying"); }
+        _s.want_snapshot = true;
+        _s.requested_frame = -100000;
+        return;
+    }
+    _s.apply_failures = 0;
     _s.adopted = true;
     _s.applied += 1;
     _s.grid = undefined;    // re-baseline change detection against the new grid
@@ -404,6 +417,20 @@ function mt_sync_try_apply_pending() {
     if (_p.need_terrain && _p.terrain == undefined) { return; }
     // Not in the middle of a room change, cutscene or menu-less pause.
     if (!mt_in_world() || TAXI.itinerary != undefined) { return; }
+    // Applying rebuilds the room: wait for a scene or an open chest to end.
+    if (has_flag(PAUSE_STATUS, PauseStatus.CUTSCENE) || ANCHOR.get_menu(Menu.Storage) != undefined) { return; }
+    // Any other open menu (a shop, a dialogue) also sets PAUSE_STATUS. Wait for
+    // it, except when the open menu is one that the apply itself ends or must
+    // not wait for: this mod's popups, character creation, the night summary.
+    // Bounded, so a menu that never closes cannot hold the world back forever.
+    if (PAUSE_STATUS != 0
+        && ANCHOR.get_menu(Menu.Popup) == undefined
+        && ANCHOR.get_menu(Menu.Customization) == undefined
+        && ANCHOR.get_menu(Menu.Eod) == undefined) {
+        _s.pause_wait = (_s[$ "pause_wait"] ?? 0) + 1;
+        if (_s.pause_wait <= 1800) { return; }
+    }
+    _s.pause_wait = 0;
 
     var _snap = try_read_json_file(_p.world, undefined, false);
     var _buffer = undefined;
@@ -419,14 +446,21 @@ function mt_sync_try_apply_pending() {
         return;
     }
     var _first = !_s.adopted;
+    var _before = _s.applied;
+    var _snapno = _p[$ "snap"];
     try {
         mt_sync_apply_snapshot(_snap, _buffer);
-        mt_ui_toast(_first ? "Loaded " + mt_peer_name(__mt_rt().host_id) + "'s world" : "A new day begins");
+        if (_s.applied != _before) {
+            mt_ui_toast(_first ? "Loaded " + mt_peer_name(__mt_rt().host_id) + "'s world" : "A new day begins");
+            _s.want_snapshot = false;
+            if (is_numeric(_snapno)) { _s.last_snap = _snapno; }
+        }
     } catch (_e2) {
         mt_warn("applying the world snapshot failed: " + string(_e2));
+        _s.want_snapshot = true;
+        _s.requested_frame = -100000;
     }
     if (_buffer != undefined) { buffer_delete(_buffer); }
-    _s.want_snapshot = false;
 }
 
 // ---------------------------------------------------------------------------
@@ -799,13 +833,34 @@ function mt_sync_apply_terrain(_d) {
     }
 }
 
+// Host: remember when each peer was last sent a snapshot.
+function mt_sync_note_sent(_to) {
+    var _rt = __mt_rt();
+    var _s = mt_sync_state();
+    if (_s[$ "sent_at"] == undefined) { _s.sent_at = {}; }
+    if (_to == MT_TO_ALL) {
+        for (var _i = 0; _i < array_length(_rt.peer_ids); _i++) { _s.sent_at[$ string(_rt.peer_ids[_i])] = _rt.frame; }
+    } else {
+        _s.sent_at[$ string(_to)] = _rt.frame;
+    }
+}
+
 function mt_sync_on_message(_peer, _t, _d) {
     var _rt = __mt_rt();
     var _s = mt_sync_state();
     if (!mt_sync_enabled()) { return; }
     switch (_t) {
         case "wreq":
-            if (mt_is_host()) { array_push(_s.send_to, _peer.id); }
+            if (mt_is_host()) {
+                // One snapshot in flight per peer: ignore a request while one is
+                // queued, and one right after this peer was sent a snapshot
+                // (the morning broadcast and the guest's own request cross).
+                var _sent = _s[$ "sent_at"] ?? {};
+                var _last = _sent[$ string(_peer.id)] ?? -100000;
+                var _queued = false;
+                for (var _q = 0; _q < array_length(_s.send_to); _q++) { if (_s.send_to[_q] == _peer.id) { _queued = true; } }
+                if (!_queued && _rt.frame - _last > 300) { array_push(_s.send_to, _peer.id); }
+            }
             break;
         case "wo":
         case "wd":
@@ -839,11 +894,12 @@ function mt_sync_tick() {
         if (_s.send_all && array_length(_rt.peer_ids) > 0) {
             _s.send_all = false;
             _s.send_to = [];
+            mt_sync_note_sent(MT_TO_ALL);
             mt_sync_send_snapshot(MT_TO_ALL);
         } else if (array_length(_s.send_to) > 0) {
             var _to = _s.send_to[0];
             array_delete(_s.send_to, 0, 1);
-            if (mt_peer(_to) != undefined) { mt_sync_send_snapshot(_to); }
+            if (mt_peer(_to) != undefined) { mt_sync_note_sent(_to); mt_sync_send_snapshot(_to); }
         }
         _s.send_all = false;
         mt_sync_scan();

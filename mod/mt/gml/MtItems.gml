@@ -14,6 +14,7 @@ function mt_items_state() {
     if (_rt[$ "items"] == undefined) {
         _rt.items = {
             counter: 0,
+            sess: irandom(99999),   // keeps ids unique across reconnects
             meta: {},           // host: gid -> the `id` message, to restore items after a scene
             was_cut: false,
             dbg_events: 0,      // items.dropped events seen
@@ -97,7 +98,7 @@ function mt_items_tag_new() {
     for (var _f = 0; _f < array_length(_fresh); _f++) {
         var _inst = _fresh[_f];
         _it.counter += 1;
-        var _gid = string(_rt.self_id) + "-" + string(_it.counter);
+        var _gid = string(_rt.self_id) + "-" + string(_it.sess) + "-" + string(_it.counter);
         _it.by_inst[$ string(_inst.id)] = _gid;
         _it.dbg_tagged += 1;
         _it.tracked[$ _gid] = { claim: "none" };
@@ -127,8 +128,10 @@ function mt_items_spawn(_d) {
     var _items = [];
     for (var _i = 0; _i < array_length(_d.items); _i++) { array_push(_items, deserialize_live_item(_d.items[_i])); }
     if (_grid != GRID) {
-        // Nobody is there: the item waits for the next visit.
-        _grid.lost_items.push({ x: _d.x, y: _d.y, items: ListFromArray(_items) });
+        // Nobody is here to see it. It is not parked in the room's own
+        // `lost_items` (that copy had no id, so it could still be picked up
+        // after the item was taken, duplicating it); the host's live list
+        // brings it back when somebody enters the room (mt_items_enter_room).
         return;
     }
     var _inst = instance_create_layer(_d.x, _d.y, "Instances", obj_item);
@@ -232,6 +235,7 @@ function mt_items_on_interact(_node) {
         if (_it.lock_wait != "") { return true; }
         if (mt_is_host()) {
             var _holder = _it.locks[$ _key];
+            mt_log("chest: host interacts, key " + _key + ", holder " + string(_holder));
             if (_holder != undefined && _holder != __mt_rt().self_id) {
                 mt_ui_toast("In use by " + mt_peer_name(_holder));
                 return true;
@@ -259,7 +263,19 @@ function mt_items_on_lock_answer(_granted, _by) {
     if (_key == "") { return; }
     if (!_granted) { mt_ui_toast("In use by " + mt_peer_name(_by)); return; }
     _it.ok_key = _key;
-    try { interact(_node); } catch (_e) { mmapi_warn_rate_limited("mt_items_open", MT_MOD, "could not open the chest: " + string(_e)); }
+    try {
+        interact(_node);
+    } catch (_e) {
+        mmapi_warn_rate_limited("mt_items_open", MT_MOD, "could not open the chest: " + string(_e));
+        // Do not keep the lock for a chest that never opened. The game's
+        // interact can throw after the menu is already up, so only release when
+        // no storage menu exists.
+        if (ANCHOR.get_menu(Menu.Storage) == undefined) {
+            _it.held = "";
+            if (mt_is_host()) { struct_remove(_it.locks, _key); }
+            else { mt_send(MT_TO_HOST, { t: "kr", k: _key }); }
+        }
+    }
     _it.ok_key = "";
 }
 
@@ -303,14 +319,52 @@ function mt_items_scene_edge(_cut) {
     return _edge;
 }
 
+// The game keeps loose items when a room is left and puts them back, untagged,
+// on entry; the host's list restores the tagged copy. Destroy an untagged
+// item that sits exactly where a tagged one of the same kind lies: that is the
+// game's duplicate of it.
+function mt_items_drop_untagged_twins() {
+    var _it = mt_items_state();
+    var _all = mt_items_all();
+    var _n = array_length(_all);
+    if (_n < 2) { return; }
+    for (var _i = 0; _i < _n; _i++) {
+        var _a = _all[_i];
+        if (_it.by_inst[$ string(_a.id)] != undefined) { continue; }
+        for (var _j = 0; _j < _n; _j++) {
+            if (_j == _i) { continue; }
+            var _b = _all[_j];
+            if (_it.by_inst[$ string(_b.id)] == undefined) { continue; }
+            if (point_distance(_a.x, _a.y, _b.x, _b.y) < 4 && _a.item_id == _b.item_id) {
+                _a.picked_up = true;
+                instance_destroy(_a);
+                break;
+            }
+        }
+    }
+}
+
+// True once when the local player has just entered another room.
+function mt_items_room_edge() {
+    var _it = mt_items_state();
+    var _last = _it[$ "last_grid"];
+    _it.last_grid = GRID;
+    return _last != undefined && GRID != undefined && _last != GRID;
+}
+
 function mt_items_tick() {
     if (!mt_night_active()) { return; }
     try { mt_items_tag_new(); }
     catch (_e1) { mmapi_warn_rate_limited("mt_items_tag", MT_MOD, "items tag failed: " + string(_e1)); }
     try { mt_items_scan_pickups(); }
     catch (_e2) { mmapi_warn_rate_limited("mt_items_scan", MT_MOD, "items scan failed: " + string(_e2)); }
+    if (__mt_rt().frame % 20 == 0) {
+        try { mt_items_drop_untagged_twins(); }
+        catch (_e5) { mmapi_warn_rate_limited("mt_items_twins", MT_MOD, "item twin check failed: " + string(_e5)); }
+    }
     var _cut = has_flag(PAUSE_STATUS, PauseStatus.CUTSCENE);
-    if (mt_items_scene_edge(_cut)) {
+    var _entered = mt_items_room_edge();
+    if (mt_items_scene_edge(_cut) || _entered) {
         try {
             if (mt_is_host()) { mt_items_restore(__mt_rt().self_id); }
             else { mt_send(MT_TO_HOST, { t: "il", g: mt_sync_grid_ref(GRID) }); }
@@ -337,6 +391,7 @@ function mt_items_on_message(_peer, _t, _d) {
             case "kl":
                 if (!mt_is_host()) { break; }
                 var _holder = _it.locks[$ _d.k];
+                mt_log("chest: lock request " + string(_d.k) + " from " + string(_peer.id) + ", holder " + string(_holder));
                 if (_holder == undefined || _holder == _peer.id) {
                     _it.locks[$ _d.k] = _peer.id;
                     mt_send(_peer.id, { t: "kg", k: _d.k });
@@ -347,7 +402,10 @@ function mt_items_on_message(_peer, _t, _d) {
             case "il": if (mt_is_host()) { mt_items_restore(_peer.id); } break;
             case "kg": mt_items_on_lock_answer(true, -1); break;
             case "kd": mt_items_on_lock_answer(false, _d[$ "by"] ?? -1); break;
-            case "kr": if (mt_is_host() && _it.locks[$ _d.k] == _peer.id) { struct_remove(_it.locks, _d.k); } break;
+            case "kr":
+                mt_log("chest: release " + string(_d.k) + " from " + string(_peer.id));
+                if (mt_is_host() && _it.locks[$ _d.k] == _peer.id) { struct_remove(_it.locks, _d.k); }
+                break;
         }
     } catch (_e) {
         mmapi_warn_rate_limited("mt_items_msg", MT_MOD, "could not handle " + string(_t) + ": " + string(_e));
@@ -356,5 +414,5 @@ function mt_items_on_message(_peer, _t, _d) {
 
 function mt_items_dev_state() {
     var _it = mt_items_state();
-    return { events: _it.dbg_events, tagged: _it.dbg_tagged, active: mt_items_active(), tracked: array_length(struct_get_names(_it.tracked)), held: _it.held, menu: ANCHOR.get_menu(Menu.Storage) != undefined };
+    return { events: _it.dbg_events, tagged: _it.dbg_tagged, active: mt_items_active(), tracked: array_length(struct_get_names(_it.tracked)), held: _it.held, locks: struct_get_names(_it.locks), menu: ANCHOR.get_menu(Menu.Storage) != undefined, pause: PAUSE_STATUS };
 }

@@ -44,7 +44,12 @@ function mt_players_look() {
 
 function mt_players_send_hello(_to) {
     var _rt = __mt_rt();
-    if (!mt_in_world()) { return; }
+    if (!mt_in_world()) {
+        // At the overnight summary there is no player object: send on re-entry
+        // (the tick resends the hello when the look key is empty).
+        _rt.look_sent_key = "";
+        return;
+    }
     var _look = mt_players_look();
     _rt.look_sent_key = json_stringify(_look);
     mt_send(_to, {
@@ -417,10 +422,18 @@ object_create(
             }
         },
         step: function() {
-            mt_ghost_step(self);
+            try {
+                mt_ghost_step(self);
+            } catch (_e) {
+                mmapi_warn_rate_limited("mt_ghost_step", MT_MOD, "ghost step failed: " + string(_e));
+            }
         },
         draw: function(draw_x, draw_y, alpha) {
-            mt_ghost_draw(self, draw_x, draw_y);
+            try {
+                mt_ghost_draw(self, draw_x, draw_y);
+            } catch (_e) {
+                mmapi_warn_rate_limited("mt_ghost_draw", MT_MOD, "ghost draw failed: " + string(_e));
+            }
         },
     }
 );

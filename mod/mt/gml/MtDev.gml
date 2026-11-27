@@ -481,7 +481,9 @@ function mt_dev_run(_cmd) {
             else if (_cmd.action == "host") { mt_menu_on_host(); }
             else if (_cmd.action == "join") { mt_menu_set("join", _cmd.addr); }
             else if (_cmd.action == "f9join") { mt_menu_join_address(_cmd.addr); }
-            else if (_cmd.action == "off") { mt_menu_on_disconnect(); }
+            else if (_cmd.action == "off") { mt_menu_set("off"); }
+            else if (_cmd.action == "friendadd") { array_push(mt_config().friends, { name: string(_cmd.name), address: string(_cmd.addr) }); }
+            else if (_cmd.action == "friendjoin") { mt_menu_friend_join(_cmd.index); }
             else if (_cmd.action == "joinlan") {
                 var _dl = mt_menu_link();
                 if (_dl == undefined || !is_array(_dl[$ "lan"]) || array_length(_dl.lan) == 0) { throw "no game found on the network"; }

@@ -103,7 +103,7 @@ function mt_money_on_new_day(_ctx) {
 function mt_money_pay_share() {
     var _m = mt_money_state();
     if (!_m.cancelled && _m.plan == undefined) { return; }
-    var _share = _m.local_bin;      // fallback: nobody planned it (the host left)
+    var _share = 0;                 // nobody planned it (the host left): the items stay in the host's bin
     var _bin = _m.local_bin;
     var _day = -2;
     if (_m.plan != undefined) { _share = _m.plan.share; _bin = _m.plan.bin; _day = _m.plan.day; }
@@ -121,7 +121,9 @@ function mt_money_pay_share() {
         mmapi_warn_rate_limited("mt_money_pay", MT_MOD, "could not pay the shipping share: " + string(_e));
     }
     _m.paying = false;
-    mt_ui_toast("Shipping: " + string(_bin) + "g, your share " + string(_share) + "g");
+    mt_ui_toast(_m.mode == "shared"
+        ? "Shipping: " + string(_bin) + "g added to the shared wallet"
+        : "Shipping: " + string(_bin) + "g, your share " + string(_share) + "g");
 }
 
 function mt_money_dev_state() {
@@ -181,7 +183,8 @@ function mt_money_on_mode(_d) {
         if (_m.mode != "shared") {
             var _own = is_struct(_f.tag) && _f.tag[$ "personal"] != undefined ? _f.tag.personal : ARI.gold;
             _m.personal = _own;
-            if (is_struct(_f.tag)) { _f.tag.personal = _own; }
+            var _tg = is_struct(_f.tag) ? _f.tag : _f.pending;
+            if (is_struct(_tg)) { _tg.personal = _own; }
         }
         _m.mode = "shared";
         ARI.set_gold(_d[$ "balance"] ?? ARI.gold);
@@ -195,6 +198,7 @@ function mt_money_on_mode(_d) {
         }
         _m.personal = undefined;
         if (is_struct(_f.tag)) { struct_remove(_f.tag, "personal"); }
+        if (is_struct(_f.pending)) { struct_remove(_f.pending, "personal"); }
     }
     _m.paying = false;
 }
@@ -213,7 +217,8 @@ function mt_money_reset() {
         _m.mode = "separate";
     }
     _m.personal = undefined;
-    _m.pending = "";
+    // A host's requested wallet switch (_m.pending) is kept over a session reset:
+    // it applies at the next morning with others online. Guests never set it.
     _m.golds = {};
     _m.gold_reported = -1;
     _m.balance_sent = -1;
@@ -223,7 +228,10 @@ function mt_money_reset() {
 function mt_money_on_peer_joined(_id) {
     var _m = mt_money_state();
     if (!mt_is_host()) { return; }
+    // Always tell a newcomer the mode: a guest who missed a switch to separate
+    // while offline must drop its put-aside gold instead of restoring it forever.
     if (_m.mode == "shared") { mt_send(_id, { t: "gm", mode: "shared", balance: ARI.gold }); }
+    else { mt_send(_id, { t: "gm", mode: "separate" }); }
 }
 
 function mt_money_on_message(_peer, _t, _d) {

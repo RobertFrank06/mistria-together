@@ -53,14 +53,19 @@ function mt_farm_register() {
 
 function mt_farm_save_collect() {
     var _f = mt_farm_state();
+    if (!is_struct(_f.tag) && is_struct(_f.pending)) {
+        _f.tag = _f.pending;
+        _f.pending = undefined;
+    }
     if (is_struct(_f.tag)) {
         var _p = mt_money_state().personal;
         if (_p != undefined) { _f.tag.personal = _p; }
-        return _f.tag;
-    }
-    if (is_struct(_f.pending)) {
-        _f.tag = _f.pending;
-        _f.pending = undefined;
+        if (_f.tag[$ "role"] == "host") {
+            // The host's tag is a snapshot of the current state, not of the loaded file.
+            _f.tag.wallet = mt_money_state().mode;
+            _f.tag.farm_name = string(ARI.farm_name);
+            _f.tag.host_name = string(ARI.name);
+        }
         return _f.tag;
     }
     if (mt_is_host()) {
@@ -113,17 +118,38 @@ function mt_farm_begin_join(_addr, _name = "", _auto = false) {
     var _f = mt_farm_state();
     _addr = string_trim(string(_addr));
     if (_addr == "") { return; }
-    if (_f.join != undefined) { return; }
-    _f.join = { addr: _addr, name: _name, auto: _auto, polls: 0 };
+    if (_f.join != undefined) {
+        mt_ui_toast("Still contacting " + string(_f.join.addr) + "...");
+        return;
+    }
+    _f.join = { addr: _addr, name: _name, auto: _auto, polls: 0, popup: undefined };
+    if (!_auto) {
+        // Feedback while the host is asked (up to about 13 seconds).
+        try {
+            var _p = mt_menu_text_popup(mt_menu_text("Multiplayer"), mt_menu_text("Contacting " + _addr + "..."));
+            _p.create_button(mt_menu_text("Cancel"), mt_farm_cancel_join);
+            _p.spawn();
+            _f.join.popup = _p;
+        } catch (_ep) {}
+    }
     var _rt = __mt_rt();
     if (_rt.dir == undefined) { mt_ipc_init(); }
     _rt.control_seq += 1;
     mt_ipc_write("control.json", json_stringify({
         seq: _rt.control_seq, nonce: irandom(999999999),
-        mode: "query", addr: _addr, port: MT_DEFAULT_PORT, password: mt_config().password,
+        mode: "query", addr: _addr, port: mt_default_port(), password: mt_config().password,
     }));
     mt_log("asking " + _addr + " about its farm");
     mt_farm_arm_poll();
+}
+
+function mt_farm_close_join_popup(_j) {
+    try { if (_j != undefined && _j[$ "popup"] != undefined) { _j.popup.close(); } } catch (_e) {}
+}
+
+function mt_farm_cancel_join() {
+    var _f = mt_farm_state();
+    _f.join = undefined;
 }
 
 function mt_farm_arm_poll() {
@@ -142,12 +168,14 @@ function mt_farm_poll() {
         if (_link != undefined && _link[$ "info_addr"] == _j.addr) {
             if (is_struct(_link[$ "info"])) {
                 _f.join = undefined;
+                mt_farm_close_join_popup(_j);
                 mt_farm_on_info(_j, _link.info);
                 return;
             }
             var _err = _link[$ "info_error"];
             if (is_string(_err) && _err != "") {
                 _f.join = undefined;
+                mt_farm_close_join_popup(_j);
                 mt_menu_notice("Multiplayer", "Cannot join " + _j.addr + ": " + _err);
                 return;
             }
@@ -157,6 +185,7 @@ function mt_farm_poll() {
     }
     if (_j.polls > 40) {
         _f.join = undefined;
+        mt_farm_close_join_popup(_j);
         mt_menu_notice("Multiplayer", "No answer from " + _j.addr + ". Is the host in the game and the address right?");
         return;
     }
@@ -164,6 +193,20 @@ function mt_farm_poll() {
 }
 
 function mt_farm_on_info(_j, _info) {
+    // Check the host before anything is created: version, password and room.
+    var _hp = _info[$ "game_proto"];
+    if (is_numeric(_hp) && _hp != MT_PROTO) {
+        mt_menu_notice("Multiplayer", "The host runs version " + string(_info[$ "mod_version"] ?? "?") + " of Mistria Together and you run " + MT_VERSION + ". Everyone needs the same version.");
+        return;
+    }
+    if (is_numeric(_info[$ "players"]) && _info.players >= 8) {
+        mt_menu_notice("Multiplayer", "That farm is full (8 players).");
+        return;
+    }
+    if (_info[$ "locked"] == true && mt_config().password == "") {
+        mt_menu_notice("Multiplayer", "That session needs a password. Set it in Multiplayer, Settings, then join again.");
+        return;
+    }
     var _ident = real(string_digits(string(_info.farm_id)));
     var _path = mt_farm_find_save(_ident);
     var _tag = mt_farm_read_tag(_ident);
@@ -174,7 +217,10 @@ function mt_farm_on_info(_j, _info) {
     }
     if (_path != undefined) {
         if (_j.auto) { mt_farm_enter_continue(_j.addr, _info, _path); return; }
-        var _popup = mt_menu_text_popup(mt_menu_text(string(_info.farm_name)), mt_menu_text(string(_info.host_name) + "'s farm. Continue as your farmhand?"));
+        // A locked session does not tell strangers its names before the password is checked.
+        var _fname = string(_info.farm_name);
+        var _hname = string(_info.host_name);
+        var _popup = mt_menu_text_popup(mt_menu_text(_fname != "" ? _fname : "Private farm"), mt_menu_text(_hname != "" ? _hname + "'s farm. Continue as your farmhand?" : "A private farm. Continue as your farmhand?"));
         _popup.create_button(mt_menu_text("Cancel"));
         _popup.create_button(mt_menu_text("Continue"), mt_farm_enter_continue, [_j.addr, _info, _path]);
         _popup.spawn();
@@ -193,7 +239,12 @@ function mt_farm_ask_name(_addr, _info) {
 function mt_farm_name_entered(_name) {
     var _f = mt_farm_state();
     _name = string_trim(string(_name));
-    if (_name == "" || _f[$ "ask"] == undefined) { return; }
+    if (_f[$ "ask"] == undefined) { return; }
+    if (_name == "") {
+        mt_menu_notice("Multiplayer", "A farmhand needs a name. Choose Join again and type one.");
+        _f.ask = undefined;
+        return;
+    }
     var _ask = _f.ask;
     _f.ask = undefined;
     mt_farm_enter_create(_ask.addr, _ask.info, _name);
@@ -209,6 +260,9 @@ function mt_farm_close_title() {
 function mt_farm_enter_create(_addr, _info, _name) {
     var _f = mt_farm_state();
     mt_farm_close_title();
+    if (_f[$ "story_prev"] == undefined) {
+        _f.story_prev = variable_global_exists("__story_enabled") ? global.__story_enabled : true;
+    }
     global.__story_enabled = false;     // world progress follows the host
     var _preset = create_default_player_animation_assets();
     // Give each farmhand their own colours, derived from the name.
@@ -287,6 +341,11 @@ function mt_farm_on_title() {
     _f.tag = undefined;
     _f.pending = undefined;
     _f.customized = false;
+    if (_f[$ "story_prev"] != undefined) {
+        // A solo game started later must not inherit the farmhand's no-prologue setting.
+        global.__story_enabled = _f.story_prev;
+        _f.story_prev = undefined;
+    }
     _f.joining = "";
     mt_log("title entered, notice pending: " + string(_f.notice != ""));
     if (_f.notice != "") {
@@ -305,20 +364,50 @@ function mt_farm_show_notice() {
     _f.notices_shown += 1;
 }
 
+// A farmhand cannot play without the host: stop the session and go back to the
+// title, where the notice is shown.
+function mt_farm_leave(_notice) {
+    var _f = mt_farm_state();
+    _f.notice = _notice;
+    mt_menu_set("off");
+    if (!mt_in_world()) { return; }
+    try { Game.exit_to_menu(); } catch (_e) { mmapi_warn_rate_limited("mt_farm_exit", MT_MOD, "could not leave: " + string(_e)); }
+}
+
+// Per frame: a farmhand whose join was refused for good (wrong password, full
+// session, other version) goes back to the title instead of standing in an
+// empty world.
+function mt_farm_tick_fatal() {
+    var _rt = __mt_rt();
+    if (_rt.online || _rt.link_state != "error" || !mt_in_world() || !mt_farm_is_farmhand()) { return; }
+    var _d = string(_rt.link_detail);
+    if (string_pos("wrong password", _d) > 0 || string_pos("session is full", _d) > 0 || string_pos("version mismatch", _d) > 0) {
+        mt_log("join refused for good: " + _d);
+        mt_farm_leave("The host refused you: " + _d + ".");
+    }
+}
+
 // The host's hello names its farm; it must be the farm this save belongs to.
 function mt_farm_check_host(_fid) {
     var _f = mt_farm_state();
     if (!mt_farm_is_farmhand() || !is_string(_fid)) { return; }
     if (_fid == mt_farm_tag_id()) { return; }
     mt_log("this farmhand belongs to another farm; disconnecting");
-    _f.notice = "You joined a different farm than this character belongs to. Disconnected.";
-    mt_menu_set("off");
-    mt_ui_toast(_f.notice);
+    mt_farm_leave("You joined a different farm than this character belongs to. Disconnected.");
+}
+
+// True when this machine may be a guest: a farmhand save of the farm being joined.
+function mt_farm_may_guest() {
+    var _f = mt_farm_state();
+    return mt_farm_is_farmhand() && _f.joining != "" && _f.joining == mt_farm_tag_id();
 }
 
 // The save guard: a farmhand's save is only written once the host's world has
 // been adopted (before that the game holds an empty world).
 function mt_farm_save_guard() {
-    if (!mt_farm_is_farmhand()) { return undefined; }
+    if (!mt_farm_is_farmhand()) {
+        // Last line of defence: a guest's solo save never receives the host's world.
+        return (mt_is_guest() && mt_sync_state().adopted) ? false : undefined;
+    }
     return mt_sync_state().adopted ? undefined : false;
 }

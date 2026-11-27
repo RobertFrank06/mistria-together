@@ -67,7 +67,7 @@ function mt_ipc_write_game(_force) {
         proto: MT_PROTO,
         ver: MT_VERSION,
         sid: _rt.sid,
-        hb: _rt.frame,
+        hb: _rt.frame + (_rt[$ "game_wake"] ?? 0),   // game_wake: a sign of life while no frames count
         // A save is loaded. Not the same as in_world: during the overnight
         // summary the player object does not exist, but the session must stay.
         ready: _rt.ready && (_rt.in_world || _rt.ever_in_world),
@@ -176,7 +176,18 @@ function mt_ipc_flush() {
     } catch (_e) {
         mt_warn("dropping unserializable batch: " + string(_e));
     }
-    _rt.outbox = [];
-    if (_text == undefined) { return; }
-    if (mt_ipc_write(_name, _text)) { _rt.out_seq += 1; }
+    if (_text == undefined) { _rt.outbox = []; return; }
+    if (mt_ipc_write(_name, _text)) {
+        _rt.out_seq += 1;
+        _rt.outbox = [];
+        _rt.flush_fail = 0;
+    } else {
+        // Keep the messages and retry next frame; give up after about a second.
+        _rt.flush_fail = (_rt[$ "flush_fail"] ?? 0) + 1;
+        if (_rt.flush_fail > 60) {
+            mt_warn("batch writes keep failing; dropping " + string(array_length(_rt.outbox)) + " messages");
+            _rt.outbox = [];
+            _rt.flush_fail = 0;
+        }
+    }
 }

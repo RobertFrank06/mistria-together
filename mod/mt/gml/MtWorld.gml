@@ -53,13 +53,12 @@ function mt_world_on_peer_joined(_id) {
     mt_money_on_peer_joined(_id);
     mt_progress_send_all(_id);
     if (mt_is_host() && mt_world_state().mine_itin != undefined) { mt_send(_id, { t: "mi", l: mt_world_state().mine_itin }); }
-    mt_sync_on_peer_joined(_id);
 }
 
 // True while the session clock is in charge of this machine's clock.
 function mt_world_clock_driven() {
     var _rt = __mt_rt();
-    if (!_rt.online || !mt_config().sync_world) { return false; }
+    if (!_rt.online) { return false; }
     var _w = mt_world_state();
     return mt_is_host() ? _w.st_active : _w.have_time;
 }
@@ -167,11 +166,18 @@ function mt_world_tick() {
 
 function mt_world_on_time(_peer, _d) {
     var _rt = __mt_rt();
-    if (_peer.id != _rt.host_id || !mt_config().sync_world) { return; }
+    if (_peer.id != _rt.host_id) { return; }
     if (CLOCK == undefined || CALENDAR == undefined) { return; }
     var _w = mt_world_state();
+    var _was_paused = _w.host_paused;
     _w.host_paused = _d[$ "pz"] == 1;
+    if (_w.host_paused != _was_paused) {
+        mt_ui_toast(_w.host_paused ? "Game paused by the host" : "Game resumed");
+    }
     _w.st_night = _d[$ "night"] == 1;
+    // A night flag that is off again means the morning is here: a stale gate
+    // would let the next faint through unheld and unreported.
+    if (!_w.st_night) { mt_night_state().gate_open = false; }
     _w.mines = _d[$ "mn"] == 1;
     if (is_numeric(_d[$ "ms"])) { _w.mine_seed = _d.ms; }
 
