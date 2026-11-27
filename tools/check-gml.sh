@@ -3,7 +3,7 @@
 # syntax errors and duplicate top-level functions that the in-game compiler
 # would otherwise reject at boot.
 #
-#   tools/check-gml.sh
+#   tools/check-gml.sh [dir-with-gml]    (default: mod/mt/gml)
 #
 # The checker (momi-gml-check) ships inside MOMI. It is found via
 # $MOMI_GML_CHECK, or in MOMI's extraction folders under ~/.net. In CI, set
@@ -21,5 +21,6 @@ if [ -z "$CHECK" ] || [ ! -x "$CHECK" ]; then
     echo "momi-gml-check not found. Set MOMI_GML_CHECK, or run MOMI once so it extracts its tools." >&2
     exit 2
 fi
-"$CHECK" unit "$REPO"/mod/mt/gml/*.gml
+SRC="${1:-$REPO/mod/mt/gml}"
+"$CHECK" unit "$SRC"/*.gml
 echo "check-gml: all mod scripts compile as one unit"
