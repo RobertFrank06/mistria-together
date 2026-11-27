@@ -18,13 +18,12 @@ Everyone who plays does this once:
 
 Then, in the game:
 
-  * Title screen: the Multiplayer button (top right), or
-    while playing: press F9.
-  * One player picks Host. Everyone else picks Join.
+  * The host loads their own farm and presses F9, then picks Host.
+  * Everyone else picks Multiplayer, then Join, on the title screen.
     On the same network the host is found automatically.
     Over the internet (or Tailscale), type the host's address once;
-    it is remembered.
-  * Load a save. That is all.
+    it is remembered. You then pick a farmhand name and create your
+    character on the host's farm. Your own saves are never used for joining.
 
 To remove it again:  mistria-together uninstall
 

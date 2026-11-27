@@ -4,7 +4,16 @@ on:
     branches: [main]
   pull_request:
 
+permissions:
+  contents: read
+
 jobs:
+  versions:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - run: tools/check-versions.sh
+
   test:
     strategy:
       fail-fast: false
@@ -41,3 +50,6 @@ jobs:
           chmod +x "$RUNNER_TEMP/momi/ModsOfMistriaInstaller-cli-linux"
           "$RUNNER_TEMP/momi/ModsOfMistriaInstaller-cli-linux" --version || true
           tools/check-gml.sh
+          # The release package swaps the developer hooks for a stub: compile that too.
+          tools/package-mod.sh "$RUNNER_TEMP/pkg"
+          tools/check-gml.sh "$RUNNER_TEMP/pkg/mt/gml"
