@@ -22,7 +22,7 @@ It has two parts:
 | Farmhands | Join from the title screen. Your character is a dedicated save on your own computer for that farm, created the first time you join (you pick a name, then the game's character creation opens in the world); your solo saves are never touched. |
 | Money | Separate wallets by default: the shipping bin's value is totalled by the host and split evenly between the players online. The host can switch to a shared wallet from the `F9` menu (takes effect the next morning). |
 | Shared progress | Museum donations (a completed set rewards every player online), the deepest mine floor reached, world unlocks (bridges, repaired places) and animal care are shared. |
-| Mines (experimental) | A host setting shares mine floors: players on the same floor see the same layout and share breakable objects. Monsters and their drops are still each player's own. |
+| Mines (experimental) | Shared mine floors (a host option in the F9 menu, off by default): players on the same floor see the same layout and share breakable objects. Monsters and their drops are still each player's own. |
 | Staying connected | The game keeps running when its window loses focus. Guests reconnect by themselves if the host restarts or the connection drops. |
 | Saved friends | Save a display label and hostname/IP once, then reconnect from the in-game Friends list. The label is chosen by you; it is not linked to Steam automatically. |
 
@@ -31,14 +31,16 @@ It has two parts:
 - Each player keeps their own inventory, skills, relationships and story progress.
 - Mounts and pets of other players are not drawn. NPCs, wild animals and monsters are simulated by each game on its own.
 - Buildings placed during a day reach the other players with the next morning's snapshot.
-- Items dropped in a place nobody else is in are not arbitrated until someone enters.
+- Items dropped in a place nobody else is in appear when someone enters, taken from the host's list of items still on the ground. An item that the game itself moves aside when you leave a room is not tagged and can still be picked up twice (known gap).
+- Changes to the farm during the day (placing, breaking, harvesting) are applied by every game in the order they arrive. If two players act on the same thing at the same moment, the result can differ between games until the next morning's snapshot, and two players harvesting the same crop can both get the item.
+- In a shared wallet, a purchase the host's balance cannot cover is refused with a message, but the item is already in the buyer's inventory.
+- Every player in a session is trusted. Anyone who joins (with the password, if one is set) can change shared state: gold in a shared wallet, dropped items, farm objects. Play with people you trust, and use a strong password on a public relay.
+- A farmhand's character is tied to a sidecar file in `mod_data/mistria_together/saves/`. If the save file is copied somewhere without that folder (for example by a cloud sync that skips it), it loads as an ordinary save of the host's farm, and Join will refuse it. Copy the `mod_data/mistria_together` folder together with the saves.
 - Traffic is not encrypted. Use a VPN such as Tailscale (recommended anyway, it needs no port forwarding), or a session password on a network you trust.
 
 ## Install
 
 Everyone who plays needs both parts, in the same version.
-
-Everyone needs the same release of both the mod and companion.
 
 1. Install [MOMI](https://github.com/Garethp/Mods-of-Mistria-Installer/releases) 0.17.0 or newer and run it once so it creates its mods folder.
 2. Download the companion package for your system from the [releases page](https://github.com/RobertFrank06/mistria-together/releases): `MistriaTogether-windows.zip`, `MistriaTogether-linux.tar.gz`, or `MistriaTogether-macos.tar.gz`.
@@ -54,7 +56,7 @@ To undo the companion setup, run `mistria-together uninstall` from a terminal. T
 3. The host chooses **Host**, then loads a save. Hosting starts when the farm loads.
 4. Guests choose **Join**, then **Nearby Games**, a saved friend, **Add Friend**, or **Direct Join**, all from the title screen. Friend names are labels you choose; save a friend's hostname or IP once to reconnect without retyping it. DNS names work when the network or VPN resolves them.
 5. After choosing a host the game shows the farm, and you continue your farmhand there or create one on your first join. A farmhand save cannot be played without its host: loading it from the normal load menu sends you back to the title.
-6. The in-game status and player list appear in the top-left corner. Press `F9` to hide or show the HUD. **Settings** controls local HUD/name-tag display, movement smoothing, and the session password. Open Multiplayer again to see the session status or disconnect.
+6. The in-game status and player list appear in the top-left corner. Open the menu with `F9`; **Settings** controls the HUD, name tags, movement smoothing, and the session password. Open Multiplayer again to see the session status or disconnect.
 
 For internet play without a VPN or relay, the host must forward TCP and UDP port 7777 on their router and share their public address. The companion's terminal mode prints local and Tailscale addresses; the in-game menu mode runs quietly in the background.
 
@@ -69,6 +71,8 @@ mistria-together relay [--port 7777] [--password PW]
 mistria-together host --relay <address[:port]>
 mistria-together uninstall
 ```
+
+The password can also be given in the `MISTRIA_TOGETHER_PASSWORD` environment variable, which keeps it out of the process list. Only one companion can run per game folder: if the background companion is running, use the game menu or stop it first.
 
 The default install is the in-game menu with an always-running companion. The `host` and `join` commands are optional ways to choose the session from a terminal instead. `relay` runs a standalone session server that needs no game. Put it on any machine both players can reach (a small VPS is enough): the host runs `host --relay <server>`, guests run `join <server>`, and nobody has to forward a port at home.
 
@@ -86,11 +90,13 @@ Other options: `--data-dir <folder>` if the game's data folder is not found auto
 | `smoothing_frames` | `7` | How far behind real time others are drawn (60 = one second). Raise it on a rough connection. |
 | `send_interval` | `3` | Frames between movement updates. |
 | `no_focus_pause` | `true` | Do not pause when the window loses focus while online. |
-| `sync_world` | `true` | As a guest, load the host's farm, time and weather. |
+| `password` | `""` | Session password, also set from Settings. |
+| `last_address` | `""` | The last address you joined; filled in for you. |
+| `friends` | `[]` | Saved friends (`name` and `address`), managed from the Join menu. |
 
 ### Troubleshooting
 
-- **"companion not running" in game:** start `mistria-together`. If it runs but says *waiting for the game*, it is looking in the wrong place: pass `--data-dir`.
+- **"The Mistria Together helper is not running" in game:** run the installer once, or start `mistria-together`. The background companion writes `companion.log` in its install folder. If it runs but says *waiting for the game*, it is looking in the wrong place: pass `--data-dir`. For the background companion, run `mistria-together install --data-dir <folder>` once; the folder is remembered.
 - **Guest cannot connect:** the host's port 7777 must be reachable over TCP and UDP. Tailscale avoids the question entirely. If only UDP is blocked the session still works, movement just rides on TCP.
 - **"mod version mismatch":** everyone needs the same release of both parts.
 - Logs: the companion's window, and `mod_data/mistria_together/logs/mistria_together.log`.
@@ -114,10 +120,10 @@ See [DESIGN.md](DESIGN.md) for the architecture and save-ownership boundaries.
 ```bash
 cargo test                      # companion: unit tests + real-socket, real-file session tests
 cargo build --release           # target/release/mistria-together
-tools/package-mod.sh            # dist/MistriaTogether-mod.zip
+tools/package-mod.sh            # dist/MistriaTogether-mod.zip (without the developer test hooks)
 ```
 
-`tools/rig.sh` (Linux) sets up an isolated copy of the game with its own save folder, and `tools/gametest.py run` drives real instances headless under gamescope against each other through scenario files (`tools/gametest/scenarios/`); `tools/lint-gml.py` checks the mod's GML statically; `MISTRIA_TOGETHER_DEV` turns on the mod's test hooks (`mod/mt/gml/MtDev.gml`). The rig never touches your real install or saves.
+`tools/rig.sh` (Linux) sets up an isolated copy of the game with its own save folder, and `tools/gametest.py run` drives real instances headless under gamescope against each other through scenario files (`tools/gametest/scenarios/`); `tools/lint-gml.py` checks the mod's GML statically; `MISTRIA_TOGETHER_DEV` turns on the mod's test hooks (`mod/mt/gml/MtDev.gml`). The rig never touches your real install or saves. The rig is timing-sensitive, so a failed scenario is retried once by default (`--retries`); a scenario that only passes on the retry is reported as such.
 
 Pushing a version tag runs tests and builds release packages for Linux, Windows and macOS. Each package contains the companion, the extracted MOMI mod folder, a convenience mod ZIP, license, and a short first-run guide.
 
