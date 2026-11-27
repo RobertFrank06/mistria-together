@@ -9,12 +9,18 @@
 #   tools/rig.sh cmd <p> '<json>' queue a dev command for instance <p>
 #   tools/rig.sh state <p>        print instance <p>'s dev state
 #   tools/rig.sh stop             kill all rig instances
+#
+# Environment: MT_RIG (rig folder, default ~/.local/state/mistria-together-rig),
+# MT_GAME (game folder to copy), MT_MOMI (MOMI's CLI).
 set -euo pipefail
 
 REPO="$(cd "$(dirname "$0")/.." && pwd)"
-RIG="${MT_RIG:-${XDG_RUNTIME_DIR:-/tmp}/mistria-together-rig}"
+# Disk, not the RAM-backed $XDG_RUNTIME_DIR: the game copy lives here and must
+# survive a logout or reboot.
+RIG="${MT_RIG:-${XDG_STATE_HOME:-$HOME/.local/state}/mistria-together-rig}"
 GAME_SRC="${MT_GAME:-$HOME/.local/share/Steam/steamapps/common/Fields of Mistria}"
-MOMI="${MT_MOMI:-$HOME/Gamestuff/ModsOfMistriaInstaller-cli-linux}"
+# MOMI's CLI: $MT_MOMI, else one on the PATH, else the maintainer's folder.
+MOMI="${MT_MOMI:-$(command -v ModsOfMistriaInstaller-cli-linux 2>/dev/null || echo "$HOME/Gamestuff/ModsOfMistriaInstaller-cli-linux")}"
 FAKE_HOME="$RIG/home"
 GAME="$FAKE_HOME/.local/share/Steam/steamapps/common/Fields of Mistria"
 
@@ -63,7 +69,13 @@ state)
     ;;
 stop)
     pkill -f "$GAME/FieldsOfMistria" 2>/dev/null || true
-    pkill -f "gamescope --backend headless" 2>/dev/null || true
+    # Only this rig's gamescopes (running in the rig's game copy), not every
+    # headless gamescope of the user.
+    for pid in $(pgrep -f "gamescope --backend headless" || true); do
+        case "$(readlink "/proc/$pid/cwd" 2>/dev/null)" in
+            "$RIG"*) kill "$pid" 2>/dev/null || true ;;
+        esac
+    done
     ;;
 *)
     sed -n '2,12p' "$0"; exit 2

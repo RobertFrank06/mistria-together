@@ -12,10 +12,13 @@ import time
 from pathlib import Path
 
 REPO = Path(__file__).resolve().parent.parent.parent
-RIG = Path(os.environ.get("MT_RIG") or f"{os.environ.get('XDG_RUNTIME_DIR') or '/tmp'}/mistria-together-rig")
+RIG = Path(os.environ.get("MT_RIG") or
+           f"{os.environ.get('XDG_STATE_HOME') or (os.environ['HOME'] + '/.local/state')}/mistria-together-rig")
 COMPANION = REPO / "target" / "release" / "mistria-together"
 RIG_SH = REPO / "tools" / "rig.sh"
 FARM_ROOM, FARM_X, FARM_Y = "farm", 800, 800
+# The rig hosts on its own port so a real companion on 7777 does not get in the way.
+RIG_PORT = "17777"
 
 
 class Failure(AssertionError):
@@ -86,10 +89,11 @@ class Game:
 
     def start(self, mode="new", dev_name=None):
         env = dict(os.environ, MT_RIG=str(RIG), MISTRIA_TOGETHER_DEV=mode,
+                   MISTRIA_TOGETHER_DEFAULT_PORT=RIG_PORT,
                    MISTRIA_TOGETHER_DEV_NAME=dev_name or self.name.upper())
         env["MISTRIA_TOGETHER_DEV_LOOK"] = str(int(self.name[1:]) if self.name[1:].isdigit() else 0)
         self.companion = subprocess.Popen(
-            [str(COMPANION), "daemon", "--data-dir", str(self.data)],
+            [str(COMPANION), "daemon", "--data-dir", str(self.data)], env=env,
             stdout=open(self.companion_out, "wb"), stderr=subprocess.STDOUT, start_new_session=True)
         self.proc = subprocess.Popen(
             [str(RIG_SH), "run", self.name], env=env,
@@ -118,6 +122,7 @@ class Game:
             self.companion.wait(timeout=10)
         self.companion = subprocess.Popen(
             [str(COMPANION), "daemon", "--data-dir", str(self.data)],
+            env=dict(os.environ, MISTRIA_TOGETHER_DEFAULT_PORT=RIG_PORT),
             stdout=open(self.companion_out, "ab"), stderr=subprocess.STDOUT, start_new_session=True)
 
     # -- observation -----------------------------------------------------
@@ -147,7 +152,7 @@ class Game:
         except OSError:
             return ""
 
-    def cmd(self, command, timeout=10):
+    def cmd(self, command, timeout=20):
         """Send a dev command, wait for its result, return `value`."""
         n = self.seq
         self.seq += 1
@@ -177,20 +182,48 @@ def sha256(path):
 
 
 class Session:
-    def __init__(self, games):
+    def __init__(self, games, farm_setup=False):
+        self.farm_setup = farm_setup
         self.all = games
         self.host = games[0]
         self.guests = games[1:]
 
     def connect(self, addr="127.0.0.1", timeout=40):
+        """Host, then join every guest. Guests start at the title screen and
+        join as farmhands (the only supported way); a guest already in a solo
+        world is refused by the mod, so it is only joined by the old path to
+        let scenarios test that refusal."""
         self.host.cmd({"cmd": "menu", "action": "host"})
-        for g in self.guests:
-            g.cmd({"cmd": "menu", "action": "join", "addr": addr})
+        self.host.wait(lambda s: s.get("online"), "host online", timeout)
+        for i, g in enumerate(self.guests):
+            if g.state().get("title"):
+                join_farmhand(self, g, f"Guest{i + 1}", addr, max(timeout, 90))
+                dismiss_customization(g)
+                if self.farm_setup:
+                    g.cmd({"cmd": "tp", "room": FARM_ROOM, "x": FARM_X, "y": FARM_Y})
+                    # The teleport is a room change: wait for it to finish, or
+                    # items dropped meanwhile are swept into lost_items.
+                    g.wait(lambda s: abs((s.get("x") or 0) - FARM_X) < 4 and abs((s.get("y") or 0) - FARM_Y) < 4,
+                           "guest at the farm spot", 30)
+                    time.sleep(3)
+            else:
+                g.cmd({"cmd": "menu", "action": "join", "addr": addr})
         for g in self.all:
             g.wait(lambda s: s.get("online"), "online", timeout)
         for g in self.guests:
             g.wait(lambda s: (s.get("sync") or {}).get("adopted"), "host world adopted", timeout)
         expect(True, f"connected: {[g.name for g in self.all]}")
+
+
+def dismiss_customization(guest, wait=12):
+    """A new farmhand gets the character-creation screen a moment after joining,
+    which pauses the game; close it so the scenario can play."""
+    deadline = time.time() + wait
+    while time.time() < deadline:
+        if guest.cmd({"cmd": "customization_state"}).get("open"):
+            guest.cmd({"cmd": "customization_close"})
+            return
+        time.sleep(0.5)
 
 
 def join_farmhand(session, guest, name, addr="127.0.0.1", timeout=90):
@@ -203,12 +236,15 @@ def join_farmhand(session, guest, name, addr="127.0.0.1", timeout=90):
 
 def run_scenario(module, players, keep=False, timeout=90):
     """Start fresh instances, run one scenario, always clean up. Returns ok."""
+    if not COMPANION.exists():
+        raise SystemExit(f"missing {COMPANION}; build it first: cargo build --release --locked")
     name = module.NAME
     n = getattr(module, "PLAYERS", 2)
     if players:
         n = players
     games = [Game(f"p{i + 1}") for i in range(n)]
-    modes = list(getattr(module, "MODES", None) or ["new"] * n)
+    # The host plays a new game; guests start at the title and join as farmhands.
+    modes = list(getattr(module, "MODES", None) or ["new"] + ["title"] * (n - 1))
     ok = False
     print(f"== {name}")
     try:
@@ -225,7 +261,7 @@ def run_scenario(module, players, keep=False, timeout=90):
                 if not mode.startswith("title"):
                     g.cmd({"cmd": "tp", "room": FARM_ROOM, "x": FARM_X, "y": FARM_Y})
             time.sleep(2)
-        module.run(Session(games))
+        module.run(Session(games, getattr(module, "SETUP", None) == "farm"))
         ok = True
     except Failure as e:
         print(f"    FAILED: {e}")
@@ -234,8 +270,9 @@ def run_scenario(module, players, keep=False, timeout=90):
     finally:
         if not ok:
             save_failure(name, games)
-        for g in games:
-            g.stop()
+        if not keep:
+            for g in games:
+                g.stop()
     print(f"== {name}: {'PASS' if ok else 'FAIL'}")
     return ok
 

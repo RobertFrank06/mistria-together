@@ -14,7 +14,8 @@ def run(session):
     info = guest.cmd({"cmd": "animals"})
     if info["count"] == 0:
         # A fresh farm has no animals; the scenario needs one. Nothing to pin yet.
-        expect(True, "no animals on a new farm (animal sync is exercised once a farm has some)")
+        # Not a pass: nothing was tested. Say so loudly (T3 in REVIEW.md).
+        print("    SKIPPED animals_care: the new farm has no animals, so animal sync was NOT tested")
         return
     time.sleep(3)
     guest.cmd({"cmd": "animals", "pet": True})

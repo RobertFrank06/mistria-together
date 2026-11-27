@@ -3,7 +3,7 @@ link.json's lan list."""
 import json
 import time
 
-from gametest import expect
+from gametest import dismiss_customization, expect, join_farmhand
 
 NAME = "menu_lan_join"
 PLAYERS = 2
@@ -23,7 +23,11 @@ def run(session):
             pass
         time.sleep(1)
     expect(found, "guest sees the host in the nearby list")
-    guest.cmd({"cmd": "menu", "action": "joinlan"})
+    # Joining is a farmhand flow from the title screen; the nearby list only
+    # provides the address.
+    addr = json.loads((guest.ipc / "link.json").read_text())["lan"][0].get("addr", "127.0.0.1")
+    join_farmhand(session, guest, "Lan", addr.split(":")[0] if addr else "127.0.0.1")
+    dismiss_customization(guest)
     for g in session.all:
         g.wait(lambda s: s.get("online"), "online", 30)
     expect(True, "both online through the menu only")
