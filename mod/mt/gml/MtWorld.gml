@@ -44,6 +44,8 @@ function mt_world_reset() {
 }
 
 function mt_world_on_online() {
+    // A host that had shared mines switched on gets them back with the session.
+    if (mt_is_host() && mt_farm_state()[$ "mines_pref"] == true) { mt_mines_host_set(true); }
     mt_sync_on_online();
 }
 

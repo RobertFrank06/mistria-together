@@ -97,6 +97,7 @@ function mt_mines_host_set(_on) {
     if (!mt_is_host()) { return; }
     var _w = mt_world_state();
     _w.mines = _on;
+    mt_farm_state().mines_pref = _on;   // saved in the host tag, restored when hosting again
     _w.time_sent_frame = -100000;
     if (_on) { mt_mines_host_make(); }
 }

@@ -22,7 +22,7 @@ It has two parts:
 | Farmhands | Join from the title screen. Your character is a dedicated save on your own computer for that farm, created the first time you join (you pick a name, then the game's character creation opens in the world); your solo saves are never touched. |
 | Money | Separate wallets by default: the shipping bin's value is totalled by the host and split evenly between the players online. The host can switch to a shared wallet from the `F9` menu (takes effect the next morning). |
 | Shared progress | Museum donations (a completed set rewards every player online), the deepest mine floor reached, world unlocks (bridges, repaired places) and animal care are shared. |
-| Mines (experimental) | Shared mine floors (a host option in the F9 menu, off by default): players on the same floor see the same layout and share breakable objects. Monsters and their drops are still each player's own. |
+| Mines (experimental) | Shared mine floors (a host option in the F9 menu, off by default and remembered with the farm): players on the same floor see the same layout and share breakable objects. Monsters and their drops are still each player's own. |
 | Staying connected | The game keeps running when its window loses focus. Guests reconnect by themselves if the host restarts or the connection drops. |
 | Saved friends | Save a display label and hostname/IP once, then reconnect from the in-game Friends list. The label is chosen by you; it is not linked to Steam automatically. |
 
