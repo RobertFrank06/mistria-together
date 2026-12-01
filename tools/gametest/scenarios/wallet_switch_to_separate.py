@@ -14,7 +14,7 @@ def run(session):
     host, guest = session.host, session.guests[0]
     setup_golds(session, 1001, 500)
     host.cmd({"cmd": "wallet", "mode": "shared", "now": True})
-    time.sleep(2)
+    expect(wait_gold(guest, 1501, "guest sees the pot"), f"the guest sees the shared balance first ({gold(guest)})")
     host.cmd({"cmd": "wallet", "mode": "separate"})
     go_home(session.all)
     c0 = cal(host)
