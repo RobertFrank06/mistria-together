@@ -1,7 +1,7 @@
 """An item a guest drops is on the ground for the host too."""
 import time
 
-from gametest import expect
+from gametest import expect, until
 
 NAME = "items_drop_visible"
 PLAYERS = 2
@@ -12,7 +12,9 @@ def run(session):
     session.connect()
     host, guest = session.host, session.guests[0]
     guest.cmd({"cmd": "drop"})
-    time.sleep(3)
+    until(lambda: any(i["gid"] for i in guest.cmd({"cmd": "items_near"})["items"])
+          and any(i["gid"] for i in host.cmd({"cmd": "items_near"})["items"]),
+          "the dropped item to be tagged and visible on both machines")
     gi = guest.cmd({"cmd": "items_near"})["items"]
     hi = host.cmd({"cmd": "items_near"})["items"]
     expect(any(i["gid"] for i in gi), "the dropped item is tagged on the guest")

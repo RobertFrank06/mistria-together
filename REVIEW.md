@@ -419,3 +419,5 @@ Verified with the game rig: the full suite (60 scenarios, 206 assertions) passed
 **M2** is partly done: a dismissed "waiting for the host's morning" popup is shown again (at most three times, then it can be dismissed for good); the OK button stays so the player can never be trapped. The last full run was 64 of 64 (224 assertions), with `host_new_day` passing on its retry once (it then passed five times in a row without retries: a rare timing flake).
 
 **L3** is partly done: the host's beacon also goes to the /24 broadcast address of the local network (a unit test covers the address; `menu_lan_join` passes). Enumerating every interface needs a dependency, so that part is not done.
+
+**T3 (fixed sleeps)** is partly done: a polling helper `until(...)` replaces the presence waits in the item and chest scenarios (three runs in a row, retries off, all passed); waits for something *not* to happen keep a fixed observation window, and the other scenarios still use fixed sleeps.
