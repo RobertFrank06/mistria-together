@@ -427,3 +427,5 @@ Verified with the game rig: the full suite (60 scenarios, 206 assertions) passed
 **T3 (more):** the progress scenarios (`progress_mine_depth`, `progress_museum`, `progress_museum_reward`) now wait on the shared state instead of fixed sleeps (three runs in a row with retries off, all passed). About 80 fixed sleeps remain, in the clock, night, mine and scene scenarios, many of them waits for something not to happen.
 
 **T3 (more):** `scene_hides_player`, `scene_items_survive` and `night_one_waits` now wait on the real state (three runs in a row with retries off, all passed). Roughly 75 fixed sleeps remain, mostly waits for something not to happen, clock-pace measurements and the night helpers.
+
+**L3** is done on Linux: the beacon goes to the broadcast address of every network the machine is on (read from `ip -4 -o addr show`, refreshed every 30 seconds; a unit test covers the parser); elsewhere it falls back to the /24 guess.
