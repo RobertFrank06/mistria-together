@@ -449,3 +449,5 @@ Everything in this review is fixed, covered by a test, or decided. Decisions, wi
 The suite is 67 scenarios; CI runs fmt, clippy, the Rust tests on three systems, the GML lint, the GML compile (including the release package) and the version check.
 
 **T3 (clock):** `clock_host_menu`, `clock_no_skip`, `clock_host_pause` and `clock_two_am` now wait for the clocks to agree, for the guest to learn of a pause, or for both clocks to reach 2:00, instead of fixed sleeps (three runs in a row with retries off, all passed). Pace measurements keep their fixed windows because the time is the measurement.
+
+**CI note:** a Windows CI run once failed five hub tests with "cannot bind UDP ... forbidden by its access permissions": the hub takes a random TCP port and needs the same number free for UDP, and Windows reserves ranges. When asked for any port the hub now tries up to 20 times; a fixed port (the game's 7777) behaves as before.

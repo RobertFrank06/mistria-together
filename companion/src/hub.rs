@@ -64,13 +64,28 @@ pub struct Hub {
 impl Hub {
     /// Bind TCP and UDP on the same port and start serving.
     pub async fn start(bind: SocketAddr, cfg: HubConfig) -> Result<Hub> {
-        let listener = TcpListener::bind(bind)
-            .await
-            .map_err(|e| anyhow!("cannot listen on {bind}: {e}"))?;
-        let tcp_addr = listener.local_addr()?;
-        let udp = UdpSocket::bind(tcp_addr)
-            .await
-            .map_err(|e| anyhow!("cannot bind UDP {tcp_addr}: {e}"))?;
+        // TCP and UDP share one port number. With a fixed port a clash is an
+        // error; with port 0 (any port) a number whose UDP side is taken or
+        // reserved (Windows reserves ranges) is skipped and another is tried.
+        let attempts = if bind.port() == 0 { 20 } else { 1 };
+        let mut bound = None;
+        for attempt in 1..=attempts {
+            let listener = TcpListener::bind(bind)
+                .await
+                .map_err(|e| anyhow!("cannot listen on {bind}: {e}"))?;
+            let tcp_addr = listener.local_addr()?;
+            match UdpSocket::bind(tcp_addr).await {
+                Ok(udp) => {
+                    bound = Some((listener, tcp_addr, udp));
+                    break;
+                }
+                Err(e) if attempt == attempts => {
+                    return Err(anyhow!("cannot bind UDP {tcp_addr}: {e}"));
+                }
+                Err(_) => {}
+            }
+        }
+        let (listener, tcp_addr, udp) = bound.expect("a bind attempt either succeeded or returned");
         let udp = Arc::new(udp);
         let state: Shared = Arc::new(Mutex::new(State {
             next_id: 1,
