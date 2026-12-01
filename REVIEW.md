@@ -417,3 +417,5 @@ Verified with the game rig: the full suite (60 scenarios, 206 assertions) passed
 **Last additions:** L17 is done and was a real bug (after a night, the next room entry restored yesterday's item from the host's list of live items; the list is now cleared at day end, `items_gone_after_night`). The game itself keeps an item left behind in a room and puts it back untagged: that is its own behaviour. The suite is 64 scenarios, 222 assertions, all passing. Still open on purpose: L16, U12, D8, M2, M8, L3 and the fixed sleeps of T3.
 
 **M2** is partly done: a dismissed "waiting for the host's morning" popup is shown again (at most three times, then it can be dismissed for good); the OK button stays so the player can never be trapped. The last full run was 64 of 64 (224 assertions), with `host_new_day` passing on its retry once (it then passed five times in a row without retries: a rare timing flake).
+
+**L3** is partly done: the host's beacon also goes to the /24 broadcast address of the local network (a unit test covers the address; `menu_lan_join` passes). Enumerating every interface needs a dependency, so that part is not done.

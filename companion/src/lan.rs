@@ -112,10 +112,53 @@ pub fn announce(
             let _ = socket
                 .send_to(&bytes, (Ipv4Addr::BROADCAST, BEACON_PORT))
                 .await;
+            // 255.255.255.255 leaves through whichever interface the system
+            // picks (often a VPN): also try the local network's own broadcast.
+            if let Some(bcast) = lan_broadcast() {
+                let _ = socket.send_to(&bytes, (bcast, BEACON_PORT)).await;
+            }
             // Also reach other companions on this very machine.
             let _ = socket
                 .send_to(&bytes, (Ipv4Addr::LOCALHOST, BEACON_PORT))
                 .await;
         }
     })
+}
+
+/// The address the system would use to reach the local network (no packet is sent).
+fn local_lan_ip() -> Option<Ipv4Addr> {
+    let socket = std::net::UdpSocket::bind("0.0.0.0:0").ok()?;
+    socket.connect("192.0.2.1:9").ok()?;
+    match socket.local_addr().ok()?.ip() {
+        std::net::IpAddr::V4(ip) if !ip.is_unspecified() && !ip.is_loopback() => Some(ip),
+        _ => None,
+    }
+}
+
+/// The directed broadcast of the machine's local network, assuming a /24.
+fn lan_broadcast() -> Option<Ipv4Addr> {
+    local_lan_ip().map(broadcast_of)
+}
+
+fn broadcast_of(ip: Ipv4Addr) -> Ipv4Addr {
+    let o = ip.octets();
+    Ipv4Addr::new(o[0], o[1], o[2], 255)
+}
+
+#[cfg(test)]
+mod broadcast_tests {
+    use super::broadcast_of;
+    use std::net::Ipv4Addr;
+
+    #[test]
+    fn broadcast_is_the_slash_24() {
+        assert_eq!(
+            broadcast_of(Ipv4Addr::new(192, 168, 1, 23)),
+            Ipv4Addr::new(192, 168, 1, 255)
+        );
+        assert_eq!(
+            broadcast_of(Ipv4Addr::new(10, 0, 5, 9)),
+            Ipv4Addr::new(10, 0, 5, 255)
+        );
+    }
 }
