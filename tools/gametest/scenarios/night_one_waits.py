@@ -1,7 +1,7 @@
 """One sleeper does not start the night and can get up again."""
 import time
 
-from gametest import expect
+from gametest import expect, until
 from gametest.scenarios._night import cal, go_home
 
 NAME = "night_one_waits"
@@ -19,6 +19,7 @@ def run(session):
     expect(guest.cmd({"cmd": "night_state"})["bed"], "guest reports waiting in bed")
     expect(len(host.cmd({"cmd": "night_state"})["ready"]) == 1, "one player ready")
     guest.cmd({"cmd": "bed", "action": "get_up"})
-    time.sleep(2)
+    until(lambda: not guest.cmd({"cmd": "night_state"})["bed"]
+          and len(host.cmd({"cmd": "night_state"})["ready"]) == 0, "the guest to get up and the host to learn it")
     expect(not guest.cmd({"cmd": "night_state"})["bed"], "guest got up")
     expect(len(host.cmd({"cmd": "night_state"})["ready"]) == 0, "ready list empty again")

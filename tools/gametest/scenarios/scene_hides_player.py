@@ -1,7 +1,7 @@
 """A player in a scene is hidden from the others until it ends."""
 import time
 
-from gametest import expect
+from gametest import expect, until
 
 
 NAME = "scene_hides_player"
@@ -19,8 +19,8 @@ def run(session):
     time.sleep(2)
     expect(not hidden(host), "the guest is visible at first")
     guest.cmd({"cmd": "scene_flag", "on": True})
-    time.sleep(3)
+    until(lambda: hidden(host), "the guest to be hidden during its scene")
     expect(hidden(host), "the guest is hidden during its scene")
     guest.cmd({"cmd": "scene_flag", "on": False})
-    time.sleep(3)
+    until(lambda: not hidden(host), "the guest to be back after the scene")
     expect(not hidden(host), "the guest is back after the scene")
