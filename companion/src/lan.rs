@@ -94,6 +94,8 @@ pub fn announce(
             return;
         };
         let mut tick = tokio::time::interval(Duration::from_secs(1));
+        let mut ticks: u64 = 0;
+        let mut targets: Vec<Ipv4Addr> = Vec::new();
         loop {
             tick.tick().await;
             let beacon = Beacon {
@@ -114,8 +116,12 @@ pub fn announce(
                 .await;
             // 255.255.255.255 leaves through whichever interface the system
             // picks (often a VPN): also try the local network's own broadcast.
-            if let Some(bcast) = lan_broadcast() {
-                let _ = socket.send_to(&bytes, (bcast, BEACON_PORT)).await;
+            if ticks.is_multiple_of(30) {
+                targets = broadcast_targets().await;
+            }
+            ticks += 1;
+            for bcast in &targets {
+                let _ = socket.send_to(&bytes, (*bcast, BEACON_PORT)).await;
             }
             // Also reach other companions on this very machine.
             let _ = socket
@@ -135,6 +141,42 @@ fn local_lan_ip() -> Option<Ipv4Addr> {
     }
 }
 
+/// Broadcast addresses of every network this machine is on: read from `ip`
+/// (Linux), else the /24 guess for the default network.
+async fn broadcast_targets() -> Vec<Ipv4Addr> {
+    let listed = tokio::task::spawn_blocking(|| {
+        std::process::Command::new("ip")
+            .args(["-4", "-o", "addr", "show"])
+            .output()
+    })
+    .await;
+    if let Ok(Ok(out)) = listed {
+        let found = parse_broadcasts(&String::from_utf8_lossy(&out.stdout));
+        if !found.is_empty() {
+            return found;
+        }
+    }
+    lan_broadcast().into_iter().collect()
+}
+
+/// The `brd <addr>` entries of `ip -4 -o addr show` output, without duplicates.
+fn parse_broadcasts(text: &str) -> Vec<Ipv4Addr> {
+    let mut out: Vec<Ipv4Addr> = Vec::new();
+    for line in text.lines() {
+        let mut words = line.split_whitespace();
+        while let Some(w) = words.next() {
+            if w == "brd" {
+                if let Some(ip) = words.next().and_then(|a| a.parse::<Ipv4Addr>().ok()) {
+                    if !out.contains(&ip) {
+                        out.push(ip);
+                    }
+                }
+            }
+        }
+    }
+    out
+}
+
 /// The directed broadcast of the machine's local network, assuming a /24.
 fn lan_broadcast() -> Option<Ipv4Addr> {
     local_lan_ip().map(broadcast_of)
@@ -147,8 +189,22 @@ fn broadcast_of(ip: Ipv4Addr) -> Ipv4Addr {
 
 #[cfg(test)]
 mod broadcast_tests {
-    use super::broadcast_of;
+    use super::{broadcast_of, parse_broadcasts};
     use std::net::Ipv4Addr;
+
+    #[test]
+    fn broadcasts_are_read_from_ip_output() {
+        let text = "1: lo    inet 127.0.0.1/8 scope host lo\\       valid_lft forever\n\
+                    2: eth0    inet 10.0.0.5/24 brd 10.0.0.255 scope global eth0\\       valid_lft 1sec\n\
+                    3: wlan0    inet 10.0.0.9/24 brd 10.0.0.255 scope global wlan0\\\n\
+                    4: vpn0    inet 172.16.1.2/24 brd 172.16.1.255 scope global vpn0\\\n\
+                    5: ts0    inet 100.64.0.1/32 scope global ts0\\\n";
+        assert_eq!(
+            parse_broadcasts(text),
+            vec![Ipv4Addr::new(10, 0, 0, 255), Ipv4Addr::new(172, 16, 1, 255)]
+        );
+        assert!(parse_broadcasts("").is_empty());
+    }
 
     #[test]
     fn broadcast_is_the_slash_24() {
