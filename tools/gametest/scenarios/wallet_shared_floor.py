@@ -1,8 +1,6 @@
 """Shared wallet: nobody can spend below zero when two purchases race."""
-import time
-
-from gametest import expect
-from gametest.scenarios._wallet import gold, setup_golds
+from gametest import expect, until
+from gametest.scenarios._wallet import gold, setup_golds, wait_gold
 
 NAME = "wallet_shared_floor"
 PLAYERS = 2
@@ -14,11 +12,11 @@ def run(session):
     host, guest = session.host, session.guests[0]
     setup_golds(session, 100, 100)
     host.cmd({"cmd": "wallet", "mode": "shared", "now": True})
-    time.sleep(2)
+    expect(wait_gold(guest, 200, "guest sees the pot"), f"the guest sees the shared balance first ({gold(guest)})")
     # 200 in the pot; both try to spend 150.
     guest.cmd({"cmd": "spend", "amount": 150})
     host.cmd({"cmd": "spend", "amount": 150})
-    time.sleep(3)
+    until(lambda: gold(host) == gold(guest) and gold(host) in (0, 50), "both machines to agree on the balance")
     h, g = gold(host), gold(guest)
     expect(h >= 0 and g >= 0, f"never below zero ({h}, {g})")
     expect(h == g, f"everyone agrees on the balance ({h}, {g})")
