@@ -14,7 +14,7 @@ def run(session):
     host, guest = session.host, session.guests[0]
     m0 = host.state()["progress"]["museum"]
     guest.cmd({"cmd": "donate"})
-    time.sleep(3)
+    host.wait(lambda s: s["progress"]["museum"] == m0 + 1, "the host to learn of the guest's donation", 15)
     expect_equal(host.state()["progress"]["museum"], m0 + 1, "host's museum has the guest's donation")
     go_home(session.all)
     c0 = cal(host)
