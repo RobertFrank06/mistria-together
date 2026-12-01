@@ -2,7 +2,7 @@
 and picked up again, must not reappear for that player when they come back."""
 import time
 
-from gametest import FARM_ROOM, FARM_X, FARM_Y, expect
+from gametest import FARM_ROOM, FARM_X, FARM_Y, expect, until
 
 NAME = "items_no_duplicate"
 PLAYERS = 2
@@ -19,9 +19,11 @@ def run(session):
     time.sleep(2)
     # The host drops an item on the farm and takes it back.
     host.cmd({"cmd": "drop"})
-    time.sleep(3)
+    until(lambda: any(i["gid"] for i in host.cmd({"cmd": "items_near"})["items"]), "the dropped item to be tagged")
+    time.sleep(1)
     host.cmd({"cmd": "pickup_nearest"})
-    time.sleep(4)
+    until(lambda: not host.cmd({"cmd": "items_near"})["items"], "the item to be picked up")
+    time.sleep(1)
     expect(not host.cmd({"cmd": "items_near"})["items"], "the host has picked the item up again")
     # The guest comes back: nothing may be lying there.
     guest.cmd({"cmd": "tp", "room": FARM_ROOM, "x": FARM_X, "y": FARM_Y})

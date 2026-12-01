@@ -176,6 +176,17 @@ class Game:
         raise Failure(f"{self.name}: command {command} timed out after {timeout}s")
 
 
+def until(predicate, what, timeout=20, step=0.3):
+    """Poll `predicate()` until it is true: a wait on the real state instead of
+    a fixed sleep. Raises Failure naming `what` after `timeout` seconds."""
+    deadline = time.time() + timeout
+    while time.time() < deadline:
+        if predicate():
+            return
+        time.sleep(step)
+    raise Failure(f"timed out after {timeout}s waiting for {what}")
+
+
 def sha256(path):
     import hashlib
     return hashlib.sha256(Path(path).read_bytes()).hexdigest()
