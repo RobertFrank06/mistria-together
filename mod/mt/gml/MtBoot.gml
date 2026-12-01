@@ -171,6 +171,8 @@ function mt_tick() {
         if (_in_world) {
             mt_players_tick();
             mt_world_tick();
+        } else if (mt_is_host() && array_length(_rt.peer_ids) > 0) {
+            mt_world_tick_summary();
         }
         mt_night_tick();
         mt_net_tick();

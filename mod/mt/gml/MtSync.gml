@@ -454,6 +454,10 @@ function mt_sync_try_apply_pending() {
             mt_ui_toast(_first ? "Loaded " + mt_peer_name(__mt_rt().host_id) + "'s world" : "A new day begins");
             _s.want_snapshot = false;
             if (is_numeric(_snapno)) { _s.last_snap = _snapno; }
+            // The host's morning is in place: a gate left open by a night this
+            // player did not sleep through must not let the next faint through
+            // unheld and unreported.
+            mt_night_state().gate_open = false;
         }
     } catch (_e2) {
         mt_warn("applying the world snapshot failed: " + string(_e2));

@@ -167,6 +167,20 @@ function mt_world_tick() {
     mt_sync_tick();
 }
 
+// The host waits at its overnight summary: the world tick does not run, but the
+// session clock must keep moving, or guests would stay pinned to a frozen time
+// and a player who joins now would get no clock at all. Same rule as the world
+// tick: advance unless paused or in the night.
+function mt_world_tick_summary() {
+    var _rt = __mt_rt();
+    var _w = mt_world_state();
+    if (!_w.st_active || _w.st_paused || _w.st_night) { return; }
+    _w.st = min(MT_DAY_END, _w.st + GAME_SECONDS_PER_FRAME);
+    if (_rt.frame % MT_TIME_INTERVAL != 0) { return; }
+    try { mt_send(MT_TO_ALL, mt_world_time_message()); }
+    catch (_et) { mmapi_warn_rate_limited("mt_time_summary", MT_MOD, "could not send the clock at the summary: " + string(_et)); }
+}
+
 function mt_world_on_time(_peer, _d) {
     var _rt = __mt_rt();
     if (_peer.id != _rt.host_id) { return; }
@@ -178,9 +192,6 @@ function mt_world_on_time(_peer, _d) {
         mt_ui_toast(_w.host_paused ? "Game paused by the host" : "Game resumed");
     }
     _w.st_night = _d[$ "night"] == 1;
-    // A night flag that is off again means the morning is here: a stale gate
-    // would let the next faint through unheld and unreported.
-    if (!_w.st_night) { mt_night_state().gate_open = false; }
     _w.mines = _d[$ "mn"] == 1;
     if (is_numeric(_d[$ "ms"])) { _w.mine_seed = _d.ms; }
 
