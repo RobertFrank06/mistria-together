@@ -120,17 +120,10 @@ function mt_night_get_up(_unused = 0) {
 }
 
 function mt_night_status_text() {
-    var _n = mt_night_state();
-    var _rt = __mt_rt();
-    var _total = array_length(_rt.peer_ids) + 1;
-    var _text = "Waiting for everyone to go to bed. " + string(array_length(_n.ready_ids)) + " of " + string(_total) + " ready.";
-    for (var _i = 0; _i < array_length(_rt.peer_ids); _i++) {
-        var _id = _rt.peer_ids[_i];
-        var _on = false;
-        for (var _j = 0; _j < array_length(_n.ready_ids); _j++) { if (_n.ready_ids[_j] == _id) { _on = true; } }
-        _text += "\n" + (_on ? "[x] " : "[ ] ") + mt_peer_name(_id);
-    }
-    return _text;
+    // Static on purpose: the popup is never rebuilt (that reset its focus and the
+    // popup has no way to update its text). Who is ready is drawn in the corner
+    // by the HUD (MtUi.gml), which also shows while the HUD itself is off.
+    return "Waiting for everyone to go to bed. Who is ready is shown in the top-left corner.";
 }
 
 function mt_night_show_popup() {

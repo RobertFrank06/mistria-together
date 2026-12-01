@@ -72,7 +72,10 @@ function mt_ui_draw_gui(_scale) {
     if (!_rt.ready || !_rt.in_world) { return; }
     // A pause by the host is shown even when the HUD itself is switched off.
     var _paused_line = (_rt.online && mt_world_paused_by_host());
-    if (!_rt.hud_visible && !_paused_line) { return; }
+    // So is the list of who is ready, while somebody waits in bed or at the summary.
+    var _nt = mt_night_state();
+    var _waiting = _rt.online && (_nt.bed || _nt.held || array_length(_nt.ready_ids) > 0);
+    if (!_rt.hud_visible && !_paused_line && !_waiting) { return; }
     if (!_rt.link_alive && !_rt.online) { return; }   // stay out of the way in single player
     // The reminder of the menu key fades out of the way after a while.
     if (_rt.hud_visible && !_rt.online && _rt.link_state == "idle" && _rt.frame > 60 * 20) { return; }
@@ -80,13 +83,18 @@ function mt_ui_draw_gui(_scale) {
         var _s = is_numeric(_scale) ? _scale : 1;
         var _lines = _rt.hud_visible ? [mt_ui_status_line()] : [];
         if (_paused_line) { array_push(_lines, "Paused by " + (mt_is_host() ? string(ARI.name) : mt_peer_name(_rt.host_id))); }
-        if (_rt.online && _rt.hud_visible) {
+        if (_rt.online && (_rt.hud_visible || _waiting)) {
             var _ids = _rt.peer_ids;
             for (var _i = 0; _i < array_length(_ids); _i++) {
                 var _peer = _rt.peers[$ string(_ids[_i])];
                 if (_peer == undefined) { continue; }
                 // Clip the name first so the ping always fits on the line.
                 var _line = (_peer.id == _rt.host_id ? "* " : "  ") + mt_ui_fit(_peer.name, 12);
+                if (_waiting) {
+                    var _on = false;
+                    for (var _r = 0; _r < array_length(_nt.ready_ids); _r++) { if (_nt.ready_ids[_r] == _peer.id) { _on = true; } }
+                    _line += _on ? " ready" : " waiting";
+                }
                 if (_peer.ping >= 0) { _line += "  " + string(round(_peer.ping)) + "ms"; }
                 array_push(_lines, _line);
             }
@@ -98,7 +106,7 @@ function mt_ui_draw_gui(_scale) {
         var _x = 6;
         var _y = 24;
         for (var _m = 0; _m < array_length(_lines); _m++) {
-            draw_text_with_color(_x, _y + _m * 10, mt_ui_fit(_lines[_m]), 1.0, 1.0, c_white, 1.0);
+            draw_text_with_color(_x, _y + _m * 10, mt_ui_fit(_lines[_m], 30), 1.0, 1.0, c_white, 1.0);
         }
         mt_ui_text_end();
         draw_camera_override_camera(0, 0, _out[0], _out[1]);
