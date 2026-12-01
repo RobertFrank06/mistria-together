@@ -12,7 +12,7 @@ SETUP = "farm"
 def run(session):
     session.connect()
     host, guest = session.host, session.guests[0]
-    time.sleep(2)
+    wait_close(host, guest, 150, "the clocks to settle after connecting")
     host.cmd({"cmd": "menu_open"})
     time.sleep(0.3)
     h0, g0 = clk(host), clk(guest)

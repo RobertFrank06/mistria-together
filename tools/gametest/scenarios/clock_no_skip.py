@@ -2,7 +2,7 @@
 import time
 
 from gametest import expect
-from gametest.scenarios._clock import clk, full
+from gametest.scenarios._clock import clk, full, wait_close
 
 NAME = "clock_no_skip"
 PLAYERS = 2
@@ -12,7 +12,7 @@ SETUP = "farm"
 def run(session):
     session.connect()
     host, guest = session.host, session.guests[0]
-    time.sleep(2)
+    wait_close(host, guest, 150, "the clocks to settle after connecting")
     before = full(host)["st"]
     guest.cmd({"cmd": "clock", "jump": clk(guest) + 3600})
     time.sleep(1.5)
