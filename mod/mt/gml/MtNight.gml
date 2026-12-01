@@ -294,6 +294,7 @@ function mt_night_tick() {
 function mt_night_on_new_day(_ctx) {
     var _rt = __mt_rt();
     if (!_rt.online) { return; }
+    mt_items_on_new_day();
     var _n = mt_night_state();
     var _was_night = _n.gate_open;
     if (!_n.gate_open && array_length(_rt.peer_ids) > 0) {

@@ -344,6 +344,15 @@ function mt_items_drop_untagged_twins() {
     }
 }
 
+// The game clears loose items at day end: forget them too, or the next room
+// entry would restore yesterday's items from the host's list.
+function mt_items_on_new_day() {
+    var _it = mt_items_state();
+    _it.live = {};
+    _it.meta = {};
+    _it.tracked = {};
+}
+
 // True once when the local player has just entered another room.
 function mt_items_room_edge() {
     var _it = mt_items_state();
