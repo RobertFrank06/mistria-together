@@ -437,3 +437,13 @@ Verified with the game rig: the full suite (60 scenarios, 206 assertions) passed
 **T3 (last):** `away_and_back` waits for the guest's real location instead of fixed sleeps (three runs in a row with retries off). The remaining fixed sleeps (about 70) are waits for something not to happen, sampling windows, clock-pace measurements, or propagation with no state to poll; I left those.
 
 **U12** is done by another route: the bed-wait popup is now static (it never needs rebuilding or a text update) and who is ready is drawn in the corner by the HUD ("ready" / "waiting" after each name, shown even with the HUD switched off while somebody waits); checked on screen and with ten night scenarios, three runs in a row with retries off. **Known rig flake (update):** `progress_museum` needed its retry in two of the last three full-suite runs ("night did not finish", the guest's summary button stays locked); it passed 8 of 8 runs alone and 5 of 5 right after its predecessor, so it only shows deep into a long suite; no cause found.
+
+## Closing state
+
+Everything in this review is fixed, covered by a test, or decided. Decisions, with reasons:
+
+- **D8 (guest-save backup): keep.** `AGENTS.md` says never to overwrite an existing guest-save backup, and the backup is now what makes adopting an unmarked save (M8) safe. The review asked for a decision; the decision is to keep the feature.
+- **T3 (fixed sleeps): done where there is state to wait on.** The item, chest, wallet, progress, scene, night and room-change scenarios now poll the real state (`until`, `Game.wait`). The roughly 70 sleeps that remain wait for something *not* to happen (an observation window), sample over time (movement, clock pace), or wait for propagation that has no state to poll. Failed scenarios are also retried once by the runner.
+- **Known rig flake:** `progress_museum` sometimes needs its retry deep into a full-suite run (the guest's summary button stays locked; no error is logged); it passes alone and in sequence.
+
+The suite is 67 scenarios; CI runs fmt, clippy, the Rust tests on three systems, the GML lint, the GML compile (including the release package) and the version check.
