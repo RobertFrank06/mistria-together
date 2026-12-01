@@ -63,13 +63,14 @@ function mt_farm_save_collect() {
         if (_f.tag[$ "role"] == "host") {
             // The host's tag is a snapshot of the current state, not of the loaded file.
             _f.tag.wallet = mt_money_state().mode;
+            _f.tag.mines = _f[$ "mines_pref"] == true;
             _f.tag.farm_name = string(ARI.farm_name);
             _f.tag.host_name = string(ARI.name);
         }
         return _f.tag;
     }
     if (mt_is_host()) {
-        return { v: 1, role: "host", farm_id: mt_farm_id(), farm_name: string(ARI.farm_name), host_name: string(ARI.name), wallet: mt_money_state().mode };
+        return { v: 1, role: "host", farm_id: mt_farm_id(), farm_name: string(ARI.farm_name), host_name: string(ARI.name), wallet: mt_money_state().mode, mines: _f[$ "mines_pref"] == true };
     }
     return undefined;
 }
@@ -83,6 +84,8 @@ function mt_farm_save_apply(_data) {
     _m.mode = (is_struct(_data) && _data[$ "role"] == "host" && _data[$ "wallet"] == "shared") ? "shared" : "separate";
     _m.personal = (is_struct(_data) && _data[$ "personal"] != undefined) ? _data.personal : undefined;
     _f.pending = undefined;
+    // The host's shared-mines switch comes back with its farm.
+    _f.mines_pref = is_struct(_data) && _data[$ "role"] == "host" && _data[$ "mines"] == true;
 }
 
 // The tag stored for a farm id on this machine, read without loading it.

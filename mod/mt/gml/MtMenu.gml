@@ -235,7 +235,8 @@ function mt_menu_smoothing(_unused = 0) {
 }
 
 function mt_menu_change_password(_unused = 0) {
-    text_input_popup(mt_menu_text("Session password (blank for none)"), mt_config().password, 64, mt_menu_password_entered);
+    // Not prefilled: the current password is not shown in clear text.
+    text_input_popup(mt_menu_text("New password (empty clears it)"), "", 64, mt_menu_password_entered);
 }
 
 function mt_menu_password_entered(_password) {
