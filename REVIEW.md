@@ -443,7 +443,9 @@ Verified with the game rig: the full suite (60 scenarios, 206 assertions) passed
 Everything in this review is fixed, covered by a test, or decided. Decisions, with reasons:
 
 - **D8 (guest-save backup): keep.** `AGENTS.md` says never to overwrite an existing guest-save backup, and the backup is now what makes adopting an unmarked save (M8) safe. The review asked for a decision; the decision is to keep the feature.
-- **T3 (fixed sleeps): done where there is state to wait on.** The item, chest, wallet, progress, scene, night and room-change scenarios now poll the real state (`until`, `Game.wait`). The roughly 70 sleeps that remain wait for something *not* to happen (an observation window), sample over time (movement, clock pace), or wait for propagation that has no state to poll. Failed scenarios are also retried once by the runner.
+- **T3 (fixed sleeps): done where there is state to wait on.** The item, chest, wallet, progress, scene, night and room-change scenarios now poll the real state (`until`, `Game.wait`). The roughly 100 sleeps that remain (there were 117 `time.sleep` calls before the last conversions; an earlier count of about 70 was too low) wait for something *not* to happen (an observation window), sample over time (movement, clock pace), or wait for propagation that has no state to poll. Failed scenarios are also retried once by the runner.
 - **Known rig flake:** `progress_museum` sometimes needs its retry deep into a full-suite run (the guest's summary button stays locked; no error is logged); it passes alone and in sequence.
 
 The suite is 67 scenarios; CI runs fmt, clippy, the Rust tests on three systems, the GML lint, the GML compile (including the release package) and the version check.
+
+**T3 (clock):** `clock_host_menu`, `clock_no_skip`, `clock_host_pause` and `clock_two_am` now wait for the clocks to agree, for the guest to learn of a pause, or for both clocks to reach 2:00, instead of fixed sleeps (three runs in a row with retries off, all passed). Pace measurements keep their fixed windows because the time is the measurement.
