@@ -47,6 +47,10 @@ jobs:
         run: |
           gh release download v0.17.0 --repo Garethp/Mods-of-Mistria-Installer \
             --pattern ModsOfMistriaInstaller-cli-linux --dir "$RUNNER_TEMP/momi"
+          # Pinned: the checksum of the v0.17.0 asset when it was first downloaded.
+          # A changed asset must be reviewed before it is run.
+          echo "aa1a9583fed3627d7d9cf0eb2c0db176665d415d7edf77c973ae108f2f5df128  ModsOfMistriaInstaller-cli-linux" \
+            | (cd "$RUNNER_TEMP/momi" && sha256sum -c -)
           chmod +x "$RUNNER_TEMP/momi/ModsOfMistriaInstaller-cli-linux"
           "$RUNNER_TEMP/momi/ModsOfMistriaInstaller-cli-linux" --version || true
           tools/check-gml.sh
