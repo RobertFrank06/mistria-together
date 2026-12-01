@@ -486,6 +486,11 @@ impl Bridge {
                 );
                 Self::clean_dir(&info.dir);
                 self.pending.clear();
+                // A new pairing restarts both message counters. The mod only
+                // restarts its own when the epoch it reads in link.json changes,
+                // so every pairing gets a new epoch (a game that stayed at the
+                // title long enough to be dropped must not keep counting).
+                self.epoch = new_epoch();
                 self.paired = Some(Paired {
                     info: info.clone(),
                     out_seq: 0,
