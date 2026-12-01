@@ -163,7 +163,7 @@ function mt_dev_run(_cmd) {
             _val = mt_night_dev_state();
             break;
         case "title_join":
-            mt_farm_begin_join(_cmd.addr, _cmd[$ "name"] ?? "", true);
+            mt_farm_begin_join(_cmd.addr, _cmd[$ "name"] ?? "", true, _cmd[$ "adopt"] == true);
             break;
         case "title_load":
             // What the normal load menu does: continue the newest save.

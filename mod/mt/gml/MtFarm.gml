@@ -117,7 +117,7 @@ function mt_farm_find_save(_ident) {
 // --- join flow (title screen) --------------------------------------------------
 
 // Ask the host about its farm; the rest happens in mt_farm_poll.
-function mt_farm_begin_join(_addr, _name = "", _auto = false) {
+function mt_farm_begin_join(_addr, _name = "", _auto = false, _adopt = false) {
     var _f = mt_farm_state();
     _addr = string_trim(string(_addr));
     if (_addr == "") { return; }
@@ -125,7 +125,7 @@ function mt_farm_begin_join(_addr, _name = "", _auto = false) {
         mt_ui_toast("Still contacting " + string(_f.join.addr) + "...");
         return;
     }
-    _f.join = { addr: _addr, name: _name, auto: _auto, polls: 0, popup: undefined };
+    _f.join = { addr: _addr, name: _name, auto: _auto, adopt: _adopt, polls: 0, popup: undefined };
     if (!_auto) {
         // Feedback while the host is asked (up to about 13 seconds).
         try {
@@ -219,7 +219,19 @@ function mt_farm_on_info(_j, _info) {
     var _tag = mt_farm_read_tag(_ident);
     var _is_ours = is_struct(_tag) && _tag[$ "role"] == "farmhand" && string(_tag[$ "farm_id"]) == string(_info.farm_id);
     if (_path != undefined && !_is_ours) {
-        mt_menu_notice("Multiplayer", "You already have a save of your own with this farm's id, so it cannot be used for joining. Your save was not touched.");
+        // Automated joins (the test rig) are refused unless they ask to adopt.
+        if (_j.auto && _j[$ "adopt"] == true) { mt_farm_adopt_save(_j.addr, _info, _path); return; }
+        if (_j.auto) {
+            mt_menu_notice("Multiplayer", "You already have a save of your own with this farm's id, so it cannot be used for joining. Your save was not touched.");
+            return;
+        }
+        // The farmhand mark lives next to the save, not in it: a save that travelled
+        // without it (cloud sync, a copied folder) looks like a solo save of this
+        // farm. Let the player say it is their farmhand, after a backup.
+        var _ask = mt_menu_text_popup(mt_menu_text("Use this save?"), mt_menu_text("A save with this farm's id is on this computer but is not marked as a farmhand. Only continue if it is your own farmhand: the host's world replaces its world (a backup is kept)."));
+        _ask.create_button(mt_menu_text("Cancel"));
+        _ask.create_button(mt_menu_text("Use it"), mt_farm_adopt_save, [_j.addr, _info, _path]);
+        _ask.spawn();
         return;
     }
     if (_path != undefined) {
@@ -294,6 +306,36 @@ function mt_farm_enter_create(_addr, _info, _name) {
     mt_menu_set("join", _addr);
     mt_log("creating farmhand " + _name + " for farm " + _f.joining);
     Setup.enter_game(_state);
+}
+
+// Mark an unmarked save as this farm's farmhand and continue with it. The host's
+// world will replace the save's world, so a dedicated backup is made first; if
+// that fails, nothing is changed.
+function mt_farm_adopt_save(_addr, _info, _path) {
+    var _f = mt_farm_state();
+    mt_log("adopting the unmarked save for farm " + string(_info.farm_id));
+    try {
+        var _src = exact_save_path(real(string_digits(string(_info.farm_id))), false);
+        if (file_exists(_src)) {
+            var _dir = mmapi_config_dir(MT_MOD) + "/backups";
+            if (!directory_exists(_dir)) { directory_create(_dir); }
+            var _dest = _dir + "/adopted_" + string(irandom(999999999)) + "_" + filename_name(_src);
+            file_copy(_src, _dest);   // returns nothing in this runtime: check the file itself
+            if (!file_exists(_dest)) {
+                mt_warn("adopt: could not copy " + string(_src) + " to " + string(_dest));
+                mt_menu_notice("Multiplayer", "Could not back up the save, so nothing was changed.");
+                return;
+            }
+            mt_log("backed up " + _src + " to " + _dest + " before adopting it as a farmhand save");
+        }
+    } catch (_e) {
+        mt_warn("adopt: backup failed: " + string(_e));
+        mt_menu_notice("Multiplayer", "Could not back up the save, so nothing was changed.");
+        return;
+    }
+    // The pending tag becomes the save's tag when it loads.
+    _f.pending = { v: 1, role: "farmhand", farm_id: string(_info.farm_id), farm_name: string(_info.farm_name), host_name: string(_info.host_name) };
+    mt_farm_enter_continue(_addr, _info, _path);
 }
 
 function mt_farm_enter_continue(_addr, _info, _path) {

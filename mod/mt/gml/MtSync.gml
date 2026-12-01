@@ -248,7 +248,8 @@ function mt_sync_backup_save() {
             mt_log("preserved existing save backup " + _dest);
             return;
         }
-        if (!file_copy(_path, _dest) || !file_exists(_dest)) {
+        file_copy(_path, _dest);   // returns nothing in this runtime: check the file itself
+        if (!file_exists(_dest)) {
             mt_warn("could not verify save backup at " + _dest);
             return;
         }
