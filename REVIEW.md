@@ -423,3 +423,5 @@ Verified with the game rig: the full suite (60 scenarios, 206 assertions) passed
 **T3 (fixed sleeps)** is partly done: a polling helper `until(...)` replaces the presence waits in the item and chest scenarios (three runs in a row, retries off, all passed); waits for something *not* to happen keep a fixed observation window, and the other scenarios still use fixed sleeps.
 
 **T3 (more):** the wallet scenarios `wallet_shared_floor` and `wallet_switch_to_separate` now wait on the real gold balance instead of fixed sleeps (three runs in a row with retries off, all passed). About 85 fixed sleeps remain in other scenarios.
+
+**T3 (more):** the progress scenarios (`progress_mine_depth`, `progress_museum`, `progress_museum_reward`) now wait on the shared state instead of fixed sleeps (three runs in a row with retries off, all passed). About 80 fixed sleeps remain, in the clock, night, mine and scene scenarios, many of them waits for something not to happen.
