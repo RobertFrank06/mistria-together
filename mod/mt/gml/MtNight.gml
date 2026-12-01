@@ -312,15 +312,19 @@ function mt_night_on_new_day(_ctx) {
 }
 
 // A guest's own night is over; its morning is the host's. Wait for it.
-function mt_night_wait_morning() {
-    var _n = mt_night_state();
+function mt_night_morning_popup() {
     var _popup = undefined;
     try {
         _popup = popup_creator(mt_menu_text("Good morning"), mt_menu_text("Waiting for the host's morning..."));
         _popup.create_button(mt_menu_text("OK"));
         _popup.spawn();
     } catch (_e) { _popup = undefined; }
-    _n.morning = { applied: mt_sync_state().applied, frames: 0, popup: _popup };
+    return _popup;
+}
+
+function mt_night_wait_morning() {
+    var _n = mt_night_state();
+    _n.morning = { applied: mt_sync_state().applied, frames: 0, popup: mt_night_morning_popup(), reopens: 0, gone: 0 };
 }
 
 function mt_night_tick_morning() {
@@ -331,6 +335,16 @@ function mt_night_tick_morning() {
     if (mt_sync_state().applied > _m.applied || !__mt_rt().online) {
         try { if (_m.popup != undefined) { _m.popup.close(); } } catch (_e) {}
         _n.morning = undefined;
+    } else if (_m.reopens < 3 && ANCHOR.get_menu(Menu.Popup) == undefined) {
+        // The player dismissed the popup before the host's morning arrived: the
+        // guest must not act in its own simulated morning, so show it again (at
+        // most three times, so it can never trap anybody).
+        _m.gone += 1;
+        if (_m.gone > 20) {
+            _m.gone = 0;
+            _m.reopens += 1;
+            _m.popup = mt_night_morning_popup();
+        }
     } else if (_m.frames > 900) {
         // Still no morning from the host: keep waiting, and ask again.
         _m.frames = 0;
