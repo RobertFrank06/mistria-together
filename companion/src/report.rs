@@ -2,8 +2,8 @@
 //! a problem, written to the player's desktop (or downloads) folder.
 //!
 //! It holds the mod's logs, the companion's logs, the versions, the OS, and
-//! the current `link.json` / `game.json`. It never holds saves, and the
-//! password is removed from every config file it copies.
+//! the current `link.json` / `game.json`. It never holds saves, and every
+//! password is removed from the config files it copies.
 
 use anyhow::{anyhow, Result};
 use flate2::write::DeflateEncoder;
@@ -87,12 +87,13 @@ impl Zip {
     }
 }
 
-/// A config file with every `password` field removed (at any depth).
+/// A config file with every field whose name contains "password" removed, at
+/// any depth: `password`, the remembered `join_passwords`, and later ones.
 pub fn strip_passwords(text: &str) -> String {
     fn strip(v: &mut serde_json::Value) {
         match v {
             serde_json::Value::Object(map) => {
-                map.remove("password");
+                map.retain(|key, _| !key.to_ascii_lowercase().contains("password"));
                 map.values_mut().for_each(strip);
             }
             serde_json::Value::Array(items) => items.iter_mut().for_each(strip),
@@ -229,6 +230,15 @@ mod tests {
             strip_passwords("password=hunter2"),
             "(not valid JSON; left out)"
         );
+    }
+
+    #[test]
+    fn remembered_join_passwords_are_removed() {
+        let text = r#"{"join_passwords":{"farm.example:7777":"s3cret"},"menu_key":"F9",
+            "friends":[{"name":"a","SavedPassword":"t0ken"}]}"#;
+        let out = strip_passwords(text);
+        assert!(!out.contains("s3cret") && !out.contains("t0ken"), "{out}");
+        assert!(out.contains("F9"));
     }
 
     #[test]

@@ -19,6 +19,7 @@ def run(session):
     cfg = game.data / "mod_data" / "mistria_together" / "mistria_together.json"
     data = json.loads(cfg.read_text())
     data["password"] = "hunter2-secret"
+    data["join_passwords"] = {"farm.example:7777": "joinpw-secret"}
     cfg.write_text(json.dumps(data))
     game.wait(lambda s: s.get("link_alive"), "paired with its companion", 30)
     game.cmd({"cmd": "copy_logs"})
@@ -33,6 +34,7 @@ def run(session):
         expect("game/game.json" in names, "it has game.json")
         everything = b"".join(z.read(n) for n in names)
         expect(b"hunter2-secret" not in everything, "the password is not in it")
+        expect(b"joinpw-secret" not in everything, "nor a remembered join password (R1)")
         expect(not any(n.endswith(".sav") for n in names), "no saves in it")
     # The game picked up the answer and shows where the file is.
     ipc = game.ipc / "report.json"
