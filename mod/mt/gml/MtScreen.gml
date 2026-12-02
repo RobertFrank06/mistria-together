@@ -632,8 +632,13 @@ function mt_settings_fill() {
         mt_menu_save_config();
         _node.text_label.set_text(_c.name_tags ? "On" : "Off");
     });
-    // The key is shown here; it is changed in the config file (menu_key).
-    mt_settings_row(self, "Multiplayer key", string(_cfg.menu_key), undefined);
+    mt_settings_row(self, "Multiplayer key", string(_cfg.menu_key), function(_node) {
+        var _c = mt_config();
+        _c.menu_key = mt_ui_next_menu_key(_c.menu_key);
+        mt_ui_bind_menu_key(_c.menu_key);
+        mt_menu_save_config();
+        _node.text_label.set_text(mt_menu_text(_c.menu_key));
+    });
 }
 
 // Per frame while playing: a host whose hosting failed (port in use, relay

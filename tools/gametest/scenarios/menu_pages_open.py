@@ -86,3 +86,10 @@ def run(session):
     guest.cmd({"cmd": "ui_tap", "label": "Show player names"})
     until(lambda: json.loads(cfg.read_text()).get("name_tags") == (not before), "the names setting changed", 5)
     expect(True, "Show player names switches the setting")
+
+    # The multiplayer key is changed there too, and the new key is bound.
+    expect(json.loads(cfg.read_text()).get("menu_key") == "F9", "F9 is the default key")
+    guest.cmd({"cmd": "ui_tap", "label": "Multiplayer key"})
+    until(lambda: json.loads(cfg.read_text()).get("menu_key") == "F10", "the key setting changed", 5)
+    until(lambda: "F10" in guest.state().get("menu_keys", []), "the new key is bound", 5)
+    expect(True, "Multiplayer key moves from F9 to F10")

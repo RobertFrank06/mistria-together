@@ -56,7 +56,7 @@ To undo the companion setup, run `mistria-together uninstall` from a terminal. T
 3. **Host:** pick one of your farms, check **Host settings** (password, separate or shared wallet, shared mines, relay), then **Play**. The farm loads and hosting starts. The settings are stored with that farm for next time. You can also host the farm you are playing: press `F9`, then **Host this farm**.
 4. **Join:** farms on your network appear under **Nearby** by themselves; your saved friends are listed under **Friends**. **Add friend** takes a host name or address, then joins it once or saves it with a name. DNS names work when the network or VPN resolves them. A locked farm asks for its password when you choose it.
 5. Then **Continue as <name>** with your farmhand on that farm, or **Create farmhand** on your first visit (name, then the game's character creation). A farmhand save cannot be played without its host: loading it from the normal load menu sends you back to the title.
-6. While playing, `F9` opens a small panel: who is online with their ping, the address friends can use, the host's controls (pause, wallet, mines), **Copy logs for a bug report**, and **Leave** / **Stop hosting**. There is no permanent status in the corner: joining and leaving are short notices, problems are popups. Show player names and the multiplayer key are under the game's **Settings > Multiplayer**.
+6. While playing, `F9` opens a small panel: who is online with their ping, the address friends can use, the host's controls (pause, wallet, mines), **Copy logs for a bug report**, and **Leave** / **Stop hosting**. There is no permanent status in the corner: joining and leaving are short notices, problems are popups. Show player names and the multiplayer key (F5 to F11) are changed under the game's **Settings > Multiplayer**.
 
 For internet play without a VPN or relay, the host must forward TCP and UDP port 7777 on their router and share their public address. To host through a relay server instead, set it as **Relay** in Host settings; guests then join the relay's address.
 
@@ -82,7 +82,7 @@ Other options: `--data-dir <folder>` if the game's data folder is not found auto
 
 | Key | Default | |
 | --- | --- | --- |
-| `menu_key` | `"F9"` | Key that opens Multiplayer. |
+| `menu_key` | `"F9"` | Key that opens Multiplayer. Settings > Multiplayer steps through F5 to F11; any other key or chord (such as `"SHIFT+F5"`) goes in this file. |
 | `name_tags` | `true` | Names above other players. |
 | `join_passwords` | `{}` | Passwords of locked farms you joined, by address; filled in for you. A host's own password is stored with its farm. |
 | `relay` | `""` | Relay server to host through, set in Host settings (empty = host from this computer). |

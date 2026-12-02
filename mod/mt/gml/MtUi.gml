@@ -5,8 +5,33 @@ function mt_ui_init() {
     var _rt = __mt_rt();
     if (_rt[$ "hotkey_registered"] == true) { return; }
     _rt.hotkey_registered = true;
-    var _binding = mmapi_hotkey_binding_from_name(mt_config().menu_key);
-    if (_binding != undefined) { mmapi_hotkey_register_binding(_binding, mt_ui_on_menu_key); }
+    mt_ui_bind_menu_key(mt_config().menu_key);
+}
+
+// MMAPI cannot take a binding back, so every key chosen in this run stays
+// registered, and only the one the config names does anything.
+function mt_ui_bind_menu_key(_name) {
+    var _rt = __mt_rt();
+    if (_rt[$ "bound_keys"] == undefined) { _rt.bound_keys = []; }
+    for (var _i = 0; _i < array_length(_rt.bound_keys); _i++) {
+        if (_rt.bound_keys[_i] == _name) { return; }
+    }
+    var _binding = mmapi_hotkey_binding_from_name(_name);
+    if (_binding == undefined) { return; }
+    array_push(_rt.bound_keys, _name);
+    mmapi_hotkey_register_binding(_binding, method({ key: _name }, function() {
+        if (mt_config().menu_key == key) { mt_ui_on_menu_key(); }
+    }));
+}
+
+// The keys Settings steps through. Any other key or chord can still be written
+// into the config file; stepping from one of those starts at the first.
+function mt_ui_next_menu_key(_current) {
+    var _keys = ["F5", "F6", "F7", "F8", "F9", "F10", "F11"];
+    for (var _i = 0; _i < array_length(_keys); _i++) {
+        if (_keys[_i] == _current) { return _keys[(_i + 1) % array_length(_keys)]; }
+    }
+    return _keys[0];
 }
 
 function mt_ui_on_menu_key() {
