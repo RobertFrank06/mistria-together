@@ -280,12 +280,12 @@ The rules for the host/guest architecture are now in `DESIGN.md`: section 2 (hos
 - **Remove** `_m.personal`, the tag's `personal`, and the restore in `mt_money_reset`.
 - **Messages:** `gm` gains `gold`, `gr` and `hi` gain `fhid`. Bump `MT_PROTO` and update the message table in `AGENTS.md`.
 - **Shipping bin, separate mode:** unchanged (even split among players online). Stardew pays each player for what they shipped; only change this if the maintainer asks.
-- Live changes going through the host (`DESIGN.md` section 2; today `wo`/`wd`/`wt` are applied in arrival order, M22) is a separate, later piece of work with its own scenario. It is not part of N1.
+- **M22, live changes through the host: done** (`DESIGN.md` section 2; `MT_PROTO` 12). Guests send `wo`/`wd`/`wt` to the host, which orders them and answers a stale one with its own version. Verified: `live_conflict` (before, a guest's stale hit brought back an object the host had removed). Not covered: a guest-to-guest conflict has no scenario of its own (same code path), and items or experience already gained by the losing player stay.
 
 ## UI rework (decided by the maintainer, 2026-12-02)
 
 **Done** (`MtScreen.gml`, pictures in `docs/ui/`). Step 0: shortcuts `session_host`/`session_join`/`session_off`/`friend_add` call the screens' own functions; `ui_open`/`ui_page`/`ui_tap`/`ui_type`/`settings_category` press real buttons; `toggle_hud`, `smoothing` and the global `password` are gone. Step 1: spike answers in `AGENTS.md` ("Found while building the 1.5 menus"). Steps 2 to 8: one Multiplayer screen with Join and Host tabs (Nearby refreshes every half second, Friends, Add friend that joins once or saves), locked farms ask for their password when chosen (the query now carries it, so a wrong one is refused before any world: `refusals.rs`), "Continue as <name>" / "Create farmhand", Host tab with Host settings (password per farm, wallet, shared mines, relay; stored in the farm's tag, a wallet change applies through the ledger when the farm loads), the F9 panel, no HUD apart from the ready list and the pause line, popups for a host that cannot host, Settings > Multiplayer (player names, key), README and READ-ME-FIRST. Verified: `menu_pages_open`, `host_from_title`, `join_tab_lan`, `join_locked_prompt`, `ui_screenshots` (manual) and the full suite.
-Deviation: `MT_CONFIG_VERSION` stays 2. Raising it makes MMAPI discard the whole config (the player's friends); the removed keys drop out because the config struct is rebuilt on load. Open: the multiplayer key is shown in Settings but still changed in the config file; the U12 bed-wait text is unchanged.
+Deviation: `MT_CONFIG_VERSION` stays 2. Raising it makes MMAPI discard the whole config (the player's friends); the removed keys drop out because the config struct is rebuilt on load. Settings > Multiplayer now changes the multiplayer key too (F5 to F11; verified by `menu_pages_open`, which checks the key is bound, not a real key press). Open: the U12 bed-wait text is unchanged.
 
 The look of the menus is fine; the structure is not. The target is written down in `DESIGN.md` section 10 (Terraria-style Join / Host tabs, host settings before Play, no permanent HUD, preferences in the game's own Settings). This section is the work list. Do it after N1 to N8: it touches the same menu and HUD code, and the bug fixes are smaller.
 
@@ -340,7 +340,7 @@ Before building any screen:
 
 ## Suggested order of work
 
-Steps 0 to 8 are done (marked in place above). Left over, all optional or waiting on others: T-j steps 5 to 7 (keep games between scenarios, shorter sleeps, a farm fixture, which would also let `animals_care` run), T-e (a GML probe runner), a Windows player's logs for N6, real late-game snapshot sizes (N10).
+Steps 0 to 8 are done (marked in place above). Left over, all optional or waiting on others: T-j steps 5 to 7 (keep games between scenarios, shorter sleeps, a farm fixture, which would also let `animals_care` run), T-e (a GML probe runner), a Windows player's logs for N6, real late-game snapshot sizes (N10). Releasing (tags for 1.3.1 to 1.5.0) is the maintainer's step.
 
 
 0. T-j steps 1–4 (parallel runs, timings, quick tier, faster connect), then T-0 (the harness commands the fixes below need; scenario first means the harness comes first).
