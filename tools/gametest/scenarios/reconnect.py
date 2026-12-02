@@ -14,7 +14,7 @@ def run(session):
     guest = session.guests[0]
     guest.restart_companion()
     time.sleep(1)
-    guest.cmd({"cmd": "menu", "action": "join", "addr": "127.0.0.1"})
+    guest.cmd({"cmd": "session_join", "addr": "127.0.0.1"})
     guest.wait(lambda s: s.get("online"), "guest back online", 40)
     guest.wait(lambda s: (s.get("sync") or {}).get("adopted"), "world adopted again", 40)
     expect(True, "guest reconnected")

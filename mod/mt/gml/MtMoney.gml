@@ -156,9 +156,16 @@ function mt_money_request_mode(_mode) {
 // Host: switch now (used at the morning, and by tests). Every farmhand of the
 // farm takes part, online or not (DESIGN.md section 6).
 function mt_money_apply_mode(_mode) {
+    if (!mt_is_host()) { return; }
+    mt_money_switch(_mode);
+}
+
+// The switch itself, also used before hosting starts (Host settings), when no
+// farmhand is online: the ledger still includes every farmhand of the farm.
+function mt_money_switch(_mode) {
     var _rt = __mt_rt();
     var _m = mt_money_state();
-    if (!mt_is_host() || _mode == _m.mode) { return; }
+    if (_mode == _m.mode || ARI == undefined) { return; }
     var _fhids = struct_get_names(_m.ledger);
     _m.paying = true;
     if (_mode == "shared") {

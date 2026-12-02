@@ -16,7 +16,7 @@ def run(session):
     c0 = cal(host)
     guest.cmd({"cmd": "bed", "action": "sleep"})
     time.sleep(2)
-    guest.cmd({"cmd": "menu", "action": "off"})
+    guest.cmd({"cmd": "session_off"})
     host.wait(lambda s: len(s.get("peers", [])) == 0, "guest gone", 20)
     host.cmd({"cmd": "bed", "action": "sleep"})
     finish_night([host], c0)

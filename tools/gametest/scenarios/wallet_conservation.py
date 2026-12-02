@@ -10,12 +10,12 @@ SETUP = "farm"
 
 
 def leave(guest):
-    guest.cmd({"cmd": "menu", "action": "off"})
+    guest.cmd({"cmd": "session_off"})
     guest.wait(lambda s: not s.get("online"), "guest offline", 20)
 
 
 def rejoin(guest):
-    guest.cmd({"cmd": "menu", "action": "join", "addr": "127.0.0.1"})
+    guest.cmd({"cmd": "session_join", "addr": "127.0.0.1"})
     guest.wait(lambda s: s.get("online"), "guest back", 40)
     guest.wait(lambda s: (s.get("sync") or {}).get("adopted"), "world adopted", 40)
 
@@ -72,7 +72,7 @@ def run(session):
         g.wait(lambda s: s.get("title"), "back at the title", 60)
     host.cmd({"cmd": "title_load"})
     host.wait(lambda s: s.get("in_world"), "host loaded its farm", 60)
-    host.cmd({"cmd": "menu", "action": "host"})
+    host.cmd({"cmd": "session_host"})
     host.wait(lambda s: s.get("online"), "host online again", 40)
     guest.cmd({"cmd": "title_join", "addr": "127.0.0.1", "name": ""})
     guest.wait(lambda s: s.get("in_world") and s.get("online") and (s.get("sync") or {}).get("adopted"),

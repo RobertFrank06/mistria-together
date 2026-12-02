@@ -1,9 +1,10 @@
-"""Every menu page opens without an error, in the world and at the title, and
-the Settings entries work. (A missing runtime function once made Settings throw
-and no scenario noticed: the compile gate cannot see that.)"""
+"""Every screen opens without an error and has the buttons the design names
+(DESIGN.md section 10): the Join and Host tabs at the title, the panel while
+playing, and the Multiplayer section of the game's Settings. A missing runtime
+function once made a menu throw and no scenario noticed."""
 import time
 
-from gametest import expect, expect_equal
+from gametest import expect, until
 
 NAME = "menu_pages_open"
 TAGS = ("menu",)
@@ -11,29 +12,77 @@ QUICK = True
 PLAYERS = 2
 MODES = ["new", "title"]
 
-HOST_PAGES = ["open", "more", "connections", "friends", "settings", "options", "wallet_confirm", "type", "disconnect_confirm"]
-TITLE_PAGES = ["more", "connections", "friends", "settings", "type"]
+
+def page(g):
+    return g.cmd({"cmd": "ui_page"})
+
+
+def wait_page(g, pid, timeout=5):
+    until(lambda: page(g)["id"] == pid, f"{g.name} shows page {pid}", timeout)
+    return page(g)
 
 
 def run(session):
     host, guest = session.host, session.guests[0]
-    host.cmd({"cmd": "menu", "action": "host"})
+    host.cmd({"cmd": "session_host"})
     host.wait(lambda s: s.get("online"), "host online", 40)
-    # Each command raises if the menu function throws.
-    for page in HOST_PAGES:
-        host.cmd({"cmd": "menu", "action": page})
-        time.sleep(0.7)
-    expect(True, "every page opens in the world")
-    for page in TITLE_PAGES:
-        guest.cmd({"cmd": "menu", "action": page})
-        time.sleep(0.7)
-    expect(True, "every page opens at the title screen")
-    # The Settings entries.
-    seen = [guest.cmd({"cmd": "menu", "action": "smoothing"})["frames"] for _ in range(7)]
-    expect_equal(seen, [10, 15, 20, 30, 4, 7, 10], f"smoothing steps through a fixed list ({seen})")
-    guest.cmd({"cmd": "menu", "action": "toggle_hud"})
-    guest.cmd({"cmd": "menu", "action": "toggle_hud"})
-    guest.cmd({"cmd": "menu", "action": "toggle_names"})
-    guest.cmd({"cmd": "menu", "action": "toggle_names"})
-    guest.cmd({"cmd": "menu", "action": "password", "value": ""})
-    expect(True, "the Settings toggles and password entry work")
+
+    # The panel while hosting.
+    host.cmd({"cmd": "ui_open", "page": "panel"})
+    p = wait_page(host, "panel")
+    for label in ("Pause game", "Stop hosting", "Close", "Copy logs for a bug report"):
+        expect(label in p["labels"], f"the panel has {label}")
+    expect(any(l.startswith("Wallet: ") for l in p["labels"]), "the panel has the wallet")
+    expect(not any(l.startswith("Settings") for l in p["labels"]), "the panel has no settings of its own")
+    host.cmd({"cmd": "ui_tap", "label": "Wallet: "})
+    wait_page(host, "wallet_confirm")
+    host.cmd({"cmd": "ui_tap", "label": "Cancel"})
+    host.cmd({"cmd": "ui_open", "page": "panel"})
+    wait_page(host, "panel")
+    host.cmd({"cmd": "ui_tap", "label": "Stop hosting"})
+    wait_page(host, "disconnect_confirm")
+    host.cmd({"cmd": "ui_tap", "label": "Cancel"})
+    time.sleep(0.5)
+    expect(host.state().get("online"), "Cancel kept the session")
+
+    # The Multiplayer screen at the title.
+    guest.cmd({"cmd": "ui_open", "page": "join"})
+    p = wait_page(guest, "mp_join")
+    for label in ("[ Join ]", "Host", "Add friend", "Back", "text:Nearby", "text:Friends"):
+        expect(label in p["labels"], f"the Join tab has {label}")
+    guest.cmd({"cmd": "ui_tap", "label": "Host"})
+    p = wait_page(guest, "mp_host")
+    expect("[ Host ]" in p["labels"], "the Host tab is shown")
+    expect("text:No farms yet. Start a New Game first." in p["labels"], "a fresh player has no farms to host")
+    guest.cmd({"cmd": "ui_tap", "label": "Join"})
+    wait_page(guest, "mp_join")
+    guest.cmd({"cmd": "ui_tap", "label": "Add friend"})
+    wait_page(guest, "input:Host name or address")
+    guest.cmd({"cmd": "ui_type", "text": "example.invalid"})
+    wait_page(guest, "add_friend")
+    guest.cmd({"cmd": "ui_tap", "label": "Save"})
+    wait_page(guest, "input:Friend's name")
+    guest.cmd({"cmd": "ui_type", "text": "Pal"})
+    p = wait_page(guest, "mp_join")
+    expect("Pal" in p["labels"], "the saved friend is listed")
+    guest.cmd({"cmd": "ui_tap", "label": "Pal"})
+    wait_page(guest, "friend")
+    guest.cmd({"cmd": "ui_tap", "label": "Remove"})
+    p = wait_page(guest, "mp_join")
+    expect("Pal" not in p["labels"], "and removed again")
+    guest.cmd({"cmd": "ui_tap", "label": "Back"})
+
+    # The game's Settings screen has a Multiplayer section.
+    time.sleep(1)
+    guest.cmd({"cmd": "ui_open", "page": "settings"})
+    until(lambda: page(guest)["settings"], "the game's Settings opened", 10)
+    time.sleep(1.5)
+    guest.cmd({"cmd": "settings_category"})
+    p = wait_page(guest, "settings_multiplayer")
+    expect("Show player names" in p["labels"] and "Multiplayer key" in p["labels"], f"the Multiplayer section ({p['labels']})")
+    cfg = guest.data / "mod_data" / "mistria_together" / "mistria_together.json"
+    import json
+    before = json.loads(cfg.read_text()).get("name_tags")
+    guest.cmd({"cmd": "ui_tap", "label": "Show player names"})
+    until(lambda: json.loads(cfg.read_text()).get("name_tags") == (not before), "the names setting changed", 5)
+    expect(True, "Show player names switches the setting")

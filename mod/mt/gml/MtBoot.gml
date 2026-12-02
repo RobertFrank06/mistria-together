@@ -9,7 +9,7 @@
 // and the companion does all of the networking.
 
 #macro MT_MOD "mistria_together"
-#macro MT_VERSION "1.4.0"
+#macro MT_VERSION "1.5.0"
 // Bumped whenever game-to-game messages change shape. Peers with a different
 // value are refused by the companion before they ever reach the game.
 #macro MT_PROTO 11
@@ -68,7 +68,6 @@ function __mt_rt() {
             title_button: undefined,
 
             // --- ui (MtUi.gml) ---
-            hud_visible: true,
         };
     }
     return global.__mt;
@@ -89,18 +88,16 @@ function mt_config() {
     var _src = mmapi_config_read_valid(MT_MOD, MT_CONFIG_VERSION);
     var _key = _src[$ "menu_key"];
     if (!is_string(_key) || mmapi_hotkey_binding_from_name(_key) == undefined) { _key = "F9"; }
-    var _password = _src[$ "password"];
     var _last = _src[$ "last_address"];
     var _relay = _src[$ "relay"];
     _rt.cfg = {
-        // Show the player list / connection status in the top-left corner.
-        show_hud: mmapi_config_bool(_src, "show_hud", true),
         // Draw each player's name above their head.
         name_tags: mmapi_config_bool(_src, "name_tags", true),
         // Key that opens the Multiplayer menu.
         menu_key: _key,
-        // Optional session password; everyone must use the same one.
-        password: is_string(_password) ? _password : "",
+        // Passwords remembered per address for locked farms (a host's own
+        // password is stored with its farm, in the host tag).
+        join_passwords: is_struct(_src[$ "join_passwords"]) ? _src.join_passwords : {},
         // The address typed into the Join box last time.
         last_address: is_string(_last) ? _last : "",
         // Host through this relay server instead of from this computer ("" = direct).
@@ -170,6 +167,7 @@ function mt_tick() {
     mt_ipc_pump();
     mt_farm_tick_fatal();
     mt_farm_tick_offline();
+    if (_in_world) { mt_screen_tick_errors(); }
 
     if (_rt.online) {
         if (_in_world) {
@@ -209,6 +207,7 @@ function mt_register() {
     mmapi_register(mt_tick);
     mt_farm_register();
     mmapi_on("game.title_entered", mt_on_title_entered);
+    mmapi_on("ui.menu_opened", mt_settings_on_menu_opened);
     mmapi_on("ui.draw_gui", mt_ui_draw_gui);
     mmapi_on("game.new_day", mt_world_on_new_day);
     mmapi_on("museum.donate_item", mt_progress_on_donate);

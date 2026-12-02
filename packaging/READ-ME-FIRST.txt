@@ -18,10 +18,11 @@ Everyone who plays does this once:
 
 Then, in the game:
 
-  * The host loads their own farm and presses F9, then picks Host.
+  * The host picks Multiplayer, then Host, on the title screen, chooses a farm
+    and presses Play.
   * Everyone else picks Multiplayer, then Join, on the title screen.
     On the same network the host is found automatically.
-    Over the internet (or Tailscale), type the host's address once;
+    Over the internet (or Tailscale), use Add friend with the host's address;
     it is remembered. You then pick a farmhand name and create your
     character on the host's farm. Your own saves are never used for joining.
 

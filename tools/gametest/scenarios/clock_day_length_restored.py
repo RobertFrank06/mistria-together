@@ -18,7 +18,7 @@ def run(session):
     session.connect()
     time.sleep(2)
     expect(full(guest)["mpd"] == 30, "guest adopted the host's day length while online")
-    guest.cmd({"cmd": "menu", "action": "off"})
+    guest.cmd({"cmd": "session_off"})
     guest.wait(lambda s: not s.get("online"), "guest offline", 20)
     time.sleep(3)
     got = full(guest)["mpd"]

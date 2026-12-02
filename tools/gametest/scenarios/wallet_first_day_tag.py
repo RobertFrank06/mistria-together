@@ -16,7 +16,7 @@ MODES = ["new", "title"]
 
 def run(session):
     host, guest = session.host, session.guests[0]
-    host.cmd({"cmd": "menu", "action": "host"})
+    host.cmd({"cmd": "session_host"})
     host.wait(lambda s: s.get("online"), "host online", 40)
     host.cmd({"cmd": "gold", "set": 1000})
     host.cmd({"cmd": "wallet", "mode": "shared", "now": True})

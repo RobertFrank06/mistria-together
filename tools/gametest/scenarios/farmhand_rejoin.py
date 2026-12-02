@@ -10,7 +10,7 @@ MODES = ["new", "title"]
 
 def run(session):
     host, guest = session.host, session.guests[0]
-    host.cmd({"cmd": "menu", "action": "host"})
+    host.cmd({"cmd": "session_host"})
     host.wait(lambda s: s.get("online"), "host online", 40)
     join_farmhand(session, guest, "Mia")
     guest.cmd({"cmd": "gold", "set": 777})

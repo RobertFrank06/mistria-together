@@ -126,7 +126,15 @@ function mt_net_dispatch_system(_t, _d) {
             }
             mt_log("online as player " + string(_rt.self_id) + (mt_is_host() ? " (host)" : " (guest)")
                 + ", " + string(array_length(_rt.peer_ids)) + " other player(s)");
-            mt_ui_toast(mt_is_host() ? "Hosting - waiting for players" : "Joined " + mt_peer_name(_rt.host_id) + "'s farm");
+            if (mt_is_host()) {
+                mt_ui_toast("Hosting " + (mt_in_world() ? string(ARI.farm_name) : "your farm"));
+                // For internet play: the address friends type (also in the panel).
+                var _hl = mt_menu_link();
+                var _hosts = _hl == undefined ? undefined : _hl[$ "hosts"];
+                if (is_array(_hosts) && array_length(_hosts) > 0) { mt_ui_toast("Friends can join at " + string(_hosts[0])); }
+            } else {
+                mt_ui_toast("Joined " + mt_peer_name(_rt.host_id) + "'s farm");
+            }
             mt_players_send_hello(MT_TO_ALL);
             mt_world_on_online();
             break;

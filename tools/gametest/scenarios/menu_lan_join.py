@@ -13,7 +13,7 @@ SETUP = "farm"
 
 def run(session):
     host, guest = session.host, session.guests[0]
-    host.cmd({"cmd": "menu", "action": "host"})
+    host.cmd({"cmd": "session_host"})
     deadline = time.time() + 30
     found = False
     while time.time() < deadline and not found:

@@ -11,7 +11,7 @@ PLAYERS = 3
 
 def run(session):
     host, p2, p3 = session.all
-    host.cmd({"cmd": "menu", "action": "host"})
+    host.cmd({"cmd": "session_host"})
     host.wait(lambda s: s.get("online"), "host online", 40)
     join_farmhand(session, p2, "Mia")
     dismiss_customization(p2)

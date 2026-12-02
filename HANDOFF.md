@@ -284,6 +284,9 @@ The rules for the host/guest architecture are now in `DESIGN.md`: section 2 (hos
 
 ## UI rework (decided by the maintainer, 2026-12-02)
 
+**Done** (`MtScreen.gml`, pictures in `docs/ui/`). Step 0: shortcuts `session_host`/`session_join`/`session_off`/`friend_add` call the screens' own functions; `ui_open`/`ui_page`/`ui_tap`/`ui_type`/`settings_category` press real buttons; `toggle_hud`, `smoothing` and the global `password` are gone. Step 1: spike answers in `AGENTS.md` ("Found while building the 1.5 menus"). Steps 2 to 8: one Multiplayer screen with Join and Host tabs (Nearby refreshes every half second, Friends, Add friend that joins once or saves), locked farms ask for their password when chosen (the query now carries it, so a wrong one is refused before any world: `refusals.rs`), "Continue as <name>" / "Create farmhand", Host tab with Host settings (password per farm, wallet, shared mines, relay; stored in the farm's tag, a wallet change applies through the ledger when the farm loads), the F9 panel, no HUD apart from the ready list and the pause line, popups for a host that cannot host, Settings > Multiplayer (player names, key), README and READ-ME-FIRST. Verified: `menu_pages_open`, `host_from_title`, `join_tab_lan`, `join_locked_prompt`, `ui_screenshots` (manual) and the full suite.
+Deviation: `MT_CONFIG_VERSION` stays 2. Raising it makes MMAPI discard the whole config (the player's friends); the removed keys drop out because the config struct is rebuilt on load. Open: the multiplayer key is shown in Settings but still changed in the config file; the U12 bed-wait text is unchanged.
+
 The look of the menus is fine; the structure is not. The target is written down in `DESIGN.md` section 10 (Terraria-style Join / Host tabs, host settings before Play, no permanent HUD, preferences in the game's own Settings). This section is the work list. Do it after N1 to N8: it touches the same menu and HUD code, and the bug fixes are smaller.
 
 ### What is there today, and what goes
@@ -335,49 +338,10 @@ Before building any screen:
 - `join_locked_prompt`: a locked host; joining asks for the password; a wrong one shows the refusal popup and does not enter a world.
 - Rig screenshots of each page (the harness has `screenshot`) attached to the commit message, so the maintainer can check the look.
 
-## Status of the 1.2.2 review
-
-_Delete this section once the findings above are worked through. It is only here so this round does not redo old work._
-
-How to read this: **verified** means I read the code and it does what the fix claimed. **Trusted** means the fix-pass log claims it and I did not re-read it.
-
-| Item | Status |
-| --- | --- |
-| C1 solo save joining | **verified**: guest gate on `welcome` (`mt_farm_may_guest`), save guard veto for a guest's non-farmhand save, `off` on title entry, friends routed through `mt_menu_join_address` |
-| C2 harness joins as farmhand | **verified**: `Session.connect` uses `title_join` |
-| H1 stale personal gold | **verified** as described, but see N1: the underlying model creates gold |
-| H2 first-day farmhand personal | **verified** |
-| H3 host tag refresh | **verified** |
-| H4 item duplication | **verified**: no `lost_items` parking, host list restores on entry. Heuristic twin cleanup: N13 |
-| H5 Settings → Back | **verified** |
-| H6 one companion per folder | trusted (`tests/lock_test.rs` passes) |
-| H7 `sync_world` | **verified** removed; dead `mt_sync_enabled` left over (N12) |
-| H8 ghost crash | **verified** try/catch; no destroy-after-failures (N11) |
-| M1 pass out when neither in bed nor held | **verified** |
-| M2 morning popup | partly, on purpose |
-| M3 snapshot during menus | **verified**, bounded at 1800 frames |
-| M4 duplicate snapshots | **verified** |
-| M5 failed snapshot | partly: no longer counts as adopted, but loops forever (N7) |
-| M6 farmhand limbo | partly: fatal refusals and Disconnect handled, host-gone not (N5) |
-| M7 version, full and password checks before joining | **verified** |
-| M8 farmhand mark travels | **verified** adopt flow, with the gap in N8 |
-| M9 story flag | **verified** |
-| M10 empty bin | covered by a scenario; the game behaviour is still not verified |
-| M11 double pay when the host leaves | **verified** |
-| M13 transfer limits | partly (N9, N10) |
-| M14, M15 hub limits | **verified** constants and code paths |
-| M16 stale `link.json` | partly (no in-game heartbeat re-read) |
-| M17, M18 install paths, Windows script | trusted |
-| M19 mines setting | **verified** saved and restored, but restore does not build the room list (N4) |
-| M20 batch write failures | partly (N6) |
-| M21 title-idle companion | **verified** (`game_wake` and retry in `mt_menu_open`) |
-| U1–U15 | U2, U5, U6, U7, U8, U10, U11 **verified** in `MtMenu`/`MtFarm`; the rest trusted |
-| L1–L22 | L12, L13, L17, L20 **verified**; L22 **not fixed in the ZIP** (N2); the rest trusted |
-| T1 | partly (T-e) |
-| T2–T8 | trusted; T6 pin present in `ci.yml`; T7 versions checked in release |
-| D1–D9 | D9 regressed with the 1.3.0 bump (D-a, D-b) |
-
 ## Suggested order of work
+
+Steps 0 to 8 are done (marked in place above). Left over, all optional or waiting on others: T-j steps 5 to 7 (keep games between scenarios, shorter sleeps, a farm fixture, which would also let `animals_care` run), T-e (a GML probe runner), a Windows player's logs for N6, real late-game snapshot sizes (N10).
+
 
 0. T-j steps 1–4 (parallel runs, timings, quick tier, faster connect), then T-0 (the harness commands the fixes below need; scenario first means the harness comes first).
 1. N2. One line in `package-mod.sh` plus a CI check. Ship a 1.3.1 with it. It needs no harness work, so it may go before step 0.
@@ -393,9 +357,9 @@ How to read this: **verified** means I read the code and it does what the fix cl
 
 ## Game rig run
 
-Full suite, `MISTRIA_TOGETHER_DEFAULT_PORT=17777 tools/gametest.py run --retries 0`, at `e252011`:
-**67 of 67 scenarios passed, 230 assertions, 0 failed, no retries** (about 34 minutes). The known `progress_museum` flake did not show in this run.
-
-What this does and does not mean:
-- `animals_care` is one of the 67 "passes" but tested nothing ("SKIPPED ... animal sync was NOT tested" in the log; T-a).
-- No scenario covers N1 (total gold), N3 (concurrent transfers), N4 (mines restored before a guest joins), N5 (host gone), N6 (Windows renames), N7 (an unappliable snapshot) or N8 (adopting a host-tagged save). The green suite says nothing about them. Write the scenarios listed under each finding first; they should fail before the fix.
+Full suite after the fix pass and the UI rework (1.5.0 on `main`),
+`tools/gametest.py run --jobs 4 --retries 0`: **75 of 76 scenarios passed,
+1 skipped (`animals_care`: a new farm has no animal, T-a), 313 assertions, 0
+failed, in 612 s** (it took about 34 minutes one at a time). The cargo tests,
+`lint-gml.py`, `check-gml.sh` (source and package) and `check-versions.sh`
+pass.

@@ -19,9 +19,9 @@ the maintainer.
 
 | Version | Content |
 | --- | --- |
-| `1.3.1` | N2 only: the release ZIP no longer ships the developer hooks |
-| `1.4.0` | the HANDOFF N findings, including the gold ledger (wire change: everyone must update) |
-| `1.5.0` | the UI rework (`DESIGN.md` section 10) |
+| `1.3.1` | N2 only: the release ZIP no longer ships the developer hooks (commit `89fffc1`) |
+| `1.4.0` | the HANDOFF N findings, including the gold ledger (wire change: everyone must update; commit `6f06d7f`) |
+| `1.5.0` | the UI rework (`DESIGN.md` section 10); `main` is here. None of these is tagged yet |
 
 ## Release checklist
 
@@ -112,6 +112,10 @@ actual game folder.
    - Text drawn by hand needs the font palette (`mt_ui_text_begin`).
    - `save_json_file`/`json_stringify` crash on methods and instance refs.
      Send plain structs only.
+   - Not every GameMaker built-in exists in this runtime, and the compile
+     check cannot tell: a missing one only throws when it runs. Known
+     missing: `is_callable`, `filename_dir` (`filename_name` exists).
+     `file_copy` returns nothing: check the file instead.
    - Enum names must exist (`GroundKind.Soil`, not `Tilled`); a wrong one
      crashes the game at boot. Grep the game scripts before using any enum.
 5. A grid object's identity is its parent's `top_left_x/y`; that cell is often
@@ -176,7 +180,19 @@ game has updated.
 - Prefer waiting on real state (`until`, `Game.wait`) over `time.sleep`; keep
   fixed windows only for "nothing must happen" checks and pace measurements.
 - Dev commands are implemented in `mod/mt/gml/MtDev.gml` and only work with
-  `MISTRIA_TOGETHER_DEV` set. Release packages replace that file with
+  `MISTRIA_TOGETHER_DEV` set. Two kinds:
+  - *Shortcuts* that set a session up directly, for scenarios not about the
+    menus: `session_host` (optional `password`, `wallet`, `mines`),
+    `session_join {addr}`, `session_off`, `friend_add`. They call the same
+    functions as the screens (`mt_host_begin`, `mt_menu_set`).
+  - *UI driving*, which presses real buttons: `ui_open {page}` (`join`,
+    `host`, `panel`, `settings`), `ui_page` (the open page's id and the labels
+    of its buttons; `text:` entries are plain lines), `ui_tap {label}` (exact
+    label, else the first that starts with it), `ui_type {text}` (answers the
+    open text input), `settings_category` (the Multiplayer section of the
+    game's Settings). Every screen registers its buttons through
+    `mt_screen_button` / `mt_popup` / `mt_text_input` (`MtScreen.gml`): use
+    them for new screens, or the rig cannot press them. Release packages replace that file with
   `tools/MtDev.release.gml`.
 - A failed scenario's logs and `dev_state.json` are copied to
   `<rig>/failures/<scenario>/`.
@@ -322,6 +338,26 @@ Found while building the group day end:
   the companion's "ready" flag means "a save is loaded", not "in world"
   (otherwise the session drops at every day end; fixed in `MtIpc.gml`).
 - Houses are per-player locations; compare world digests on the farm.
+
+Found while building the 1.5 menus (UI spike):
+- The game's Settings screen (`SettingsMenu`) takes an extra category after it
+  opened: from `ui.menu_opened`, `create_category(key, open_fn, icon)` adds a
+  list entry; set `text_label.set_text(...)` because the key is looked up as
+  `misc_local/<key>`. Rows are `option_scroller.new_element(42)` with a text
+  and a `spr_ui_button` nine-slice, as `SettingsMenu.button` builds them.
+- A popup made with `ANCHOR.spawn_menu(Menu.Popup)` can be widened before
+  `add_title`; `create_button(label, cb, args, undefined, undefined, false)`
+  then `set_align(Center, TopIn)`, `set_y`, `set_x`, `set_width`,
+  `remove_glyph()` gives rows and side-by-side buttons (tabs). The game only
+  spaces two short popup buttons itself.
+- `text_input_popup` never calls back with an empty text: offer "Remove" as a
+  button instead of "leave empty to clear".
+- `Setup.load_menu_data` (built at the title) has each save's `name`,
+  `farm_name`, `calendar_time`, `path` and `load_bundle`: the Host tab lists
+  farms from it.
+- Config keys are dropped by rebuilding the config struct, not by raising
+  `MT_CONFIG_VERSION`: `mmapi_config_read_valid` returns `{}` for another
+  version, which would wipe the player's friends.
 
 Found while building the session clock (no separate spike needed):
 - Wrapping works: `CLOCK.jump = method(CLOCK, fn)` with the original kept in

@@ -280,7 +280,7 @@ function mt_dev_run(_cmd) {
             // Put one of the mod's screens up, for looking at it.
             switch (_cmd.kind) {
                 case "status": mt_menu_open(); break;
-                case "options": mt_menu_options(); break;
+                case "options": mt_panel_open(); break;
                 case "bed": mt_night_state().bed = true; mt_night_show_popup(); break;
                 case "morning": mt_night_wait_morning(); break;
                 case "notice": mt_menu_notice("Multiplayer", "A sample notice that is long enough to wrap onto a second line."); break;
@@ -495,34 +495,67 @@ function mt_dev_run(_cmd) {
         case "weather":
             WEATHER.set_weather(_cmd.w);
             break;
-        case "menu":
-            // Drive the Multiplayer menu and its views in the isolated rig.
-            if (_cmd.action == "open") { mt_menu_open(); }
-            else if (_cmd.action == "more") { mt_menu_join_menu(); }
-            else if (_cmd.action == "connections") { mt_menu_nearby(); }
-            else if (_cmd.action == "friends") { mt_menu_friends(); }
-            else if (_cmd.action == "settings") { mt_menu_settings(); }
-            else if (_cmd.action == "pick") { mt_menu_nearby(); }
-            else if (_cmd.action == "type") { mt_menu_direct_join(); }
-            else if (_cmd.action == "host") { mt_menu_on_host(); }
-            else if (_cmd.action == "join") { mt_menu_set("join", _cmd.addr); }
-            else if (_cmd.action == "f9join") { mt_menu_join_address(_cmd.addr); }
-            else if (_cmd.action == "off") { mt_menu_set("off"); }
-            else if (_cmd.action == "options") { mt_menu_options(); }
-            else if (_cmd.action == "wallet_confirm") { mt_menu_wallet_confirm("shared"); }
-            else if (_cmd.action == "toggle_hud") { mt_menu_toggle_hud(); }
-            else if (_cmd.action == "toggle_names") { mt_menu_toggle_names(); }
-            else if (_cmd.action == "smoothing") { mt_menu_smoothing(); _val = { frames: mt_config().smoothing_frames }; }
-            else if (_cmd.action == "password") { mt_menu_password_entered(_cmd.value); }
-            else if (_cmd.action == "relay") { mt_menu_relay_entered(_cmd.value); }
-            else if (_cmd.action == "disconnect_confirm") { mt_menu_on_disconnect(); }
-            else if (_cmd.action == "friendadd") { array_push(mt_config().friends, { name: string(_cmd.name), address: string(_cmd.addr) }); }
-            else if (_cmd.action == "friendjoin") { mt_menu_friend_join(_cmd.index); }
-            else if (_cmd.action == "joinlan") {
-                var _dl = mt_menu_link();
-                if (_dl == undefined || !is_array(_dl[$ "lan"]) || array_length(_dl.lan) == 0) { throw "no game found on the network"; }
-                mt_menu_set("join", string(_dl.lan[0].addr));
+        // --- shortcuts: set the session up directly, through the same
+        // functions the screens use (the 60+ scenarios not about menus) ---
+        case "session_host":
+            // In a loaded farm, with its current settings (or the ones given).
+            var _hs = mt_host_setup_current();
+            if (_cmd[$ "password"] != undefined) { _hs.password = string(_cmd.password); }
+            if (_cmd[$ "wallet"] != undefined) { _hs.wallet = string(_cmd.wallet); }
+            if (_cmd[$ "mines"] != undefined) { _hs.mines = _cmd.mines == true; }
+            mt_host_begin(_hs);
+            break;
+        case "session_join":
+            // A farmhand in the world (re)joins its host.
+            mt_menu_set("join", string(_cmd.addr));
+            break;
+        case "session_off":
+            mt_menu_set("off");
+            break;
+        case "friend_add":
+            array_push(mt_config().friends, { name: string(_cmd.name), address: string(_cmd.addr) });
+            mt_menu_save_config();
+            break;
+        // --- driving the real screens like a player ---
+        case "ui_open":
+            switch (_cmd.page) {
+                case "join": mt_mp_open("join", 0); break;
+                case "host": mt_mp_open("host", 0); break;
+                case "panel": mt_menu_open(); break;
+                case "settings": ANCHOR.get_menu(Menu.Title).transition_to(Menu.Settings); break;
+                case "notice": mt_menu_notice("Multiplayer", "A sample notice."); break;
             }
+            break;
+        case "ui_page":
+            var _pg = __mt_rt()[$ "ui_page"];
+            var _labels = [];
+            if (_pg != undefined) { for (var _li = 0; _li < array_length(_pg.items); _li++) { array_push(_labels, _pg.items[_li].label); } }
+            _val = { id: _pg == undefined ? "" : _pg.id, labels: _labels, popup: ANCHOR.get_menu(Menu.Popup) != undefined, settings: ANCHOR.get_menu(Menu.Settings) != undefined };
+            break;
+        case "ui_tap":
+            // Tap the button with this label (exact, else the first that starts with it).
+            var _tp = __mt_rt()[$ "ui_page"];
+            var _hit = undefined;
+            if (_tp != undefined) {
+                for (var _ti = 0; _ti < array_length(_tp.items) && _hit == undefined; _ti++) { if (_tp.items[_ti].label == _cmd.label && _tp.items[_ti].node != undefined) { _hit = _tp.items[_ti].node; } }
+                for (var _tj = 0; _tj < array_length(_tp.items) && _hit == undefined; _tj++) { if (string_pos(_cmd.label, _tp.items[_tj].label) == 1 && _tp.items[_tj].node != undefined) { _hit = _tp.items[_tj].node; } }
+            }
+            if (_hit == undefined) { throw "no button " + string(_cmd.label) + " on page " + (_tp == undefined ? "none" : _tp.id); }
+            ANCHOR.tap_node(_hit);
+            break;
+        case "ui_type":
+            // Answer the open text input, as typing and Confirm would.
+            var _in = __mt_rt()[$ "ui_input"];
+            if (_in == undefined || _in.close_requested) { throw "no text input open"; }
+            _in.name_input.set_text(string(_cmd.text));
+            _in.close();
+            __mt_rt().ui_input = undefined;
+            break;
+        case "settings_category":
+            // Open the Multiplayer section of the game's Settings.
+            var _sm = ANCHOR.get_menu(Menu.Settings);
+            if (_sm == undefined || _sm.categories[$ "mt_multiplayer"] == undefined) { throw "no Multiplayer section in Settings"; }
+            ANCHOR.tap_node(_sm.categories.mt_multiplayer);
             break;
         case "trace":
             // Dump and clear the motion trace.

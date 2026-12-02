@@ -13,7 +13,7 @@ MODES = ["new", "title"]
 
 def run(session):
     host, guest = session.host, session.guests[0]
-    host.cmd({"cmd": "menu", "action": "host"})
+    host.cmd({"cmd": "session_host"})
     host.wait(lambda s: s.get("online"), "host online", 40)
     host.cmd({"cmd": "corrupt_snapshot", "room": "farm"})
     guest.cmd({"cmd": "title_join", "addr": "127.0.0.1", "name": "Mia"})

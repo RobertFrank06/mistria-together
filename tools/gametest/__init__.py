@@ -79,11 +79,28 @@ def expect_same_world(games, where="near", radius=14, timeout=5.0):
 
 
 def screenshot(game, path):
-    """Best effort; never fails a scenario."""
-    try:
-        subprocess.run(["gamescopectl", "screenshot", str(path)], timeout=5, capture_output=True)
-    except Exception:
-        pass
+    """Best effort; never fails a scenario. With several rig games running the
+    gamescope sockets cannot be told apart: one picture per live socket is
+    written as <path stem>-<socket>.png. Returns the files written."""
+    import glob
+    path = Path(path)
+    path.parent.mkdir(parents=True, exist_ok=True)
+    out = []
+    for sock in sorted(glob.glob(f"/run/user/{os.getuid()}/gamescope-[0-9]*")):
+        if sock.endswith((".lock", "-ei")):
+            continue
+        dest = path.with_name(f"{path.stem}-{os.path.basename(sock)}.png")
+        try:
+            subprocess.run(["gamescopectl", "screenshot", str(dest)], timeout=5, capture_output=True,
+                           env=dict(os.environ, GAMESCOPE_WAYLAND_DISPLAY=os.path.basename(sock)))
+            for _ in range(20):
+                if dest.exists():
+                    out.append(dest)
+                    break
+                time.sleep(0.1)
+        except Exception:
+            pass
+    return out
 
 
 class Game:
@@ -258,7 +275,7 @@ class Session:
         join as farmhands (the only supported way); a guest already in a solo
         world is refused by the mod, so it is only joined by the old path to
         let scenarios test that refusal."""
-        self.host.cmd({"cmd": "menu", "action": "host"})
+        self.host.cmd({"cmd": "session_host"})
         self.host.wait(lambda s: s.get("online"), "host online", timeout)
         for i, g in enumerate(self.guests):
             if g.state().get("title"):
@@ -270,7 +287,7 @@ class Session:
                     # items dropped meanwhile are swept into lost_items.
                     wait_arrived(g, 30)
             else:
-                g.cmd({"cmd": "menu", "action": "join", "addr": addr})
+                g.cmd({"cmd": "session_join", "addr": addr})
         for g in self.all:
             g.wait(lambda s: s.get("online"), "online", timeout)
         for g in self.guests:

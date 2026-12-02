@@ -12,13 +12,13 @@ MODES = ["new", "title"]
 
 def run(session):
     host, guest = session.host, session.guests[0]
-    host.cmd({"cmd": "menu", "action": "host"})
+    host.cmd({"cmd": "session_host"})
     host.wait(lambda s: s.get("online"), "host online", 40)
     host.cmd({"cmd": "mines", "on": True})
-    host.cmd({"cmd": "menu", "action": "off"})
+    host.cmd({"cmd": "session_off"})
     host.wait(lambda s: not s.get("online"), "host offline", 20)
     # Hosting again, alone: the saved switch comes back before any guest exists.
-    host.cmd({"cmd": "menu", "action": "host"})
+    host.cmd({"cmd": "session_host"})
     host.wait(lambda s: s.get("online"), "host online again", 40)
     until(lambda: host.cmd({"cmd": "mine_info"})["setting"], "the mines switch restored", 20)
     join_farmhand(session, guest, "Mia")

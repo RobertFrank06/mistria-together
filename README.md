@@ -17,12 +17,12 @@ It has two parts:
 | Seeing each other | Other players appear as their own character: appearance, clothes, animations, tools and held items, name tag. Up to 8 players. A player in a story scene is hidden from the others until it ends. |
 | Smooth movement | Movement is sent 20 times a second over UDP and played back on a short, adaptive delay with interpolation. |
 | One shared farm | Guests load the host's world when they join and again every morning. In between, changes are shared live in both directions: objects placed, removed or damaged, soil tilled and watered, chest contents. Items dropped on the ground are visible to everyone in that place, and only one player can pick one up. A chest or the shipping bin is open for one player at a time. |
-| Shared time | One session clock. A menu, shop or scene only freezes your own game; it catches up when it closes. Time-skipping actions (timed recipes, scene time jumps, oversleeping) do not move the session clock. The host can pause the game for everyone from the `F9` menu. The host's day length applies to everybody. |
+| Shared time | One session clock. A menu, shop or scene only freezes your own game; it catches up when it closes. Time-skipping actions (timed recipes, scene time jumps, oversleeping) do not move the session clock. The host can pause the game for everyone from the `F9` panel. The host's day length applies to everybody. |
 | Group day end | Going to bed means "I am ready". The night starts when every online player is ready (in bed, or passed out and waiting at their overnight summary). At 2:00 everyone passes out. A player who leaves stops counting. |
 | Farmhands | Join from the title screen. Your character is a dedicated save on your own computer for that farm, created the first time you join (you pick a name, then the game's character creation opens in the world). Your solo saves are never touched by joining; the one exception is when you choose to turn a copy of the host's farm into your farmhand save, which is backed up first. |
-| Money | As in Stardew Valley, the host's save is the only record of everyone's gold. Separate wallets by default: each player keeps their own gold, and the shipping bin's value is totalled by the host and split evenly between the players online. The host can switch to a shared wallet from the `F9` menu (takes effect the next morning). Switching adds up, or splits evenly, the gold of every farmhand of the farm, including those who are offline; they get their share when they next join. Leaving or joining never moves gold. |
+| Money | As in Stardew Valley, the host's save is the only record of everyone's gold. Separate wallets by default: each player keeps their own gold, and the shipping bin's value is totalled by the host and split evenly between the players online. The host chooses the wallet in Host settings before playing, or switches it from the `F9` panel (then it takes effect the next morning). Switching adds up, or splits evenly, the gold of every farmhand of the farm, including those who are offline; they get their share when they next join. Leaving or joining never moves gold. |
 | Shared progress | Museum donations (a completed set rewards every player online), the deepest mine floor reached, world unlocks (bridges, repaired places) and animal care are shared. |
-| Mines (experimental) | Shared mine floors (a host option in the F9 menu, off by default and remembered with the farm): players on the same floor see the same layout and share breakable objects. Monsters and their drops are still each player's own. |
+| Mines (experimental) | Shared mine floors (a host option in Host settings and the `F9` panel, off by default and remembered with the farm): players on the same floor see the same layout and share breakable objects. Monsters and their drops are still each player's own. |
 | Staying connected | The game keeps running when its window loses focus. Guests reconnect by themselves if the host restarts or the connection drops. |
 | Saved friends | Save a display label and hostname/IP once, then reconnect from the in-game Friends list. The label is chosen by you; it is not linked to Steam automatically. |
 
@@ -52,13 +52,13 @@ To undo the companion setup, run `mistria-together uninstall` from a terminal. T
 ## Play
 
 1. Start Fields of Mistria. The helper runs in the background after setup.
-2. Choose **Multiplayer** in the title menu, below **New Game**, or press `F9` while playing.
-3. The host chooses **Host**, then loads a save. Hosting starts when the farm loads.
-4. Guests choose **Join**, then **Nearby Games**, a saved friend, **Add Friend**, or **Direct Join**, all from the title screen. Friend names are labels you choose; save a friend's hostname or IP once to reconnect without retyping it. DNS names work when the network or VPN resolves them.
-5. After choosing a host the game shows the farm, and you continue your farmhand there or create one on your first join. A farmhand save cannot be played without its host: loading it from the normal load menu sends you back to the title.
-6. The in-game status and player list appear in the top-left corner. Open the menu with `F9`; **Settings** controls the HUD, name tags, movement smoothing, and the session password. Open Multiplayer again to see the session status or disconnect.
+2. Choose **Multiplayer** in the title menu, below **New Game**. It has two tabs, **Join** and **Host**.
+3. **Host:** pick one of your farms, check **Host settings** (password, separate or shared wallet, shared mines, relay), then **Play**. The farm loads and hosting starts. The settings are stored with that farm for next time. You can also host the farm you are playing: press `F9`, then **Host this farm**.
+4. **Join:** farms on your network appear under **Nearby** by themselves; your saved friends are listed under **Friends**. **Add friend** takes a host name or address, then joins it once or saves it with a name. DNS names work when the network or VPN resolves them. A locked farm asks for its password when you choose it.
+5. Then **Continue as <name>** with your farmhand on that farm, or **Create farmhand** on your first visit (name, then the game's character creation). A farmhand save cannot be played without its host: loading it from the normal load menu sends you back to the title.
+6. While playing, `F9` opens a small panel: who is online with their ping, the address friends can use, the host's controls (pause, wallet, mines), **Copy logs for a bug report**, and **Leave** / **Stop hosting**. There is no permanent status in the corner: joining and leaving are short notices, problems are popups. Show player names and the multiplayer key are under the game's **Settings > Multiplayer**.
 
-For internet play without a VPN or relay, the host must forward TCP and UDP port 7777 on their router and share their public address. To host through a relay server instead, set it in **Multiplayer > Settings > Host through a relay**; guests then join the relay's address.
+For internet play without a VPN or relay, the host must forward TCP and UDP port 7777 on their router and share their public address. To host through a relay server instead, set it as **Relay** in Host settings; guests then join the relay's address.
 
 The host owns the shared farm, time, weather, upgrades and decor. A guest's game adopts that world snapshot, while the guest keeps their own inventory, skills, relationships and story progress (gold is kept in the host's save, see Money above). A first backup of a farmhand save is kept under `mod_data/mistria_together/backups/` and is never overwritten on reconnect.
 
@@ -70,7 +70,7 @@ mistria-together logs
 mistria-together uninstall
 ```
 
-Hosting and joining happen in the game's Multiplayer menu, with the companion running in the background; the terminal `host` and `join` commands were removed in 1.4. `relay` runs a standalone session server that needs no game. Put it on any machine both players can reach (a small VPS is enough): the host sets it under **Multiplayer > Settings > Host through a relay**, guests join `<server>`, and nobody has to forward a port at home. The relay's password can also be given in the `MISTRIA_TOGETHER_PASSWORD` environment variable, which keeps it out of the process list.
+Hosting and joining happen in the game's Multiplayer menu, with the companion running in the background; the terminal `host` and `join` commands were removed in 1.4. `relay` runs a standalone session server that needs no game. Put it on any machine both players can reach (a small VPS is enough): the host sets it as **Relay** in Host settings, guests join `<server>`, and nobody has to forward a port at home. The relay's password can also be given in the `MISTRIA_TOGETHER_PASSWORD` environment variable, which keeps it out of the process list.
 
 `logs` writes a ZIP for a bug report to your desktop (or downloads folder): the mod's and the companion's logs, the versions and your settings without the password. It never contains saves. The same is in the game: **Multiplayer > Copy logs for a bug report**.
 
@@ -82,10 +82,10 @@ Other options: `--data-dir <folder>` if the game's data folder is not found auto
 
 | Key | Default | |
 | --- | --- | --- |
-| `show_hud` | `true` | Status and player list in the corner. |
 | `menu_key` | `"F9"` | Key that opens Multiplayer. |
 | `name_tags` | `true` | Names above other players. |
-| `password` | `""` | Session password, also set from Settings. |
+| `join_passwords` | `{}` | Passwords of locked farms you joined, by address; filled in for you. A host's own password is stored with its farm. |
+| `relay` | `""` | Relay server to host through, set in Host settings (empty = host from this computer). |
 | `last_address` | `""` | The last address you joined; filled in for you. |
 | `friends` | `[]` | Saved friends (`name` and `address`), managed from the Join menu. |
 
