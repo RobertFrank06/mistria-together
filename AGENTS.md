@@ -386,7 +386,7 @@ with the code; `tools/lint-gml.py` checks that every type has a handler.
 | `ps` | any -> all | yes | shipped | held item, tool, attachment |
 | `tm` | host -> all | yes | shipped, changed in 1 and 8 | calendar, session time, pause, weather |
 | `wreq` | guest -> host | yes | shipped | ask for a snapshot |
-| `wo` `wd` `wt` | any -> all | yes | shipped | object put, object removed, soil cells |
+| `wo` `wd` `wt` | guest -> host -> others | yes | shipped, changed in 1.5 | object put, object removed, soil cells; the host numbers them (`n`), a guest sends the last number it saw (`b`), and a stale change is answered with the host's version |
 | `nr` | any -> host | yes | 2 | ready / not ready / held |
 | `ns` | host -> all | yes | 2 | ready list |
 | `ng` | host -> all | yes | 2 (+bin in 4) | night starts |

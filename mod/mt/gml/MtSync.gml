@@ -20,6 +20,12 @@
 //
 // Changes are applied with the same grid calls the game uses, to whichever
 // grid they belong to, so they are waiting for you when you walk back in.
+//
+// Every change goes through the host (DESIGN.md section 2). The host numbers
+// what it passes on and remembers the last change to each object and soil
+// block. A guest says with each change the last number it had seen (`b`): if
+// someone else changed the same thing since then, the guest's change is
+// dropped and the host's version is sent back to it.
 
 #macro MT_SYNC_NEAR_RADIUS 12
 #macro MT_SYNC_NEAR_INTERVAL 4
@@ -59,6 +65,10 @@ function mt_sync_reset() {
         cursor: 0,
         stor_cursor: 0,
         terrain_out: [],
+        // the host's order of live changes
+        order: 0,                   // host: number of the last change passed on
+        seen: 0,                    // guest: highest number received
+        last: {},                   // host: key -> { n, by, msg } of the last change
         // statistics for the dev overlay / tests
         sent: 0,
         received: 0,
@@ -100,6 +110,7 @@ function mt_sync_on_new_day(_ctx) {
         // Crops grew, weather rolled, shops restocked: everyone gets the new morning.
         _s.send_all = true;
         _s.grid = undefined;
+        _s.last = {};   // the new morning replaces every game's world
     } else {
         // A guest cannot end the day alone; fall back in line with the host.
         _s.want_snapshot = true;
@@ -180,6 +191,7 @@ function mt_sync_send_snapshot(_to) {
         floorings: DECOR.serialize_floorings(),
         wallpapers: DECOR.serialize_wallpapers(),
         max_dungeon: MAXIMUM_REACHED_DUNGEON_LEVEL,
+        ws: _s.order,   // changes up to this number are already in here
         locations: _locations,
         dyn: _dyn,
     };
@@ -279,6 +291,8 @@ function mt_sync_inventories(_arr) {
 function mt_sync_apply_snapshot(_snap, _terrain_buffer) {
     var _started = get_timer();
     mt_sync_backup_save();
+    var _os = mt_sync_state();
+    if (is_numeric(_snap[$ "ws"])) { _os.seen = max(_os.seen, _snap.ws); }
 
     // Farm animals hold references into the grids that are about to go away.
     with (obj_player_animal) { instance_destroy(); }
@@ -591,7 +605,7 @@ function mt_sync_emit_object(_grid, _node) {
         return undefined;
     }
     var _sig = json_stringify(_data);
-    mt_send(MT_TO_ALL, { t: "wo", g: mt_sync_grid_ref(_grid), x: _node.top_left_x, y: _node.top_left_y, o: _data.o, iv: _data.iv });
+    mt_sync_publish({ t: "wo", g: mt_sync_grid_ref(_grid), x: _node.top_left_x, y: _node.top_left_y, o: _data.o, iv: _data.iv });
     _s.sent += 1;
     return _sig;
 }
@@ -639,7 +653,7 @@ function mt_sync_scan_cell(_s, _grid, _ni, _xx, _yy) {
             struct_remove(_s.live, _old_key);
             struct_remove(_s.sigs, _old_key);
             if (mt_sync_object_synced(_old)) {
-                mt_send(MT_TO_ALL, { t: "wd", g: mt_sync_grid_ref(_grid), x: _old_x, y: _old_y });
+                mt_sync_publish({ t: "wd", g: mt_sync_grid_ref(_grid), x: _old_x, y: _old_y });
                 _s.sent += 1;
             }
         }
@@ -772,7 +786,7 @@ function mt_sync_scan() {
         var _cells = [];
         array_copy(_cells, 0, _s.terrain_out, 0, _take);
         array_delete(_s.terrain_out, 0, _take);
-        mt_send(MT_TO_ALL, { t: "wt", g: mt_sync_grid_ref(_grid), c: _cells });
+        mt_sync_publish({ t: "wt", g: mt_sync_grid_ref(_grid), c: _cells });
         _s.sent += 1;
     }
     _s.scan_us = _s.scan_us * 0.95 + (get_timer() - _started) * 0.05;
@@ -852,6 +866,99 @@ function mt_sync_apply_terrain(_d) {
     }
 }
 
+// ---------------------------------------------------------------------------
+// Live changes: the host's order
+// ---------------------------------------------------------------------------
+
+// Report a change made in this game.
+function mt_sync_publish(_msg) {
+    var _s = mt_sync_state();
+    if (!mt_is_host()) {
+        _msg.b = _s.seen;
+        mt_send(MT_TO_HOST, _msg);
+        return;
+    }
+    _s.order += 1;
+    _msg.n = _s.order;
+    mt_sync_remember(_s, _msg, __mt_rt().self_id);
+    mt_send(MT_TO_ALL, _msg);
+}
+
+function mt_sync_object_key(_msg) {
+    return "o" + json_stringify(_msg[$ "g"]) + ":" + string(_msg[$ "x"]) + ":" + string(_msg[$ "y"]);
+}
+
+function mt_sync_cell_key(_ref, _cell) {
+    return "c" + json_stringify(_ref) + ":" + string(_cell[0]) + ":" + string(_cell[1]);
+}
+
+function mt_sync_remember(_s, _msg, _by) {
+    if (_msg.t == "wt") {
+        for (var _i = 0; _i < array_length(_msg.c); _i++) {
+            var _c = _msg.c[_i];
+            _s.last[$ mt_sync_cell_key(_msg.g, _c)] = { n: _msg.n, by: _by, cell: _c };
+        }
+    } else {
+        _s.last[$ mt_sync_object_key(_msg)] = { n: _msg.n, by: _by, msg: _msg };
+    }
+}
+
+// Was there a change by someone else that this sender had not seen?
+function mt_sync_is_stale(_last, _by, _base) {
+    return _last != undefined && _last.by != _by && _base < _last.n;
+}
+
+// Host: a guest's change arrives. Apply it and pass it on, or, where someone
+// else got there first, send the guest what the host has.
+function mt_sync_host_receive(_peer, _t, _d) {
+    var _s = mt_sync_state();
+    var _base = is_numeric(_d[$ "b"]) ? _d.b : 0;
+    var _msg = undefined;
+    if (_t == "wt") {
+        if (!is_array(_d[$ "c"])) { return; }
+        var _ok = [];
+        var _back = [];
+        for (var _i = 0; _i < array_length(_d.c); _i++) {
+            var _c = _d.c[_i];
+            if (!is_array(_c) || array_length(_c) < 4) { continue; }
+            var _was = _s.last[$ mt_sync_cell_key(_d[$ "g"], _c)];
+            if (mt_sync_is_stale(_was, _peer.id, _base)) { array_push(_back, _was.cell); }
+            else { array_push(_ok, _c); }
+        }
+        if (array_length(_back) > 0) { mt_send(_peer.id, { t: "wt", g: _d.g, c: _back, n: _s.order }); }
+        if (array_length(_ok) == 0) { return; }
+        _msg = { t: "wt", g: _d[$ "g"], c: _ok };
+    } else {
+        var _last = _s.last[$ mt_sync_object_key(_d)];
+        if (mt_sync_is_stale(_last, _peer.id, _base)) {
+            mt_send(_peer.id, _last.msg);
+            return;
+        }
+        _msg = { t: _t, g: _d[$ "g"], x: _d[$ "x"], y: _d[$ "y"] };
+        if (_t == "wo") { _msg.o = _d[$ "o"]; _msg.iv = _d[$ "iv"]; }
+    }
+    _s.order += 1;
+    _msg.n = _s.order;
+    mt_sync_remember(_s, _msg, _peer.id);
+    var _rt = __mt_rt();
+    for (var _p = 0; _p < array_length(_rt.peer_ids); _p++) {
+        if (_rt.peer_ids[_p] != _peer.id) { mt_send(_rt.peer_ids[_p], _msg); }
+    }
+    mt_sync_apply_change(_t, _msg);
+}
+
+function mt_sync_apply_change(_t, _d) {
+    if (GRIDS == undefined) { return; }
+    mt_sync_state().received += 1;
+    try {
+        if (_t == "wo") { mt_sync_apply_object(_d); }
+        else if (_t == "wd") { mt_sync_apply_delete(_d); }
+        else { mt_sync_apply_terrain(_d); }
+    } catch (_e) {
+        mmapi_warn_rate_limited("mt_sync_apply", MT_MOD, "could not apply a world change (" + _t + "): " + string(_e));
+    }
+}
+
 // Host: remember when each peer was last sent a snapshot.
 function mt_sync_note_sent(_to) {
     var _rt = __mt_rt();
@@ -883,18 +990,20 @@ function mt_sync_on_message(_peer, _t, _d) {
         case "wo":
         case "wd":
         case "wt":
+            // Test rig only (dev command hold_world): keep what arrives for
+            // later, so that two games can change the same thing unaware.
+            if (is_array(_s[$ "dev_held"])) { array_push(_s.dev_held, [_peer, _t, _d]); break; }
+            if (mt_is_host()) {
+                mt_sync_host_receive(_peer, _t, _d);
+                break;
+            }
+            // Changes reach a guest through the host only.
+            if (_peer.id != _rt.host_id) { break; }
+            if (is_numeric(_d[$ "n"])) { _s.seen = max(_s.seen, _d.n); }
             // A guest that has not loaded the host's world yet has nothing
             // these changes could apply to.
-            if (mt_is_guest() && !_s.adopted) { break; }
-            if (GRIDS == undefined) { break; }
-            _s.received += 1;
-            try {
-                if (_t == "wo") { mt_sync_apply_object(_d); }
-                else if (_t == "wd") { mt_sync_apply_delete(_d); }
-                else { mt_sync_apply_terrain(_d); }
-            } catch (_e) {
-                mmapi_warn_rate_limited("mt_sync_apply", MT_MOD, "could not apply a world change (" + _t + "): " + string(_e));
-            }
+            if (!_s.adopted) { break; }
+            mt_sync_apply_change(_t, _d);
             break;
     }
 }
@@ -972,6 +1081,19 @@ function mt_sync_dev_command(_cmd) {
                 + " frame=" + string(_ss.sig_frame[$ (string(_x) + ":" + string(_y))])
                 + " tracking=" + string(_ss.grid == GRID));
             mt_dev_note("sig " + string_copy(json_stringify(mt_sync_object_data(GRID.node_parent[_sni])), 1, 300));
+            break;
+        case "hold_world":
+            var _hs = mt_sync_state();
+            if (_cmd.on) {
+                _hs.dev_held = [];
+            } else {
+                var _held = _hs[$ "dev_held"] ?? [];
+                _hs.dev_held = undefined;
+                for (var _hi = 0; _hi < array_length(_held); _hi++) {
+                    mt_sync_on_message(_held[_hi][0], _held[_hi][1], _held[_hi][2]);
+                }
+                _val = { released: array_length(_held) };
+            }
             break;
         case "newday":
             new_day();
