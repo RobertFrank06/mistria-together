@@ -60,6 +60,7 @@ cargo test --workspace --all-features --locked
 cargo build --release --locked
 tools/package-mod.sh /tmp/mistria-together-package-check
 python3 tools/lint-gml.py
+tools/check-versions.sh   # the three version strings agree
 tools/check-gml.sh   # needs MOMI's momi-gml-check; see the script header
 ```
 
