@@ -62,7 +62,10 @@ the maintainer.
   relationships, character identity, and story as personal. Gold is recorded
   in the host's save (the wallet ledger, `DESIGN.md` section 6). Verify save/load
   ownership before expanding synchronization.
-- Never overwrite an existing guest-save backup on reconnect.
+- Never overwrite an existing guest-save backup on reconnect. The first-join
+  backup (`backups/<save name>`) is never deleted. Extra `adopted_*` copies
+  made when a save is adopted are pruned to the newest 3 per save file
+  (`backups/index.json`); that does not break the rule above.
 - Keep the standalone mod ZIP as a convenience. MOMI needs the extracted
   `mt/manifest.toml` folder.
 - Keep `companion/Cargo.toml`, `mod/mt/manifest.toml`, and `MT_VERSION` in

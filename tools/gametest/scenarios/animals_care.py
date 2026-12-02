@@ -1,7 +1,7 @@
 """A guest pets an animal; the host's copy shows it petted."""
 import time
 
-from gametest import expect
+from gametest import Skip, expect
 
 NAME = "animals_care"
 TAGS = ("progress",)
@@ -14,10 +14,9 @@ def run(session):
     host, guest = session.host, session.guests[0]
     info = guest.cmd({"cmd": "animals"})
     if info["count"] == 0:
-        # A fresh farm has no animals; the scenario needs one. Nothing to pin yet.
-        # Not a pass: nothing was tested. Say so loudly (T3 of the 1.2.2 review).
-        print("    SKIPPED animals_care: the new farm has no animals, so animal sync was NOT tested")
-        return
+        # A fresh farm has no animals; the scenario needs one (a farm fixture,
+        # T-j step 7). Not a pass: nothing was tested (T-a).
+        raise Skip("the new farm has no animals, so animal sync was NOT tested")
     time.sleep(3)
     guest.cmd({"cmd": "animals", "pet": True})
     time.sleep(4)

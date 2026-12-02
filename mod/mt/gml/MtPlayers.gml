@@ -299,7 +299,8 @@ function mt_ghost_set_pose(_g, _sample) {
         _par.set_cardinal(_c);
     }
     var _a = _sample.a;
-    if (is_numeric(_a) && _a >= 0) {
+    // Any player can send a pose: only animations that exist (N11).
+    if (is_numeric(_a) && _a >= 0 && _a < AnimationName.LEN) {
         if (_a != _g.mt_anim) {
             _g.mt_anim = _a;
             _par.set_animation(_a);
@@ -312,7 +313,7 @@ function mt_ghost_set_pose(_g, _sample) {
     var _m = _sample.m;
     if (_m != _g.mt_modifier) {
         _g.mt_modifier = _m;
-        if (!is_numeric(_m) || _m < 0) {
+        if (!is_numeric(_m) || _m < 0 || _m >= AnimationName.LEN) {
             _par.unset_all_modifiers();
         } else {
             _par.unset_all_modifiers();
@@ -320,6 +321,21 @@ function mt_ghost_set_pose(_g, _sample) {
         }
     }
     _g.mt_sample = _sample;
+}
+
+// A ghost that keeps throwing is removed; the tick makes a fresh one for its
+// player, so a broken look or pose does not fail every frame for ever (N11).
+function mt_ghost_failed(_g) {
+    _g.mt_errors = (_g[$ "mt_errors"] ?? 0) + 1;
+    if (_g.mt_errors < 60) { return; }
+    mt_warn("removing the ghost of player " + string(_g.mt_peer_id) + " after 60 errors in a row");
+    var _peer = mt_peer(_g.mt_peer_id);
+    if (_peer != undefined) {
+        _peer.inst = undefined;
+        _peer.look_key = "";    // do not re-apply the same look to the new ghost
+        _peer.look = undefined;
+    }
+    try { instance_destroy(_g); } catch (_e) {}
 }
 
 function mt_ghost_step(_g) {
@@ -414,6 +430,7 @@ object_create(
             self.mt_look_key = "";
             self.mt_state_key = "";
             self.mt_assets = [];
+            self.mt_errors = 0;     // step/draw failures in a row (N11)
 
             self.shadow_caster = undefined;
             try {
@@ -426,8 +443,10 @@ object_create(
         step: function() {
             try {
                 mt_ghost_step(self);
+                self.mt_errors = 0;
             } catch (_e) {
                 mmapi_warn_rate_limited("mt_ghost_step", MT_MOD, "ghost step failed: " + string(_e));
+                mt_ghost_failed(self);
             }
         },
         draw: function(draw_x, draw_y, alpha) {
@@ -435,6 +454,7 @@ object_create(
                 mt_ghost_draw(self, draw_x, draw_y);
             } catch (_e) {
                 mmapi_warn_rate_limited("mt_ghost_draw", MT_MOD, "ghost draw failed: " + string(_e));
+                mt_ghost_failed(self);
             }
         },
     }

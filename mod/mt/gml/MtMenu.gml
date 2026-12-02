@@ -51,6 +51,7 @@ function mt_menu_set(_mode, _addr = "") {
         addr: _addr,
         port: mt_default_port(),
         password: _cfg.password,
+        relay: _mode == "host" ? _cfg.relay : "",
     }));
     _rt.menu_mode = _mode;
     if (_mode == "join" && _addr != "" && _addr != _cfg.last_address) {
@@ -208,6 +209,7 @@ function mt_menu_settings(_unused = 0) {
     _menu.option(mt_menu_text("Names " + (_cfg.name_tags ? "On" : "Off")), mt_menu_toggle_names);
     _menu.option(mt_menu_text("Smoothing: " + string(_cfg.smoothing_frames)), mt_menu_smoothing);
     _menu.option(mt_menu_text("Password " + (_cfg.password == "" ? "None" : "Set")), mt_menu_change_password);
+    _menu.option(mt_menu_text("Host through a relay: " + (_cfg.relay == "" ? "Off" : _cfg.relay)), mt_menu_change_relay);
     _menu.option(mt_menu_text("Back"), _back);
 }
 
@@ -237,6 +239,18 @@ function mt_menu_smoothing(_unused = 0) {
 function mt_menu_change_password(_unused = 0) {
     // Not prefilled: the current password is not shown in clear text.
     text_input_popup(mt_menu_text("New password (empty clears it)"), "", 64, mt_menu_password_entered);
+}
+
+// W6: hosting through a relay server (the terminal `host --relay` is gone).
+function mt_menu_change_relay(_unused = 0) {
+    text_input_popup(mt_menu_text("Relay server address (empty = host from this computer)"), mt_config().relay, 253, mt_menu_relay_entered);
+}
+
+function mt_menu_relay_entered(_addr) {
+    mt_config().relay = string_trim(string(_addr));
+    mt_menu_save_config();
+    mt_ui_toast(mt_config().relay == "" ? "Hosting from this computer." : "Hosting through " + mt_config().relay + " from the next time you host.");
+    mt_menu_settings();
 }
 
 function mt_menu_password_entered(_password) {
@@ -322,6 +336,7 @@ function mt_menu_options(_unused = 0) {
         _menu.option(mt_menu_text("Wallet: " + _current), mt_menu_wallet_confirm, [_target]);
     }
     _menu.option(mt_menu_text("Settings"), mt_menu_settings);
+    _menu.option(mt_menu_text("Copy logs for a bug report"), mt_menu_copy_logs);
     _menu.option(mt_menu_text("Disconnect"), mt_menu_on_disconnect);
     _menu.option(mt_menu_text("Back"), mt_menu_open);
 }
@@ -334,6 +349,50 @@ function mt_menu_main(_unused = 0) {
         _menu.option(mt_menu_text("Host"), mt_menu_on_host);
     }
     _menu.option(mt_menu_text("Settings"), mt_menu_settings);
+    _menu.option(mt_menu_text("Copy logs for a bug report"), mt_menu_copy_logs);
+}
+
+// W2: the companion writes a ZIP of the logs to the desktop (or downloads)
+// folder and answers with report.json in the exchange folder.
+function mt_menu_copy_logs(_unused = 0) {
+    var _rt = __mt_rt();
+    var _fallback = "Run \"mistria-together logs\" in a terminal to write the report instead.";
+    if (!_rt.link_alive || _rt.dir == undefined) {
+        mt_menu_notice("Bug report", "The companion is not running. " + _fallback);
+        return;
+    }
+    try { if (file_exists(_rt.dir + "/report.json")) { file_delete(_rt.dir + "/report.json"); } } catch (_e) {}
+    mt_send_link({ t: "logs" });
+    mt_ipc_flush();
+    _rt.report_polls = 0;
+    mt_ui_toast("Writing the bug report...");
+    new_chain().join(LinkId.Timer, 15).append(LinkId.Function, mt_menu_report_poll);
+}
+
+function mt_menu_report_poll() {
+    var _rt = __mt_rt();
+    var _path = _rt.dir + "/report.json";
+    try {
+        if (file_exists(_path)) {
+            var _r = try_read_json_file(_path, undefined, false);
+            file_delete(_path);
+            if (is_struct(_r) && _r[$ "ok"] == true) {
+                mt_log("bug report written: " + string(_r.path));
+                mt_menu_notice("Bug report", "Saved to " + string(_r.path) + ". Attach this file to your bug report. It holds no saves and no password.");
+            } else {
+                mt_menu_notice("Bug report", "Could not write the report: " + string(is_struct(_r) ? _r[$ "error"] : "no answer"));
+            }
+            return;
+        }
+    } catch (_e) {
+        mmapi_warn_rate_limited("mt_menu_report", MT_MOD, "bug report: " + string(_e));
+    }
+    _rt.report_polls += 1;
+    if (_rt.report_polls > 40) {
+        mt_menu_notice("Bug report", "The companion did not answer. Run \"mistria-together logs\" in a terminal to write the report instead.");
+        return;
+    }
+    new_chain().join(LinkId.Timer, 15).append(LinkId.Function, mt_menu_report_poll);
 }
 
 function mt_menu_join_menu(_unused = 0) {

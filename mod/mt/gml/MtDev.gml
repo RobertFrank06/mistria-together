@@ -467,6 +467,21 @@ function mt_dev_run(_cmd) {
             var _mw = mt_world_state();
             _val = { known: _mw.mine_itin != undefined, rooms: _mw.mine_itin ?? [], enabled: mt_mines_enabled(), setting: _mw.mines };
             break;
+        case "corrupt_snapshot":
+            // Host: every outgoing snapshot carries one location no guest can load (N7).
+            mt_sync_state().dev_corrupt = (_cmd[$ "on"] == false) ? undefined : string_to_location_id(_cmd[$ "room"] ?? "farm");
+            break;
+        case "offline_notice":
+            var _of = mt_farm_state();
+            _val = { shown: _of.gone_shown, popup: ANCHOR.get_menu(Menu.Popup) != undefined, load_failed: _of.load_failed, host_left: _of.host_left, was_joined: _of.was_joined };
+            break;
+        case "ipc_fail":
+            // The next N message-batch writes fail (N6).
+            __mt_rt().dev_fail_writes = _cmd[$ "count"] ?? 90;
+            break;
+        case "copy_logs":
+            mt_menu_copy_logs();
+            break;
         case "ledger":
             // The wallet ledger as this game sees it (the host's is the record).
             _val = mt_money_ledger_dev();
@@ -499,6 +514,7 @@ function mt_dev_run(_cmd) {
             else if (_cmd.action == "toggle_names") { mt_menu_toggle_names(); }
             else if (_cmd.action == "smoothing") { mt_menu_smoothing(); _val = { frames: mt_config().smoothing_frames }; }
             else if (_cmd.action == "password") { mt_menu_password_entered(_cmd.value); }
+            else if (_cmd.action == "relay") { mt_menu_relay_entered(_cmd.value); }
             else if (_cmd.action == "disconnect_confirm") { mt_menu_on_disconnect(); }
             else if (_cmd.action == "friendadd") { array_push(mt_config().friends, { name: string(_cmd.name), address: string(_cmd.addr) }); }
             else if (_cmd.action == "friendjoin") { mt_menu_friend_join(_cmd.index); }

@@ -20,6 +20,13 @@ function mt_farm_state() {
             notice: "",            // shown once the title screen is back
             registered: false,
             notices_shown: 0,
+            // N5 / N7: a farmhand that cannot play with its host
+            was_joined: false,     // this world was adopted from the host at least once
+            offline_since: -1,     // frame the session was lost while in the world
+            host_left: false,      // the companion said the host left
+            load_failed: "",       // the host's world could not be loaded (why)
+            gone_next: 0,          // frame before which no further notice is shown
+            gone_shown: 0,         // notices shown (tests)
         };
     }
     return _rt.farm;
@@ -49,6 +56,32 @@ function mt_farm_fhid() {
             + string(get_timer() % 1000000) + "-" + string(irandom(999999));
     }
     return _t.fhid;
+}
+
+// W3: every adoption writes a new `adopted_*` copy of the save. Keep the
+// newest 3 per save file and delete older ones. The first-join backup
+// (named like the save itself) is never touched: it is the only copy of the
+// player's original farm. Copies are tracked in backups/index.json (this
+// runtime cannot list a folder); copies made before the index are kept.
+function mt_farm_prune_backups(_save_name, _new_backup) {
+    try {
+        var _dir = mmapi_config_dir(MT_MOD) + "/backups";
+        var _path = _dir + "/index.json";
+        var _index = file_exists(_path) ? try_read_json_file(_path, undefined, false) : undefined;
+        if (!is_struct(_index)) { _index = {}; }
+        var _list = is_array(_index[$ _save_name]) ? _index[$ _save_name] : [];
+        array_push(_list, _new_backup);
+        while (array_length(_list) > 3) {
+            var _old = _dir + "/" + string(_list[0]);
+            if (file_exists(_old)) { file_delete(_old); }
+            mt_log("removed old save backup " + _old);
+            array_delete(_list, 0, 1);
+        }
+        _index[$ _save_name] = _list;
+        save_text_file(_path, json_stringify(_index));
+    } catch (_e) {
+        mmapi_warn_rate_limited("mt_farm_prune", MT_MOD, "could not prune save backups: " + string(_e));
+    }
 }
 
 function mt_farm_tag_id() {
@@ -95,18 +128,28 @@ function mt_farm_save_collect() {
 
 function mt_farm_save_apply(_data) {
     var _f = mt_farm_state();
-    if (is_struct(_data)) { _f.tag = _data; }
-    else { _f.tag = _f.pending; }
+    // Adopting a save for the farm being joined (N8): its own sidecar may say
+    // something else (this player once hosted a copy of the farm). The
+    // farmhand tag of the join wins; a farmhand sidecar (with its id) is kept.
+    var _adopting = is_struct(_f.pending) && _f.pending[$ "role"] == "farmhand"
+        && _f.joining != "" && string(_f.pending[$ "farm_id"]) == _f.joining;
+    if (is_struct(_data) && !(_adopting && _data[$ "role"] != "farmhand")) { _f.tag = _data; }
+    else {
+        if (is_struct(_data)) { mt_log("adopting: the save's " + string(_data[$ "role"]) + " tag is replaced by a farmhand tag"); }
+        _f.tag = _f.pending;
+    }
+    var _t = _f.tag;
+    var _host_tag = is_struct(_t) && _t[$ "role"] == "host";
     // The host's wallet mode comes back with its farm.
     var _m = mt_money_state();
-    _m.mode = (is_struct(_data) && _data[$ "role"] == "host" && _data[$ "wallet"] == "shared") ? "shared" : "separate";
+    _m.mode = (_host_tag && _t[$ "wallet"] == "shared") ? "shared" : "separate";
     // The host's ledger comes back with its farm (DESIGN.md section 6).
-    _m.ledger = (is_struct(_data) && _data[$ "role"] == "host" && is_struct(_data[$ "farmhands"])) ? _data.farmhands : {};
+    _m.ledger = (_host_tag && is_struct(_t[$ "farmhands"])) ? _t.farmhands : {};
     // 1.3 kept a farmhand's own gold aside in its tag; the host's ledger replaces it.
     if (is_struct(_f.tag) && _f.tag[$ "personal"] != undefined) { struct_remove(_f.tag, "personal"); }
     _f.pending = undefined;
     // The host's shared-mines switch comes back with its farm.
-    _f.mines_pref = is_struct(_data) && _data[$ "role"] == "host" && _data[$ "mines"] == true;
+    _f.mines_pref = _host_tag && _t[$ "mines"] == true;
 }
 
 // The tag stored for a farm id on this machine, read without loading it.
@@ -228,7 +271,7 @@ function mt_farm_on_info(_j, _info) {
         return;
     }
     if (is_numeric(_info[$ "players"]) && _info.players >= 8) {
-        mt_menu_notice("Multiplayer", "That farm is full (8 players).");
+        mt_menu_notice("Multiplayer", "That farm is full (8 players). Try again later, when someone has left.");
         return;
     }
     if (_info[$ "locked"] == true && mt_config().password == "") {
@@ -349,6 +392,7 @@ function mt_farm_adopt_save(_addr, _info, _path) {
                 return;
             }
             mt_log("backed up " + _src + " to " + _dest + " before adopting it as a farmhand save");
+            mt_farm_prune_backups(filename_name(_src), filename_name(_dest));
         }
     } catch (_e) {
         mt_warn("adopt: backup failed: " + string(_e));
@@ -420,6 +464,11 @@ function mt_farm_on_title() {
         _f.story_prev = undefined;
     }
     _f.joining = "";
+    _f.was_joined = false;
+    _f.offline_since = -1;
+    _f.host_left = false;
+    _f.load_failed = "";
+    _f.gone_next = 0;
     mt_log("title entered, notice pending: " + string(_f.notice != ""));
     if (_f.notice != "") {
         new_chain()
@@ -456,8 +505,67 @@ function mt_farm_tick_fatal() {
     var _d = string(_rt.link_detail);
     if (string_pos("wrong password", _d) > 0 || string_pos("session is full", _d) > 0 || string_pos("version mismatch", _d) > 0) {
         mt_log("join refused for good: " + _d);
-        mt_farm_leave("The host refused you: " + _d + ".");
+        // A full session can free up a slot a minute later (N14).
+        var _later = string_pos("session is full", _d) > 0 ? " Try again later, when someone has left." : "";
+        mt_farm_leave("The host refused you: " + _d + "." + _later);
     }
+}
+
+// Per frame (N5, N7). DESIGN.md section 2: a farmhand is only played while
+// joined. When the host goes away, or its world cannot be loaded, the player
+// is told that nothing is saved and is offered the way back to the title.
+function mt_farm_tick_offline() {
+    var _rt = __mt_rt();
+    var _f = mt_farm_state();
+    if (!mt_in_world() || !mt_farm_is_farmhand()) { return; }
+    if (_rt.online && mt_sync_state().adopted) {
+        _f.was_joined = true;
+        _f.offline_since = -1;
+        _f.host_left = false;
+        return;
+    }
+    if (_rt.frame < _f.gone_next || ANCHOR.get_menu(Menu.Popup) != undefined) { return; }
+    if (_f.load_failed != "") {
+        mt_farm_offline_popup(_f.load_failed, false);
+        _f.gone_next = _rt.frame + 600;
+        return;
+    }
+    // Still joining for the first time, or the player chose to go offline.
+    if (!_f.was_joined || _rt[$ "menu_mode"] == "off") { _f.offline_since = -1; return; }
+    if (_rt.online) { _f.offline_since = -1; return; }      // back, waiting for the world
+    if (_f.offline_since < 0) { _f.offline_since = _rt.frame; }
+    if (!_f.host_left && _rt.frame - _f.offline_since < 30 * 60) { return; }
+    mt_farm_offline_popup("The host is gone. Nothing you do now is saved.", true);
+    _f.gone_next = _rt.frame + 2 * 60 * 60;     // ask again after two minutes of waiting
+}
+
+function mt_farm_offline_popup(_text, _can_wait) {
+    var _f = mt_farm_state();
+    _f.gone_shown += 1;
+    mt_log("offline notice: " + _text);
+    try {
+        var _p = mt_menu_text_popup(mt_menu_text("Multiplayer"), mt_menu_text(_text));
+        _p.create_button(mt_menu_text("Back to title"), mt_farm_back_to_title);
+        if (_can_wait) { _p.create_button(mt_menu_text("Keep waiting"), mt_farm_keep_waiting); }
+        _p.spawn();
+    } catch (_e) {
+        mmapi_warn_rate_limited("mt_farm_offline", MT_MOD, "could not show the offline notice: " + string(_e));
+    }
+}
+
+function mt_farm_back_to_title(_unused = 0) {
+    mt_farm_leave("");
+}
+
+function mt_farm_keep_waiting(_unused = 0) {
+    mt_farm_state().gone_next = __mt_rt().frame + 2 * 60 * 60;
+}
+
+// The host's world failed to load this many times in a row: stop asking (N7).
+function mt_farm_world_unloadable(_where) {
+    var _f = mt_farm_state();
+    _f.load_failed = "Could not load the host's farm (" + _where + "). The host may run a different version of Fields of Mistria or other mods. Nothing you do now is saved.";
+    _f.gone_next = 0;
 }
 
 // The host's hello names its farm; it must be the farm this save belongs to.

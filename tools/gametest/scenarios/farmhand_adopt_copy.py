@@ -45,3 +45,23 @@ def run(session):
     guest.cmd({"cmd": "save"})
     time.sleep(2)
     expect(tag.exists() and json.loads(tag.read_text()).get("role") == "farmhand", "the save is marked as a farmhand again")
+
+    # N8: the same save, now with a host tag (this player once hosted a copy
+    # of the farm). Adopting it must still make it a farmhand.
+    guest.cmd({"cmd": "quit_to_title"})
+    guest.wait(lambda s: s.get("title"), "guest back at the title", 60)
+    tag.write_text(json.dumps({"v": 1, "role": "host", "farm_id": str(ident), "farm_name": "Copy", "host_name": "Mia",
+                               "wallet": "separate", "mines": False}))
+    time.sleep(1)
+    guest.cmd({"cmd": "title_join", "addr": "127.0.0.1", "name": "Mia", "adopt": True})
+    guest.wait(lambda s: s.get("in_world"), "guest in the world (host-tagged copy)", 90)
+    guest.wait(lambda s: s.get("online") and (s.get("sync") or {}).get("adopted"),
+               "a host-tagged copy is adopted and joins", 90)
+    guest.cmd({"cmd": "save"})
+    time.sleep(2)
+    expect(json.loads(tag.read_text()).get("role") == "farmhand", "the host-tagged copy is a farmhand now")
+    # W3: adopted copies are tracked for pruning (newest 3 kept per save).
+    index = json.loads((mod_data / "backups" / "index.json").read_text())
+    tracked = [n for names in index.values() for n in names]
+    expect(len(tracked) == 2 and all((mod_data / "backups" / n).exists() for n in tracked),
+           f"both adopted copies are kept and tracked ({tracked})")

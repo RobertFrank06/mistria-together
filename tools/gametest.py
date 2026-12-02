@@ -43,7 +43,7 @@ def select(scenarios, a):
 
 
 def run_one(scenarios, n, a):
-    """Run one scenario in this process, with retries. Returns ok."""
+    """Run one scenario in this process, with retries. Returns True, False or "skip"."""
     ok = gt.run_scenario(scenarios[n], a.players, a.keep, a.timeout)
     for attempt in range(a.retries):
         if ok:
@@ -90,10 +90,10 @@ def run_parallel(names, a):
             m = SUMMARY.findall(out)
             p, f = (int(m[-1][0]), int(m[-1][1])) if m else (0, 0)
             with lock:
-                results[n] = (r.returncode == 0, secs, p, f)
+                results[n] = ("skip" if r.returncode == 3 else r.returncode == 0, secs, p, f)
                 # Drop the per-run summary lines; the parent prints its own.
                 body = "\n".join(line for line in out.splitlines()
-                                 if not SUMMARY.search(line) and not line.startswith("  FAILED ")
+                                 if not SUMMARY.search(line) and not line.startswith(("  FAILED ", "  SKIPPED "))
                                  and not re.match(r"^\d+/\d+ scenarios passed", line)).rstrip()
                 print(f"[w{slot}] {body}\n", flush=True)
 
@@ -166,16 +166,21 @@ def main():
             results[n] = (ok, time.time() - started, 0, 0)
         passed, failed_asserts = gt._report["passed"], gt._report["failed"]
     failed = [n for n, v in results.items() if not v[0]]
+    skipped = [n for n, v in results.items() if v[0] == "skip"]
     if len(results) > 1:
         print("\nslowest scenarios:")
         for n, v in sorted(results.items(), key=lambda kv: -kv[1][1])[:10]:
             print(f"  {v[1]:6.0f}s  {n}")
         print(f"total {time.time() - suite_started:.0f}s")
-    print(f"\n{len(results) - len(failed)}/{len(results)} scenarios passed;"
-          f" {passed} assertions ok, {failed_asserts} failed")
+    print(f"\n{len(results) - len(failed) - len(skipped)}/{len(results)} scenarios passed,"
+          f" {len(skipped)} skipped; {passed} assertions ok, {failed_asserts} failed")
+    for n in skipped:
+        print(f"  SKIPPED {n} (tested nothing)")
     for n in failed:
         print(f"  FAILED {n}")
-    return 1 if failed else 0
+    if failed:
+        return 1
+    return 3 if skipped and len(skipped) == len(results) else 0
 
 
 if __name__ == "__main__":

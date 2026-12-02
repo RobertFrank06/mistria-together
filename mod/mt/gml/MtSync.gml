@@ -66,8 +66,9 @@ function mt_sync_reset() {
     };
 }
 
-function mt_sync_enabled() {
-    return true;
+// A location id as text for logs and notices ("farm", "player_home", ...).
+function mt_sync_location_name(_loc) {
+    try { return string(location_id_to_string(_loc)); } catch (_e) { return "location " + string(_loc); }
 }
 
 // ---------------------------------------------------------------------------
@@ -77,7 +78,7 @@ function mt_sync_enabled() {
 function mt_sync_on_online() {
     var _s = mt_sync_state();
     _s.last_snap = 0;   // a new session numbers its snapshots from 1 again
-    if (mt_is_guest() && mt_sync_enabled()) {
+    if (mt_is_guest()) {
         _s.want_snapshot = true;
     }
 }
@@ -93,7 +94,7 @@ function mt_sync_on_host_day(_cal) {
 // game.new_day on this machine.
 function mt_sync_on_new_day(_ctx) {
     var _rt = __mt_rt();
-    if (!_rt.online || !mt_sync_enabled()) { return; }
+    if (!_rt.online) { return; }
     var _s = mt_sync_state();
     if (mt_is_host()) {
         // Crops grew, weather rolled, shops restocked: everyone gets the new morning.
@@ -149,7 +150,10 @@ function mt_sync_send_snapshot(_to) {
             }
             buffer_delete(_entry.terrain);
         }
-        array_push(_locations, { loc: _i, data: _entry.data });
+        var _data = _entry.data;
+        // Test rig only (dev command corrupt_snapshot): a location no guest can load.
+        if (_s[$ "dev_corrupt"] == _i) { _data = { object_list: "corrupt", inventories: "corrupt", size_x: -1, size_y: -1 }; }
+        array_push(_locations, { loc: _i, data: _data });
     }
 
     var _dyn = [];
@@ -200,7 +204,7 @@ function mt_sync_on_blob(_d) {
     var _s = mt_sync_state();
     var _path = _rt.dir + "/" + string(_d[$ "file"]);
     var _meta = _d[$ "meta"];
-    if (_d[$ "from"] != _rt.host_id || !mt_is_guest() || !mt_sync_enabled() || !is_struct(_meta)) {
+    if (_d[$ "from"] != _rt.host_id || !mt_is_guest() || !is_struct(_meta)) {
         try { file_delete(_path); } catch (_e) {}
         return;
     }
@@ -300,6 +304,7 @@ function mt_sync_apply_snapshot(_snap, _terrain_buffer) {
     var _home_upgrade = _snap[$ "home_upgrade"];
     var _locations = _snap.locations;
     var _applied = 0;
+    var _failed = [];
     for (var _i = 0; _i < array_length(_locations); _i++) {
         var _loc = _locations[_i].loc;
         var _data = _locations[_i].data;
@@ -322,7 +327,8 @@ function mt_sync_apply_snapshot(_snap, _terrain_buffer) {
             GRIDS[_loc] = _grid;
             _applied += 1;
         } catch (_e2) {
-            mt_warn("snapshot: location " + string(_loc) + " failed: " + string(_e2));
+            array_push(_failed, mt_sync_location_name(_loc));
+            mt_warn("snapshot: location " + mt_sync_location_name(_loc) + " failed: " + string(_e2));
         }
     }
     global.__buildings = undefined;
@@ -376,8 +382,15 @@ function mt_sync_apply_snapshot(_snap, _terrain_buffer) {
     if (_applied < array_length(_locations)) {
         // Part of the world did not load: do not treat it as adopted, ask again.
         _s.apply_failures = (_s[$ "apply_failures"] ?? 0) + 1;
-        mt_warn("world snapshot only partly applied (" + string(_applied) + "/" + string(array_length(_locations)) + ")");
-        if (_s.apply_failures == 3) { mt_ui_toast("Could not load the host's world; still trying"); }
+        mt_warn("world snapshot only partly applied (" + string(_applied) + "/" + string(array_length(_locations))
+            + "), failed: " + string(_failed) + ", attempt " + string(_s.apply_failures));
+        if (_s.apply_failures >= 3) {
+            // The same data fails the same way every time (N7): stop asking.
+            _s.want_snapshot = false;
+            _s.gave_up = true;
+            mt_farm_world_unloadable(array_length(_failed) > 0 ? string(_failed[0]) : "unknown place");
+            return;
+        }
         _s.want_snapshot = true;
         _s.requested_frame = -100000;
         return;
@@ -854,7 +867,6 @@ function mt_sync_note_sent(_to) {
 function mt_sync_on_message(_peer, _t, _d) {
     var _rt = __mt_rt();
     var _s = mt_sync_state();
-    if (!mt_sync_enabled()) { return; }
     switch (_t) {
         case "wreq":
             if (mt_is_host()) {
@@ -893,7 +905,6 @@ function mt_sync_on_message(_peer, _t, _d) {
 
 function mt_sync_tick() {
     var _rt = __mt_rt();
-    if (!mt_sync_enabled()) { return; }
     var _s = mt_sync_state();
 
     if (mt_is_host()) {
@@ -912,7 +923,7 @@ function mt_sync_tick() {
         return;
     }
 
-    if (_s.want_snapshot && _rt.frame - _s.requested_frame > 600) {
+    if (_s.want_snapshot && !(_s[$ "gave_up"] ?? false) && _rt.frame - _s.requested_frame > 600) {
         _s.requested_frame = _rt.frame;
         mt_send(MT_TO_HOST, { t: "wreq" });
     }
@@ -1043,6 +1054,7 @@ function mt_sync_dev_state() {
         adopted: _s.adopted,
         applied: _s.applied,
         want: _s.want_snapshot,
+        snaps: _s.snap_seq,
         sent: _s.sent,
         received: _s.received,
         scan_us: round(_s.scan_us),

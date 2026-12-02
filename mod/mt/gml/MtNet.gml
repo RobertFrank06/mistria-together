@@ -150,6 +150,7 @@ function mt_net_dispatch_system(_t, _d) {
             break;
 
         case "bye":
+            if (is_string(_d[$ "reason"]) && string_pos("host left", _d.reason) > 0) { mt_farm_state().host_left = true; }
             mt_net_reset(is_string(_d[$ "reason"]) ? _d.reason : "connection lost");
             break;
 

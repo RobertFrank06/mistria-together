@@ -136,6 +136,8 @@ So `mine_itin` stays undefined until the next morning, and `mt_world_on_peer_joi
 
 #### N5. A farmhand whose host goes away is left in an unsaved world
 
+**Done.** `mt_farm_tick_offline`: 30 s after a joined farmhand loses its session (at once for "the host left"), a popup says nothing is saved, with Back to title / Keep waiting; it repeats every two minutes. Verified: `host_gone_notice` (host killed with the new `Game.kill()`; notice shown, save files unchanged). There was no notice at all before.
+
 M6 now handles the fatal refusals (`mt_farm_tick_fatal`, [MtFarm.gml:429](mod/mt/gml/MtFarm.gml:429)) and an explicit Disconnect. When the host quits, crashes or loses its network, the guest gets `bye` → `mt_net_reset` ([MtNet.gml:152](mod/mt/gml/MtNet.gml:152)), which resets `adopted` (via `mt_world_reset` → `mt_sync_reset`). The companion retries every 3 seconds.
 
 Meanwhile the farmhand keeps playing. Every save is vetoed silently by `mt_farm_save_guard` ([MtFarm.gml:456](mod/mt/gml/MtFarm.gml:456)). If they sleep, their own day ends offline and is not saved. Only a short toast and the HUD line say anything. `DESIGN.md` says a farmhand cannot be played without its host.
@@ -146,6 +148,8 @@ Meanwhile the farmhand keeps playing. Every save is vetoed silently by `mt_farm_
 
 #### N6. Failed IPC writes are not noticed (and Windows is unverified)
 
+**Done (defensive; Windows still unverified).** `mt_ipc_write` checks the files on disk instead of trusting `file_rename`, deletes an existing target and renames again, and warns. After 60 failed batch writes the game takes a new identity, so the companion drops the session and it rejoins with a full snapshot. Verified: `ipc_write_failures` (dev switch `ipc_fail`). A Windows player's logs (W2) should confirm the rename path.
+
 `mt_ipc_write` calls `file_rename(_tmp, dest)` and returns `true` without checking the result ([MtIpc.gml:44](mod/mt/gml/MtIpc.gml:44)). Only an exception counts as a failure, so the retry added for M20 (`flush_fail`, [MtIpc.gml:165-190](mod/mt/gml/MtIpc.gml:165)) never fires for a rename that simply fails.
 
 `game.json` and `control.json` are overwritten in place every time. If GameMaker's `file_rename` refuses to replace an existing file on Windows (the companion side assumes it can fail, see `write_atomic` in [bridge.rs:210](companion/src/bridge.rs:210)), the heartbeat or a menu choice could stall silently. **(verify on Windows)**
@@ -155,6 +159,8 @@ The give-up branch also drops reliable messages after 60 failures without resett
 **Fix:** use `file_rename`'s return value. For files that are replaced, delete the target first when the rename fails. On give-up, reset the session (`mt_net_reset`) so the snapshot path restores state. There is no Windows machine for testing, so make this robust without relying on a test: check the result, fall back to delete-then-rename, and log a clear warning. Ask a Windows player to send logs after a session (W2 makes that easy).
 
 #### N7. A snapshot that cannot be applied loops forever on a half-replaced world
+
+**Done.** Failed locations are logged by name with the attempt number; after 3 failures the guest stops asking and shows "Could not load the host's farm (<place>)… different version of Fields of Mistria or other mods" with Back to title. Verified: `world_unloadable` (dev `corrupt_snapshot`; the host sent the world 3 times, then no more).
 
 When some locations fail to load, `mt_sync_apply_snapshot` ([MtSync.gml:274](mod/mt/gml/MtSync.gml:274)) has already replaced `DYNAMIC_GRIDS` and every location that did load, and has moved the player through the taxi. It then leaves `adopted = false` and asks again ([MtSync.gml:375](mod/mt/gml/MtSync.gml:375)).
 
@@ -167,6 +173,8 @@ A failure caused by the data, for example a host on a different game build or a 
 
 #### N8. Adopting an unmarked save fails when it has a sidecar of another role
 
+**Done.** While adopting for the farm being joined, a non-farmhand sidecar gives way to the farmhand tag (a farmhand sidecar, with its id, is kept). Verified: `farmhand_adopt_copy`, extended with a host-tagged copy.
+
 `mt_farm_adopt_save` ([MtFarm.gml:314](mod/mt/gml/MtFarm.gml:314)) sets `_f.pending` to a farmhand tag and loads the save. `mt_farm_save_apply` ([MtFarm.gml:78](mod/mt/gml/MtFarm.gml:78)) then prefers the file's own sidecar (`if (is_struct(_data)) _f.tag = _data`) and throws `pending` away.
 
 A save with the host's farm id and a `role: "host"` sidecar loads as not-a-farmhand. That is exactly the case where this player once hosted a copy of the farm, for example when hosting moved between friends. The world-entry check does not catch it (it only looks at farmhands). The welcome gate then refuses with a toast after the backup was made and the world loaded.
@@ -177,16 +185,16 @@ A save with the host's farm id and a `role: "host"` sidecar loads as not-a-farmh
 
 - **N9. Receiving a transfer still decompresses on the async loop.** **Done:** the assembler only collects chunks; `blob::unpack` runs in `spawn_blocking` from a task that hands files to the game in arrival order (code, cargo test and rig). `Assembler::push` (up to 64 MB of inflate plus a file write) runs inside the client's `select!` loop ([client.rs:536](companion/src/client.rs:536)). Pings and relays stall meanwhile. This is the leftover of M13. Move it to `spawn_blocking`.
 - **N10. Transfer size limits are not symmetric.** **Done:** the sender refuses files over the receiver's 64 MB raw limit with a clear log line; the companion logs "sending world (N KB, M KB packed)" and the mod logs the snapshot size. A fresh farm's world is 754 KB raw, 73 KB packed; late-game sizes still to be seen. The receiver refuses `raw_len > 64 MB` ([blob.rs:191](companion/src/blob.rs:191)). The sender only checks the compressed size. A late-game world over 64 MB raw would be refused on every attempt, and the guest would loop silently (N7). Log the snapshot's byte size in "sent world snapshot ..." and refuse to send with a clear message above the limit. **(verify real snapshot sizes in the rig)**
-- **N11. Ghosts are not removed after repeated errors.** `step`/`draw` are wrapped now (H8), but a ghost that throws every frame keeps doing so; the warnings are only rate limited. Count failures and destroy the ghost after about 60 in a row. Also range-check `a`/`m` against the animation count.
-- **N12. `mt_sync_enabled()` always returns true** ([MtSync.gml:69](mod/mt/gml/MtSync.gml:69)). It is left over from removing `sync_world` (H7). Remove it and its call sites.
-- **N13. The untagged-twin cleanup is a guess.** `mt_items_drop_untagged_twins` destroys any untagged item of the same `item_id` within 4 px of a tagged one ([MtItems.gml:326](mod/mt/gml/MtItems.gml:326)). An untagged item the game spawns itself, such as a drop from a broken object if that does not fire `items.dropped`, next to a tagged stack would disappear. **(verify in rig which drops are tagged)**
-- **N14. "Session is full" is treated as permanent.** The companion waits 24 hours and the farmhand is sent to the title, though a slot can free up a minute later ([client.rs:334](companion/src/client.rs:334)). Acceptable, but say "try again later" in the notice.
+- **N11. Ghosts are not removed after repeated errors.** **Done:** a ghost is destroyed after 60 failures in a row (its look is dropped, the tick makes a new one), and `a`/`m` are range-checked against `AnimationName.LEN` (code only; the movement and items scenarios still pass). `step`/`draw` are wrapped now (H8), but a ghost that throws every frame keeps doing so; the warnings are only rate limited. Count failures and destroy the ghost after about 60 in a row. Also range-check `a`/`m` against the animation count.
+- **N12. `mt_sync_enabled()` always returns true** **Done:** removed with its call sites (code only). ([MtSync.gml:69](mod/mt/gml/MtSync.gml:69)). It is left over from removing `sync_world` (H7). Remove it and its call sites.
+- **N13. The untagged-twin cleanup is a guess.** **Done, narrowed:** twins are only looked for in the 5 s after a room entry or a scene end, when the game re-creates its copies, so a later untagged drop is never taken for one. Which game drops fire `items.dropped` is still not checked in the rig. Verified: the items scenarios pass. `mt_items_drop_untagged_twins` destroys any untagged item of the same `item_id` within 4 px of a tagged one ([MtItems.gml:326](mod/mt/gml/MtItems.gml:326)). An untagged item the game spawns itself, such as a drop from a broken object if that does not fire `items.dropped`, next to a tagged stack would disappear. **(verify in rig which drops are tagged)**
+- **N14. "Session is full" is treated as permanent.** **Done:** both notices say "Try again later, when someone has left" (code only). The companion waits 24 hours and the farmhand is sent to the title, though a slot can free up a minute later ([client.rs:334](companion/src/client.rs:334)). Acceptable, but say "try again later" in the notice.
 - **N15. Leftover first-review items checked here:**
   - M2: the "waiting for the host's morning" popup can still be dismissed for good after three reopens. That is on purpose; keep it in mind with N5.
-  - M10: still not verified that `sell_shipping_bin_items` always calls `modify_gold`.
+  - M10: **verified** in the game script: `sell_shipping_bin_items` always ends with `ARI.modify_gold(gold_earned)`, also for an empty bin.
   - M12: a refused shared-wallet spend still keeps the item (documented).
-  - M16: the in-game heartbeat re-read is not done.
-  - U12: the bed-wait text is static and the HUD shows who is ready.
+  - M16: `mt_ipc_read_link` marks the companion gone 150 frames after its heartbeat stops changing (code read); nothing more planned.
+  - U12: the bed-wait text is static and the HUD shows who is ready (UI rework).
 
 ---
 
@@ -198,11 +206,11 @@ A save with the host's farm id and a `role: "host"` sidecar loads as not-a-farmh
   - 1.5.0: the UI rework.
 
   Add a short release checklist: the full rig suite, `package-mod.sh` with the ZIP check from N2, `check-versions.sh`, and the README updated for anything players see.
-- **W2. "Copy logs for a bug report".** One action (in the F9 panel, and `mistria-together logs` in a terminal) that writes a ZIP to the desktop or the downloads folder. It contains the mod log, the companion log (`companion.log` and `companion.log.old` in the install folder), the versions (mod, companion, game, `MT_PROTO`), the OS and the current `link.json`/`game.json`. Never include saves or the password: strip `password` from any config file copied. Tell the player where the file is.
-- **W3. Prune save backups.** `mod_data/mistria_together/backups` gets an `adopted_*` copy for every adopted save and a first-join copy per farmhand file, and nothing is ever deleted. Keep the newest 3 per farm id and delete older ones when a new backup is written. Never delete the only backup of a file. `AGENTS.md` says never to overwrite the guest-save backup on reconnect; pruning old *extra* copies does not break that rule, but write that down in `AGENTS.md`.
-- **W4. Hide settings players do not need.** Remove `smoothing_frames`, `send_interval` and `no_focus_pause` from the README settings table; they stay in the config file with their defaults. `show_hud` goes with the UI rework (step 7).
+- **W2. "Copy logs for a bug report".** **Done:** `mistria-together logs` and Multiplayer > Copy logs for a bug report (the game asks its companion, which answers in `report.json`). ZIP writer without new dependencies; passwords are stripped from every JSON copied, saves are never included. Verified: `bug_report` and cargo tests `report::tests`. The game version is not in the report (the companion cannot see it). One action (in the F9 panel, and `mistria-together logs` in a terminal) that writes a ZIP to the desktop or the downloads folder. It contains the mod log, the companion log (`companion.log` and `companion.log.old` in the install folder), the versions (mod, companion, game, `MT_PROTO`), the OS and the current `link.json`/`game.json`. Never include saves or the password: strip `password` from any config file copied. Tell the player where the file is.
+- **W3. Prune save backups.** **Done:** adopted copies get a `backups/index.json` entry and only the newest 3 per save file are kept; the first-join backup is never touched (`AGENTS.md` updated). Verified: `farmhand_adopt_copy` checks the index (the deletion of a 4th copy is code only). `mod_data/mistria_together/backups` gets an `adopted_*` copy for every adopted save and a first-join copy per farmhand file, and nothing is ever deleted. Keep the newest 3 per farm id and delete older ones when a new backup is written. Never delete the only backup of a file. `AGENTS.md` says never to overwrite the guest-save backup on reconnect; pruning old *extra* copies does not break that rule, but write that down in `AGENTS.md`.
+- **W4. Hide settings players do not need.** **Done** for the README table; `show_hud` waits for the UI rework. Remove `smoothing_frames`, `send_interval` and `no_focus_pause` from the README settings table; they stay in the config file with their defaults. `show_hud` goes with the UI rework (step 7).
 - **W5. `.gitignore`:** `__pycache__/`. **Done** in this review.
-- **W6. Remove the terminal `host` and `join` commands.** The background companion plus the in-game menu does both, and running a terminal session next to the background companion is what broke sessions before (H6). Keep `relay`, `install`, `uninstall` and `daemon`.
+- **W6. Remove the terminal `host` and `join` commands.** **Done:** `control.json` has `relay`, the game has Settings > Host through a relay, and `host`/`join` print a pointer to the menu and exit 2. Verified: `session.rs` `host_through_a_relay_from_control_json` (failed before: hosted locally), `tests/cli.rs`. The background companion plus the in-game menu does both, and running a terminal session next to the background companion is what broke sessions before (H6). Keep `relay`, `install`, `uninstall` and `daemon`.
   - **Catch:** hosting *through a relay* is only possible with `mistria-together host --relay <server>` today. `control.json` has no relay field (`desired_from` always builds `Desired::Host { relay: None }`, [client.rs:96](companion/src/client.rs:96)). Before deleting the command, add an optional `relay` address to the `host` control and to Host settings in the menu ("Host through a relay server", empty = direct). Later this becomes the Servers section of the Join tab.
   - Remove the `Host`/`Join` variants from the CLI (`main.rs`) and the terminal-only address printing; keep the internal `Mode`/`Desired` types the daemon uses.
   - Update the README "Command line" section, and the troubleshooting text that mentions terminal mode.
@@ -210,7 +218,7 @@ A save with the host's farm id and a `role: "host"` sidecar loads as not-a-farmh
 
 ## Tests, CI and tools
 
-- **T-0. Change the harness before the fixes that need it.** The findings above need commands the harness does not have yet. Add them first, in one commit, before the fixes:
+- **T-0. Change the harness before the fixes that need it.** **Done:** `ledger`/`total_gold` (N1), `Game.kill()` (N5), `corrupt_snapshot` (N7), concurrent `blob::send` test (N3), plus `ipc_fail`, `mine_info`, `offline_notice`. The findings above need commands the harness does not have yet. Add them first, in one commit, before the fixes:
   - `ledger` and `total_gold` for N1;
   - a way to kill a game abruptly (`Game.kill()`, no clean quit) for N5;
   - a dev command that corrupts one location in the next outgoing snapshot for N7;
@@ -241,10 +249,10 @@ A save with the host's farm id and a `role: "host"` sidecar loads as not-a-farmh
   Do 1 to 4 first, before the T-0 harness commands. Every later fix runs the suite several times.
 
   **Steps 1 to 4 done.** `--jobs N` (worker instances, ports and `MISTRIA_TOGETHER_BEACON_PORT`), timings and the slowest ten, `TAGS`/`QUICK` with `--tag`/`--quick`, character creation skipped unless `CUSTOMIZE = True`, and the fixed `sleep(3)`/`sleep(2)` replaced by waiting for the teleport to finish (`traveling` in the dev state). Verified: `run --quick --jobs 4` passed 14 of 14 in 106 s. Steps 5 to 7 are optional and not done.
-- **T-a. `animals_care` passes without testing anything.** It prints "SKIPPED" and returns, so the runner counts it as a pass ([animals_care.py:15](tools/gametest/scenarios/animals_care.py:15)). Either give the harness a real SKIP result (counted separately and shown in the summary), or set up an animal with a dev command so the scenario runs.
+- **T-a. `animals_care` passes without testing anything.** **Done:** the harness has a real SKIP result (`raise Skip(...)`), counted and listed separately. The scenario still needs an animal (a farm fixture, T-j step 7). It prints "SKIPPED" and returns, so the runner counts it as a pass ([animals_care.py:15](tools/gametest/scenarios/animals_care.py:15)). Either give the harness a real SKIP result (counted separately and shown in the summary), or set up an animal with a dev command so the scenario runs.
 - **T-b. No conservation checks for money.** **Done:** `ledger`, `total_gold`, `held_gold` and `expect_ledger_matches` in `_wallet.py`, asserted in every wallet and money scenario. Every wallet scenario checks one balance. Add a helper `total_gold(session)` and assert it in every wallet and money scenario (N1).
 - **T-c. Mines scenarios turn the mines on after connecting.** The restore path is not covered (N4). **Done:** `mines_restored_before_guest`.
-- **T-d. No test for concurrent transfers** (N3), and none for an unappliable snapshot (N7). Concurrent transfers: **done** (cargo test).
+- **T-d. No test for concurrent transfers** (N3), and none for an unappliable snapshot (N7). Concurrent transfers: **done** (cargo test). Unappliable snapshot: **done** (`world_unloadable`).
 - **T-e. Pure-logic unit tests still need the game.** `unit_pure_logic` runs `selftest` in the rig, so CI never checks `mt_night_all_ready` or `mt_money_split`. This is still open from the first review's T1. `AGENTS.md` now says CI does not cover them (done in this review); a small GML probe runner is optional.
 - **T-f. The package is checked unpacked, not as the ZIP.** See N2. **Done** with N2 (`package-mod.sh` checks the ZIP).
 - **T-g. The release workflow skips `check-gml.sh`.** It runs the lint, fmt and clippy, but never compiles the GML of the package it publishes. `macos-latest` still builds Apple Silicon only, with no Intel build or universal binary. **Done:** the release has a `gml-compile` job the publish step needs, and macOS builds a universal binary with `lipo` (code only; checked on the next tag).

@@ -29,10 +29,16 @@ BEACON_PORT = str(27778 + WORKER)
 # Inherited by every game and companion this process starts (restart_companion too).
 os.environ["MISTRIA_TOGETHER_DEFAULT_PORT"] = RIG_PORT
 os.environ["MISTRIA_TOGETHER_BEACON_PORT"] = BEACON_PORT
+# Bug reports (W2) go to the rig, never to the real desktop.
+os.environ["MISTRIA_TOGETHER_REPORT_DIR"] = str(RIG / f"reports{WORKER}")
 
 
 class Failure(AssertionError):
     pass
+
+
+class Skip(Exception):
+    """A scenario that could not test anything: reported as SKIP, not PASS."""
 
 
 _report = {"passed": 0, "failed": 0}
@@ -137,6 +143,32 @@ class Game:
                         os.killpg(p.pid, signal.SIGKILL)
                     except ProcessLookupError:
                         pass
+
+    def kill(self):
+        """Kill the game and its companion at once, no clean quit (a crash or
+        a pulled plug). The scenario's cleanup then finds them gone."""
+        for p in (self.proc, self.companion):
+            if p is not None and p.poll() is None:
+                try:
+                    os.killpg(p.pid, signal.SIGKILL)
+                except ProcessLookupError:
+                    pass
+        for p in (self.proc, self.companion):
+            if p is not None:
+                try:
+                    p.wait(timeout=10)
+                except subprocess.TimeoutExpired:
+                    pass
+
+    def save_files(self):
+        """{name: sha256} of this instance's save files."""
+        out = {}
+        saves = self.data / "saves"
+        if saves.exists():
+            for f in sorted(saves.rglob("*")):
+                if f.is_file():
+                    out[str(f.relative_to(saves))] = sha256(f)
+        return out
 
     def restart_companion(self):
         if self.companion is not None and self.companion.poll() is None:
@@ -275,7 +307,8 @@ def join_farmhand(session, guest, name, addr="127.0.0.1", timeout=90):
 
 
 def run_scenario(module, players, keep=False, timeout=90):
-    """Start fresh instances, run one scenario, always clean up. Returns ok."""
+    """Start fresh instances, run one scenario, always clean up. Returns
+    True (pass), False (fail) or "skip" (nothing could be tested)."""
     if not COMPANION.exists():
         raise SystemExit(f"missing {COMPANION}; build it first: cargo build --release --locked")
     name = module.NAME
@@ -306,6 +339,9 @@ def run_scenario(module, players, keep=False, timeout=90):
                     wait_arrived(g, timeout)
         module.run(Session(games, getattr(module, "SETUP", None) == "farm"))
         ok = True
+    except Skip as e:
+        print(f"    SKIP: {e}")
+        ok = "skip"
     except Failure as e:
         print(f"    FAILED: {e}")
     except Exception as e:  # scenario bug or harness error
@@ -316,7 +352,8 @@ def run_scenario(module, players, keep=False, timeout=90):
         if not keep:
             for g in games:
                 g.stop()
-    print(f"== {name}: {'PASS' if ok else 'FAIL'} ({time.time() - started:.0f}s)", flush=True)
+    word = "SKIP" if ok == "skip" else ("PASS" if ok else "FAIL")
+    print(f"== {name}: {word} ({time.time() - started:.0f}s)", flush=True)
     return ok
 
 

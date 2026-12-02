@@ -91,6 +91,7 @@ function mt_config() {
     if (!is_string(_key) || mmapi_hotkey_binding_from_name(_key) == undefined) { _key = "F9"; }
     var _password = _src[$ "password"];
     var _last = _src[$ "last_address"];
+    var _relay = _src[$ "relay"];
     _rt.cfg = {
         // Show the player list / connection status in the top-left corner.
         show_hud: mmapi_config_bool(_src, "show_hud", true),
@@ -102,6 +103,8 @@ function mt_config() {
         password: is_string(_password) ? _password : "",
         // The address typed into the Join box last time.
         last_address: is_string(_last) ? _last : "",
+        // Host through this relay server instead of from this computer ("" = direct).
+        relay: is_string(_relay) ? string_trim(_relay) : "",
         // Personal connection profiles. The label is user-entered, not a
         // verified Steam identity; endpoint resolution is delegated to Rust.
         friends: mt_config_friends(_src[$ "friends"]),
@@ -166,6 +169,7 @@ function mt_tick() {
 
     mt_ipc_pump();
     mt_farm_tick_fatal();
+    mt_farm_tick_offline();
 
     if (_rt.online) {
         if (_in_world) {

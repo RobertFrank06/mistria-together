@@ -367,13 +367,18 @@ function mt_items_tick() {
     catch (_e1) { mmapi_warn_rate_limited("mt_items_tag", MT_MOD, "items tag failed: " + string(_e1)); }
     try { mt_items_scan_pickups(); }
     catch (_e2) { mmapi_warn_rate_limited("mt_items_scan", MT_MOD, "items scan failed: " + string(_e2)); }
-    if (__mt_rt().frame % 20 == 0) {
+    // The game re-creates its own untagged copies only when a room is entered
+    // or a scene ends, so twins are only looked for for a few seconds after
+    // that (N13): an untagged drop the game makes later is never mistaken for one.
+    var _frame = __mt_rt().frame;
+    if (_frame <= (mt_items_state()[$ "twin_until"] ?? -1) && _frame % 20 == 0) {
         try { mt_items_drop_untagged_twins(); }
         catch (_e5) { mmapi_warn_rate_limited("mt_items_twins", MT_MOD, "item twin check failed: " + string(_e5)); }
     }
     var _cut = has_flag(PAUSE_STATUS, PauseStatus.CUTSCENE);
     var _entered = mt_items_room_edge();
     if (mt_items_scene_edge(_cut) || _entered) {
+        mt_items_state().twin_until = _frame + 5 * 60;
         try {
             if (mt_is_host()) { mt_items_restore(__mt_rt().self_id); }
             else { mt_send(MT_TO_HOST, { t: "il", g: mt_sync_grid_ref(GRID) }); }

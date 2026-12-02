@@ -1,0 +1,40 @@
+"""W2: "Copy logs for a bug report" writes a ZIP with the logs, the versions
+and the config without its password, and tells the player where it is."""
+import json
+import shutil
+import time
+import zipfile
+
+from gametest import RIG, WORKER, expect, until
+
+NAME = "bug_report"
+TAGS = ("menu",)
+PLAYERS = 1
+
+
+def run(session):
+    game = session.host
+    out = RIG / f"reports{WORKER}"
+    shutil.rmtree(out, ignore_errors=True)
+    cfg = game.data / "mod_data" / "mistria_together" / "mistria_together.json"
+    data = json.loads(cfg.read_text())
+    data["password"] = "hunter2-secret"
+    cfg.write_text(json.dumps(data))
+    game.wait(lambda s: s.get("link_alive"), "paired with its companion", 30)
+    game.cmd({"cmd": "copy_logs"})
+    until(lambda: out.exists() and any(out.glob("*.zip")), "the report ZIP", 20)
+    time.sleep(1)
+    path = next(out.glob("*.zip"))
+    with zipfile.ZipFile(path) as z:
+        names = z.namelist()
+        expect(z.testzip() is None, f"the ZIP is valid ({names})")
+        expect("versions.txt" in names, "it has the versions")
+        expect(any(n.startswith("game/logs/") for n in names), "it has the mod's logs")
+        expect("game/game.json" in names, "it has game.json")
+        everything = b"".join(z.read(n) for n in names)
+        expect(b"hunter2-secret" not in everything, "the password is not in it")
+        expect(not any(n.endswith(".sav") for n in names), "no saves in it")
+    # The game picked up the answer and shows where the file is.
+    ipc = game.ipc / "report.json"
+    until(lambda: not ipc.exists() and game.cmd({"cmd": "offline_notice"})["popup"], "the notice naming the file", 15)
+    expect(True, "the player was told where the report is")

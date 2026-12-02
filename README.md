@@ -58,23 +58,21 @@ To undo the companion setup, run `mistria-together uninstall` from a terminal. T
 5. After choosing a host the game shows the farm, and you continue your farmhand there or create one on your first join. A farmhand save cannot be played without its host: loading it from the normal load menu sends you back to the title.
 6. The in-game status and player list appear in the top-left corner. Open the menu with `F9`; **Settings** controls the HUD, name tags, movement smoothing, and the session password. Open Multiplayer again to see the session status or disconnect.
 
-For internet play without a VPN or relay, the host must forward TCP and UDP port 7777 on their router and share their public address. The companion's terminal mode prints local and Tailscale addresses; the in-game menu mode runs quietly in the background.
+For internet play without a VPN or relay, the host must forward TCP and UDP port 7777 on their router and share their public address. To host through a relay server instead, set it in **Multiplayer > Settings > Host through a relay**; guests then join the relay's address.
 
 The host owns the shared farm, time, weather, upgrades and decor. A guest's game adopts that world snapshot, while the guest keeps their own inventory, skills, relationships and story progress (gold is kept in the host's save, see Money above). A first backup of a farmhand save is kept under `mod_data/mistria_together/backups/` and is never overwritten on reconnect.
 
 ### Command line
 
 ```text
-mistria-together host [--port 7777] [--password PW]
-mistria-together join <address[:port]> [--password PW]
 mistria-together relay [--port 7777] [--password PW]
-mistria-together host --relay <address[:port]>
+mistria-together logs
 mistria-together uninstall
 ```
 
-The password can also be given in the `MISTRIA_TOGETHER_PASSWORD` environment variable, which keeps it out of the process list. Only one companion can run per game folder: if the background companion is running, use the game menu or stop it first.
+Hosting and joining happen in the game's Multiplayer menu, with the companion running in the background; the terminal `host` and `join` commands were removed in 1.4. `relay` runs a standalone session server that needs no game. Put it on any machine both players can reach (a small VPS is enough): the host sets it under **Multiplayer > Settings > Host through a relay**, guests join `<server>`, and nobody has to forward a port at home. The relay's password can also be given in the `MISTRIA_TOGETHER_PASSWORD` environment variable, which keeps it out of the process list.
 
-The default install is the in-game menu with an always-running companion. The `host` and `join` commands are optional ways to choose the session from a terminal instead. `relay` runs a standalone session server that needs no game. Put it on any machine both players can reach (a small VPS is enough): the host runs `host --relay <server>`, guests run `join <server>`, and nobody has to forward a port at home.
+`logs` writes a ZIP for a bug report to your desktop (or downloads folder): the mod's and the companion's logs, the versions and your settings without the password. It never contains saves. The same is in the game: **Multiplayer > Copy logs for a bug report**.
 
 Other options: `--data-dir <folder>` if the game's data folder is not found automatically, and `--instance <name>` together with the environment variable `MISTRIA_TOGETHER_INSTANCE=<name>` on the game, to run two games on one machine.
 
@@ -87,9 +85,6 @@ Other options: `--data-dir <folder>` if the game's data folder is not found auto
 | `show_hud` | `true` | Status and player list in the corner. |
 | `menu_key` | `"F9"` | Key that opens Multiplayer. |
 | `name_tags` | `true` | Names above other players. |
-| `smoothing_frames` | `7` | How far behind real time others are drawn (60 = one second). Raise it on a rough connection. |
-| `send_interval` | `3` | Frames between movement updates. |
-| `no_focus_pause` | `true` | Do not pause when the window loses focus while online. |
 | `password` | `""` | Session password, also set from Settings. |
 | `last_address` | `""` | The last address you joined; filled in for you. |
 | `friends` | `[]` | Saved friends (`name` and `address`), managed from the Join menu. |
@@ -99,7 +94,7 @@ Other options: `--data-dir <folder>` if the game's data folder is not found auto
 - **"The Mistria Together helper is not running" in game:** run the installer once, or start `mistria-together`. The background companion writes `companion.log` in its install folder. If it runs but says *waiting for the game*, it is looking in the wrong place: pass `--data-dir`. For the background companion, run `mistria-together install --data-dir <folder>` once; the folder is remembered.
 - **Guest cannot connect:** the host's port 7777 must be reachable over TCP and UDP. Tailscale avoids the question entirely. If only UDP is blocked the session still works, movement just rides on TCP.
 - **"mod version mismatch":** everyone needs the same release of both parts.
-- Logs: the companion's window, and `mod_data/mistria_together/logs/mistria_together.log`.
+- Logs: **Multiplayer > Copy logs for a bug report** (or `mistria-together logs`) collects everything into one ZIP. By hand: `companion.log` in the companion's install folder, and `mod_data/mistria_together/logs/mistria_together.log`.
 
 ## How it works
 
@@ -123,7 +118,7 @@ cargo build --release           # target/release/mistria-together
 tools/package-mod.sh            # dist/MistriaTogether-mod.zip (without the developer test hooks)
 ```
 
-`tools/rig.sh` (Linux) sets up an isolated copy of the game with its own save folder, and `tools/gametest.py run` drives real instances headless under gamescope against each other through scenario files (`tools/gametest/scenarios/`); `tools/lint-gml.py` checks the mod's GML statically; `MISTRIA_TOGETHER_DEV` turns on the mod's test hooks (`mod/mt/gml/MtDev.gml`). The rig never touches your real install or saves. The rig is timing-sensitive, so a failed scenario is retried once by default (`--retries`); a scenario that only passes on the retry is reported as such.
+`tools/rig.sh` (Linux) sets up an isolated copy of the game with its own save folder, and `tools/gametest.py run --jobs 4` drives real instances headless under gamescope against each other through scenario files (`tools/gametest/scenarios/`); `tools/lint-gml.py` checks the mod's GML statically; `MISTRIA_TOGETHER_DEV` turns on the mod's test hooks (`mod/mt/gml/MtDev.gml`). The rig never touches your real install or saves. The rig is timing-sensitive, so a failed scenario is retried once by default (`--retries`); a scenario that only passes on the retry is reported as such.
 
 Pushing a version tag runs tests and builds release packages for Linux, Windows and macOS. Each package contains the companion, the extracted MOMI mod folder, a convenience mod ZIP, license, and a short first-run guide.
 

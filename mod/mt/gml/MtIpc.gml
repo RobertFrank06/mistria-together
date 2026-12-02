@@ -35,18 +35,55 @@ function mt_ipc_init() {
     mt_ipc_write_game(true);
 }
 
-// Atomic write: tmp file, then rename.
+// Atomic write: tmp file, then rename. Returns false when the file did not
+// land. The rename's own result is not trusted (some file functions return
+// nothing in this runtime): the files on disk are checked instead (N6).
 function mt_ipc_write(_name, _text) {
     var _rt = __mt_rt();
     var _tmp = _rt.dir + "/game.tmp";
+    var _dest = _rt.dir + "/" + _name;
+    // Test rig only (dev command ipc_fail): message batches fail to write.
+    if ((_rt[$ "dev_fail_writes"] ?? 0) > 0 && string_copy(_name, 1, 2) == "g_") {
+        _rt.dev_fail_writes -= 1;
+        return false;
+    }
     try {
         save_text_file(_tmp, _text);
-        file_rename(_tmp, _rt.dir + "/" + _name);
+        file_rename(_tmp, _dest);
+        if (file_exists(_tmp)) {
+            // The rename did not happen. Windows refuses to rename over an
+            // existing file (game.json, control.json are replaced every time):
+            // remove the old one and try once more.
+            if (file_exists(_dest)) { file_delete(_dest); }
+            file_rename(_tmp, _dest);
+        }
+        if (file_exists(_tmp) || !file_exists(_dest)) {
+            try { if (file_exists(_tmp)) { file_delete(_tmp); } } catch (_e2) {}
+            mmapi_warn_rate_limited("mt_ipc_write", MT_MOD, "ipc write failed (" + _name + "): the file could not be renamed into place");
+            return false;
+        }
         return true;
     } catch (_e) {
         mmapi_warn_rate_limited("mt_ipc_write", MT_MOD, "ipc write failed (" + _name + "): " + string(_e));
         return false;
     }
+}
+
+// A fresh game identity: the companion treats it as a new game, ends the
+// session and joins again, and this game re-pairs from zero. Used when
+// reliable messages had to be dropped, so the session restarts from a full
+// snapshot instead of running on with a gap.
+function mt_ipc_new_identity(_why) {
+    var _rt = __mt_rt();
+    mt_warn("restarting the session: " + _why);
+    mt_net_reset(_why);
+    _rt.sid = string(irandom(899999) + 100000) + string(floor(get_timer()) % 100000);
+    _rt.in_seq = 0;
+    _rt.out_seq = 0;
+    _rt.outbox = [];
+    _rt.flush_fail = 0;
+    _rt.link_alive = false;     // the next link read pairs again
+    mt_ipc_write_game(true);
 }
 
 function mt_ipc_write_game(_force) {
@@ -185,9 +222,7 @@ function mt_ipc_flush() {
         // Keep the messages and retry next frame; give up after about a second.
         _rt.flush_fail = (_rt[$ "flush_fail"] ?? 0) + 1;
         if (_rt.flush_fail > 60) {
-            mt_warn("batch writes keep failing; dropping " + string(array_length(_rt.outbox)) + " messages");
-            _rt.outbox = [];
-            _rt.flush_fail = 0;
+            mt_ipc_new_identity("batch writes kept failing; " + string(array_length(_rt.outbox)) + " messages dropped");
         }
     }
 }
