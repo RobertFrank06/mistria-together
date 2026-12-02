@@ -1,6 +1,8 @@
 """UI: joining a locked farm asks for the password; a wrong one is refused
 with a popup before any world is entered, the right one reaches the farmhand
 step."""
+import os
+import signal
 import time
 
 from gametest import expect, until
@@ -40,7 +42,15 @@ def run(session):
     guest.cmd({"cmd": "ui_tap", "label": "OK"})
     choose_host(guest)
     until(lambda: page(guest)["id"].startswith("input:Password for"), "asked again", 8)
-    guest.cmd({"cmd": "ui_type", "text": "right"})
+    # A companion that is slow to take the new question still shows the old
+    # answer ("wrong password"): the game must not take it for this one.
+    os.killpg(guest.companion.pid, signal.SIGSTOP)
+    try:
+        guest.cmd({"cmd": "ui_type", "text": "right"})
+        time.sleep(1.5)
+        expect(page(guest)["id"] != "wrong_password", "the earlier answer is not taken for the new question")
+    finally:
+        os.killpg(guest.companion.pid, signal.SIGCONT)
     p = wait_page(guest, "farmhand_step", 20)
     expect("Create farmhand" in p["labels"], "the right password reaches the farmhand step")
     guest.cmd({"cmd": "ui_tap", "label": "Create farmhand"})

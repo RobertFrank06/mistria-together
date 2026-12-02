@@ -139,12 +139,14 @@ fn start_query(published: &SharedPublished, control: &Control) {
         p.info = None;
         p.info_error.clear();
         p.info_addr = addr.clone();
+        p.info_nonce = control.nonce;
     }
+    let nonce = control.nonce;
     let published = published.clone();
     tokio::spawn(async move {
         let result = query_hub(&addr, password).await;
         let mut p = published.lock().unwrap();
-        if p.info_addr != addr {
+        if p.info_addr != addr || p.info_nonce != nonce {
             return; // a newer query replaced this one
         }
         match result {

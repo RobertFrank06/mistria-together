@@ -73,6 +73,10 @@ pub struct Control {
     /// this machine ("" = host here).
     #[serde(default)]
     pub relay: String,
+    /// With mode "query": echoed with the answer, so the game can tell it from
+    /// the answer to an earlier question.
+    #[serde(default)]
+    pub nonce: f64,
 }
 
 #[derive(Debug)]
@@ -103,6 +107,7 @@ pub struct Published {
     /// Answer to the last `query` control: the farm at `info_addr`, or why not.
     pub info: Option<Info>,
     pub info_addr: String,
+    pub info_nonce: f64,
     pub info_error: String,
 }
 
@@ -666,6 +671,7 @@ impl Bridge {
                 "lan": p.lan,
                 "info": p.info,
                 "info_addr": p.info_addr,
+                "info_nonce": p.info_nonce,
                 "info_error": p.info_error,
             })
             .to_string()

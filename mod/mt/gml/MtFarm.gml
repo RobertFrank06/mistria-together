@@ -199,8 +199,11 @@ function mt_farm_begin_join(_addr, _name = "", _auto = false, _adopt = false) {
     var _rt = __mt_rt();
     if (_rt.dir == undefined) { mt_ipc_init(); }
     _rt.control_seq += 1;
+    // The answer carries this back: link.json may still hold the previous one.
+    var _nonce = irandom(999999999);
+    _f.join.nonce = _nonce;
     mt_ipc_write("control.json", json_stringify({
-        seq: _rt.control_seq, nonce: irandom(999999999),
+        seq: _rt.control_seq, nonce: _nonce,
         mode: "query", addr: _addr, port: mt_default_port(), password: mt_join_password(_addr),
     }));
     mt_log("asking " + _addr + " about its farm");
@@ -229,7 +232,7 @@ function mt_farm_poll() {
     _j.polls += 1;
     try {
         var _link = mt_menu_link();
-        if (_link != undefined && _link[$ "info_addr"] == _j.addr) {
+        if (_link != undefined && _link[$ "info_addr"] == _j.addr && _link[$ "info_nonce"] == _j.nonce) {
             if (is_struct(_link[$ "info"])) {
                 _f.join = undefined;
                 mt_farm_close_join_popup(_j);
