@@ -1,4 +1,4 @@
-# Mistria Together: hand-off for the next session (after the 1.3.0 review)
+# Mistria Together: hand-off for the next session (after the 1.5.0 review)
 
 Reviewed on 2026-12-02 at commit `e252011` (release 1.3.0, `main`).
 
@@ -12,6 +12,263 @@ replaced by this document. Everything here is either **new** or **still open**.
 - Scenario first: write the test named in the finding, see it fail for the expected reason, then fix, then run the affected tag or quick tier. Run the full suite before a release.
 - Rules belong in `DESIGN.md`, facts about the game in `AGENTS.md`, work here.
 - When a finding is done, mark it **done** in place and write one line saying what verified it (scenario name, test, or "code only"). Do not append a running status log; the last review's log had to be thrown away.
+
+---
+
+## Second review: 1.5.0 (2026-12-02, commit `f1176d8`)
+
+Everything below this section is the 1.3.0 review and its fix pass. This
+section checks whether those fixes are really in the code and lists what is
+new (R findings). Work the R findings in the order of the table.
+
+### How it was done
+
+- Ran the project checks (table below). **The game rig was not run** in this
+  review; the "Game rig run" at the end of this file is the fix pass's run.
+- Read in full: `MtMoney`, `MtFarm`, `MtNet`, `MtIpc`, `MtWorld`, `MtMines`
+  (head), the snapshot and live-change parts of `MtSync`, the Host settings part
+  of `MtScreen`, the message handlers of `MtNight`, `MtItems`, `MtProgress`,
+  the ghost code in `MtPlayers`; `blob.rs`, `hub.rs`, the session loop of
+  `client.rs`, `report.rs`, `tools/package-mod.sh`, both workflows.
+- **Not read:** `install.rs`, `paths.rs`, `bridge.rs` (apart from a grep),
+  `lan.rs` (apart from the beacon port), `MtUi.gml`, `MtDev.gml`, most of
+  `MtScreen`/`MtMenu`, `MtItems` outside the message handler, the scenarios.
+
+| Check | Result |
+| --- | --- |
+| `cargo fmt --all -- --check` | pass |
+| `cargo clippy --workspace --all-targets --all-features -- -D warnings` | pass |
+| `cargo test --workspace --all-features --locked` | pass, 30 tests (16 unit, 1 cli, 1 lock, 6 refusals, 6 session) |
+| `python3 tools/lint-gml.py` | pass, 0 findings in 16 files |
+| `tools/check-versions.sh` | pass, all three are 1.5.0 |
+| `tools/package-mod.sh` + `tools/check-gml.sh` on the package | pass; the ZIP's `mt/gml/MtDev.gml` is byte-identical to the 420-byte stub |
+
+### Are the 1.3.0 findings really fixed?
+
+| Item | Verdict |
+| --- | --- |
+| N1 gold ledger | **Fixed** as described: `personal` is gone (only the 1.3 migration strip in `mt_farm_save_apply` is left), the ledger lives in the host tag, switches walk the whole ledger. **Gap:** a farmhand that never changes its gold is never entered in the ledger (R3). |
+| N2 release ZIP | **Fixed and verified** (ran `package-mod.sh`; CI and release both run it). |
+| N3 concurrent transfers | **Fixed**: one sender task per connection (`client.rs:526`), assembler keyed by `(peer, id)` with up to 3 open per peer; cargo test passes. |
+| N4 mines list | **Fixed**: `mt_mines_host_make` tests the host's switch; `mt_world_on_peer_joined` builds a missing list. |
+| N5 host gone | **Fixed** in code (`mt_farm_tick_offline`). |
+| N6 IPC writes | **Fixed** (files checked on disk, delete-then-rename, new identity after 60 failures). Windows still unverified. The read side has a similar silent gap (R8). |
+| N7 unloadable world | **Fixed** (`apply_failures >= 3` → `gave_up` → notice). |
+| N8 adopt over another tag | **Fixed** (`_adopting` in `mt_farm_save_apply`). |
+| N9 unpack off the loop | **Fixed** (`spawn_blocking` in the unpacker task, files handed over in order). |
+| N10 size limits | **Partly**: the sender refuses > 64 MB raw, but the hub drops a guest whose queue passes 32 MB, so the real limit is lower (R4). |
+| N11 ghosts | **Partly**: `a`/`m` are range-checked, but draw errors never reach 60 (R5). |
+| N12 `mt_sync_enabled` | **Fixed** (no references left). |
+| N13 untagged twins | **Fixed** as narrowed (5 s window after a room entry or scene end). |
+| N14 full session text | **Fixed**. |
+| N16 / N17 | N17 **fixed** (`info_nonce` checked in `mt_farm_poll`). N16 not re-read (`lan.rs`). |
+| W1 version plan | **Done** (`AGENTS.md`). |
+| W2 bug-report ZIP | **Done, but it leaks the saved join passwords** (R1). |
+| W3 backup pruning | **Done** in code. |
+| W6 terminal host/join removed | **Done**, but the pointer text names a menu that no longer exists (R10). |
+| T-a, T-g | **Done** (`animals_care` runs; release has `gml-compile` and `lipo`). |
+| T-e, T-h, T-j 5–7 | Still open, as stated. |
+
+### New findings
+
+| # | Severity | Problem |
+| --- | --- | --- |
+| R1 | High | The bug-report ZIP contains every saved join password in clear text |
+| R2 | High | Live changes made while a snapshot is on its way are lost on the guest (first join and every morning) |
+| R3 | Medium | A farmhand whose gold never changes is missing from the ledger: its gold is destroyed on a switch to shared, and after a switch back it is stuck in shared mode |
+| R4 | Low | The hub's 32 MB queue cap, not the 64 MB transfer limit, decides how big a world can be |
+| R5 | Low | A ghost whose `draw` throws every frame is never removed |
+| R6 | Low | Several host-only messages are accepted from any player |
+| R7 | Low | The same farmhand in two games at once is not refused |
+| R8 | Low | An unreadable inbound IPC batch is skipped without restarting the session |
+| R9 | Low | `peer_fhid` is not cleared when a player leaves |
+| R10 | Low | Small leftovers: stale CLI text, dev code in shipped files, stale numbers in this file |
+
+#### R1. The bug report leaks saved passwords (High)
+
+`report::strip_passwords` ([report.rs:91](companion/src/report.rs:91)) only
+removes keys named exactly `password`. Since the UI rework, the mod's config
+keeps passwords per address under `join_passwords: { "<addr>": "<password>" }`
+([MtBoot.gml:100](mod/mt/gml/MtBoot.gml:100),
+[MtScreen.gml:291](mod/mt/gml/MtScreen.gml:291)). `report::write` copies
+`mistria_together.json` through `strip_passwords`, so every remembered password
+ends up in the ZIP the player is told to attach to a public bug report. Checked
+in the rig's config files: the key is there. The `bug_report` scenario still
+plants the old top-level `password` key, so it passes.
+
+**Fix:** drop any key whose name contains `password` (covers `join_passwords`
+and future ones), or drop `join_passwords` explicitly. **Scenario first:**
+extend `bug_report` to save a join password with `mt_join_password_set` (or
+write `join_passwords` into the config) and assert it is not in the ZIP; add a
+`report::tests` case for a nested `join_passwords` map.
+
+#### R2. Live changes are lost around a snapshot (High)
+
+The host stamps a snapshot with `ws = order` when it builds it
+([MtSync.gml:194](mod/mt/gml/MtSync.gml:194)). The file then goes through
+compression, the transfer and the guest's wait for a free moment (up to 30 s
+behind an open shop or dialogue, [MtSync.gml:460](mod/mt/gml/MtSync.gml:460)).
+Live changes made after `ws` travel as ordinary messages and reach the guest
+first (the companion compresses in `spawn_blocking` while later messages go
+straight out). Then:
+
+- **First join:** the guest is not `adopted` yet, so `wo`/`wd`/`wt` are
+  dropped ([MtSync.gml:1005](mod/mt/gml/MtSync.gml:1005)), but `seen` is still
+  raised to their `n`. The snapshot that follows does not contain them. The
+  guest misses them until the next morning, and because `seen` already counts
+  them, its own later changes to the same things are not detected as stale.
+- **Every morning (and any re-request):** the guest is adopted, applies the
+  changes to the old world, then the snapshot replaces the grids with the
+  state at `ws`, wiping them.
+- The guest's **own** changes made in that window are wiped locally the same
+  way (the host has them, the guest no longer does), and the host does not echo
+  a change back to its sender.
+
+**Fix (suggested):** after a guest applies a snapshot it tells the host
+(`wa { ws }`), and the host sends that guest every remembered change in
+`_s.last` with `n > ws` (objects: `last.msg`; soil: `last.cell`, grouped into
+`wt`). `_s.last` already holds exactly the newest change per object and soil
+cell. Alternatively the guest buffers changes with `n > ws` while a snapshot is
+pending and replays them, but that does not cover its own changes.
+**Scenario first:** `live_during_snapshot`: the guest holds a shop menu open
+(or a dev command delays the apply), the host places an object and the guest
+breaks one, then the menu closes; compare `expect_same_world` on the farm. Run
+it for the first join and for a morning.
+
+#### R3. A farmhand with untouched gold is missing from the ledger (Medium)
+
+In separate mode the host answers an unknown farmhand with `gm` without
+`gold` ([MtMoney.gml:256](mod/mt/gml/MtMoney.gml:256)) and creates no ledger
+entry; the entry is made by the farmhand's first `gr`. But
+`mt_money_on_mode` sets `gold_reported = ARI.gold`
+([MtMoney.gml:215](mod/mt/gml/MtMoney.gml:215)), and the tick only reports
+when gold differs from that, so a farmhand that joins and does not earn or
+spend anything never reports. The other report, `mt_money_report_now` from
+`mt_farm_save_collect`, runs at the guest's own end-of-day save, which comes
+after `new_day()`, i.e. about when the host applies a pending switch at its
+own `new_day`: the two race. If the `gr` arrives after the switch to shared,
+the host drops it (the `gr` handler only runs in separate mode). Then:
+
+- **Switch to shared:** the farmhand is not in the ledger, so its gold is not
+  added to the pool, and the broadcast `gm shared` overwrites its local gold.
+  Gold is destroyed (DESIGN.md section 6).
+- **Switch back to separate:** `mt_money_switch` only sends `gm` to online
+  peers that have a ledger entry ([MtMoney.gml:196](mod/mt/gml/MtMoney.gml:196)).
+  This farmhand gets none, stays in `shared` mode, and its gold filter cancels
+  every change and sends `gd`, which the host now ignores: it cannot earn or
+  spend anything until it rejoins.
+
+Every wallet scenario calls `setup_golds` first, which changes gold and
+therefore reports, so none of them hits this.
+
+**Fix:** in `mt_money_on_mode`, when `gm` carries no `gold`, set
+`gold_reported = -1` so the next tick reports. That alone fixes the main
+case; the host-side part below is the safety net. On the host, also create the
+ledger entry at the first `hi` of an unknown farmhand (gold unknown until its
+`gr`), and in `mt_money_switch` send `gm` to every online peer with a `fhid`,
+creating an entry with its share if it has none. **Scenario first:**
+`wallet_untouched_farmhand`: a new farmhand joins and does nothing, the host
+switches to shared, sleep; assert the pool includes the farmhand's starting
+gold and `expect_ledger_matches`; switch back, sleep; assert the farmhand's
+mode is `separate` and a purchase changes its gold.
+
+#### R4. The hub's queue cap is the real transfer limit (Low)
+
+`push` in `hub.rs` drops a peer whose queued bytes exceed `QUEUE_BYTES_LIMIT`
+(32 MB, [hub.rs:27](companion/src/hub.rs:27)). The host's companion feeds a
+world into its in-process hub over loopback much faster than a guest's
+internet connection drains it, so a packed world over roughly 32 MB (less while
+other traffic is queued) disconnects the guest with "cannot keep up" on every
+attempt. The sender's own check (`MAX_COMPRESSED`, 64 MB) never fires first.
+A fresh farm is 73 KB packed, so this is far off; it matters if late-game
+worlds turn out large (N10). **Fix:** make the sender refuse above about half
+the hub cap with the same clear message, or pace blob chunks on the hub side.
+
+#### R5. Ghost draw errors are never counted to 60 (Low)
+
+`step` resets `mt_errors` to 0 on success
+([MtPlayers.gml:446](mod/mt/gml/MtPlayers.gml:446)); `draw` only increments
+it. A ghost whose `draw` throws every frame while `step` works goes 0 → 1 → 0
+and is never removed; the warning is only rate limited. **Fix:** separate
+counters for step and draw, or reset only in the handler that failed.
+
+#### R6. Host-only messages accepted from any player (Low)
+
+The hub relays any message type from any player. These handlers do not check
+`_peer.id == host_id`: `cg`, `cd` (claim granted / denied), `kg`, `kd` (chest
+lock answers), `ix` (removes a dropped item everywhere)
+([MtItems.gml](mod/mt/gml/MtItems.gml) `mt_items_on_message`). `gb` checks
+the sender but not that `b` is a number. Only a buggy or modified game could
+send them, but one stray message is enough to duplicate or delete an item.
+**Fix:** check the sender as `ns`/`ng`/`gm`/`mi`/`wu` already do, and
+`is_numeric(_d[$ "b"])`.
+
+#### R7. The same farmhand in two games at once (Low)
+
+Nothing refuses a second player with a `fhid` that is already online (the same
+farmhand save copied to a second PC, or one player with two games). In
+separate mode both get the same ledger balance and both report into it: the
+last report wins and the other game's earnings or spending are lost.
+**Fix:** in `mt_money_on_hello`, refuse (or at least warn about) a `fhid` that
+another online peer already has.
+
+#### R8. Unreadable inbound batch is skipped silently (Low)
+
+`mt_ipc_pump` skips a batch it cannot parse and moves on
+([MtIpc.gml:171](mod/mt/gml/MtIpc.gml:171)). Reliable messages in it are lost
+and the session continues with a gap, the very case N6 now handles on the
+write side with `mt_ipc_new_identity`. The companion writes atomically, so it
+needs disk trouble or antivirus interference to happen. **Fix:** treat it like
+the write side: warn and restart the session from a fresh snapshot.
+
+#### R9. `peer_fhid` is kept after a player leaves (Low)
+
+`mt_money_on_hello` returns early when `peer_fhid[<player number>]` already
+holds the same `fhid` ([MtMoney.gml:242](mod/mt/gml/MtMoney.gml:242)), and
+the map is only cleared on a session reset, not on `leave`. Hub ids count up to
+253 and then wrap (`admit`, [hub.rs:522](companion/src/hub.rs:522)), so in a
+long session the same farmhand can come back with its old number and get no
+`gm` (no mode, no gold). **Fix:** remove the entry in the `leave` handler
+(`mt_money_on_leave`, called next to `mt_night_on_leave`).
+
+#### R10. Leftovers (Low)
+
+- `mistria-together host`/`join` and the relay's start-up line point to
+  "Multiplayer > Settings > Host through a relay"
+  ([main.rs:119](companion/src/main.rs:119), [main.rs:158](companion/src/main.rs:158)).
+  Since 1.5 the relay is set in Host tab → a farm → Host settings → Relay.
+- Dev-only code lives in shipped files, outside the stub: `mt_sync_dev_command`
+  and `dev_held`/`dev_corrupt` in `MtSync.gml`, `dev_fail_writes` in
+  `MtIpc.gml`. It cannot be reached without the real `MtDev.gml`, so this is
+  tidiness only; moving it into `MtDev.gml` would keep the release smaller.
+- Passwords (the host's per farm in its sidecar, joins in the config) are
+  stored in clear text. Fine for a game among friends; say so in the README
+  next to the password setting.
+- In this file: the "Automated checks" table below (23 tests, 15 GML files)
+  and the "Game rig run" at the end (`animals_care` skipped, which T-a has since
+  fixed) are out of date. Rerun the suite and replace both after the R fixes.
+
+### Suggested order for the R findings
+
+1. R1 (a small change in `report.rs`; ship it as 1.5.1, since a player could
+   post a report any time).
+2. R3 with its scenario (wallet conservation, like N1).
+3. R2 with its scenario (wire change: bump `MT_PROTO`, update the message
+   table in `AGENTS.md`).
+4. R9, R6, R5, R8, R7, R4, R10.
+5. Run the full rig suite and update the tables in this file.
+
+Versions: R1 alone is `1.5.1` (no message change). R2 adds a message, so
+everyone must update: release it with R3 and the rest as `1.6.0`, not as a
+patch.
+
+Re-checked against the code on 2026-12-03 (second pass, no fixes made): all
+ten findings hold. R3's wording was corrected (the late `gr` is a race, not
+always late); R2's suggested fix stays the host-side resend, because the host
+does not echo a change back to its sender, so only the host can restore a
+guest's own lost change.
+
+---
 
 ## How this review was done
 
