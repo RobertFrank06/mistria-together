@@ -23,8 +23,11 @@ pub struct HubConfig {
 
 const QUEUE_LIMIT: usize = 8192;
 /// Bytes one peer may have queued before it is dropped (a blob frame is ~60 KB,
-/// so counting frames alone allowed hundreds of MB).
-const QUEUE_BYTES_LIMIT: usize = 32 * 1024 * 1024;
+/// so counting frames alone allowed hundreds of MB). A host feeds a whole
+/// world in faster than a guest's connection drains it, so this has to hold
+/// the largest transfer plus the traffic around it (R4).
+const QUEUE_BYTES_LIMIT: usize = crate::blob::MAX_COMPRESSED + 32 * 1024 * 1024;
+const _: () = assert!(QUEUE_BYTES_LIMIT > crate::blob::MAX_COMPRESSED);
 /// Connections that have not said who they are yet. A public relay must not be
 /// held up by a pile of idle sockets.
 const MAX_PRE_HANDSHAKE: usize = 64;
