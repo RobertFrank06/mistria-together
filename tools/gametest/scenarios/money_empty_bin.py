@@ -1,4 +1,4 @@
-"""M10 in REVIEW.md: a night with an empty shipping bin must not swallow or
+"""M10 of the 1.2.2 review (git history of REVIEW.md): a night with an empty shipping bin must not swallow or
 invent gold for anybody."""
 import time
 

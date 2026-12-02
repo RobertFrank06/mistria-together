@@ -1,4 +1,4 @@
-"""L16 in REVIEW.md: a player who joins while the host waits at the summary
+"""L16 of the 1.2.2 review (git history of REVIEW.md): a player who joins while the host waits at the summary
 gets the session clock (and it keeps running), not a frozen or missing one."""
 import time
 

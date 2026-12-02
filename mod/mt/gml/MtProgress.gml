@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 //
 // Only systems whose place in the save is the world (gamedata) are shared; see
-// IMPLEMENT.md "Shared state: where it lives". Messages: mu (museum items),
+// AGENTS.md "Shared state: where it lives". Messages: mu (museum items),
 // md (deepest mine floor), an (animal care state).
 
 function mt_progress_state() {

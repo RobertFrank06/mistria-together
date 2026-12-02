@@ -1,4 +1,4 @@
-"""H3 in REVIEW.md: the host's saved wallet mode must follow the current mode,
+"""H3 of the 1.2.2 review (git history of REVIEW.md): the host's saved wallet mode must follow the current mode,
 not the one in the tag that was loaded or written first."""
 import json
 import time

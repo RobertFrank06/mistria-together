@@ -1,4 +1,4 @@
-"""H1 in REVIEW.md: a guest who missed a switch back to separate while offline
+"""H1 of the 1.2.2 review (git history of REVIEW.md): a guest who missed a switch back to separate while offline
 must not have an old gold value restored at the start of every later session."""
 import time
 

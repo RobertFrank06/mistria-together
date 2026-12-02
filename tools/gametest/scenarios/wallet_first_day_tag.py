@@ -1,4 +1,4 @@
-"""H2 in REVIEW.md: a new farmhand who joins a shared-wallet farm must have
+"""H2 of the 1.2.2 review (git history of REVIEW.md): a new farmhand who joins a shared-wallet farm must have
 their own gold put aside in the save tag on the very first save."""
 import json
 import time

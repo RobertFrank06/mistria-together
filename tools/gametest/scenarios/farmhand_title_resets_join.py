@@ -1,4 +1,4 @@
-"""C1 in REVIEW.md: going back to the title must switch the companion off, so
+"""C1 of the 1.2.2 review (git history of REVIEW.md): going back to the title must switch the companion off, so
 a later load of a solo save cannot join by itself."""
 import json
 import time

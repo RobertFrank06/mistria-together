@@ -1,4 +1,4 @@
-"""L21 in REVIEW.md: a guest leaves the session and gets its own day length
+"""L21 of the 1.2.2 review (git history of REVIEW.md): a guest leaves the session and gets its own day length
 back, so the host's pace is not kept after the session."""
 import time
 

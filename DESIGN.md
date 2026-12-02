@@ -1,9 +1,9 @@
 # Mistria Together Design
 
 This document holds the stable decisions: what Mistria Together is, why, and the
-constraints every change must respect. It does not track progress. The ordered
-work list, the status of each feature, and the technical notes needed to build
-them are in [IMPLEMENT.md](IMPLEMENT.md). What players can use today is in
+constraints every change must respect. It does not track progress. Technical notes (GML rules,
+verified game facts, the message reference) are in [AGENTS.md](AGENTS.md); open
+work is in [HANDOFF.md](HANDOFF.md). What players can use today is in
 [README.md](README.md).
 
 ## 1. Purpose
@@ -43,6 +43,20 @@ mines) the rule is restated here in Mistria's terms.
   solo save is loaded is refused.
 - The session has at most eight players. Everyone must run the same version of
   the mod and companion.
+- **Host authority.** The host's save is the only record of shared state: the
+  world, the calendar, the wallet ledger (section 6), and settings such as the
+  wallet mode and shared mines. The host decides night start, pause, chest
+  locks and item claims. Changes other players make to shared state are
+  applied by the host and passed on; when two changes conflict, the host's
+  order wins.
+- **Farmhand identity.** Every farmhand gets a permanent random id when it is
+  created, kept in its save tag. The host keys everything it stores per
+  farmhand (gold, the roster of the farm's farmhands) by that id, never by the
+  connection's player number, which changes every session.
+- A farmhand is only played while joined. If the host goes away, the farmhand
+  is told that nothing is being saved and is offered the way back to the
+  title screen.
+- The companion only carries messages and files. It makes no game decisions.
 
 ## 3. Shared and personal
 
@@ -115,18 +129,30 @@ Rules that follow from the table:
 
 ## 6. Money
 
+This follows Stardew Valley: a farm has either separate or shared gold, and
+all of it is recorded in the host's save.
+
 - The host chooses the wallet mode: **separate** (default) or **shared**.
   A change takes effect the next morning.
-- Separate: each player has their own gold. Income from the shipping bin is
-  totalled by the host and split evenly between the players online when the
-  night starts. Everything else a player earns or spends is their own.
+- The host's save holds the ledger: the wallet mode, the shared balance, and
+  one balance per farmhand of the farm (keyed by farmhand id). A farmhand's
+  own save is never the record of its gold: when a farmhand joins, its gold is
+  set to what the host's ledger says.
+- Separate: each player has their own gold. A farmhand's earning and spending
+  happen in its own game and are reported to the host's ledger. Income from
+  the shipping bin is totalled by the host and split evenly between the
+  players online when the night starts.
 - Shared: the farm has one balance, held by the host. Every player's earnings
   and spending apply to it, and nobody can spend below zero.
-- Switching from separate to shared adds all online players' gold together.
-  Switching from shared to separate splits the balance evenly between online
-  players.
+- Switching from separate to shared adds the host's gold and every farmhand's
+  ledger balance together, including farmhands who are offline. Switching
+  from shared to separate splits the balance evenly between the host and
+  every farmhand of the farm; an offline farmhand gets its share when it
+  next joins.
+- Leaving a session does not move gold.
 - Gold is never created or destroyed by synchronization: the same item is
-  never paid for twice, and money is never moved by copying saves.
+  never paid for twice, and money is never moved by joining, leaving,
+  switching or copying saves.
 
 ## 7. Players in the world
 
@@ -159,17 +185,52 @@ them matching.
 
 ## 10. Menus
 
-- The title screen has **Multiplayer** in the normal button list, directly
-  after **New Game**. It opens a menu in Mistria's own style with **Join**,
-  **Host** and **Settings**.
-- Join offers nearby games, saved friends, adding a friend, and joining by
-  hostname or address. Choosing a game shows the farm and continues the
-  player's farmhand there, or creates one on first join.
-- Host explains that hosting begins when the host loads a save.
-- While playing, the multiplayer key (default F9) shows session status and
-  offers disconnect; for the host it also offers pause and the wallet mode.
-- Menus use the game's own button visuals and input navigation, and long lists
-  stay navigable without leaving the screen.
+The structure follows Terraria's multiplayer screens; the look stays
+Mistria's own (backplates, buttons, fonts, input navigation). Long lists stay
+navigable without leaving the screen.
+
+**Title screen**
+
+- **Multiplayer** sits in the normal title list, after **New Game**. It opens
+  one Multiplayer screen with two tabs, **Join** and **Host**, and **Back** at
+  the bottom.
+- **Join tab:** sections **Nearby** (farms found on the local network, updated
+  live, with "Searching for nearby farms..." while empty) and **Friends**
+  (saved name + address entries). Each row shows the farm name, the host,
+  players online out of 8, and a lock mark for a password. The bottom button
+  is **Add friend** (name and address; a hostname or address also works
+  as a one-off join). A **Servers** section (relay) comes later.
+- Choosing a farm: a locked farm asks for its password then and there. Then
+  the farmhand step: **Continue as <name>** for an existing farmhand of that
+  farm, or **Create farmhand** (name, then the game's character creation).
+  Unlike Terraria, the player is chosen after the farm, because a farmhand
+  belongs to one farm.
+- **Host tab:** the player's own farms (never farmhand saves), shown like the
+  game's Load menu: farm, character, date, last played. Choosing one opens
+  **Host settings**: **Password** (none / set), **Wallet** (separate /
+  shared), **Shared mines** (off / on), with **Back** and **Play**. Play
+  loads the farm and starts hosting. These settings are stored with that
+  farm and prefilled next time.
+
+**While playing**
+
+- No permanent status in the corner. Hosting, joining, players joining and
+  leaving are toasts; anything that went wrong is a popup that says what to
+  do (port in use, wrong password, host gone, world could not load).
+- Shown only when it matters: the ready list while someone waits in bed, and
+  "Paused by <host>" while the session is paused. Name tags above players.
+- The multiplayer key (default F9) opens a small panel: who is online (with
+  ping), the addresses friends can use over the internet (host), the host's
+  controls (pause, wallet, mines) and **Leave** / **Stop hosting** with a
+  confirmation. It has no settings of its own.
+
+**Settings**
+
+- Personal preferences live in the game's own Settings screen, in a
+  **Multiplayer** section: show player names, and the multiplayer key.
+  Session settings (password, wallet, mines) belong to hosting a farm, not to
+  Settings. Tuning values (movement smoothing, send rate, keep running
+  unfocused) stay in the config file only.
 
 ## 11. Technical constraints
 
@@ -219,6 +280,10 @@ them matching.
 - `companion` is the Rust program: session hub, connections, LAN discovery,
   file transfer, and the file bridge.
 - The companion runs in the background and does what the in-game menu asks.
+- Shared state flows from the host: snapshots replace a guest's world on join
+  and every morning, and live changes go through the host (section 2). A
+  snapshot a guest cannot apply ends that guest's session with a message;
+  it is not retried forever.
 
 ## 14. Connections
 
@@ -241,10 +306,12 @@ and an installer for each operating system.
 | --- | --- | --- |
 | 2026-11-10 | Networking in a separate companion, file bridge to the game | The game's scripting has no sockets |
 | 2026-11-10 | World sync by snapshot plus change detection, not per-action hooks | Carries everything the save format carries; no hook covers every tile change |
-| 2026-11-13 | Dedicated Mistria-styled multiplayer menu instead of chained popups | Clear Join/Host/Settings entry and room for friend lists |
+| 2026-11-13 | Dedicated Mistria-styled multiplayer menu instead of chained popups | Clear Join/Host/Settings entry and room for friend lists (structure replaced on 2026-12-02) |
 | 2026-11-14 | Farmhand character stored on the farmhand's own computer | The game can only load a whole save; keeps solo saves untouched and needs no partial character loading |
 | 2026-11-14 | Session clock never waits for menus or scenes; only the host's pause stops it | Matches Stardew; one player's inventory must not freeze everyone |
 | 2026-11-14 | Both wallet modes, separate is the default | Matches Stardew; separate needs no shared ledger and is the safer default |
+| 2026-12-02 | Gold is recorded only in the host's save (a ledger per farmhand), as in Stardew | Two records of the same gold (the host's pool and each farmhand's save) caused every wallet bug so far, and created gold when a guest left |
+| 2026-12-02 | Menus follow Terraria's structure: Join and Host tabs, host settings before Play, no permanent HUD, personal preferences in the game's Settings | Fewer steps, hosting picks the farm directly, and the settings players never needed are out of sight |
 | 2026-11-14 | A player whose day ends early waits at the overnight summary | Every day-ending path in the game runs through the same function, which the mod cannot cancel; holding the summary is the one point all paths share |
 
 ## 17. References

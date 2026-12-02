@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Automated game test suite. See IMPLEMENT.md, Phase 0.
+"""Automated game test suite. See AGENTS.md, "The test rig and scenarios".
 
   tools/gametest.py list
   tools/gametest.py run [name ...] [--keep] [--players N] [--timeout S]

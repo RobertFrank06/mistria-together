@@ -1,0 +1,383 @@
+# Mistria Together: hand-off for the next session (after the 1.3.0 review)
+
+Reviewed on 2026-12-02 at commit `e252011` (release 1.3.0, `main`).
+
+The first review (1.2.2, commit `17a1373`) and the fix pass that followed are
+summarised in "Status of the 1.2.2 review" below. That review's long status log has been
+replaced by this document. Everything here is either **new** or **still open**.
+
+## How to work from this file
+
+- Follow "Suggested order of work" at the end. One finding is one commit (or a few), and the commit message names the finding (`N4: ...`).
+- Scenario first: write the test named in the finding, see it fail for the expected reason, then fix, then run the affected tag or quick tier. Run the full suite before a release.
+- Rules belong in `DESIGN.md`, facts about the game in `AGENTS.md`, work here.
+- When a finding is done, mark it **done** in place and write one line saying what verified it (scenario name, test, or "code only"). Do not append a running status log; the last review's log had to be thrown away.
+
+## How this review was done
+
+- Read the code that the previous fixes touched and the code around it:
+  `MtBoot`, `MtNet`, `MtIpc`, `MtFarm`, `MtSync`, `MtNight`, `MtMoney`,
+  `MtWorld`, `MtItems`, `MtMenu`, `MtMines`, and parts of `MtPlayers` and
+  `MtProgress`. On the Rust side: `bridge.rs`, `blob.rs`, and the
+  session/refusal parts of `client.rs` and `hub.rs`, plus the test harness,
+  packaging script and workflows.
+- **Not re-read line by line:** `install.rs`, `paths.rs`, `lan.rs`, `main.rs`,
+  `MtUi.gml`, `MtDev.gml`. Items from the first review in those files are
+  marked "not re-verified".
+- Ran the project checks (results below) and the full game-rig suite (results below).
+
+### Automated checks
+
+| Check | Result |
+| --- | --- |
+| `cargo fmt --all -- --check` | pass |
+| `cargo clippy --workspace --all-targets --all-features -D warnings` | pass |
+| `cargo test --workspace --all-features --locked` (3 runs) | pass, 23 tests each run (12 unit, 1 lock, 5 refusals, 5 session), no flakes |
+| `cargo build --release --locked` | pass |
+| `python3 tools/lint-gml.py` | pass, 0 findings in 15 files |
+| `tools/check-gml.sh` (source and staged package) | pass |
+| `tools/check-versions.sh` | pass, all three are 1.3.0 |
+| `tools/package-mod.sh` | exits 0, **but the ZIP is wrong** (N2) |
+| Game rig, `gametest.py run --retries 0` | see "Game rig run" at the end |
+
+---
+
+## The things to fix first
+
+| # | Problem | Section |
+| --- | --- | --- |
+| 1 | Shared wallet: every guest who leaves takes their old gold back while the pool keeps it (gold is created). Fix: host-held ledger, as in Stardew | N1 |
+| 2 | The release ZIP ships the developer cheat hooks (`MtDev.gml`), not the stub | N2 |
+| 3 | Two file transfers to the same guest cancel each other (concurrent sends + one-transfer-per-peer assembler) | N3 |
+| 4 | Shared mines switched on (or restored) before a guest is online: no shared room list, layouts differ | N4 |
+| 5 | A farmhand whose host leaves keeps playing in a world where nothing is saved, with no warning | N5 |
+| 6 | `mt_ipc_write` ignores `file_rename`'s result: the M20 retry never fires, and Windows is unverified | N6 |
+| 7 | A snapshot that fails to apply the same way every time loops forever, leaving a half-replaced world | N7 |
+
+---
+
+## New findings
+
+### High
+
+#### N1. Shared wallet creates gold when a guest leaves
+
+When the host switches to shared, `mt_money_apply_mode` ([MtMoney.gml:150](mod/mt/gml/MtMoney.gml:150)) sets the host's gold to
+`host gold + every guest's reported gold`. Each guest keeps its old gold in `_m.personal` ([MtMoney.gml:177](mod/mt/gml/MtMoney.gml:177)).
+
+When a guest's session ends for any reason (Disconnect, connection lost, back to the title, the host quits), `mt_net_reset` → `mt_money_reset` runs `ARI.set_gold(_m.personal)` ([MtMoney.gml:207-218](mod/mt/gml/MtMoney.gml:207)). The guest gets its pre-shared gold back. The host's pool still contains that same gold. Example: host 1000, guest 500. Shared pool 1500. The guest leaves and has 500 again, the host still has 1500. Total 2000.
+
+This breaks `DESIGN.md` section 6: "Gold is never created or destroyed by synchronization".
+
+Related problems in the same code:
+- `mt_money_reset` clears `_m.personal` but not the tag's `personal`, so a stale value keeps coming back from the sidecar ([MtFarm.gml:60](mod/mt/gml/MtFarm.gml:60), [MtFarm.gml:78](mod/mt/gml/MtFarm.gml:78)).
+- A guest who is offline when the host switches back to separate gets no share of the pool.
+- The money model keeps every guest's gold in two places, the host's pool and the guest's own save. H1, H2 and this finding all come from keeping those two in step.
+
+**Fix (decided by the maintainer on 2026-12-02: do it the way Stardew Valley does).** The host's save is the only record of gold. The rules are in `DESIGN.md` section 6; how to build it is under "Host and guests: implementing the gold ledger" below. In short:
+- the host's tag holds the wallet mode, the shared balance and one balance per farmhand, keyed by a permanent farmhand id;
+- a guest's own gold is overwritten by the host's value whenever it joins, and its changes are reported to the host;
+- switching uses every farmhand the farm knows, including offline ones;
+- `personal` is removed entirely.
+
+Write the rule into `DESIGN.md` section 6 first.
+
+**Scenario first:** `wallet_conservation`. Host 1000, guest 500. Switch to shared, then the guest leaves and rejoins. Switch to separate while the guest is away, then the guest rejoins. Reload both games. Assert after every step that the host's ledger total equals the gold everyone has, and that the offline guest got their share.
+
+#### N2. The release ZIP contains the developer hooks
+
+`tools/package-mod.sh` copies the stub `tools/MtDev.release.gml` into the staged `$OUT/mt`, but it builds the ZIP from the unstaged source tree ([package-mod.sh:12](tools/package-mod.sh:12), `cd "$REPO/mod" && zipfile -c ... mt`). Verified: the ZIP's `mt/gml/MtDev.gml` is the full 29 KB file, byte-identical to `mod/mt/gml/MtDev.gml`. The staged folder (which the installer copies into MOMI) has the stub.
+
+So the folder installed by `install` is fine. Anyone who uses the convenience ZIP gets the cheat and test hooks, which `MISTRIA_TOGETHER_DEV` turns on. This is the first review's L22, and that fix only covered the folder. CI's `gml-compile` checks the staged folder, so it cannot notice.
+
+**Fix:** zip from `$OUT` (`cd "$OUT" && zipfile -c MistriaTogether-mod.zip mt`). Add a CI step that unzips the package and compares its `MtDev.gml` with `tools/MtDev.release.gml`.
+
+### Medium
+
+#### N3. File transfers to one peer can cancel each other
+
+Each `blob` request from the game becomes its own `tokio::spawn` running `blob::send` ([client.rs:638](companion/src/client.rs:638)). Each task compresses, then pushes its chunks into the shared `tx` queue. Two transfers that run at the same time interleave their chunks.
+
+The receiver's `Assembler::push` keeps one open transfer per peer: chunk 0 of a new transfer drops any unfinished one ([blob.rs:156](companion/src/blob.rs:156)). The next chunk of the dropped one then fails with "chunk for an unknown transfer".
+
+Every snapshot is two transfers sent back to back: `terrain`, then `world` ([MtSync.gml:185-188](mod/mt/gml/MtSync.gml:185)). A morning `send_all` and a per-peer `send_to` can also follow on the next frames.
+
+- If the world's chunk 0 lands while the terrain is still in flight: the terrain is lost, the guest's pending snapshot waits for a terrain that never comes, and the guest only asks again after 10 seconds. The same race can repeat.
+- Two world transfers in a row: the first is cut off.
+
+It usually works today because the terrain is small and finishes first. That is timing, not design.
+
+**Fix:** send transfers one after another per connection, using a single sender task with a queue. Or let the assembler keep a small number (2 to 3) of open transfers per peer, keyed by `(peer, id)`, with the total byte cap kept.
+
+**Test:** a cargo test that runs two `blob::send` calls at once to one receiving `Assembler` and expects both files.
+
+#### N4. Shared mines without a shared room list
+
+`mt_mines_host_make` returns early unless `mt_mines_enabled()`, and that needs at least one peer online ([MtMines.gml:15-25](mod/mt/gml/MtMines.gml:15)). Both ways of turning the mines on usually happen while the host is still alone:
+
+- `mt_world_on_online` restores the saved switch (`mines_pref`) the moment the host is welcomed, before any guest exists ([MtWorld.gml:46](mod/mt/gml/MtWorld.gml:46)). This is the M19 fix.
+- The Options toggle (`mt_mines_host_set(true)`), if the host turns it on before anyone joins.
+
+So `mine_itin` stays undefined until the next morning, and `mt_world_on_peer_joined` sends no `mi`. With the mines "on", every game seeds floor generation identically but picks its own rooms (`mt_mines_on_runner_created` returns when the itinerary is unknown). Players on "the same floor" then share one location key and exchange `wo`/`wd` for different layouts.
+
+`mines_setting_kept` only checks the flag. `_mines.py` turns the mines on after `connect()`, so it never hits this.
+
+**Fix:** in `mt_mines_host_make`, test `mt_world_state().mines` instead of `mt_mines_enabled()`. Also build the list in `mt_world_on_peer_joined` when the mines are on and `mine_itin` is undefined.
+
+**Scenario:** host with the mines saved on hosts again; a guest joins; both enter floor 1; compare room ids and the world digest.
+
+#### N5. A farmhand whose host goes away is left in an unsaved world
+
+M6 now handles the fatal refusals (`mt_farm_tick_fatal`, [MtFarm.gml:429](mod/mt/gml/MtFarm.gml:429)) and an explicit Disconnect. When the host quits, crashes or loses its network, the guest gets `bye` → `mt_net_reset` ([MtNet.gml:152](mod/mt/gml/MtNet.gml:152)), which resets `adopted` (via `mt_world_reset` → `mt_sync_reset`). The companion retries every 3 seconds.
+
+Meanwhile the farmhand keeps playing. Every save is vetoed silently by `mt_farm_save_guard` ([MtFarm.gml:456](mod/mt/gml/MtFarm.gml:456)). If they sleep, their own day ends offline and is not saved. Only a short toast and the HUD line say anything. `DESIGN.md` says a farmhand cannot be played without its host.
+
+**Fix:** after about 30 seconds offline in the world as a farmhand, show a popup: "The host is gone. Nothing you do now is saved. [Back to title] [Keep waiting]". Repeat it, or block the bed while offline. Do the same at once for a `bye` whose reason says the host left.
+
+**Scenario:** stop the host's game; assert that the guest shows the notice and that its save file hash does not change.
+
+#### N6. Failed IPC writes are not noticed (and Windows is unverified)
+
+`mt_ipc_write` calls `file_rename(_tmp, dest)` and returns `true` without checking the result ([MtIpc.gml:44](mod/mt/gml/MtIpc.gml:44)). Only an exception counts as a failure, so the retry added for M20 (`flush_fail`, [MtIpc.gml:165-190](mod/mt/gml/MtIpc.gml:165)) never fires for a rename that simply fails.
+
+`game.json` and `control.json` are overwritten in place every time. If GameMaker's `file_rename` refuses to replace an existing file on Windows (the companion side assumes it can fail, see `write_atomic` in [bridge.rs:210](companion/src/bridge.rs:210)), the heartbeat or a menu choice could stall silently. **(verify on Windows)**
+
+The give-up branch also drops reliable messages after 60 failures without resetting the session. The first review asked for a reset, and the fix-pass log claims one.
+
+**Fix:** use `file_rename`'s return value. For files that are replaced, delete the target first when the rename fails. On give-up, reset the session (`mt_net_reset`) so the snapshot path restores state. There is no Windows machine for testing, so make this robust without relying on a test: check the result, fall back to delete-then-rename, and log a clear warning. Ask a Windows player to send logs after a session (W2 makes that easy).
+
+#### N7. A snapshot that cannot be applied loops forever on a half-replaced world
+
+When some locations fail to load, `mt_sync_apply_snapshot` ([MtSync.gml:274](mod/mt/gml/MtSync.gml:274)) has already replaced `DYNAMIC_GRIDS` and every location that did load, and has moved the player through the taxi. It then leaves `adopted = false` and asks again ([MtSync.gml:375](mod/mt/gml/MtSync.gml:375)).
+
+A failure caused by the data, for example a host on a different game build or a modded object, fails every time. The guest re-downloads a multi-megabyte world every 10 seconds, cannot save, and only sees "Could not load the host's world; still trying" once. The guest also stays in the session, so it still counts for the night's ready set.
+
+**Fix:**
+- Log which location failed and why, once per snapshot.
+- After 3 failures, stop asking automatically and run the N5 popup ("Could not load the host's farm (location X). [Back to title]").
+- Mention a game-version difference in the text.
+
+#### N8. Adopting an unmarked save fails when it has a sidecar of another role
+
+`mt_farm_adopt_save` ([MtFarm.gml:314](mod/mt/gml/MtFarm.gml:314)) sets `_f.pending` to a farmhand tag and loads the save. `mt_farm_save_apply` ([MtFarm.gml:78](mod/mt/gml/MtFarm.gml:78)) then prefers the file's own sidecar (`if (is_struct(_data)) _f.tag = _data`) and throws `pending` away.
+
+A save with the host's farm id and a `role: "host"` sidecar loads as not-a-farmhand. That is exactly the case where this player once hosted a copy of the farm, for example when hosting moved between friends. The world-entry check does not catch it (it only looks at farmhands). The welcome gate then refuses with a toast after the backup was made and the world loaded.
+
+**Fix:** in `mt_farm_save_apply`, when `_f.pending` is a farmhand tag for the same farm id as `_f.joining`, keep `pending` (and write it to the sidecar on the next save). Extend `farmhand_adopt_copy` with a save that carries a host tag.
+
+### Low
+
+- **N9. Receiving a transfer still decompresses on the async loop.** `Assembler::push` (up to 64 MB of inflate plus a file write) runs inside the client's `select!` loop ([client.rs:536](companion/src/client.rs:536)). Pings and relays stall meanwhile. This is the leftover of M13. Move it to `spawn_blocking`.
+- **N10. Transfer size limits are not symmetric.** The receiver refuses `raw_len > 64 MB` ([blob.rs:191](companion/src/blob.rs:191)). The sender only checks the compressed size. A late-game world over 64 MB raw would be refused on every attempt, and the guest would loop silently (N7). Log the snapshot's byte size in "sent world snapshot ..." and refuse to send with a clear message above the limit. **(verify real snapshot sizes in the rig)**
+- **N11. Ghosts are not removed after repeated errors.** `step`/`draw` are wrapped now (H8), but a ghost that throws every frame keeps doing so; the warnings are only rate limited. Count failures and destroy the ghost after about 60 in a row. Also range-check `a`/`m` against the animation count.
+- **N12. `mt_sync_enabled()` always returns true** ([MtSync.gml:69](mod/mt/gml/MtSync.gml:69)). It is left over from removing `sync_world` (H7). Remove it and its call sites.
+- **N13. The untagged-twin cleanup is a guess.** `mt_items_drop_untagged_twins` destroys any untagged item of the same `item_id` within 4 px of a tagged one ([MtItems.gml:326](mod/mt/gml/MtItems.gml:326)). An untagged item the game spawns itself, such as a drop from a broken object if that does not fire `items.dropped`, next to a tagged stack would disappear. **(verify in rig which drops are tagged)**
+- **N14. "Session is full" is treated as permanent.** The companion waits 24 hours and the farmhand is sent to the title, though a slot can free up a minute later ([client.rs:334](companion/src/client.rs:334)). Acceptable, but say "try again later" in the notice.
+- **N15. Leftover first-review items checked here:**
+  - M2: the "waiting for the host's morning" popup can still be dismissed for good after three reopens. That is on purpose; keep it in mind with N5.
+  - M10: still not verified that `sell_shipping_bin_items` always calls `modify_gold`.
+  - M12: a refused shared-wallet spend still keeps the item (documented).
+  - M16: the in-game heartbeat re-read is not done.
+  - U12: the bed-wait text is static and the HUD shows who is ready.
+
+---
+
+## Other work (approved by the maintainer, 2026-12-02)
+
+- **W1. Version plan and release checklist.** Write it in `AGENTS.md`, replacing the single "latest release" line:
+  - 1.3.1: N2 only (the ZIP), as a quick patch;
+  - 1.4.0: the N findings, including the gold ledger (wire change, everyone must update);
+  - 1.5.0: the UI rework.
+
+  Add a short release checklist: the full rig suite, `package-mod.sh` with the ZIP check from N2, `check-versions.sh`, and the README updated for anything players see.
+- **W2. "Copy logs for a bug report".** One action (in the F9 panel, and `mistria-together logs` in a terminal) that writes a ZIP to the desktop or the downloads folder. It contains the mod log, the companion log (`companion.log` and its previous file), the versions (mod, companion, game, `MT_PROTO`), the OS and the current `link.json`/`game.json`. Never include saves or the password: strip `password` from any config file copied. Tell the player where the file is.
+- **W3. Prune save backups.** `mod_data/mistria_together/backups` gets an `adopted_*` copy for every adopted save and a first-join copy per farmhand file, and nothing is ever deleted. Keep the newest 3 per farm id and delete older ones when a new backup is written. Never delete the only backup of a file. `AGENTS.md` says never to overwrite the guest-save backup on reconnect; pruning old *extra* copies does not break that rule, but write that down in `AGENTS.md`.
+- **W4. Hide settings players do not need.** Remove `smoothing_frames`, `send_interval` and `no_focus_pause` from the README settings table; they stay in the config file with their defaults. `show_hud` goes with the UI rework (step 7).
+- **W5. `.gitignore`:** `__pycache__/` added in this review.
+- **W6. Remove the terminal `host` and `join` commands.** The background companion plus the in-game menu does both, and running a terminal session next to the background companion is what broke sessions before (H6). Keep `relay`, `install`, `uninstall` and `daemon`.
+  - **Catch:** hosting *through a relay* is only possible with `mistria-together host --relay <server>` today. `control.json` has no relay field (`desired_from` always builds `Desired::Host { relay: None }`, [client.rs:96](companion/src/client.rs:96)). Before deleting the command, add an optional `relay` address to the `host` control and to Host settings in the menu ("Host through a relay server", empty = direct). Later this becomes the Servers section of the Join tab.
+  - Remove the `Host`/`Join` variants from the CLI (`main.rs`) and the terminal-only address printing; keep the internal `Mode`/`Desired` types the daemon uses.
+  - Update the README "Command line" section, and the troubleshooting text that mentions terminal mode.
+  - **Tests:** a `session.rs` test that hosts through a relay using only `control.json`, and a test that `mistria-together host` now exits with a short message pointing at the in-game menu.
+
+## Tests, CI and tools
+
+- **T-0. Change the harness before the fixes that need it.** The findings above need commands the harness does not have yet. Add them first, in one commit, before the fixes:
+  - `ledger` and `total_gold` for N1;
+  - a way to kill a game abruptly (`Game.kill()`, no clean quit) for N5;
+  - a dev command that corrupts one location in the next outgoing snapshot for N7;
+  - a cargo test helper that runs two `blob::send` at once for N3.
+
+  The UI rework has its own harness step (see "UI rework", Step 0).
+- **T-j. The rig suite is slow: about 34 minutes for 67 scenarios, about 30 seconds each, one after another.** Measured on 2026-12-02 with a timing wrapper around the harness (three scenarios: `join_snapshot`, `night_both_sleep` 43 s, `wallet_switch_to_shared` 35 s), plus the full-run log. Where the time goes, for the whole suite:
+
+  | What | Per scenario | Suite (approx.) |
+  | --- | --- | --- |
+  | Booting 2 to 3 fresh game instances (`wait[in_world]`) | ~10 s | ~11 min |
+  | Connecting: farmhand join ~3 s, closing character creation ~2 s, teleport wait, then fixed `sleep(3)` in `connect()` and `sleep(2)` in `run_scenario` | ~8–10 s | ~9 min |
+  | Fixed `time.sleep` in scenarios and helpers (about 110 calls, many 2–3 s; `go_home` alone sleeps 2 s per use) | varies | ~5 min |
+  | Nights (16 scenarios): the game's own summary (its button appears about 4 s after it opens), plus `finish_night` polling once a second | ~15–20 s | ~5 min |
+  | MOMI install at the start | n/a | 3.5 s (not a problem) |
+
+  The machine has 20 cores and about 50 GB of free memory; the suite uses one scenario at a time.
+
+  **Fix, in order of payoff:**
+  1. **Run scenarios in parallel** (`gametest.py run --jobs N`). Each worker gets its own instance names (`w2p1`, ...), its own port (`17777 + 10 * worker`) and its own LAN beacon port. The beacon port is a constant today (`BEACON_PORT = 7778`, [lan.rs:18](companion/src/lan.rs:18)); make it overridable with an environment variable like the game port, or `menu_lan_join` sees other workers' hosts. `rig.sh stop` kills every rig game: only call it at the very end. Expected: about 10 minutes with 4 jobs.
+  2. **Show where time goes.** Print each scenario's duration and the slowest ten at the end of a run.
+  3. **Quick tier.** Give scenarios `TAGS` (`menu`, `night`, `wallet`, `items`, `mines`, `farmhand`, ...) and add `run --tag X` and `run --quick` (one or two per area, under 5 minutes). Use these while working on a fix; run the full suite before a release.
+  4. **Trim the connect step.** In dev mode, do not open character creation for a new farmhand unless the scenario asks for it (saves the 2 s close). Replace the fixed `sleep(3)` and `sleep(2)` in `connect()` / `run_scenario` with waits on real state.
+  5. **Keep games running between scenarios** (optional, measure after 1): a dev `reset` command (back to the title, delete the instance's saves and `mod_data`, reset `global.__mt`) instead of a cold boot, saving about 10 s per scenario. Only if it proves to leak no state: run the suite both ways and compare.
+  6. **Shorter fixed sleeps.** Waits for something to arrive become `until(...)`; "nothing may happen" windows can usually be 1 s instead of 2–3 s. `finish_night` can poll every 0.3 s.
+  7. **A prepared farm save as a fixture** for the host instead of a new game every time. It loads faster than character creation, and it can contain an animal, which also fixes T-a.
+
+  Do 1 to 4 first, before the T-0 harness commands. Every later fix runs the suite several times.
+- **T-a. `animals_care` passes without testing anything.** It prints "SKIPPED" and returns, so the runner counts it as a pass ([animals_care.py:15](tools/gametest/scenarios/animals_care.py:15)). Either give the harness a real SKIP result (counted separately and shown in the summary), or set up an animal with a dev command so the scenario runs.
+- **T-b. No conservation checks for money.** Every wallet scenario checks one balance. Add a helper `total_gold(session)` and assert it in every wallet and money scenario (N1).
+- **T-c. Mines scenarios turn the mines on after connecting.** The restore path is not covered (N4).
+- **T-d. No test for concurrent transfers** (N3), and none for an unappliable snapshot (N7).
+- **T-e. Pure-logic unit tests still need the game.** `unit_pure_logic` runs `selftest` in the rig, so CI never checks `mt_night_all_ready` or `mt_money_split`. This is still open from the first review's T1. Building a small GML probe runner is optional; at least say in `AGENTS.md` that CI does not cover them.
+- **T-f. The package is checked unpacked, not as the ZIP.** See N2.
+- **T-g. The release workflow skips `check-gml.sh`.** It runs the lint, fmt and clippy, but never compiles the GML of the package it publishes. `macos-latest` still builds Apple Silicon only, with no Intel build or universal binary.
+- **T-h. The rig is Linux-only, and nothing checks Windows file behaviour** (N6). The maintainer has no Windows machine. CI runs the Rust tests on Windows, which covers the companion's side only. Keep Windows-sensitive GML code defensive (N6) and rely on player logs (W2).
+- **T-i.** About 113 `time.sleep` calls remain in the scenarios. That is accepted in the first review (observation windows), and listed here only so nobody counts it as open work again.
+
+## Documents
+
+- **D-a.** `AGENTS.md` said the latest release is `1.2.2`; fixed to `1.3.0` in this review.
+- **D-b.** `IMPLEMENT.md` was a finished phase checklist that still ticked work that does not exist (0.4 pure-logic unit tests). Done in this review: its still-useful parts (GML rules, how to read the game's scripts, the test harness, verified game facts, the message reference) moved to `AGENTS.md`; the checklist was removed. Keep the message table in `AGENTS.md` in step with the code, including the new wallet messages.
+- **D-c.** README: "your solo saves are never touched" is true for the join paths now. The adopt flow (M8) does change a save the player confirms, after a backup. Say so in one line.
+- **D-d.** README: describe the wallet as in `DESIGN.md` section 6 (one record of gold, held by the host; switching includes offline farmhands). `DESIGN.md` is already updated.
+
+---
+
+## Host and guests: implementing the gold ledger (N1)
+
+The rules for the host/guest architecture are now in `DESIGN.md`: section 2 (host authority, farmhand identity, no play without the host), section 6 (money) and section 13 (snapshots and live changes). The decisions table there records why. This section only covers how to build the gold part.
+
+- **Farmhand id:** generate `fhid` at creation in `mt_farm_enter_create` and store it in the farmhand tag. Existing farmhands without one get it on their next save. Send it in `hi`. The host keeps a roster in its tag: `fhid` → name, last seen.
+- **Ledger in the host tag:** `wallet`, `shared`, `farmhands: { <fhid>: { gold, name } }`. `mt_farm_save_collect` writes it, `mt_farm_save_apply` reads it.
+- **Join:** the host sends `gm { mode, gold }` with this farmhand's balance (separate) or the shared balance (shared); the guest sets `ARI.gold`. An unknown farmhand starts at its current gold. That also migrates 1.3 farmhands; drop their old `personal` field.
+- **Separate mode:** `gr` carries `fhid`; the host updates the ledger entry.
+- **Switches:** use the whole roster, online or not, as in `DESIGN.md` section 6.
+- **Remove** `_m.personal`, the tag's `personal`, and the restore in `mt_money_reset`.
+- **Messages:** `gm` gains `gold`, `gr` and `hi` gain `fhid`. Bump `MT_PROTO` and update the message table in `AGENTS.md`.
+- **Shipping bin, separate mode:** unchanged (even split among players online). Stardew pays each player for what they shipped; only change this if the maintainer asks.
+- Live changes going through the host (`DESIGN.md` section 2; today `wo`/`wd`/`wt` are applied in arrival order, M22) is a separate, later piece of work with its own scenario. It is not part of N1.
+
+## UI rework (decided by the maintainer, 2026-12-02)
+
+The look of the menus is fine; the structure is not. The target is written down in `DESIGN.md` section 10 (Terraria-style Join / Host tabs, host settings before Play, no permanent HUD, preferences in the game's own Settings). This section is the work list. Do it after N1 to N8: it touches the same menu and HUD code, and the bug fixes are smaller.
+
+### What is there today, and what goes
+
+| Today | Where | Target |
+| --- | --- | --- |
+| Title → Multiplayer → list **Join / Host / Settings** | `mt_menu_main` ([MtMenu.gml](mod/mt/gml/MtMenu.gml)) | one Multiplayer screen with **Join** and **Host** tabs |
+| Join → second list **Nearby Games / Saved Friends / Add Friend / Direct Join** | `mt_menu_join_menu` | Join tab shows Nearby and Friends at once; **Add friend** at the bottom; typing an address is part of Add friend |
+| Host → "hosting starts as soon as you load a save", then the player loads a save from the game's menu | `mt_menu_on_host` | Host tab lists the player's farms → **Host settings** → **Play** loads and hosts |
+| Password: a global setting in Multiplayer → Settings | `mt_menu_change_password` | host: in Host settings, stored per farm; guest: asked when joining a locked farm |
+| Wallet and mines: only in the F9 Options during a session | `mt_menu_options` | also in Host settings before Play; F9 keeps them for changes mid-session |
+| **HUD On/Off**: the status line and player list in the top-left corner ("Hosting", "Playing together", ping) | `MtUi.gml`, `show_hud` | removed; toasts at start and on join/leave, popups for errors; the corner only shows the night ready list and a pause line |
+| **Names On/Off**: name tags above other players | `name_tags` | kept, moved to the game's Settings → Multiplayer |
+| **Smoothing N**: how many frames behind real time other players are drawn (higher = smoother on a bad connection, but more delayed) | `smoothing_frames` | removed from the menu; config file only |
+| Multiplayer key (F9) | `menu_key` | shown in the game's Settings → Multiplayer |
+
+### Step 0: the test harness first
+
+Today the scenarios never touch the menus the player sees. The dev command `menu` calls the menu's functions directly (`mt_menu_set`, `mt_menu_on_host`, ...): `host` is used in 17 places, `join` in 7, `off` in 8, plus `password`, `smoothing`, `toggle_hud`, `toggle_names`, `friendadd` and `friendjoin`. `title_join` skips the Join screen as well. That is why a menu that throws (the `is_callable` crash) was only found by a manual screenshot pass. After the rework several of these actions point at functions that no longer exist.
+
+Before building any screen:
+
+1. **Split the dev commands in two** (`MtDev.gml`, and `tools/MtDev.release.gml` stays a stub):
+   - *Shortcuts* that set state directly, kept for speed in the 60+ scenarios that are not about menus. Rename them so the intent is clear (`session_host`, `session_join`, `session_off`), and route them through the same functions the new screens call. A shortcut must not have its own code path.
+   - *UI driving*, which presses real buttons: `ui_page` returns the open page's id and the labels of its visible buttons and rows; `ui_tap {label}` taps the button or row with that label through `ANCHOR.tap_node` (the night scenarios already tap the summary button this way); `ui_type {text}` answers the open text input. A scenario then reads like a player: `ui_tap Multiplayer`, `ui_tap Host`, `ui_tap <farm>`, `ui_tap Play`.
+2. **Remove the actions for settings that go away** (`toggle_hud`, `smoothing`, global `password`). Change the scenarios that use them to the new places (Host settings, the game's Settings).
+3. **Write the UI scenarios listed under "Tests" below first**, with the UI-driving commands. They fail until the screens exist, which is the "scenario before feature" rule from `AGENTS.md`.
+4. **Keep `Session.connect()` on the shortcuts,** but make one scenario per flow (host from the Host tab, join from Nearby, join a friend, join a locked farm) go through the real screens end to end.
+
+### Steps
+
+1. **Check what the game's UI allows (rig spike, before writing menus):**
+   - Can `ui.menu_opened` for `Menu.Settings` add a category to `SettingsMenu`? (`create_category`, `checkbox`, `button` exist in `scripts/UI/Anchor/Menus/SettingsMenu.gml`; categories are made in the constructor.) If not, add a "Multiplayer" button inside the Gameplay category that opens this mod's popup.
+   - Can a panel with two tab buttons and a scrolling list be built from `ANCHOR.nine_slice` the way the title button is (`mt_menu_title_add_button`)? Reuse the row look of the game's `LoadMenu` (`scripts/UI/Anchor/Menus/LoadMenu.gml`, which lists `Setup.save_manager` saves with per-row options) for the Host tab.
+   - Record the answers in `AGENTS.md` under "Verified game facts".
+2. **Multiplayer screen with tabs.** Replace `mt_menu_main`, `mt_menu_join_menu`, `mt_menu_nearby` and `mt_menu_friends` with one screen. Nearby refreshes from `link.json` every half second while open; no Refresh button. Friends rows can show "online" when a quick `query` answers (optional).
+3. **Join flow.** Selecting a row → password prompt if `locked` and none is known for that address (remember it per friend entry, not globally) → existing farmhand step (`mt_farm_on_info`): "Continue as <name>" / "Create farmhand". The "Contacting..." popup with Cancel stays.
+4. **Host tab and Host settings.** List `Setup.save_manager.get_saves_ordered()` minus farmhand saves (tag role `farmhand`). Host settings reads and writes the farm's host tag (`wallet`, `mines`, new `password`). **Play** writes `control.json` `host` with that password and calls `Setup.enter_game(LoadState.Load(...))`. Hosting from F9 inside a solo game stays possible (same settings popup), so nobody has to go back to the title.
+5. **HUD.** Remove the status line and player list. Keep the night ready list and the pause line. Toasts: "Hosting <farm>" (with the address line for internet play), "<name> joined / left". Popups for: cannot host (port in use: show `link.detail`), refused (wrong password, full, other version), host gone (N5), world could not load (N7).
+6. **F9 panel.** Players online with ping, host addresses, host controls, Leave / Stop hosting with confirmation. Remove its Settings button.
+7. **Settings.** Game Settings → Multiplayer: Show player names, Multiplayer key. Remove `show_hud` and the in-menu smoothing and password entries; bump `MT_CONFIG_VERSION` and drop the removed keys on load.
+8. **Docs.** README "Play" steps, the settings table (`show_hud` gone, `password` per farm) and every "F9 menu" mention; `packaging/READ-ME-FIRST.txt`.
+
+### Tests
+
+- Extend `menu_pages_open` to open every new page (both tabs, Host settings, F9 panel, the Settings section) and fail on any thrown error. That is how the `is_callable` crash was found last time.
+- `host_from_title`: Host tab → pick the farm → set wallet shared and a password → Play → online as host with that wallet; the tag keeps both after a reload.
+- `join_tab_lan`: the guest's Join tab lists the host under Nearby within 5 seconds; picking it reaches the farmhand step.
+- `join_locked_prompt`: a locked host; joining asks for the password; a wrong one shows the refusal popup and does not enter a world.
+- Rig screenshots of each page (the harness has `screenshot`) attached to the commit message, so the maintainer can check the look.
+
+## Status of the 1.2.2 review
+
+_Delete this section once the findings above are worked through. It is only here so this round does not redo old work._
+
+How to read this: **verified** means I read the code and it does what the fix claimed. **Trusted** means the fix-pass log claims it and I did not re-read it.
+
+| Item | Status |
+| --- | --- |
+| C1 solo save joining | **verified**: guest gate on `welcome` (`mt_farm_may_guest`), save guard veto for a guest's non-farmhand save, `off` on title entry, friends routed through `mt_menu_join_address` |
+| C2 harness joins as farmhand | **verified**: `Session.connect` uses `title_join` |
+| H1 stale personal gold | **verified** as described, but see N1: the underlying model creates gold |
+| H2 first-day farmhand personal | **verified** |
+| H3 host tag refresh | **verified** |
+| H4 item duplication | **verified**: no `lost_items` parking, host list restores on entry. Heuristic twin cleanup: N13 |
+| H5 Settings → Back | **verified** |
+| H6 one companion per folder | trusted (`tests/lock_test.rs` passes) |
+| H7 `sync_world` | **verified** removed; dead `mt_sync_enabled` left over (N12) |
+| H8 ghost crash | **verified** try/catch; no destroy-after-failures (N11) |
+| M1 pass out when neither in bed nor held | **verified** |
+| M2 morning popup | partly, on purpose |
+| M3 snapshot during menus | **verified**, bounded at 1800 frames |
+| M4 duplicate snapshots | **verified** |
+| M5 failed snapshot | partly: no longer counts as adopted, but loops forever (N7) |
+| M6 farmhand limbo | partly: fatal refusals and Disconnect handled, host-gone not (N5) |
+| M7 version, full and password checks before joining | **verified** |
+| M8 farmhand mark travels | **verified** adopt flow, with the gap in N8 |
+| M9 story flag | **verified** |
+| M10 empty bin | covered by a scenario; the game behaviour is still not verified |
+| M11 double pay when the host leaves | **verified** |
+| M13 transfer limits | partly (N9, N10) |
+| M14, M15 hub limits | **verified** constants and code paths |
+| M16 stale `link.json` | partly (no in-game heartbeat re-read) |
+| M17, M18 install paths, Windows script | trusted |
+| M19 mines setting | **verified** saved and restored, but restore does not build the room list (N4) |
+| M20 batch write failures | partly (N6) |
+| M21 title-idle companion | **verified** (`game_wake` and retry in `mt_menu_open`) |
+| U1–U15 | U2, U5, U6, U7, U8, U10, U11 **verified** in `MtMenu`/`MtFarm`; the rest trusted |
+| L1–L22 | L12, L13, L17, L20 **verified**; L22 **not fixed in the ZIP** (N2); the rest trusted |
+| T1 | partly (T-e) |
+| T2–T8 | trusted; T6 pin present in `ci.yml`; T7 versions checked in release |
+| D1–D9 | D9 regressed with the 1.3.0 bump (D-a, D-b) |
+
+## Suggested order of work
+
+0. T-j steps 1–4 (parallel runs, timings, quick tier, faster connect), then T-0 (the harness commands the fixes below need; scenario first means the harness comes first).
+1. N2. One line in `package-mod.sh` plus a CI check. Ship a 1.3.1 with it. It needs no harness work, so it may go before step 0.
+2. N1 as the host ledger (`DESIGN.md` section 6; implementation notes below): `DESIGN.md` first, then the `wallet_conservation` scenario, then the code.
+3. N3 and N9: send transfers one at a time, decompress off the loop, cargo test for concurrent sends.
+4. N4: build the mines room list when the switch is restored; scenario.
+5. N5 and N7 together: one "host gone / world cannot load" popup with Back to title; scenarios.
+6. N6: rename result, delete-then-rename fallback, session reset on give-up (no Windows machine: keep it defensive).
+7. N8, then the low items, the test and document items, and W1 to W4 and W6 (W1's 1.3.1 patch can go out right after N2; W6 changes what players type, so it belongs in 1.4.0 or 1.5.0, not a patch).
+8. The UI rework: harness step 0 and its failing UI scenarios first, then the UI spike, then the screens.
+
+---
+
+## Game rig run
+
+Full suite, `MISTRIA_TOGETHER_DEFAULT_PORT=17777 tools/gametest.py run --retries 0`, at `e252011`:
+**67 of 67 scenarios passed, 230 assertions, 0 failed, no retries** (about 34 minutes). The known `progress_museum` flake did not show in this run.
+
+What this does and does not mean:
+- `animals_care` is one of the 67 "passes" but tested nothing ("SKIPPED ... animal sync was NOT tested" in the log; T-a).
+- No scenario covers N1 (total gold), N3 (concurrent transfers), N4 (mines restored before a guest joins), N5 (host gone), N6 (Windows renames), N7 (an unappliable snapshot) or N8 (adopting a host-tagged save). The green suite says nothing about them. Write the scenarios listed under each finding first; they should fail before the fix.

@@ -1,4 +1,4 @@
-"""H4 in REVIEW.md: an item dropped while another player is in a different room,
+"""H4 of the 1.2.2 review (git history of REVIEW.md): an item dropped while another player is in a different room,
 and picked up again, must not reappear for that player when they come back."""
 import time
 

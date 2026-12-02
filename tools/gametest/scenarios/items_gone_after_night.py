@@ -1,4 +1,4 @@
-"""L17 in REVIEW.md: yesterday's item must not be restored from the host's list
+"""L17 of the 1.2.2 review (git history of REVIEW.md): yesterday's item must not be restored from the host's list
 of live items after a night. (The game itself keeps an item left behind in a
 room and puts it back, untagged, when somebody returns: that is its own
 behaviour, so at most that one untagged item may be there, never a tagged

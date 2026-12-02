@@ -14,7 +14,7 @@ def run(session):
     info = guest.cmd({"cmd": "animals"})
     if info["count"] == 0:
         # A fresh farm has no animals; the scenario needs one. Nothing to pin yet.
-        # Not a pass: nothing was tested. Say so loudly (T3 in REVIEW.md).
+        # Not a pass: nothing was tested. Say so loudly (T3 of the 1.2.2 review).
         print("    SKIPPED animals_care: the new farm has no animals, so animal sync was NOT tested")
         return
     time.sleep(3)

@@ -1,7 +1,7 @@
 """Helpers for the automated game test suite (stdlib only).
 
 Scenarios drive real game instances in the isolated rig (tools/rig.sh) through
-the dev command channel of MtDev.gml. See IMPLEMENT.md, Phase 0.
+the dev command channel of MtDev.gml. See AGENTS.md, "The test rig and scenarios".
 """
 import json
 import os

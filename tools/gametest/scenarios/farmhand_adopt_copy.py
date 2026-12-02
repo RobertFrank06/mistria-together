@@ -1,4 +1,4 @@
-"""M8 in REVIEW.md: a farmhand save that travelled without its mark (cloud sync,
+"""M8 of the 1.2.2 review (git history of REVIEW.md): a farmhand save that travelled without its mark (cloud sync,
 a copied folder) is refused as before, and can be adopted on purpose: a backup
 is made, the host's world is loaded and the save is marked again."""
 import json

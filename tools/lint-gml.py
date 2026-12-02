@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Static rules for the GML mod (stdlib only). Exit 1 on any finding.
 
-Rules (see IMPLEMENT.md, Phase 0.4):
+Rules (see AGENTS.md, "Rules for working on the mod"):
   - no `noone` (does not exist in this dialect; use undefined)
   - top-level functions start with `mt_` or `__mt_`
   - `mod` is reserved: not usable as an identifier

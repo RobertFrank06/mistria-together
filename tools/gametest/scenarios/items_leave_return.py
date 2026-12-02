@@ -1,4 +1,4 @@
-"""H4 in REVIEW.md, the part the mod does not control: a player drops an item,
+"""H4 of the 1.2.2 review (git history of REVIEW.md), the part the mod does not control: a player drops an item,
 leaves the room and comes back. Exactly one copy must be on the ground."""
 import time
 

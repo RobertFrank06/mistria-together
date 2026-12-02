@@ -1,11 +1,17 @@
 # Contributor and Agent Notes
 
+**Starting a new session?** Read [HANDOFF.md](HANDOFF.md) first: it is the
+current task list (what is wrong, how to fix it, in which order, and how to
+mark work done). Then [DESIGN.md](DESIGN.md) for the rules the fixes must
+follow. If `HANDOFF.md` is missing or empty, there is no planned work: ask
+the maintainer.
+
 ## Ownership and attribution
 
 - Robert (`RobertFrank06`) is the project owner and maintainer.
 - Claude and Codex are assistant tools used by the maintainer; do not list or
   credit them as project authors or contributors.
-- The latest release is `1.2.2`; move through the `1.x` line for ordinary updates
+- The latest release is `1.3.0`; move through the `1.x` line for ordinary updates
   (for example, `1.3.0`, `1.4.0`). Reserve a new major version such as `2.0.0`
   for a genuinely major compatibility or product change. Use patch versions
   for fixes between minor releases.
@@ -21,17 +27,21 @@
 - `README.md`: player-facing install and usage guide, shipped behavior only.
 - `DESIGN.md`: the stable decisions: what is being built, why, and the
   constraints. No status or to-do items.
-- `IMPLEMENT.md`: the ordered work checklist, status, verified game facts and
-  message reference. Follow its order (test suite first, scenario before
-  feature) and tick tasks as they land. Change `DESIGN.md` first if a task
-  needs a rule to change.
+- `AGENTS.md` (this file): how to work on the code: rules, checks, the test
+  rig, verified game facts and the message reference. Keep the message table
+  in step with the code.
+- `HANDOFF.md`: the hand-off plan for the next working session: open findings,
+  how to fix them, and their order. Write the
+  scenario first, see it fail, then fix; record what was verified there.
+  Change `DESIGN.md` first if a fix needs a rule to change.
 
 ## Rules
 
 - Keep game networking in the Rust companion; GML communicates through the
   file bridge.
-- Treat farm/world state as host-owned and player inventory, money, skills,
-  relationships, character identity, and story as personal. Verify save/load
+- Treat farm/world state as host-owned and player inventory, skills,
+  relationships, character identity, and story as personal. Gold is recorded
+  in the host's save (the wallet ledger, `DESIGN.md` section 6). Verify save/load
   ownership before expanding synchronization.
 - Never overwrite an existing guest-save backup on reconnect.
 - Keep the standalone mod ZIP as a convenience. MOMI needs the extracted
@@ -57,3 +67,255 @@ The game rig requires a local Linux game install and MOMI. Run
 `tools/rig.sh setup` before `tools/rig.sh install`; keep all rig data in its
 isolated runtime directory. Do not point MOMI or test scripts at the user's
 actual game folder.
+
+## Working on the mod
+
+1. Read `DESIGN.md` first. Never install into the real game or touch real
+   saves; use `tools/rig.sh` only.
+2. The plan for the next session is `HANDOFF.md`. One finding = one commit (or
+   a few), in its suggested order.
+3. Test first. For each finding: add the scenario named in it, run it, see
+   it fail for the expected reason, then implement until it passes, then run
+   the whole suite.
+4. GML dialect rules that have already cost time (all verified in this game):
+   - `mod` is a reserved word. `noone` does not exist: use `undefined`.
+   - Reading a missing struct field with `.` throws: use `s[$ "field"]`.
+   - Every function you call must exist, or the whole mod fails to compile.
+     Never call another mod's functions.
+   - Top-level code runs at boot with no file IO. Do work in the tick
+     (`mt_tick`) or in a hook.
+   - All function names start with `mt_` (the mod folder is `mt`; MOMI lints
+     this). State lives in `global.__mt` (`__mt_rt()`).
+   - Text drawn by hand needs the font palette (`mt_ui_text_begin`).
+   - `save_json_file`/`json_stringify` crash on methods and instance refs.
+     Send plain structs only.
+   - Enum names must exist (`GroundKind.Soil`, not `Tilled`); a wrong one
+     crashes the game at boot. Grep the game scripts before using any enum.
+5. A grid object's identity is its parent's `top_left_x/y`; that cell is often
+   not occupied by the object (trees). Use `mt_sync_find_by_root`.
+6. Never set `GRID` yourself. Change rooms with a `TaxiItinerary`.
+7. Wrap every hook handler body that touches game state in `try/catch` and log
+   with `mmapi_warn_rate_limited`. A throwing handler must never break play.
+8. After any change to messages between games bump `MT_PROTO` (`MtBoot.gml`).
+   After any change to companion/hub frames bump `WIRE_VERSION`
+   (`companion/src/proto.rs`). Keep the three version strings equal.
+9. Useful checks are listed in `AGENTS.md`. Run them before each commit.
+
+### Reading the game's scripts
+
+The pristine scripts are inside the game's backup archive. Read them in place:
+
+```sh
+Z="$HOME/.local/share/Steam/steamapps/common/Fields of Mistria/assets.bak.zip"
+unzip -l "$Z" 'assets/gml/*' | awk '{print $4}'                    # list files
+unzip -p "$Z" assets/gml/scripts/GameplaySystems/Cycle/EndDay.gml  # print one
+```
+
+Scene scripts are in `assets/mist_scripts/`, data in `assets/fiddle/`. Hook
+contracts are in the MOMI repository under `docs/MMAPI/hooks/<name>.md`. The
+installed hook list is `assets/gml/scripts/mmapi/mmapi_hook_catalog.gml` in the
+modded `assets.zip`. Line numbers below are for game v1.0.8; re-grep if the
+game has updated.
+
+---
+
+## The test rig and scenarios
+
+- `tools/rig.sh` keeps an isolated game copy and per-instance save folders
+  (default `~/.local/state/mistria-together-rig`). Never point it at the real
+  game or real saves.
+- `tools/gametest.py list` / `run [name ...] [--keep] [--players N]
+  [--timeout S] [--retries N] [--no-install]`. It needs
+  `target/release/mistria-together`. Use `MISTRIA_TOGETHER_DEFAULT_PORT=17777`
+  to run beside a real companion. The full suite takes about 35 minutes; run
+  single scenarios while working, and the full suite before a release.
+- Each scenario file defines `NAME`, `PLAYERS`, optional `SETUP = "farm"` and
+  optional `MODES`, and `def run(session)`. Helpers live in
+  `tools/gametest/__init__.py`: `Game.cmd/state/wait`, `session.connect()`
+  (the host hosts, guests join as farmhands from the title), `join_farmhand`,
+  `until`, `expect`, `expect_equal`, `expect_same_world`.
+- Prefer waiting on real state (`until`, `Game.wait`) over `time.sleep`; keep
+  fixed windows only for "nothing must happen" checks and pace measurements.
+- Dev commands are implemented in `mod/mt/gml/MtDev.gml` and only work with
+  `MISTRIA_TOGETHER_DEV` set. Release packages replace that file with
+  `tools/MtDev.release.gml`.
+- A failed scenario's logs and `dev_state.json` are copied to
+  `<rig>/failures/<scenario>/`.
+- CI cannot run the game: it runs `cargo` checks, `tools/lint-gml.py`,
+  `tools/check-gml.sh` (compile only) and `tools/check-versions.sh`. Pure GML
+  logic (`mt_night_all_ready`, `mt_money_split`) is only checked in the rig
+  (`unit_pure_logic`).
+
+## Verified game facts
+
+Checked against game v1.0.8 scripts. Paths are under `assets/gml/`.
+
+### Day end
+- Bed: `scripts/GameplaySystems/Data/Grid/GridActions/Interact.gml`.
+  `interact(node)` at `:90`; bed interactable test at `:72`
+  (`node.prototype.bed_kind != undefined && requirements_pass(Requirement.Sleep)`);
+  popup `popup_creator("misc_local/bed", "misc_local/go_to_sleep")` at `:697`;
+  on yes sets `ARI.last_bed_used` (`:708`) and calls
+  `MIST.request_scene("sleep")` (`:724`).
+- Scene end: `scripts/GameplaySystems/Mist/Mist.gml` `clean_up_scene` (`:603`);
+  if the scene has `ends_day` (`:926`) it sets `ARI.end_of_day_status` when
+  unset and calls `end_day(true, ...)`.
+- `end_day(spawn_eod_menu=true, held_point_of_interest)`:
+  `scripts/GameplaySystems/Cycle/EndDay.gml:2`. Runs `MIST.on_end_day()`,
+  feeds animals, applies sprinklers, then spawns `Menu.Eod` (`:96`) once no
+  scene is running. Every day-ending path goes through it. There is no hook
+  that can cancel it.
+- Summary: `scripts/UI/Anchor/Menus/EodMenu.gml`. `init` (`:28`) stops the
+  clock (`:60`), sets `ARI.end_of_day_sequence` (`:70`), sells the bin
+  (`:96`). `end_sequence` (`:938`) calls `new_day()` (`:946`), `save_game`
+  (`:951`), then wakes the player.
+- `new_day()`: `scripts/GameplaySystems/Cycle/NewDay.gml:3` =
+  `new_day_non_grid()` (`:14`, calendar, `CLOCK = new Clock()` at `:49`,
+  weather from forecast, request board, restores stamina/health/mana) +
+  `new_day_grid()` (`:230`, seeded at `:232` with `Game.unique_identifier +
+  get_days(CALENDAR.time)`).
+- Passing out: `scripts/Player/pass_out.gml:1` (`pass_out(faint)` -> zero
+  stamina -> `end_day()`). 2:00 check: `objects/characters/obj_ari.gml:1383`
+  `should_faint` (fires at `CLOCK.time >= hours(26)` unless
+  `ARI.end_of_day_status` is set or a room change is running). Death:
+  `should_die` (`:1421`) runs the `dying` scene (`:1461`), which ends the day.
+- Hooks: `player.pass_out` fires right after `end_day()` inside `pass_out`;
+  `player.died` fires right after the dying scene starts; `game.new_day`
+  fires inside `new_day()` before the autosave; `ui.menu_opened` ctx is
+  `{ menu, kind }` and fires right after the menu is spawned.
+
+### Time
+- `scripts/GameplaySystems/TimeSeasons/Clock.gml`: `jump(time)` (`:15`, also
+  moves townspeople and the pet, refuses to go backwards), `set_time` (`:41`),
+  `update` (`:56`): `side_buffer += GAME_SECONDS_PER_FRAME * !game_paused() *
+  !time_stopped` (`:58`). The `clock.time_advance` filter replaces that
+  per-frame amount.
+- Pause flags (`scripts/Pause.gml`): `CUTSCENE`, `WINDOW`, `MENU`;
+  `game_paused()` is true if any is set. Menus set `MENU` only when their
+  definition says `pause = "main"`.
+- Callers of `CLOCK.jump` in normal play: timed recipes
+  (`scripts/GameplaySystems/Recipe.gml`), scene `end_time_jump`
+  (`Mist.gml:944`), oversleep in `wake_up_sequence`
+  (`scripts/GameplaySystems/Player/AriUtils.gml`). The other callers are the
+  debug console and the game's own test suite.
+- A new `Clock` is created every morning, so anything wrapped on `CLOCK` must
+  be re-applied.
+
+### Money
+- `ARI.gold`; `set_gold` (`Ari.gml:349`), `modify_gold` (`:362`, fires
+  `player.gold_delta`, value = signed delta, return `0` to cancel).
+  `serialize_stats` (`:603`) writes gold, essence, renown, health, stamina.
+- Shipping: `shipping_bins()` (`Ari.gml:1156`), `sell_shipping_bin_items()`
+  (`EodMenu.gml:975`).
+
+### Saves
+- `save_game(path)`: `scripts/Serialization/SaveGame.gml:1`; sections written
+  at `:262-268`: `header`, `gamedata` (calendar, clock, weather, world facts,
+  scene history, museum, mine depth, farm expansion, pet), `player`
+  (character, inventory, stats, perks, recipes, house decor and upgrade,
+  marriage), `npcs` (heart points and state per townsperson), `quests`,
+  `game_stats`, `date_photos`, plus one file per location grid and the farm
+  terrain buffer. Hooks: `game.save_guard` (veto), `save.game_saving`.
+- Path: `exact_save_path(game_ident, is_manual, save_ident)`
+  (`scripts/Serialization/Serde/SerdeUtils.gml:8`) ->
+  `saves/game-<ident>-autosave.sav`.
+- Identifier: `LoadState.New` picks `irandom(I32_MAX)`
+  (`scripts/Serialization/LoadState.gml:15`); `Game.unique_identifier` takes
+  it from the load state.
+- Loading replaces the whole game from one file; there is no function that
+  loads only the player section.
+- Entering a game from code: `Setup.enter_game(LoadState.New({...}))` or
+  `Setup.enter_game(LoadState.Load(bundle))` (see `MtDev.gml`
+  `mt_dev_autostart`, which already does both).
+
+### Shared progress
+- Museum: `register_item_to_museum(item_id)` (`scripts/Museum.gml:106`),
+  `donate_item_to_museum` (`:112`, fires `museum.donate_item` first).
+- Mines: `MAXIMUM_REACHED_DUNGEON_LEVEL`; `enter_dungeon(start_floor, ...)`
+  (`scripts/GameplaySystems/Dungeon/enter_dungeon.gml:2`);
+  `create_dungeon_itinerary` (`:90`) and floor building use unseeded random
+  numbers. Hook order: `dungeon.runner_created`, `dungeon.floor_enter`,
+  `dungeon.room_build_begin`, build, `dungeon.floor_built`.
+- Daily generation seeded by the game identifier: `new_day_grid`, request
+  board, shop stock. Unseeded: weather forecast (synced by the host), lost and
+  found, wild animals.
+- Dropped items are not saved; they are kept per grid in `lost_items` between
+  visits.
+- `object.chest_open_guard` and `items.chest_opened` are about treasure
+  chests and chest items, not storage chests. Storage uses `Menu.Storage`.
+
+### Shared state: where it lives
+- Museum (`MUSEUM_PROGRESS`), deepest mine floor (`MAXIMUM_REACHED_DUNGEON_LEVEL`),
+  farm expansion, pet: `gamedata` section of the save, i.e. the world.
+- The T2 "world facts" store (`T2R.read_world()`) is NOT only world state: it
+  also holds gold, essence, health, NPC relationship statuses and birthdays
+  (`scripts/.../T2R`). Never copy it wholesale. World unlocks are shared by
+  re-fulfilling the world mods' own requirements with `fulfill_requirement`
+  (scene history, named facts, quests), skipping gold/item requirements.
+- Animals: `has_been_pat`, `has_eaten` on each `Animal`; synced by polling
+  `get_all_animals()` once a second.
+
+### Spike results
+
+Each early spike has a runnable scenario (`tools/gametest.py run spike_<name>`,
+manual-only) that runs the scenario answering it; all pass:
+
+| Spike | Answered by | Result |
+| --- | --- | --- |
+| `bed_override` | `night_one_waits`, `night_both_sleep` | override claims beds; the game's own sleep scene runs later via `MIST.request_scene("sleep")` |
+| `summary_hold` | `night_faint_holds`, `night_two_am` | `next_day_button` lock from the tick holds the summary; unlocking lets the day finish |
+| `clock_jump_wrap` | `clock_no_skip` | wrapped `CLOCK.jump` ignores outside skips, the stored original still works |
+| `clock_follow` | `clock_host_menu`, `clock_guest_menu` | a paused game catches up to session time on close (within 2 game minutes) |
+| `load_with_ident` | `farmhand_first_join`, `farmhand_rejoin` | `LoadState.New` with an overwritten `game_ident` saves as `game-<ident>-autosave.sav` and loads back |
+| `modsave` | `farmhand_first_join`, `farmhand_offline_refused` | sidecar `mod_data/mistria_together/saves/<ident>.json` round-trips; absent for other saves |
+| `bin_drain` | `money_bin_split`, `money_faint_no_early_pay` | the first `modify_gold` during the summary is the bin payout and can be cancelled by the `player.gold_delta` filter |
+| `mine_seed` | `mine_same_floor`, `mine_rock_shared` | the dungeon itinerary is NOT controlled by `random_set_seed`; the host sends it; floor layouts are reproduced by seeding at `dungeon.room_build_begin` |
+
+Found while building the group day end:
+- `object.interact` override: the handler gets the node; returning `true`
+  claims it (vanilla popup does not appear), `undefined` declines.
+- The overnight summary's button is `ANCHOR.get_menu(Menu.Eod).next_day_button`
+  (`is_unlocked()`, `lock()`, `unlock()`). It is created about 240 frames
+  after the menu opens, so it must be locked from the tick, not from
+  `ui.menu_opened`. Tapping it from a test: `ANCHOR.tap_node(button)`.
+- During the summary the player object does not exist (`mt_in_world()` is
+  false). Per-frame night logic therefore runs outside the in-world tick, and
+  the companion's "ready" flag means "a save is loaded", not "in world"
+  (otherwise the session drops at every day end; fixed in `MtIpc.gml`).
+- Houses are per-player locations; compare world digests on the farm.
+
+Found while building the session clock (no separate spike needed):
+- Wrapping works: `CLOCK.jump = method(CLOCK, fn)` with the original kept in
+  `CLOCK.__mt_jump`; re-applied each tick when the marker is missing.
+  Verified by `clock_no_skip`.
+- The `clock.time_advance` filter returning `0` stops the local clock fully;
+  setting `CLOCK.time` directly each frame keeps it on session time.
+- Location ids are strings such as `farm` and `player_home`.
+
+## Message reference
+
+Game-to-game messages (`t`). Keep this table in step
+with the code; `tools/lint-gml.py` checks that every type has a handler.
+
+| t | From -> to | Reliable | Phase | Meaning |
+| --- | --- | --- | --- | --- |
+| `hi` | any -> all | yes | shipped | name, farm, appearance |
+| `p` | any -> all | no | shipped (+`q` in 7) | pose |
+| `ps` | any -> all | yes | shipped | held item, tool, attachment |
+| `tm` | host -> all | yes | shipped, changed in 1 and 8 | calendar, session time, pause, weather |
+| `wreq` | guest -> host | yes | shipped | ask for a snapshot |
+| `wo` `wd` `wt` | any -> all | yes | shipped | object put, object removed, soil cells |
+| `nr` | any -> host | yes | 2 | ready / not ready / held |
+| `ns` | host -> all | yes | 2 | ready list |
+| `ng` | host -> all | yes | 2 (+bin in 4) | night starts |
+| `gd` `gx` `gb` `gm` | see 4B | yes | 4 | shared wallet |
+| `mu` `md` | any -> all | yes | 5 | museum donation, mine depth |
+| `an` | any -> all | yes | 5 | animal care state |
+| `id` `ic` `cg` `cd` `ix` `il` | see 6 | yes | 6, 7 | dropped items (announce, claim, granted, denied, gone, list) |
+| `kl` `kg` `kd` `kr` | see 6 | yes | 6 | chest lock (request, granted, denied, release) |
+| `gr` | guest -> host | yes | 4 | own gold, for a later switch to a shared wallet |
+| `wu` | host -> all | yes | 5 | unlocked world mods |
+| `mi` | host -> all | yes | 8 | the day's mine rooms |
+
+System messages from the companion (`from = -1`): `welcome`, `join`, `leave`,
+`bye`, `stat`, `blob`.

@@ -1,4 +1,4 @@
-"""M19 in REVIEW.md: the host's shared-mines switch is kept in the host's save
+"""M19 of the 1.2.2 review (git history of REVIEW.md): the host's shared-mines switch is kept in the host's save
 tag and comes back when the host hosts again."""
 import json
 import time
