@@ -91,6 +91,14 @@ pub async fn listen(published: SharedPublished, own_id: String) {
     }
 }
 
+/// Where a beacon goes to reach the companions on this machine. On Linux a
+/// plain loopback datagram reaches only one of the sockets sharing the port;
+/// the loopback broadcast reaches them all.
+#[cfg(target_os = "linux")]
+const LOCAL_TARGET: Ipv4Addr = Ipv4Addr::new(127, 255, 255, 255);
+#[cfg(not(target_os = "linux"))]
+const LOCAL_TARGET: Ipv4Addr = Ipv4Addr::LOCALHOST;
+
 /// Announce a hosted session until the returned task is aborted.
 pub fn announce(
     id: String,
@@ -136,9 +144,7 @@ pub fn announce(
                 let _ = socket.send_to(&bytes, (*bcast, beacon_port)).await;
             }
             // Also reach other companions on this very machine.
-            let _ = socket
-                .send_to(&bytes, (Ipv4Addr::LOCALHOST, beacon_port))
-                .await;
+            let _ = socket.send_to(&bytes, (LOCAL_TARGET, beacon_port)).await;
         }
     })
 }
@@ -228,5 +234,31 @@ mod broadcast_tests {
             broadcast_of(Ipv4Addr::new(10, 0, 5, 9)),
             Ipv4Addr::new(10, 0, 5, 255)
         );
+    }
+}
+
+#[cfg(all(test, target_os = "linux"))]
+mod local_beacon_tests {
+    use super::{reusable_socket, LOCAL_TARGET};
+    use std::time::Duration;
+
+    /// A firewall may drop the network broadcasts, so the local copy alone has
+    /// to reach every companion listening on this machine, not just one.
+    #[tokio::test]
+    async fn every_local_listener_hears_the_local_beacon() {
+        let first = reusable_socket(0).unwrap();
+        let port = first.local_addr().unwrap().port();
+        let second = reusable_socket(port).unwrap();
+        let sender = reusable_socket(0).unwrap();
+        for _ in 0..8 {
+            sender.send_to(b"x", (LOCAL_TARGET, port)).await.unwrap();
+            for listener in [&first, &second] {
+                let mut buf = [0u8; 4];
+                tokio::time::timeout(Duration::from_secs(1), listener.recv_from(&mut buf))
+                    .await
+                    .expect("a local listener missed the beacon")
+                    .unwrap();
+            }
+        }
     }
 }

@@ -92,6 +92,7 @@ Other options: `--data-dir <folder>` if the game's data folder is not found auto
 ### Troubleshooting
 
 - **"The Mistria Together helper is not running" in game:** run the installer once, or start `mistria-together`. The background companion writes `companion.log` in its install folder. If it runs but says *waiting for the game*, it is looking in the wrong place: pass `--data-dir`. For the background companion, run `mistria-together install --data-dir <folder>` once; the folder is remembered.
+- **A farm on the same network is not listed under Nearby:** a firewall may be dropping the discovery broadcast. Allow incoming UDP 7778 on the joining computer, or add the host by address with **Add friend**.
 - **Guest cannot connect:** the host's port 7777 must be reachable over TCP and UDP. Tailscale avoids the question entirely. If only UDP is blocked the session still works, movement just rides on TCP.
 - **"mod version mismatch":** everyone needs the same release of both parts.
 - Logs: **Multiplayer > Copy logs for a bug report** (or `mistria-together logs`) collects everything into one ZIP. By hand: `companion.log` in the companion's install folder, and `mod_data/mistria_together/logs/mistria_together.log`.
