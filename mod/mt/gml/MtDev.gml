@@ -247,6 +247,9 @@ function mt_dev_run(_cmd) {
                 array_push(_val.animals, { idx: _an.idx, pat: _an.has_been_pat, eaten: _an.has_eaten });
             }
             break;
+        case "animal_add":
+            _val = mt_dev_animal_add();
+            break;
         case "drop":
             // A player's drop: one turnip stack a little to the right.
             drop_item([new LiveItem(ItemId.Turnip)], obj_ari.x + 220, obj_ari.y);
@@ -697,5 +700,40 @@ function mt_dev_tick() {
         _state.money = mt_money_dev_state();
         _state.progress = mt_progress_dev_state();
         mt_ipc_write("dev_state.json", json_stringify(_state));
+    }
+}
+
+// A small coop on the farm with one chicken in it, as building the coop and
+// adopting at the shop would (T-a). Each step names itself in an error.
+function mt_dev_animal_add() {
+    var _step = "farm grid";
+    try {
+        var _fg = GRIDS[LocationId.Farm];
+        _step = "coop prototype";
+        var _cp = NODE_PROTOTYPES[ObjectId.SmallCoop];
+        _step = "coop placement";
+        var _coop = undefined;
+        for (var _cy = 16; _cy < _fg.dims.y - 16 && _coop == undefined; _cy += 2) {
+            for (var _cx = 16; _cx < _fg.dims.x - 16 && _coop == undefined; _cx += 2) {
+                if (can_write_building(_fg, _cx, _cy, _cp, true)) { _coop = _fg.write_node(_cx, _cy, ObjectId.SmallCoop, 0); }
+            }
+        }
+        if (_coop == undefined || _coop[$ "stable"] == undefined) { throw "no room for a coop on the farm"; }
+        _step = "chicken variant";
+        var _cvs = ANIMAL_PROTOTYPES[AnimalKind.Chicken].variants.keys();
+        var _cv = _cvs[0];
+        for (var _vi = 0; _vi < array_length(_cvs); _vi++) {
+            if (ANIMAL_PROTOTYPES[AnimalKind.Chicken].variants.get(_cvs[_vi]).acquirable) { _cv = _cvs[_vi]; break; }
+        }
+        _step = "new chicken";
+        var _hen = new PlayerAnimal(AnimalKind.Chicken, _cv, Sex.Female);
+        _hen.name = "Henrietta";
+        _step = "initialize";
+        initialize_new_animal_for_ari(_hen);
+        _step = "register";
+        _coop.stable.register(_hen);
+        return { count: get_all_animals().count(), x: _coop.top_left_x, y: _coop.top_left_y };
+    } catch (_e) {
+        throw "animal_add, " + _step + ": " + string(_e);
     }
 }

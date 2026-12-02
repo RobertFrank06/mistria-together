@@ -10,8 +10,12 @@ SETUP = "farm"
 
 
 def run(session):
-    session.connect()
     host, guest = session.host, session.guests[0]
+    # A new farm has no animal: build a coop with a chicken before the guest
+    # joins, so the snapshot carries both (T-a).
+    added = host.cmd({"cmd": "animal_add"})
+    expect(added["count"] >= 1, f"the host has an animal ({added})")
+    session.connect()
     info = guest.cmd({"cmd": "animals"})
     if info["count"] == 0:
         # A fresh farm has no animals; the scenario needs one (a farm fixture,
