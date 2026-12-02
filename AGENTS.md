@@ -72,7 +72,9 @@ the maintainer.
   `mod/mt/gml/MtBoot.gml` on the same release version. Bump `MT_PROTO` only
   when wire messages change.
 - Avoid new dependencies and generated files unless the task needs them.
-- Haiku subagents may use tools, at medium reasoning effort at most.
+- Haiku subagents may use tools, at medium reasoning effort at most. Example
+  use: searching the repo or the game's scripts for every call site of a
+  function and reporting them as file:line.
 - Never run `tools/rig.sh` or `tools/gametest.py` while another agent is
   running the rig, and never call `rig.sh stop` during a run: it kills every
   rig game.
