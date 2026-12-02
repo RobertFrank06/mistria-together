@@ -11,10 +11,29 @@ the maintainer.
 - Robert (`RobertFrank06`) is the project owner and maintainer.
 - Claude and Codex are assistant tools used by the maintainer; do not list or
   credit them as project authors or contributors.
-- The latest release is `1.3.0`; move through the `1.x` line for ordinary updates
-  (for example, `1.3.0`, `1.4.0`). Reserve a new major version such as `2.0.0`
-  for a genuinely major compatibility or product change. Use patch versions
-  for fixes between minor releases.
+- Versions: move through the `1.x` line for ordinary updates. Reserve a new
+  major version such as `2.0.0` for a genuinely major compatibility or product
+  change. Use patch versions for fixes between minor releases.
+
+## Version plan
+
+| Version | Content |
+| --- | --- |
+| `1.3.1` | N2 only: the release ZIP no longer ships the developer hooks |
+| `1.4.0` | the HANDOFF N findings, including the gold ledger (wire change: everyone must update) |
+| `1.5.0` | the UI rework (`DESIGN.md` section 10) |
+
+## Release checklist
+
+1. `tools/check-versions.sh` (the three version strings agree; bump `MT_PROTO`
+   if game messages changed, `WIRE_VERSION` if companion frames changed).
+2. `cargo build --release --locked`, then the full rig suite
+   (`MISTRIA_TOGETHER_DEFAULT_PORT=17777 tools/gametest.py run`).
+3. `tools/package-mod.sh /tmp/mt-pkg` (fails if the folder or the ZIP carries
+   the developer hooks instead of the stub) and `tools/check-gml.sh /tmp/mt-pkg/mt/gml`.
+4. README updated for everything players see.
+5. Tag `vX.Y.Z` on `main` and push the tag; the release workflow builds and
+   publishes.
 
 ## Project map
 

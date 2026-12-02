@@ -186,7 +186,7 @@ A save with the host's farm id and a `role: "host"` sidecar loads as not-a-farmh
 
 ## Other work (approved by the maintainer, 2026-12-02)
 
-- **W1. Version plan and release checklist.** Write it in `AGENTS.md`, replacing the single "latest release" line:
+- **W1. Version plan and release checklist.** **Done:** `AGENTS.md` "Version plan" and "Release checklist"; versions bumped to 1.3.1 for the N2 patch. Write it in `AGENTS.md`, replacing the single "latest release" line:
   - 1.3.1: N2 only (the ZIP), as a quick patch;
   - 1.4.0: the N findings, including the gold ledger (wire change, everyone must update);
   - 1.5.0: the UI rework.
