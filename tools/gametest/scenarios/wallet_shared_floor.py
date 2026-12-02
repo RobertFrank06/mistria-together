@@ -1,6 +1,6 @@
 """Shared wallet: nobody can spend below zero when two purchases race."""
 from gametest import expect, until
-from gametest.scenarios._wallet import gold, setup_golds, wait_gold
+from gametest.scenarios._wallet import gold, setup_golds, wait_gold, expect_ledger_matches
 
 NAME = "wallet_shared_floor"
 TAGS = ("wallet",)
@@ -24,3 +24,4 @@ def run(session):
     # The guest's request is refused if it arrives second; the host's own
     # purchase cannot be undone, so it is clamped at zero instead.
     expect(h in (0, 50), f"at most the pot was spent ({h})")
+    expect_ledger_matches(session)

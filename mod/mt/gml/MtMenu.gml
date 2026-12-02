@@ -397,6 +397,7 @@ function mt_menu_on_disconnect() {
 }
 
 function mt_menu_do_disconnect() {
+    mt_money_report_now();      // the host's ledger gets our last change first
     // A farmhand has no world of its own to stay in: leave to the title.
     if (mt_farm_is_farmhand() && mt_in_world()) {
         mt_farm_leave("You left the farm.");

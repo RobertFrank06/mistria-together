@@ -3,7 +3,7 @@ import time
 
 from gametest import expect
 from gametest.scenarios._night import cal, finish_night, go_home
-from gametest.scenarios._wallet import gold, setup_golds, wait_gold
+from gametest.scenarios._wallet import gold, setup_golds, wait_gold, expect_ledger_matches
 
 NAME = "wallet_switch_to_shared"
 TAGS = ("wallet",)
@@ -24,3 +24,4 @@ def run(session):
     finish_night(session.all, c0)
     expect(wait_gold(host, 1500, "host"), f"host holds the combined gold ({gold(host)})")
     expect(wait_gold(guest, 1500, "guest"), f"guest sees the combined gold ({gold(guest)})")
+    expect_ledger_matches(session)

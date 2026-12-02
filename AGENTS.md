@@ -335,7 +335,7 @@ with the code; `tools/lint-gml.py` checks that every type has a handler.
 
 | t | From -> to | Reliable | Phase | Meaning |
 | --- | --- | --- | --- | --- |
-| `hi` | any -> all | yes | shipped | name, farm, appearance |
+| `hi` | any -> all | yes | shipped (+`fh` in 1.4) | name, farm, appearance; `fh` = the farmhand id (empty for the host) |
 | `p` | any -> all | no | shipped (+`q` in 7) | pose |
 | `ps` | any -> all | yes | shipped | held item, tool, attachment |
 | `tm` | host -> all | yes | shipped, changed in 1 and 8 | calendar, session time, pause, weather |
@@ -344,12 +344,13 @@ with the code; `tools/lint-gml.py` checks that every type has a handler.
 | `nr` | any -> host | yes | 2 | ready / not ready / held |
 | `ns` | host -> all | yes | 2 | ready list |
 | `ng` | host -> all | yes | 2 (+bin in 4) | night starts |
-| `gd` `gx` `gb` `gm` | see 4B | yes | 4 | shared wallet |
+| `gd` `gx` `gb` | see 4B | yes | 4 | shared wallet: spend/earn (guest -> host), refused, balance (host -> all) |
+| `gm` | host -> guest(s) | yes | 4, changed in 1.4 | wallet `mode` and this farmhand's `gold` from the ledger (on its first `hi`, and on a switch) |
 | `mu` `md` | any -> all | yes | 5 | museum donation, mine depth |
 | `an` | any -> all | yes | 5 | animal care state |
 | `id` `ic` `cg` `cd` `ix` `il` | see 6 | yes | 6, 7 | dropped items (announce, claim, granted, denied, gone, list) |
 | `kl` `kg` `kd` `kr` | see 6 | yes | 6 | chest lock (request, granted, denied, release) |
-| `gr` | guest -> host | yes | 4 | own gold, for a later switch to a shared wallet |
+| `gr` | guest -> host | yes | 4, changed in 1.4 | own gold `g` and farmhand id `fh`, into the host's ledger (separate mode) |
 | `wu` | host -> all | yes | 5 | unlocked world mods |
 | `mi` | host -> all | yes | 8 | the day's mine rooms |
 

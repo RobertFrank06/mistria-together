@@ -57,6 +57,7 @@ function mt_players_send_hello(_to) {
         name: string(ARI.name),
         farm: string(ARI.farm_name),
         fid: mt_is_host() ? mt_farm_id() : "",
+        fh: mt_farm_fhid(),
         ver: MT_VERSION,
         look: _look,
     });
@@ -168,6 +169,7 @@ function mt_players_on_hello(_peer, _d) {
     if (is_string(_d[$ "name"])) { _peer.name = _d.name; }
     if (is_string(_d[$ "farm"])) { _peer.farm = _d.farm; }
     if (_peer.id == __mt_rt().host_id && is_string(_d[$ "fid"]) && _d.fid != "") { mt_farm_check_host(_d.fid); }
+    mt_money_on_hello(_peer, _d);
     var _look = _d[$ "look"];
     if (is_struct(_look) && is_array(_look[$ "assets"])) {
         _peer.look = _look;

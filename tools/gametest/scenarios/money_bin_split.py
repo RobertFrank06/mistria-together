@@ -4,6 +4,8 @@ import time
 from gametest import expect, expect_equal
 from gametest.scenarios._night import cal, finish_night, go_home
 
+from gametest.scenarios._wallet import expect_ledger_matches
+
 NAME = "money_bin_split"
 TAGS = ("wallet",)
 QUICK = True
@@ -32,3 +34,4 @@ def run(session):
     expect_equal(gain_g, total // 2, "guest got half")
     expect_equal(gain_h, total - total // 2, "host got the other half (odd coin to the host)")
     expect_equal(gain_h + gain_g, total, "no double payment")
+    expect_ledger_matches(session)

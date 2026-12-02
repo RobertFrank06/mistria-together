@@ -62,6 +62,8 @@ replaced by this document. Everything here is either **new** or **still open**.
 
 #### N1. Shared wallet creates gold when a guest leaves
 
+**Done** as the host ledger (`MT_PROTO` 11). Verified: `wallet_conservation` (failed on the old model: the guest's old gold was still counted beside the pool), and all 12 wallet scenarios now also assert that the ledger total equals the gold players hold. `wallet_rejoin` and `wallet_first_day_tag` were changed to the new rule (leaving moves no gold; a new farmhand gets an `fhid` instead of `personal`). README describes the ledger (D-d).
+
 When the host switches to shared, `mt_money_apply_mode` ([MtMoney.gml:150](mod/mt/gml/MtMoney.gml:150)) sets the host's gold to
 `host gold + every guest's reported gold`. Each guest keeps its old gold in `_m.personal` ([MtMoney.gml:177](mod/mt/gml/MtMoney.gml:177)).
 
@@ -238,7 +240,7 @@ A save with the host's farm id and a `role: "host"` sidecar loads as not-a-farmh
 
   **Steps 1 to 4 done.** `--jobs N` (worker instances, ports and `MISTRIA_TOGETHER_BEACON_PORT`), timings and the slowest ten, `TAGS`/`QUICK` with `--tag`/`--quick`, character creation skipped unless `CUSTOMIZE = True`, and the fixed `sleep(3)`/`sleep(2)` replaced by waiting for the teleport to finish (`traveling` in the dev state). Verified: `run --quick --jobs 4` passed 14 of 14 in 106 s. Steps 5 to 7 are optional and not done.
 - **T-a. `animals_care` passes without testing anything.** It prints "SKIPPED" and returns, so the runner counts it as a pass ([animals_care.py:15](tools/gametest/scenarios/animals_care.py:15)). Either give the harness a real SKIP result (counted separately and shown in the summary), or set up an animal with a dev command so the scenario runs.
-- **T-b. No conservation checks for money.** Every wallet scenario checks one balance. Add a helper `total_gold(session)` and assert it in every wallet and money scenario (N1).
+- **T-b. No conservation checks for money.** **Done:** `ledger`, `total_gold`, `held_gold` and `expect_ledger_matches` in `_wallet.py`, asserted in every wallet and money scenario. Every wallet scenario checks one balance. Add a helper `total_gold(session)` and assert it in every wallet and money scenario (N1).
 - **T-c. Mines scenarios turn the mines on after connecting.** The restore path is not covered (N4).
 - **T-d. No test for concurrent transfers** (N3), and none for an unappliable snapshot (N7). Concurrent transfers: **done** (cargo test).
 - **T-e. Pure-logic unit tests still need the game.** `unit_pure_logic` runs `selftest` in the rig, so CI never checks `mt_night_all_ready` or `mt_money_split`. This is still open from the first review's T1. `AGENTS.md` now says CI does not cover them (done in this review); a small GML probe runner is optional.
@@ -251,8 +253,8 @@ A save with the host's farm id and a `role: "host"` sidecar loads as not-a-farmh
 
 - **D-a.** `AGENTS.md` said the latest release is `1.2.2`; fixed to `1.3.0` in this review.
 - **D-b.** `IMPLEMENT.md` was a finished phase checklist that still ticked work that does not exist (0.4 pure-logic unit tests). Done in this review: its still-useful parts (GML rules, how to read the game's scripts, the test harness, verified game facts, the message reference) moved to `AGENTS.md`; the checklist was removed. Keep the message table in `AGENTS.md` in step with the code, including the new wallet messages.
-- **D-c.** README: "your solo saves are never touched" is true for the join paths now. The adopt flow (M8) does change a save the player confirms, after a backup. Say so in one line.
-- **D-d.** README: describe the wallet as in `DESIGN.md` section 6 (one record of gold, held by the host; switching includes offline farmhands). `DESIGN.md` is already updated.
+- **D-c.** **Done.** README: "your solo saves are never touched" is true for the join paths now. The adopt flow (M8) does change a save the player confirms, after a backup. Say so in one line.
+- **D-d.** **Done.** README: describe the wallet as in `DESIGN.md` section 6 (one record of gold, held by the host; switching includes offline farmhands). `DESIGN.md` is already updated.
 
 ---
 

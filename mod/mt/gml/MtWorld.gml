@@ -52,7 +52,6 @@ function mt_world_on_online() {
 function mt_world_on_peer_joined(_id) {
     var _w = mt_world_state();
     _w.time_sent_frame = -100000;    // push the time to the newcomer right away
-    mt_money_on_peer_joined(_id);
     mt_progress_send_all(_id);
     if (mt_is_host() && mt_world_state().mine_itin != undefined) { mt_send(_id, { t: "mi", l: mt_world_state().mine_itin }); }
 }

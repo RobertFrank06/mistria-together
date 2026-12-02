@@ -36,6 +36,21 @@ function mt_farm_is_farmhand() {
 }
 
 // The farm this save is tagged for (a farmhand save only), else "".
+// This farmhand's permanent id (DESIGN.md section 2), made on first use and
+// kept in its tag; "" for anything that is not a farmhand save.
+function mt_farm_fhid() {
+    var _f = mt_farm_state();
+    var _t = is_struct(_f.tag) ? _f.tag : _f.pending;
+    if (!is_struct(_t) || _t[$ "role"] != "farmhand") { return ""; }
+    if (!is_string(_t[$ "fhid"]) || _t.fhid == "") {
+        // Not irandom alone: the game reseeds the generator per farm and day,
+        // so two farmhands made the same day would draw the same number.
+        _t.fhid = string(floor(date_current_datetime() * 86400000) % 100000000000) + "-"
+            + string(get_timer() % 1000000) + "-" + string(irandom(999999));
+    }
+    return _t.fhid;
+}
+
 function mt_farm_tag_id() {
     var _f = mt_farm_state();
     var _t = is_struct(_f.tag) ? _f.tag : _f.pending;
@@ -58,11 +73,14 @@ function mt_farm_save_collect() {
         _f.pending = undefined;
     }
     if (is_struct(_f.tag)) {
-        var _p = mt_money_state().personal;
-        if (_p != undefined) { _f.tag.personal = _p; }
+        if (_f.tag[$ "role"] == "farmhand") {
+            mt_farm_fhid();                 // a 1.3 farmhand gets its id on its next save
+            mt_money_report_now();          // the host's ledger gets our last change
+        }
         if (_f.tag[$ "role"] == "host") {
             // The host's tag is a snapshot of the current state, not of the loaded file.
             _f.tag.wallet = mt_money_state().mode;
+            _f.tag.farmhands = mt_money_state().ledger;
             _f.tag.mines = _f[$ "mines_pref"] == true;
             _f.tag.farm_name = string(ARI.farm_name);
             _f.tag.host_name = string(ARI.name);
@@ -70,7 +88,7 @@ function mt_farm_save_collect() {
         return _f.tag;
     }
     if (mt_is_host()) {
-        return { v: 1, role: "host", farm_id: mt_farm_id(), farm_name: string(ARI.farm_name), host_name: string(ARI.name), wallet: mt_money_state().mode, mines: _f[$ "mines_pref"] == true };
+        return { v: 1, role: "host", farm_id: mt_farm_id(), farm_name: string(ARI.farm_name), host_name: string(ARI.name), wallet: mt_money_state().mode, farmhands: mt_money_state().ledger, mines: _f[$ "mines_pref"] == true };
     }
     return undefined;
 }
@@ -82,7 +100,10 @@ function mt_farm_save_apply(_data) {
     // The host's wallet mode comes back with its farm.
     var _m = mt_money_state();
     _m.mode = (is_struct(_data) && _data[$ "role"] == "host" && _data[$ "wallet"] == "shared") ? "shared" : "separate";
-    _m.personal = (is_struct(_data) && _data[$ "personal"] != undefined) ? _data.personal : undefined;
+    // The host's ledger comes back with its farm (DESIGN.md section 6).
+    _m.ledger = (is_struct(_data) && _data[$ "role"] == "host" && is_struct(_data[$ "farmhands"])) ? _data.farmhands : {};
+    // 1.3 kept a farmhand's own gold aside in its tag; the host's ledger replaces it.
+    if (is_struct(_f.tag) && _f.tag[$ "personal"] != undefined) { struct_remove(_f.tag, "personal"); }
     _f.pending = undefined;
     // The host's shared-mines switch comes back with its farm.
     _f.mines_pref = is_struct(_data) && _data[$ "role"] == "host" && _data[$ "mines"] == true;
@@ -302,6 +323,7 @@ function mt_farm_enter_create(_addr, _info, _name) {
     });
     _state.game_ident = real(string_digits(string(_info.farm_id)));
     _f.pending = { v: 1, role: "farmhand", farm_id: string(_info.farm_id), farm_name: string(_info.farm_name), host_name: string(_info.host_name) };
+    mt_farm_fhid();
     _f.joining = string(_info.farm_id);
     mt_menu_set("join", _addr);
     mt_log("creating farmhand " + _name + " for farm " + _f.joining);

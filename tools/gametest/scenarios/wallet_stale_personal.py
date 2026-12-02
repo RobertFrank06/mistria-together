@@ -3,7 +3,7 @@ must not have an old gold value restored at the start of every later session."""
 import time
 
 from gametest import expect
-from gametest.scenarios._wallet import gold, setup_golds, wait_gold
+from gametest.scenarios._wallet import gold, setup_golds, wait_gold, expect_ledger_matches
 
 NAME = "wallet_stale_personal"
 TAGS = ("wallet",)
@@ -43,3 +43,4 @@ def run(session):
         rejoin(guest)
         time.sleep(3)
         expect(wait_gold(guest, 800, "kept gold"), f"session {n}: the guest still has 800, not an old value ({gold(guest)})")
+    expect_ledger_matches(session)

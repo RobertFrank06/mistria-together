@@ -1,9 +1,12 @@
-"""H2 of the 1.2.2 review (git history of REVIEW.md): a new farmhand who joins a shared-wallet farm must have
-their own gold put aside in the save tag on the very first save."""
+"""A new farmhand who joins a shared-wallet farm gets its permanent id in the
+save tag on its very first save, and the host's ledger lists it (with no gold
+of its own: the shared wallet is the farm's gold). Replaces the 1.2.2 H2 check
+of a put-aside `personal` balance, which the ledger removed (N1)."""
 import json
 import time
 
-from gametest import dismiss_customization, expect, join_farmhand
+from gametest import dismiss_customization, expect, join_farmhand, until
+from gametest.scenarios._wallet import ledger, expect_ledger_matches
 
 NAME = "wallet_first_day_tag"
 TAGS = ("wallet",)
@@ -26,4 +29,8 @@ def run(session):
     tag = guest.data / "mod_data" / "mistria_together" / "saves" / f"{ident}.json"
     expect(tag.exists(), "the farmhand save has a tag")
     data = json.loads(tag.read_text())
-    expect("personal" in data, f"the first save keeps the farmhand's own gold aside ({data})")
+    expect(bool(data.get("fhid")), f"the first save has the farmhand id ({data})")
+    expect("personal" not in data, "and no put-aside gold")
+    until(lambda: data["fhid"] in (ledger(host).get("farmhands") or {}), "the host's ledger lists the farmhand", 10)
+    expect(ledger(host)["farmhands"][data["fhid"]].get("gold") == 0, "with no gold of its own in a shared wallet")
+    expect_ledger_matches(session)

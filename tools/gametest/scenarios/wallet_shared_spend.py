@@ -1,6 +1,6 @@
 """Shared wallet: balances add up, and a guest's purchase lowers everyone's gold."""
 from gametest import expect
-from gametest.scenarios._wallet import gold, setup_golds, wait_gold
+from gametest.scenarios._wallet import gold, setup_golds, wait_gold, expect_ledger_matches
 
 NAME = "wallet_shared_spend"
 TAGS = ("wallet",)
@@ -19,3 +19,4 @@ def run(session):
     guest.cmd({"cmd": "spend", "amount": 200})
     expect(wait_gold(host, 1300, "host drops"), f"host's gold dropped by the guest's purchase ({gold(host)})")
     expect(wait_gold(guest, 1300, "guest drops"), f"guest's gold dropped too ({gold(guest)})")
+    expect_ledger_matches(session)

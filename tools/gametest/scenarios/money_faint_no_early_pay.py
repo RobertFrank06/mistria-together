@@ -4,6 +4,8 @@ import time
 from gametest import expect
 from gametest.scenarios._night import cal, finish_night, go_home
 
+from gametest.scenarios._wallet import expect_ledger_matches
+
 NAME = "money_faint_no_early_pay"
 TAGS = ("wallet",)
 PLAYERS = 2
@@ -28,3 +30,4 @@ def run(session):
     finish_night(session.all, c0)
     time.sleep(3)
     expect(guest.cmd({"cmd": "gold_get"})["gold"] - g0 == total // 2, "paid the share after the night")
+    expect_ledger_matches(session)

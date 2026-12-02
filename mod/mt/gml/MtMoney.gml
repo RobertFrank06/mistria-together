@@ -6,6 +6,12 @@
 // starts and splits it evenly between the players online; each game cancels
 // its local payout (player.gold_delta filter) and pays its share once the new
 // morning is in place. Everything else a player earns or spends is their own.
+//
+// The ledger (DESIGN.md section 6, as in Stardew Valley): the host's save is
+// the only record of gold. Its tag holds the wallet mode and one balance per
+// farmhand, keyed by the farmhand's permanent id (`fhid`). A farmhand's own
+// gold is overwritten by the host's value when it joins (`gm`), and its
+// changes are reported back (`gr`). Leaving never moves gold.
 
 function mt_money_state() {
     var _rt = __mt_rt();
@@ -21,9 +27,10 @@ function mt_money_state() {
             mode: "separate",
             pending: "",            // host: mode to apply at the next morning
             balance_sent: -1,       // host: last shared balance broadcast
-            golds: {},              // host: each guest's last reported gold (separate mode)
+            ledger: {},             // host: { <fhid>: { gold, name } } for every farmhand of the farm
+            peer_fhid: {},          // host: player number (this session) -> fhid, from `hi`
             gold_reported: -1,      // guest: last gold reported to the host
-            personal: undefined,    // guest: own gold put aside while the wallet is shared
+            synced: false,          // guest: the host's `gm` arrived this session
             seq: 0,
         };
     }
@@ -146,92 +153,110 @@ function mt_money_request_mode(_mode) {
     mt_ui_toast(_m.pending == "" ? "Wallet stays " + _m.mode : "Wallet becomes " + _mode + " tomorrow morning");
 }
 
-// Host: switch now (used at the morning, and by tests).
+// Host: switch now (used at the morning, and by tests). Every farmhand of the
+// farm takes part, online or not (DESIGN.md section 6).
 function mt_money_apply_mode(_mode) {
     var _rt = __mt_rt();
     var _m = mt_money_state();
     if (!mt_is_host() || _mode == _m.mode) { return; }
-    var _ids = [_rt.self_id];
-    for (var _i = 0; _i < array_length(_rt.peer_ids); _i++) { array_push(_ids, _rt.peer_ids[_i]); }
+    var _fhids = struct_get_names(_m.ledger);
     _m.paying = true;
     if (_mode == "shared") {
         var _sum = ARI.gold;
-        for (var _g = 0; _g < array_length(_rt.peer_ids); _g++) { _sum += (_m.golds[$ string(_rt.peer_ids[_g])] ?? 0); }
+        for (var _g = 0; _g < array_length(_fhids); _g++) {
+            var _e = _m.ledger[$ _fhids[_g]];
+            _sum += _e[$ "gold"] ?? 0;
+            _e.gold = 0;
+        }
         _m.mode = "shared";
         ARI.set_gold(_sum);
         _m.balance_sent = _sum;
-        mt_send(MT_TO_ALL, { t: "gm", mode: "shared", balance: _sum });
+        mt_send(MT_TO_ALL, { t: "gm", mode: "shared", gold: _sum });
     } else {
-        var _shares = mt_money_split(ARI.gold, _ids, _rt.self_id);
+        var _ids = ["host"];
+        for (var _h = 0; _h < array_length(_fhids); _h++) { array_push(_ids, _fhids[_h]); }
+        var _shares = mt_money_split(ARI.gold, _ids, "host");
         _m.mode = "separate";
-        ARI.set_gold(_shares[$ string(_rt.self_id)] ?? 0);
+        ARI.set_gold(_shares[$ "host"] ?? 0);
+        for (var _k = 0; _k < array_length(_fhids); _k++) {
+            _m.ledger[$ _fhids[_k]].gold = _shares[$ _fhids[_k]] ?? 0;
+        }
         _m.balance_sent = -1;
-        mt_send(MT_TO_ALL, { t: "gm", mode: "separate", shares: _shares });
+        // Online farmhands get their share now; offline ones when they next join.
+        for (var _i = 0; _i < array_length(_rt.peer_ids); _i++) {
+            var _pid = _rt.peer_ids[_i];
+            var _fh = _m.peer_fhid[$ string(_pid)];
+            if (_fh != undefined && _m.ledger[$ _fh] != undefined) {
+                mt_send(_pid, { t: "gm", mode: "separate", gold: _m.ledger[$ _fh].gold });
+            }
+        }
     }
     _m.paying = false;
     _m.pending = "";
     mt_ui_toast("Wallet is now " + _m.mode);
 }
 
-// Guest: the mode changed (or we just joined).
+// Guest: the host told us the mode and our gold (on joining, or a switch).
 function mt_money_on_mode(_d) {
-    var _rt = __mt_rt();
     var _m = mt_money_state();
-    var _f = mt_farm_state();
-    _m.paying = true;
-    if (_d[$ "mode"] == "shared") {
-        if (_m.mode != "shared") {
-            var _own = is_struct(_f.tag) && _f.tag[$ "personal"] != undefined ? _f.tag.personal : ARI.gold;
-            _m.personal = _own;
-            var _tg = is_struct(_f.tag) ? _f.tag : _f.pending;
-            if (is_struct(_tg)) { _tg.personal = _own; }
-        }
-        _m.mode = "shared";
-        ARI.set_gold(_d[$ "balance"] ?? ARI.gold);
-    } else {
-        _m.mode = "separate";
-        var _shares = _d[$ "shares"];
-        if (is_struct(_shares) && _shares[$ string(_rt.self_id)] != undefined) {
-            ARI.set_gold(_shares[$ string(_rt.self_id)]);
-        } else if (_m.personal != undefined) {
-            ARI.set_gold(_m.personal);
-        }
-        _m.personal = undefined;
-        if (is_struct(_f.tag)) { struct_remove(_f.tag, "personal"); }
-        if (is_struct(_f.pending)) { struct_remove(_f.pending, "personal"); }
+    _m.mode = _d[$ "mode"] == "shared" ? "shared" : "separate";
+    if (is_numeric(_d[$ "gold"]) && _d.gold >= 0 && ARI != undefined) {
+        _m.paying = true;
+        ARI.set_gold(_d.gold);
+        _m.paying = false;
     }
-    _m.paying = false;
+    _m.gold_reported = ARI != undefined ? ARI.gold : -1;
+    _m.synced = true;
 }
 
-// The session ended: a guest gets their own gold back.
+// The session ended. Leaving never moves gold: nothing is restored.
 function mt_money_reset() {
-    var _rt = __mt_rt();
     var _m = mt_money_state();
-    // Only a guest has a put-aside personal balance (the ids are already gone here).
-    if (_m.personal != undefined) {
-        if (ARI != undefined) {
-            _m.paying = true;
-            ARI.set_gold(_m.personal);
-            _m.paying = false;
-        }
+    if (mt_farm_is_farmhand()) {
+        // A farmhand's wallet mode comes from the host each session.
         _m.mode = "separate";
     }
-    _m.personal = undefined;
     // A host's requested wallet switch (_m.pending) is kept over a session reset:
     // it applies at the next morning with others online. Guests never set it.
-    _m.golds = {};
+    _m.synced = false;
+    _m.peer_fhid = {};
     _m.gold_reported = -1;
     _m.balance_sent = -1;
 }
 
-// Host: a newcomer learns the wallet.
-function mt_money_on_peer_joined(_id) {
+// Host: a player's `hi` says which farmhand it is. On the first one this
+// session, tell it the wallet mode and its gold from the ledger.
+function mt_money_on_hello(_peer, _d) {
     var _m = mt_money_state();
     if (!mt_is_host()) { return; }
-    // Always tell a newcomer the mode: a guest who missed a switch to separate
-    // while offline must drop its put-aside gold instead of restoring it forever.
-    if (_m.mode == "shared") { mt_send(_id, { t: "gm", mode: "shared", balance: ARI.gold }); }
-    else { mt_send(_id, { t: "gm", mode: "separate" }); }
+    var _fh = _d[$ "fh"];
+    if (!is_string(_fh) || _fh == "" || string_length(_fh) > 40) { return; }
+    var _key = string(_peer.id);
+    if (_m.peer_fhid[$ _key] == _fh) { return; }      // a repeated hello (after the night)
+    _m.peer_fhid[$ _key] = _fh;
+    var _e = _m.ledger[$ _fh];
+    if (_m.mode == "shared") {
+        // A new farmhand joins the shared wallet with nothing of its own.
+        if (_e == undefined) { _e = { gold: 0 }; _m.ledger[$ _fh] = _e; }
+        _e.name = string(_peer.name);
+        mt_send(_peer.id, { t: "gm", mode: "shared", gold: ARI.gold });
+    } else if (_e != undefined) {
+        _e.name = string(_peer.name);
+        mt_send(_peer.id, { t: "gm", mode: "separate", gold: _e[$ "gold"] ?? 0 });
+    } else {
+        // Unknown farmhand (new, or from 1.3): it starts at its current gold,
+        // which its first report enters into the ledger.
+        mt_send(_peer.id, { t: "gm", mode: "separate" });
+    }
+}
+
+// Guest: report our gold to the host's ledger now (before saving or leaving).
+function mt_money_report_now() {
+    var _rt = __mt_rt();
+    var _m = mt_money_state();
+    if (!_rt.online || mt_is_host() || !_m.synced || _m.mode != "separate" || ARI == undefined) { return; }
+    _m.gold_reported = ARI.gold;
+    mt_send(MT_TO_HOST, { t: "gr", g: ARI.gold, fh: mt_farm_fhid() });
 }
 
 function mt_money_on_message(_peer, _t, _d) {
@@ -262,8 +287,14 @@ function mt_money_on_message(_peer, _t, _d) {
         case "gm":
             if (_peer.id == _rt.host_id) { mt_money_on_mode(_d); }
             break;
-        case "gr":      // guest -> host: own gold, for a later switch to shared
-            if (mt_is_host() && is_numeric(_d[$ "g"]) && _d.g >= 0 && _d.g <= 1000000000) { _m.golds[$ string(_peer.id)] = _d.g; }
+        case "gr":      // guest -> host: own gold, into the ledger (separate mode)
+            if (!mt_is_host() || _m.mode != "separate") { break; }
+            if (!is_numeric(_d[$ "g"]) || _d.g < 0 || _d.g > 1000000000) { break; }
+            var _fh = _m.peer_fhid[$ string(_peer.id)];
+            if (_fh == undefined || (_d[$ "fh"] != undefined && _d.fh != _fh)) { break; }
+            var _e = _m.ledger[$ _fh];
+            if (_e == undefined) { _e = { name: string(_peer.name) }; _m.ledger[$ _fh] = _e; }
+            _e.gold = _d.g;
             break;
     }
 }
@@ -278,8 +309,13 @@ function mt_money_tick() {
             _m.balance_sent = ARI.gold;
             mt_send(MT_TO_ALL, { t: "gb", b: ARI.gold });
         }
-    } else if (_m.mode == "separate" && ARI.gold != _m.gold_reported && _rt.frame % 30 == 0) {
-        _m.gold_reported = ARI.gold;
-        mt_send(MT_TO_HOST, { t: "gr", g: ARI.gold });
+    } else if (_m.synced && _m.mode == "separate" && ARI.gold != _m.gold_reported && _rt.frame % 30 == 0) {
+        mt_money_report_now();
     }
+}
+
+// Dev / test view of the wallet ledger.
+function mt_money_ledger_dev() {
+    var _m = mt_money_state();
+    return { mode: _m.mode, gold: ARI.gold, farmhands: _m.ledger, peers: _m.peer_fhid, fhid: mt_farm_fhid(), synced: _m.synced };
 }

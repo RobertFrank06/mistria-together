@@ -34,7 +34,9 @@ function mt_dev_state() {
 function mt_dev_on_title(_ctx) {
     var _dev = mt_dev_state();
     if (!_dev.enabled) { return; }
-    if (_dev.mode == "title") {
+    // A "title" game serves commands at the title from the start; any other
+    // game does once it comes back to the title (a scenario reloading it).
+    if (_dev.mode == "title" || _dev.started) {
         if (!_dev[$ "title_loop"]) {
             _dev.title_loop = true;
             new_chain().join(LinkId.Timer, 30).append(LinkId.Function, mt_dev_title_loop);
@@ -459,6 +461,10 @@ function mt_dev_run(_cmd) {
             break;
         case "gold_get":
             _val = { gold: ARI.gold };
+            break;
+        case "ledger":
+            // The wallet ledger as this game sees it (the host's is the record).
+            _val = mt_money_ledger_dev();
             break;
         case "time":
             CLOCK.jump(_cmd.clk);

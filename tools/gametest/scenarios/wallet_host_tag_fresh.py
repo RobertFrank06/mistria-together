@@ -4,7 +4,7 @@ import json
 import time
 
 from gametest import expect
-from gametest.scenarios._wallet import setup_golds
+from gametest.scenarios._wallet import setup_golds, expect_ledger_matches
 
 NAME = "wallet_host_tag_fresh"
 TAGS = ("wallet",)
@@ -31,3 +31,4 @@ def run(session):
     time.sleep(2)
     got = tag_wallet(host, ident)
     expect(got == "separate", f"the saved tag follows the switch back to separate (got {got})")
+    expect_ledger_matches(session)

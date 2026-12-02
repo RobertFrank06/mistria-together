@@ -5,6 +5,8 @@ import time
 from gametest import expect, expect_equal
 from gametest.scenarios._night import cal, finish_night, go_home
 
+from gametest.scenarios._wallet import expect_ledger_matches
+
 NAME = "money_empty_bin"
 TAGS = ("wallet",)
 PLAYERS = 2
@@ -28,3 +30,4 @@ def run(session):
     time.sleep(3)
     expect_equal(host.cmd({"cmd": "gold_get"})["gold"], 1000, "the host's gold is unchanged")
     expect_equal(guest.cmd({"cmd": "gold_get"})["gold"], 500, "the guest's gold is unchanged")
+    expect_ledger_matches(session)
