@@ -180,14 +180,15 @@ function mt_sync_send_snapshot(_to) {
         dyn: _dyn,
     };
     var _file = "blob_out_" + string(_n) + "_world.json";
-    save_text_file(_rt.dir + "/" + _file, json_stringify(_snapshot));
+    var _json = json_stringify(_snapshot);
+    save_text_file(_rt.dir + "/" + _file, _json);
 
     if (_has_terrain) {
         mt_send_link({ t: "blob", to: _to, kind: "terrain", file: "blob_out_" + string(_n) + "_terrain.bin", meta: { snap: _n } });
     }
     mt_send_link({ t: "blob", to: _to, kind: "world", file: _file, meta: { snap: _n, terrain: _has_terrain ? 1 : 0 } });
     mt_log("sent world snapshot " + string(_n) + " (" + string(array_length(_locations)) + " locations, "
-        + string(array_length(_dyn)) + " interiors) in " + string(round((get_timer() - _started) / 1000)) + " ms");
+        + string(array_length(_dyn)) + " interiors, " + string(round(string_byte_length(_json) / 1024)) + " KB) in " + string(round((get_timer() - _started) / 1000)) + " ms");
 }
 
 // ---------------------------------------------------------------------------

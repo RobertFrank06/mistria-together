@@ -98,6 +98,8 @@ So the folder installed by `install` is fine. Anyone who uses the convenience ZI
 
 #### N3. File transfers to one peer can cancel each other
 
+**Done.** Transfers go out one at a time per connection (a sender task with a queue), and the assembler keeps up to 3 open transfers per peer under one byte cap. Verified: `blob::tests::concurrent_sends_to_one_peer_both_arrive` (failed with "chunk for an unknown transfer" before), and 10 sync/night/farmhand scenarios in the rig.
+
 Each `blob` request from the game becomes its own `tokio::spawn` running `blob::send` ([client.rs:638](companion/src/client.rs:638)). Each task compresses, then pushes its chunks into the shared `tx` queue. Two transfers that run at the same time interleave their chunks.
 
 The receiver's `Assembler::push` keeps one open transfer per peer: chunk 0 of a new transfer drops any unfinished one ([blob.rs:156](companion/src/blob.rs:156)). The next chunk of the dropped one then fails with "chunk for an unknown transfer".
@@ -169,8 +171,8 @@ A save with the host's farm id and a `role: "host"` sidecar loads as not-a-farmh
 
 ### Low
 
-- **N9. Receiving a transfer still decompresses on the async loop.** `Assembler::push` (up to 64 MB of inflate plus a file write) runs inside the client's `select!` loop ([client.rs:536](companion/src/client.rs:536)). Pings and relays stall meanwhile. This is the leftover of M13. Move it to `spawn_blocking`.
-- **N10. Transfer size limits are not symmetric.** The receiver refuses `raw_len > 64 MB` ([blob.rs:191](companion/src/blob.rs:191)). The sender only checks the compressed size. A late-game world over 64 MB raw would be refused on every attempt, and the guest would loop silently (N7). Log the snapshot's byte size in "sent world snapshot ..." and refuse to send with a clear message above the limit. **(verify real snapshot sizes in the rig)**
+- **N9. Receiving a transfer still decompresses on the async loop.** **Done:** the assembler only collects chunks; `blob::unpack` runs in `spawn_blocking` from a task that hands files to the game in arrival order (code, cargo test and rig). `Assembler::push` (up to 64 MB of inflate plus a file write) runs inside the client's `select!` loop ([client.rs:536](companion/src/client.rs:536)). Pings and relays stall meanwhile. This is the leftover of M13. Move it to `spawn_blocking`.
+- **N10. Transfer size limits are not symmetric.** **Done:** the sender refuses files over the receiver's 64 MB raw limit with a clear log line; the companion logs "sending world (N KB, M KB packed)" and the mod logs the snapshot size. A fresh farm's world is 754 KB raw, 73 KB packed; late-game sizes still to be seen. The receiver refuses `raw_len > 64 MB` ([blob.rs:191](companion/src/blob.rs:191)). The sender only checks the compressed size. A late-game world over 64 MB raw would be refused on every attempt, and the guest would loop silently (N7). Log the snapshot's byte size in "sent world snapshot ..." and refuse to send with a clear message above the limit. **(verify real snapshot sizes in the rig)**
 - **N11. Ghosts are not removed after repeated errors.** `step`/`draw` are wrapped now (H8), but a ghost that throws every frame keeps doing so; the warnings are only rate limited. Count failures and destroy the ghost after about 60 in a row. Also range-check `a`/`m` against the animation count.
 - **N12. `mt_sync_enabled()` always returns true** ([MtSync.gml:69](mod/mt/gml/MtSync.gml:69)). It is left over from removing `sync_world` (H7). Remove it and its call sites.
 - **N13. The untagged-twin cleanup is a guess.** `mt_items_drop_untagged_twins` destroys any untagged item of the same `item_id` within 4 px of a tagged one ([MtItems.gml:326](mod/mt/gml/MtItems.gml:326)). An untagged item the game spawns itself, such as a drop from a broken object if that does not fire `items.dropped`, next to a tagged stack would disappear. **(verify in rig which drops are tagged)**
@@ -238,7 +240,7 @@ A save with the host's farm id and a `role: "host"` sidecar loads as not-a-farmh
 - **T-a. `animals_care` passes without testing anything.** It prints "SKIPPED" and returns, so the runner counts it as a pass ([animals_care.py:15](tools/gametest/scenarios/animals_care.py:15)). Either give the harness a real SKIP result (counted separately and shown in the summary), or set up an animal with a dev command so the scenario runs.
 - **T-b. No conservation checks for money.** Every wallet scenario checks one balance. Add a helper `total_gold(session)` and assert it in every wallet and money scenario (N1).
 - **T-c. Mines scenarios turn the mines on after connecting.** The restore path is not covered (N4).
-- **T-d. No test for concurrent transfers** (N3), and none for an unappliable snapshot (N7).
+- **T-d. No test for concurrent transfers** (N3), and none for an unappliable snapshot (N7). Concurrent transfers: **done** (cargo test).
 - **T-e. Pure-logic unit tests still need the game.** `unit_pure_logic` runs `selftest` in the rig, so CI never checks `mt_night_all_ready` or `mt_money_split`. This is still open from the first review's T1. `AGENTS.md` now says CI does not cover them (done in this review); a small GML probe runner is optional.
 - **T-f. The package is checked unpacked, not as the ZIP.** See N2. **Done** with N2 (`package-mod.sh` checks the ZIP).
 - **T-g. The release workflow skips `check-gml.sh`.** It runs the lint, fmt and clippy, but never compiles the GML of the package it publishes. `macos-latest` still builds Apple Silicon only, with no Intel build or universal binary. **Done:** the release has a `gml-compile` job the publish step needs, and macOS builds a universal binary with `lipo` (code only; checked on the next tag).

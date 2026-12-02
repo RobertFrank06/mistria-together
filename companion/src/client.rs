@@ -511,8 +511,49 @@ async fn session(
     };
     let mut udp_acked: Option<Instant> = None;
     let mut udp_buf = vec![0u8; 2048];
-    let mut assembler = Assembler::new(info.dir.clone());
+    let mut assembler = Assembler::new();
     let mut blob_id: u32 = 0;
+    // N3: transfers go out one after another on this connection, so a world
+    // snapshot's two files (terrain, then world) never interleave.
+    let (blob_q, mut blob_rx) = mpsc::unbounded_channel::<(serde_json::Value, u32)>();
+    let blob_sender = {
+        let (dir, tx) = (info.dir.clone(), tx.clone());
+        tokio::spawn(async move {
+            while let Some((req, id)) = blob_rx.recv().await {
+                if let Err(e) = blob::send(&dir, &req, id, tx.clone()).await {
+                    log!("file transfer failed: {e}");
+                }
+            }
+        })
+    };
+    // N9: unpacking a received file (up to 64 MB) runs off this loop, one
+    // file at a time so the game gets them in the order they arrived.
+    let (unpack_q, mut unpack_rx) = mpsc::unbounded_channel::<blob::Complete>();
+    let unpacker = {
+        let (dir, to_game) = (info.dir.clone(), to_game.clone());
+        tokio::spawn(async move {
+            let mut written = Vec::new();
+            let mut n: u32 = 0;
+            while let Some(done) = unpack_rx.recv().await {
+                n = n.wrapping_add(1);
+                let dir = dir.clone();
+                match tokio::task::spawn_blocking(move || blob::unpack(&dir, n, done)).await {
+                    Ok(Ok((done, path))) => {
+                        written.push(path);
+                        system(
+                            &to_game,
+                            json!({
+                                "t": "blob", "from": done.from, "kind": done.kind, "file": done.file, "meta": done.meta,
+                            }),
+                        );
+                    }
+                    Ok(Err(e)) => log!("dropped a file transfer: {e}"),
+                    Err(e) => log!("dropped a file transfer: {e}"),
+                }
+            }
+            written
+        })
+    };
     let started = Instant::now();
     let mut rtt_ms: u32 = 0;
     let mut last_frame = Instant::now();
@@ -534,9 +575,9 @@ async fn session(
                             continue;
                         }
                         match assembler.push(peer, &payload) {
-                            Ok(Some(done)) => system(to_game, json!({
-                                "t": "blob", "from": peer, "kind": done.kind, "file": done.file, "meta": done.meta,
-                            })),
+                            Ok(Some(done)) => {
+                                let _ = unpack_q.send(done);
+                            }
                             Ok(None) => {}
                             Err(e) => log!("dropped a file transfer from player {peer}: {e}"),
                         }
@@ -634,12 +675,7 @@ async fn session(
                     Some(ToNet::Out(OutMsg::Link(req))) => {
                         if req.get("t").and_then(|t| t.as_str()) == Some("blob") {
                             blob_id = blob_id.wrapping_add(1);
-                            let (dir, tx, id) = (info.dir.clone(), tx.clone(), blob_id);
-                            tokio::spawn(async move {
-                                if let Err(e) = blob::send(&dir, &req, id, tx).await {
-                                    log!("file transfer failed: {e}");
-                                }
-                            });
+                            let _ = blob_q.send((req, blob_id));
                         }
                     }
                 }
@@ -667,7 +703,14 @@ async fn session(
         beacon.abort();
     }
     writer.abort();
-    assembler.cleanup();
+    blob_sender.abort();
+    drop(unpack_q);
+    // Remove received files the game never picked up.
+    if let Ok(written) = unpacker.await {
+        for path in written {
+            let _ = std::fs::remove_file(path);
+        }
+    }
     ended
 }
 
