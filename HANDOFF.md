@@ -86,6 +86,8 @@ The rule is already written in `DESIGN.md` section 6 (this review); README still
 
 #### N2. The release ZIP contains the developer hooks
 
+**Done.** `package-mod.sh` zips the staged folder and fails unless both the folder and the ZIP carry the stub; CI and the release workflow run it. Verified: the ZIP's `mt/gml/MtDev.gml` is the 420-byte stub.
+
 `tools/package-mod.sh` copies the stub `tools/MtDev.release.gml` into the staged `$OUT/mt`, but it builds the ZIP from the unstaged source tree ([package-mod.sh:12](tools/package-mod.sh:12), `cd "$REPO/mod" && zipfile -c ... mt`). Verified: the ZIP's `mt/gml/MtDev.gml` is the full 29 KB file, byte-identical to `mod/mt/gml/MtDev.gml`. The staged folder (which the installer copies into MOMI) has the stub.
 
 So the folder installed by `install` is fine. Anyone who uses the convenience ZIP gets the cheat and test hooks, which `MISTRIA_TOGETHER_DEV` turns on. This is the first review's L22, and that fix only covered the folder. CI's `gml-compile` checks the staged folder, so it cannot notice.
@@ -236,8 +238,8 @@ A save with the host's farm id and a `role: "host"` sidecar loads as not-a-farmh
 - **T-c. Mines scenarios turn the mines on after connecting.** The restore path is not covered (N4).
 - **T-d. No test for concurrent transfers** (N3), and none for an unappliable snapshot (N7).
 - **T-e. Pure-logic unit tests still need the game.** `unit_pure_logic` runs `selftest` in the rig, so CI never checks `mt_night_all_ready` or `mt_money_split`. This is still open from the first review's T1. `AGENTS.md` now says CI does not cover them (done in this review); a small GML probe runner is optional.
-- **T-f. The package is checked unpacked, not as the ZIP.** See N2.
-- **T-g. The release workflow skips `check-gml.sh`.** It runs the lint, fmt and clippy, but never compiles the GML of the package it publishes. `macos-latest` still builds Apple Silicon only, with no Intel build or universal binary.
+- **T-f. The package is checked unpacked, not as the ZIP.** See N2. **Done** with N2 (`package-mod.sh` checks the ZIP).
+- **T-g. The release workflow skips `check-gml.sh`.** It runs the lint, fmt and clippy, but never compiles the GML of the package it publishes. `macos-latest` still builds Apple Silicon only, with no Intel build or universal binary. **Done:** the release has a `gml-compile` job the publish step needs, and macOS builds a universal binary with `lipo` (code only; checked on the next tag).
 - **T-h. The rig is Linux-only, and nothing checks Windows file behaviour** (N6). The maintainer has no Windows machine. CI runs the Rust tests on Windows, which covers the companion's side only. Keep Windows-sensitive GML code defensive (N6) and rely on player logs (W2).
 - **T-i.** About 113 `time.sleep` calls remain in the scenarios. The first review accepted them; T-j step 6 now asks to shorten them for speed, nothing more.
 

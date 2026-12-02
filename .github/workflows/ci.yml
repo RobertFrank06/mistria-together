@@ -55,5 +55,6 @@ jobs:
           "$RUNNER_TEMP/momi/ModsOfMistriaInstaller-cli-linux" --version || true
           tools/check-gml.sh
           # The release package swaps the developer hooks for a stub: compile that too.
+          # package-mod.sh fails if the folder or the ZIP carries anything but the stub.
           tools/package-mod.sh "$RUNNER_TEMP/pkg"
           tools/check-gml.sh "$RUNNER_TEMP/pkg/mt/gml"
