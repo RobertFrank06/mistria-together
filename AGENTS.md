@@ -124,6 +124,10 @@ game has updated.
 - `tools/rig.sh` keeps an isolated game copy and per-instance save folders
   (default `~/.local/state/mistria-together-rig`). Never point it at the real
   game or real saves.
+- The rig runs `target/release/mistria-together` and only checks that it
+  exists, not that it is current: after any change under `companion/`, run
+  `cargo build --release --locked` before a rig run, or the scenarios test the
+  old companion.
 - `tools/gametest.py list` / `run [name ...] [--keep] [--players N]
   [--timeout S] [--retries N] [--no-install]`. It needs
   `target/release/mistria-together`. Use `MISTRIA_TOGETHER_DEFAULT_PORT=17777`
