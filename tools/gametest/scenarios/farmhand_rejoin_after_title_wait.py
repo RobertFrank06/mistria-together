@@ -6,6 +6,7 @@ import time
 from gametest import dismiss_customization, expect, join_farmhand
 
 NAME = "farmhand_rejoin_after_title_wait"
+TAGS = ("farmhand",)
 PLAYERS = 2
 MODES = ["new", "title"]
 

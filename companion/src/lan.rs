@@ -16,6 +16,16 @@ use std::time::{Duration, Instant};
 use tokio::net::UdpSocket;
 
 pub const BEACON_PORT: u16 = 7778;
+
+/// The beacon port. `MISTRIA_TOGETHER_BEACON_PORT` overrides it so parallel
+/// test-rig workers on one machine do not hear each other's hosts.
+pub fn beacon_port() -> u16 {
+    std::env::var("MISTRIA_TOGETHER_BEACON_PORT")
+        .ok()
+        .and_then(|v| v.trim().parse::<u16>().ok())
+        .filter(|p| *p != 0)
+        .unwrap_or(BEACON_PORT)
+}
 const BEACON_MAGIC: &str = "mistria-together";
 
 #[derive(Serialize, Deserialize)]
@@ -48,11 +58,12 @@ fn reusable_socket(port: u16) -> std::io::Result<UdpSocket> {
 
 /// Listen for beacons for as long as the companion runs.
 pub async fn listen(published: SharedPublished, own_id: String) {
-    let socket = match reusable_socket(BEACON_PORT) {
+    let beacon = beacon_port();
+    let socket = match reusable_socket(beacon) {
         Ok(s) => s,
         Err(e) => {
             // Port taken by something else: no discovery, everything else works.
-            crate::log!("nearby-game discovery is off (cannot listen on UDP {BEACON_PORT}: {e})");
+            crate::log!("nearby-game discovery is off (cannot listen on UDP {beacon}: {e})");
             return;
         }
     };
@@ -96,6 +107,7 @@ pub fn announce(
         let mut tick = tokio::time::interval(Duration::from_secs(1));
         let mut ticks: u64 = 0;
         let mut targets: Vec<Ipv4Addr> = Vec::new();
+        let beacon_port = beacon_port();
         loop {
             tick.tick().await;
             let beacon = Beacon {
@@ -112,7 +124,7 @@ pub fn announce(
                 continue;
             };
             let _ = socket
-                .send_to(&bytes, (Ipv4Addr::BROADCAST, BEACON_PORT))
+                .send_to(&bytes, (Ipv4Addr::BROADCAST, beacon_port))
                 .await;
             // 255.255.255.255 leaves through whichever interface the system
             // picks (often a VPN): also try the local network's own broadcast.
@@ -121,11 +133,11 @@ pub fn announce(
             }
             ticks += 1;
             for bcast in &targets {
-                let _ = socket.send_to(&bytes, (*bcast, BEACON_PORT)).await;
+                let _ = socket.send_to(&bytes, (*bcast, beacon_port)).await;
             }
             // Also reach other companions on this very machine.
             let _ = socket
-                .send_to(&bytes, (Ipv4Addr::LOCALHOST, BEACON_PORT))
+                .send_to(&bytes, (Ipv4Addr::LOCALHOST, beacon_port))
                 .await;
         }
     })

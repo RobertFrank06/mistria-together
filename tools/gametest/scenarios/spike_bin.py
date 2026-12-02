@@ -2,6 +2,7 @@
 import time
 
 NAME = "spike_bin"
+TAGS = ("spike",)
 PLAYERS = 2
 SETUP = "farm"
 MANUAL = True

@@ -2,6 +2,8 @@
 from gametest import expect_same_world
 
 NAME = "join_snapshot"
+TAGS = ("sync",)
+QUICK = True
 PLAYERS = 2
 SETUP = "farm"
 

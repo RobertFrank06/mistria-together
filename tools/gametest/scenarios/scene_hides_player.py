@@ -5,6 +5,7 @@ from gametest import expect, until
 
 
 NAME = "scene_hides_player"
+TAGS = ("scene",)
 PLAYERS = 2
 SETUP = "farm"
 

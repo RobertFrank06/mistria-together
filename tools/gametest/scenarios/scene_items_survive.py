@@ -4,6 +4,8 @@ import time
 from gametest import expect, until
 
 NAME = "scene_items_survive"
+TAGS = ("scene",)
+QUICK = True
 PLAYERS = 2
 SETUP = "farm"
 

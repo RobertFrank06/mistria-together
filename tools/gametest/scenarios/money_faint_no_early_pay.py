@@ -5,6 +5,7 @@ from gametest import expect
 from gametest.scenarios._night import cal, finish_night, go_home
 
 NAME = "money_faint_no_early_pay"
+TAGS = ("wallet",)
 PLAYERS = 2
 SETUP = "farm"
 

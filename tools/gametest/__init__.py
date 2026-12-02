@@ -17,8 +17,18 @@ RIG = Path(os.environ.get("MT_RIG") or
 COMPANION = REPO / "target" / "release" / "mistria-together"
 RIG_SH = REPO / "tools" / "rig.sh"
 FARM_ROOM, FARM_X, FARM_Y = "farm", 800, 800
+# Parallel runs (`gametest.py run --jobs N`) start one process per scenario with
+# MT_WORKER=1..N. Each worker has its own instance names (w1p1, ...), game port
+# and LAN beacon port, so workers never see each other. Worker 0 is a plain
+# sequential run with the old names (p1, ...).
+WORKER = int(os.environ.get("MT_WORKER") or 0)
+PREFIX = f"w{WORKER}" if WORKER else ""
 # The rig hosts on its own port so a real companion on 7777 does not get in the way.
-RIG_PORT = "17777"
+RIG_PORT = str(17777 + 10 * WORKER)
+BEACON_PORT = str(27778 + WORKER)
+# Inherited by every game and companion this process starts (restart_companion too).
+os.environ["MISTRIA_TOGETHER_DEFAULT_PORT"] = RIG_PORT
+os.environ["MISTRIA_TOGETHER_BEACON_PORT"] = BEACON_PORT
 
 
 class Failure(AssertionError):
@@ -78,6 +88,7 @@ class Game:
         self.seq = 0
         self.proc = None
         self.companion = None
+        self.customize = False
         self.out = RIG / f"{name}.out"
         self.companion_out = RIG / f"{name}.companion.out"
 
@@ -87,11 +98,22 @@ class Game:
         shutil.rmtree(self.data / "saves", ignore_errors=True)
         self.seq = 0
 
-    def start(self, mode="new", dev_name=None):
+    @property
+    def number(self):
+        """1 for p1 / w3p1, 2 for p2 / w3p2, ..."""
+        tail = self.name.rsplit("p", 1)[-1]
+        return int(tail) if tail.isdigit() else 0
+
+    def start(self, mode="new", dev_name=None, customize=False):
+        # A new farmhand gets the character-creation screen only in scenarios
+        # that ask for it (CUSTOMIZE = True); everywhere else it costs time.
+        self.customize = customize
         env = dict(os.environ, MT_RIG=str(RIG), MISTRIA_TOGETHER_DEV=mode,
                    MISTRIA_TOGETHER_DEFAULT_PORT=RIG_PORT,
-                   MISTRIA_TOGETHER_DEV_NAME=dev_name or self.name.upper())
-        env["MISTRIA_TOGETHER_DEV_LOOK"] = str(int(self.name[1:]) if self.name[1:].isdigit() else 0)
+                   MISTRIA_TOGETHER_BEACON_PORT=BEACON_PORT,
+                   MISTRIA_TOGETHER_DEV_CUSTOMIZE="1" if customize else "0",
+                   MISTRIA_TOGETHER_DEV_NAME=dev_name or f"P{self.number}")
+        env["MISTRIA_TOGETHER_DEV_LOOK"] = str(self.number)
         self.companion = subprocess.Popen(
             [str(COMPANION), "daemon", "--data-dir", str(self.data)], env=env,
             stdout=open(self.companion_out, "wb"), stderr=subprocess.STDOUT, start_new_session=True)
@@ -214,9 +236,7 @@ class Session:
                     g.cmd({"cmd": "tp", "room": FARM_ROOM, "x": FARM_X, "y": FARM_Y})
                     # The teleport is a room change: wait for it to finish, or
                     # items dropped meanwhile are swept into lost_items.
-                    g.wait(lambda s: abs((s.get("x") or 0) - FARM_X) < 4 and abs((s.get("y") or 0) - FARM_Y) < 4,
-                           "guest at the farm spot", 30)
-                    time.sleep(3)
+                    wait_arrived(g, 30)
             else:
                 g.cmd({"cmd": "menu", "action": "join", "addr": addr})
         for g in self.all:
@@ -226,9 +246,18 @@ class Session:
         expect(True, f"connected: {[g.name for g in self.all]}")
 
 
+def wait_arrived(game, timeout=30, x=FARM_X, y=FARM_Y):
+    """Wait until `game` stands at (x, y) and its room change has finished."""
+    game.wait(lambda s: abs((s.get("x") or 0) - x) < 4 and abs((s.get("y") or 0) - y) < 4
+              and not s.get("traveling"), "at the farm spot", timeout)
+
+
 def dismiss_customization(guest, wait=12):
     """A new farmhand gets the character-creation screen a moment after joining,
-    which pauses the game; close it so the scenario can play."""
+    which pauses the game; close it so the scenario can play. Only scenarios
+    with CUSTOMIZE = True get the screen at all."""
+    if not guest.customize:
+        return
     deadline = time.time() + wait
     while time.time() < deadline:
         if guest.cmd({"cmd": "customization_state"}).get("open"):
@@ -253,15 +282,16 @@ def run_scenario(module, players, keep=False, timeout=90):
     n = getattr(module, "PLAYERS", 2)
     if players:
         n = players
-    games = [Game(f"p{i + 1}") for i in range(n)]
+    games = [Game(f"{PREFIX}p{i + 1}") for i in range(n)]
     # The host plays a new game; guests start at the title and join as farmhands.
     modes = list(getattr(module, "MODES", None) or ["new"] + ["title"] * (n - 1))
     ok = False
-    print(f"== {name}")
+    started = time.time()
+    print(f"== {name}", flush=True)
     try:
         for g, mode in zip(games, modes):
             g.wipe()
-            g.start(mode)
+            g.start(mode, customize=getattr(module, "CUSTOMIZE", False))
         for g, mode in zip(games, modes):
             if mode.startswith("title"):
                 g.wait(lambda s: s.get("title"), "title screen", timeout)
@@ -271,7 +301,9 @@ def run_scenario(module, players, keep=False, timeout=90):
             for g, mode in zip(games, modes):
                 if not mode.startswith("title"):
                     g.cmd({"cmd": "tp", "room": FARM_ROOM, "x": FARM_X, "y": FARM_Y})
-            time.sleep(2)
+            for g, mode in zip(games, modes):
+                if not mode.startswith("title"):
+                    wait_arrived(g, timeout)
         module.run(Session(games, getattr(module, "SETUP", None) == "farm"))
         ok = True
     except Failure as e:
@@ -284,7 +316,7 @@ def run_scenario(module, players, keep=False, timeout=90):
         if not keep:
             for g in games:
                 g.stop()
-    print(f"== {name}: {'PASS' if ok else 'FAIL'}")
+    print(f"== {name}: {'PASS' if ok else 'FAIL'} ({time.time() - started:.0f}s)", flush=True)
     return ok
 
 

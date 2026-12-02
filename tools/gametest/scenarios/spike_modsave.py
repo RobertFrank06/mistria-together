@@ -2,6 +2,7 @@
 import importlib
 
 NAME = "spike_modsave"
+TAGS = ("spike",)
 PLAYERS = 2
 MANUAL = True
 MODES = ["new", "title"]

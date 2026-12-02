@@ -2,6 +2,7 @@
 import importlib
 
 NAME = "spike_load_with_ident"
+TAGS = ("spike",)
 PLAYERS = 2
 MANUAL = True
 MODES = ["new", "title"]

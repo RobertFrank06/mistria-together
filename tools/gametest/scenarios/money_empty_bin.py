@@ -6,6 +6,7 @@ from gametest import expect, expect_equal
 from gametest.scenarios._night import cal, finish_night, go_home
 
 NAME = "money_empty_bin"
+TAGS = ("wallet",)
 PLAYERS = 2
 SETUP = "farm"
 

@@ -7,6 +7,7 @@ from gametest.scenarios._clock import full
 from gametest.scenarios._night import go_home
 
 NAME = "night_join_at_summary"
+TAGS = ("night",)
 PLAYERS = 3
 
 

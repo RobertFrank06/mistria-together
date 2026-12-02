@@ -5,6 +5,7 @@ from gametest import expect
 from gametest.scenarios._clock import clk, full, wait_close
 
 NAME = "clock_no_skip"
+TAGS = ("clock",)
 PLAYERS = 2
 SETUP = "farm"
 

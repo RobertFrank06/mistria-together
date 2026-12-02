@@ -9,6 +9,7 @@ from gametest import FARM_ROOM, FARM_X, FARM_Y, expect
 from gametest.scenarios._night import cal, finish_night, go_home
 
 NAME = "items_gone_after_night"
+TAGS = ("items",)
 PLAYERS = 2
 SETUP = "farm"
 

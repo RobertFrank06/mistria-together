@@ -5,6 +5,8 @@ from gametest import expect
 from gametest.scenarios._clock import clk, wait_close
 
 NAME = "clock_host_menu"
+TAGS = ("clock",)
+QUICK = True
 PLAYERS = 2
 SETUP = "farm"
 

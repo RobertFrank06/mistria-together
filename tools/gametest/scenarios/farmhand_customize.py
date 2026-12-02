@@ -4,6 +4,8 @@ import time
 from gametest import expect, join_farmhand
 
 NAME = "farmhand_customize"
+TAGS = ("farmhand",)
+CUSTOMIZE = True
 PLAYERS = 2
 MODES = ["new", "title"]
 

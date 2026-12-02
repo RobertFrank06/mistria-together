@@ -5,6 +5,7 @@ from gametest import expect
 from gametest.scenarios._clock import clk, full
 
 NAME = "clock_day_length"
+TAGS = ("clock",)
 PLAYERS = 2
 SETUP = "farm"
 

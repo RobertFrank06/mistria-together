@@ -5,6 +5,7 @@ from gametest import dismiss_customization, expect, join_farmhand
 from gametest.scenarios._night import cal, finish_night, go_home
 
 NAME = "night_join_during"
+TAGS = ("night",)
 PLAYERS = 3
 
 

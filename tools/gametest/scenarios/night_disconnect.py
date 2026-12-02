@@ -5,6 +5,7 @@ from gametest import expect
 from gametest.scenarios._night import cal, finish_night, go_home
 
 NAME = "night_disconnect"
+TAGS = ("night",)
 PLAYERS = 2
 
 

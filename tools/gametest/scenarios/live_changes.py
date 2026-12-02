@@ -2,6 +2,8 @@
 from gametest import expect, expect_same_world
 
 NAME = "live_changes"
+TAGS = ("sync",)
+QUICK = True
 PLAYERS = 2
 SETUP = "farm"
 

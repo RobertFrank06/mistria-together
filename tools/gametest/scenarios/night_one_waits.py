@@ -5,6 +5,7 @@ from gametest import expect, until
 from gametest.scenarios._night import cal, go_home
 
 NAME = "night_one_waits"
+TAGS = ("night",)
 PLAYERS = 2
 
 

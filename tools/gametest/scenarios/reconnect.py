@@ -4,6 +4,7 @@ import time
 from gametest import expect, expect_same_world
 
 NAME = "reconnect"
+TAGS = ("sync",)
 PLAYERS = 2
 SETUP = "farm"
 

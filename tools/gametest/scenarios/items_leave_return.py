@@ -5,6 +5,7 @@ import time
 from gametest import FARM_ROOM, FARM_X, FARM_Y, expect_equal
 
 NAME = "items_leave_return"
+TAGS = ("items",)
 PLAYERS = 2
 SETUP = "farm"
 

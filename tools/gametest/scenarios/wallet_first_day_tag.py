@@ -6,6 +6,7 @@ import time
 from gametest import dismiss_customization, expect, join_farmhand
 
 NAME = "wallet_first_day_tag"
+TAGS = ("wallet",)
 PLAYERS = 2
 MODES = ["new", "title"]
 

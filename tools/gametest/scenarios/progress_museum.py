@@ -5,6 +5,7 @@ from gametest import expect, expect_equal
 from gametest.scenarios._night import cal, finish_night, go_home
 
 NAME = "progress_museum"
+TAGS = ("progress",)
 PLAYERS = 2
 SETUP = "farm"
 

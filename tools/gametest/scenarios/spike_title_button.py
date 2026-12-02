@@ -2,6 +2,7 @@
 import time
 
 NAME = "spike_title_button"
+TAGS = ("spike",)
 PLAYERS = 1
 MODES = ["title"]
 MANUAL = True

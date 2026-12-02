@@ -2,6 +2,8 @@
 from gametest import expect_equal, join_farmhand
 
 NAME = "farmhand_rejoin"
+TAGS = ("farmhand",)
+QUICK = True
 PLAYERS = 2
 MODES = ["new", "title"]
 

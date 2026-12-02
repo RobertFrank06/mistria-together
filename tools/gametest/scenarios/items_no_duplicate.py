@@ -5,6 +5,7 @@ import time
 from gametest import FARM_ROOM, FARM_X, FARM_Y, expect, until
 
 NAME = "items_no_duplicate"
+TAGS = ("items",)
 PLAYERS = 2
 SETUP = "farm"
 

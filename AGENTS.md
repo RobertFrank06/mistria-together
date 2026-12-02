@@ -28,7 +28,7 @@ the maintainer.
 1. `tools/check-versions.sh` (the three version strings agree; bump `MT_PROTO`
    if game messages changed, `WIRE_VERSION` if companion frames changed).
 2. `cargo build --release --locked`, then the full rig suite
-   (`MISTRIA_TOGETHER_DEFAULT_PORT=17777 tools/gametest.py run`).
+   (`tools/gametest.py run --jobs 4`).
 3. `tools/package-mod.sh /tmp/mt-pkg` (fails if the folder or the ZIP carries
    the developer hooks instead of the stub) and `tools/check-gml.sh /tmp/mt-pkg/mt/gml`.
 4. README updated for everything players see.
@@ -148,13 +148,25 @@ game has updated.
   exists, not that it is current: after any change under `companion/`, run
   `cargo build --release --locked` before a rig run, or the scenarios test the
   old companion.
-- `tools/gametest.py list` / `run [name ...] [--keep] [--players N]
-  [--timeout S] [--retries N] [--no-install]`. It needs
-  `target/release/mistria-together`. Use `MISTRIA_TOGETHER_DEFAULT_PORT=17777`
-  to run beside a real companion. The full suite takes about 35 minutes; run
-  single scenarios while working, and the full suite before a release.
-- Each scenario file defines `NAME`, `PLAYERS`, optional `SETUP = "farm"` and
-  optional `MODES`, and `def run(session)`. Helpers live in
+- `tools/gametest.py list [--tag T] [--quick]` / `run [name ...] [--jobs N]
+  [--tag T] [--quick] [--keep] [--players N] [--timeout S] [--retries N]
+  [--no-install]`. It needs `target/release/mistria-together`. The rig always
+  uses its own ports (game `17777 + 10 * worker`, LAN beacon `27778 + worker`),
+  so it runs beside a real companion.
+- `--jobs 4` runs four scenarios at once, each in its own child process with
+  `MT_WORKER=<slot>`, its own instances (`w1p1`, `w1p2`, ...) and ports; each
+  scenario's output is kept in `<rig>/logs/<name>.log`. Every run prints the
+  slowest scenarios at the end. `rig.sh stop` kills every rig game: never call
+  it while a run is going.
+- While working use `--tag <area>` or `--quick` (one or two scenarios per area,
+  about 2 minutes with `--jobs 4`); run the full suite (`--jobs 4`) before a
+  release.
+- Each scenario file defines `NAME`, `TAGS` (its area: `night`, `wallet`,
+  `items`, `mines`, `farmhand`, `clock`, `menu`, `progress`, `scene`, `sync`,
+  `smoke`, `unit`, `spike`), optional `QUICK = True` (in the quick tier),
+  `PLAYERS`, optional `SETUP = "farm"`, optional `MODES`, optional
+  `CUSTOMIZE = True` (new farmhands get the character-creation screen; it is
+  skipped otherwise), and `def run(session)`. Helpers live in
   `tools/gametest/__init__.py`: `Game.cmd/state/wait`, `session.connect()`
   (the host hosts, guests join as farmhands from the title), `join_farmhand`,
   `until`, `expect`, `expect_equal`, `expect_same_world`.

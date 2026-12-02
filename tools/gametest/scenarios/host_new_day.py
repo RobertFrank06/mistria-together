@@ -2,6 +2,7 @@
 from gametest import expect_equal, expect_same_world
 
 NAME = "host_new_day"
+TAGS = ("night",)
 PLAYERS = 2
 SETUP = "farm"
 

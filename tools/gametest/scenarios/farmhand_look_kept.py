@@ -2,6 +2,7 @@
 from gametest import expect_equal, join_farmhand
 
 NAME = "farmhand_look_kept"
+TAGS = ("farmhand",)
 PLAYERS = 2
 MODES = ["new", "title"]
 

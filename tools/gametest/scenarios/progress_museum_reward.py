@@ -4,6 +4,7 @@ import time
 from gametest import expect, until
 
 NAME = "progress_museum_reward"
+TAGS = ("progress",)
 PLAYERS = 2
 SETUP = "farm"
 

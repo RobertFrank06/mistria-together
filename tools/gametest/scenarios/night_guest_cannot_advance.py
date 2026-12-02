@@ -5,6 +5,7 @@ from gametest import expect
 from gametest.scenarios._night import cal, go_home
 
 NAME = "night_guest_cannot_advance"
+TAGS = ("night",)
 PLAYERS = 2
 
 

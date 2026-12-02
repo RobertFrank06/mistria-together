@@ -2,6 +2,7 @@
 from gametest import expect
 
 NAME = "smoke_commands"
+TAGS = ("smoke",)
 PLAYERS = 2
 MODES = ["new", "new"]
 SETUP = "farm"

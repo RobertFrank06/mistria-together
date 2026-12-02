@@ -5,6 +5,8 @@ from gametest import expect, expect_equal, expect_same_world
 from gametest.scenarios._night import cal, finish_night, go_home
 
 NAME = "night_both_sleep"
+TAGS = ("night",)
+QUICK = True
 PLAYERS = 2
 
 

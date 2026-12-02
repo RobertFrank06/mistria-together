@@ -5,6 +5,7 @@ from gametest import expect, until
 from gametest.scenarios._clock import clk
 
 NAME = "clock_two_am"
+TAGS = ("clock",)
 PLAYERS = 2
 SETUP = "farm"
 

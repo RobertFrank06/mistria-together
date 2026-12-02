@@ -2,6 +2,7 @@
 import importlib
 
 NAME = "spike_clock_follow"
+TAGS = ("spike",)
 PLAYERS = 2
 MANUAL = True
 SETUP = "farm"

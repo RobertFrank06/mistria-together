@@ -630,6 +630,7 @@ function mt_dev_tick() {
             _state.cal = CALENDAR.time;
             _state.weather = WEATHER.weather;
             _state.paused = game_paused();
+            _state.traveling = TAXI.is_traveling();
             _state.sync = mt_sync_dev_state();
         }
         _state.night = mt_night_dev_state();

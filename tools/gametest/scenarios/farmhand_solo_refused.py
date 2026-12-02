@@ -5,6 +5,7 @@ from gametest import expect, sha256
 from gametest.scenarios._night import cal, finish_night, go_home
 
 NAME = "farmhand_solo_refused"
+TAGS = ("farmhand",)
 PLAYERS = 2
 # The guest deliberately plays a solo save here (the mod must refuse it).
 MODES = ["new", "new"]

@@ -233,6 +233,8 @@ A save with the host's farm id and a `role: "host"` sidecar loads as not-a-farmh
   7. **A prepared farm save as a fixture** for the host instead of a new game every time. It loads faster than character creation, and it can contain an animal, which also fixes T-a.
 
   Do 1 to 4 first, before the T-0 harness commands. Every later fix runs the suite several times.
+
+  **Steps 1 to 4 done.** `--jobs N` (worker instances, ports and `MISTRIA_TOGETHER_BEACON_PORT`), timings and the slowest ten, `TAGS`/`QUICK` with `--tag`/`--quick`, character creation skipped unless `CUSTOMIZE = True`, and the fixed `sleep(3)`/`sleep(2)` replaced by waiting for the teleport to finish (`traveling` in the dev state). Verified: `run --quick --jobs 4` passed 14 of 14 in 106 s. Steps 5 to 7 are optional and not done.
 - **T-a. `animals_care` passes without testing anything.** It prints "SKIPPED" and returns, so the runner counts it as a pass ([animals_care.py:15](tools/gametest/scenarios/animals_care.py:15)). Either give the harness a real SKIP result (counted separately and shown in the summary), or set up an animal with a dev command so the scenario runs.
 - **T-b. No conservation checks for money.** Every wallet scenario checks one balance. Add a helper `total_gold(session)` and assert it in every wallet and money scenario (N1).
 - **T-c. Mines scenarios turn the mines on after connecting.** The restore path is not covered (N4).

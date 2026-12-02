@@ -7,6 +7,7 @@ from gametest import expect
 from gametest.scenarios._wallet import setup_golds
 
 NAME = "wallet_host_tag_fresh"
+TAGS = ("wallet",)
 PLAYERS = 2
 SETUP = "farm"
 

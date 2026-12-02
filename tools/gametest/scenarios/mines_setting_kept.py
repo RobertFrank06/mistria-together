@@ -6,6 +6,7 @@ import time
 from gametest import expect
 
 NAME = "mines_setting_kept"
+TAGS = ("mines",)
 PLAYERS = 2
 SETUP = "farm"
 

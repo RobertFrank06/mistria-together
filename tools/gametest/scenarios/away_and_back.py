@@ -4,6 +4,7 @@ import time
 from gametest import FARM_ROOM, FARM_X, FARM_Y, expect_same_world
 
 NAME = "away_and_back"
+TAGS = ("sync",)
 PLAYERS = 2
 SETUP = "farm"
 

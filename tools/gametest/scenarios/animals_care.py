@@ -4,6 +4,7 @@ import time
 from gametest import expect
 
 NAME = "animals_care"
+TAGS = ("progress",)
 PLAYERS = 2
 SETUP = "farm"
 

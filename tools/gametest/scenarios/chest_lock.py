@@ -4,6 +4,7 @@ import time
 from gametest import expect, until
 
 NAME = "chest_lock"
+TAGS = ("items",)
 PLAYERS = 2
 SETUP = "farm"
 

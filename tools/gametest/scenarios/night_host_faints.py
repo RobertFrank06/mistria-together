@@ -6,6 +6,7 @@ from gametest.scenarios._clock import clk
 from gametest.scenarios._night import cal, finish_night, go_home
 
 NAME = "night_host_faints"
+TAGS = ("night",)
 PLAYERS = 2
 
 

@@ -4,6 +4,7 @@ import time
 from gametest import expect, until
 
 NAME = "items_drop_visible"
+TAGS = ("items",)
 PLAYERS = 2
 SETUP = "farm"
 

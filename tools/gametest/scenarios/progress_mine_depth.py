@@ -4,6 +4,8 @@ import time
 from gametest import expect_equal
 
 NAME = "progress_mine_depth"
+TAGS = ("progress",)
+QUICK = True
 PLAYERS = 2
 SETUP = "farm"
 

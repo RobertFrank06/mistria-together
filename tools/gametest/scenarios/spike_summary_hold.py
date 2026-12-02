@@ -2,6 +2,7 @@
 import importlib
 
 NAME = "spike_summary_hold"
+TAGS = ("spike",)
 PLAYERS = 2
 MANUAL = True
 

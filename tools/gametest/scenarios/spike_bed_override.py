@@ -2,6 +2,7 @@
 import importlib
 
 NAME = "spike_bed_override"
+TAGS = ("spike",)
 PLAYERS = 2
 MANUAL = True
 

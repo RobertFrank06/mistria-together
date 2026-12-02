@@ -6,6 +6,7 @@ from gametest.scenarios._night import cal, finish_night, go_home
 from gametest.scenarios._wallet import gold, setup_golds, wait_gold
 
 NAME = "wallet_switch_to_shared"
+TAGS = ("wallet",)
 PLAYERS = 2
 
 

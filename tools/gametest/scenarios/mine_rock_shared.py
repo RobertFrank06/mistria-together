@@ -3,6 +3,7 @@ from gametest import expect, expect_same_world
 from gametest.scenarios._mines import enter
 
 NAME = "mine_rock_shared"
+TAGS = ("mines",)
 PLAYERS = 2
 SETUP = "farm"
 

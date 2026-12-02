@@ -2,6 +2,8 @@
 from gametest import expect
 
 NAME = "unit_pure_logic"
+TAGS = ("unit",)
+QUICK = True
 PLAYERS = 1
 
 

@@ -3,6 +3,7 @@ from gametest import expect, until
 from gametest.scenarios._wallet import gold, setup_golds, wait_gold
 
 NAME = "wallet_shared_floor"
+TAGS = ("wallet",)
 PLAYERS = 2
 SETUP = "farm"
 

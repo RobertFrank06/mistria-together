@@ -6,6 +6,8 @@ import time
 from gametest import expect, expect_equal
 
 NAME = "menu_pages_open"
+TAGS = ("menu",)
+QUICK = True
 PLAYERS = 2
 MODES = ["new", "title"]
 

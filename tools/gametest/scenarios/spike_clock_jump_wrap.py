@@ -2,6 +2,7 @@
 import importlib
 
 NAME = "spike_clock_jump_wrap"
+TAGS = ("spike",)
 PLAYERS = 2
 MANUAL = True
 SETUP = "farm"

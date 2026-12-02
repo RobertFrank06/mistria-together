@@ -4,6 +4,7 @@ import time
 from gametest import expect
 
 NAME = "movement_smooth"
+TAGS = ("sync",)
 PLAYERS = 2
 SETUP = "farm"
 

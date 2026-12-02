@@ -358,6 +358,8 @@ function mt_farm_offer_customization() {
     var _f = mt_farm_state();
     if (!is_struct(_f.pending) || _f.pending[$ "role"] != "farmhand" || _f[$ "customized"] == true) { return; }
     _f.customized = true;
+    // Test rig only: scenarios that are not about character creation skip it.
+    if (environment_get_variable("MISTRIA_TOGETHER_DEV_CUSTOMIZE") == "0") { return; }
     new_chain()
         .join(LinkId.Timer, 150)
         .append(LinkId.Function, mt_farm_open_customization);

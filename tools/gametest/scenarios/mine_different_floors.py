@@ -3,6 +3,7 @@ from gametest import expect
 from gametest.scenarios._mines import enter
 
 NAME = "mine_different_floors"
+TAGS = ("mines",)
 PLAYERS = 2
 SETUP = "farm"
 

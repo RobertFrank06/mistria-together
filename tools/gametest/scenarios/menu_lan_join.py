@@ -6,6 +6,7 @@ import time
 from gametest import dismiss_customization, expect, join_farmhand
 
 NAME = "menu_lan_join"
+TAGS = ("menu",)
 PLAYERS = 2
 SETUP = "farm"
 

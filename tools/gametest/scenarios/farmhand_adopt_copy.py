@@ -7,6 +7,7 @@ import time
 from gametest import dismiss_customization, expect, join_farmhand
 
 NAME = "farmhand_adopt_copy"
+TAGS = ("farmhand",)
 PLAYERS = 2
 MODES = ["new", "title"]
 

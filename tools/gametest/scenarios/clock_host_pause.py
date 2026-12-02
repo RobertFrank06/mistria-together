@@ -5,6 +5,7 @@ from gametest import expect, until
 from gametest.scenarios._clock import clk, full, wait_close
 
 NAME = "clock_host_pause"
+TAGS = ("clock",)
 PLAYERS = 2
 SETUP = "farm"
 

@@ -4,6 +4,8 @@ import time
 from gametest import expect, expect_equal, until
 
 NAME = "items_pickup_once"
+TAGS = ("items",)
+QUICK = True
 PLAYERS = 2
 SETUP = "farm"
 

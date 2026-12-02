@@ -5,6 +5,7 @@ from gametest import expect, expect_equal, join_farmhand
 from gametest.scenarios._night import cal, finish_night, go_home
 
 NAME = "farmhand_first_join"
+TAGS = ("farmhand",)
 PLAYERS = 2
 MODES = ["new", "title"]
 
