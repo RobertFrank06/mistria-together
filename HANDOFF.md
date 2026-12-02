@@ -198,6 +198,13 @@ A save with the host's farm id and a `role: "host"` sidecar loads as not-a-farmh
 
 ---
 
+## Found while running the suite again (2026-12-02)
+
+- **N16. Nearby on one machine was a coin flip behind a firewall.** **Done:** Linux sends the local beacon to the loopback broadcast. Verified: `lan::local_beacon_tests` (failed before), `join_tab_lan`. Between two computers the firewall must still allow UDP 7778 (README).
+- **N17. A slow companion made the game read the previous query's answer.** **Done:** `link.json` carries `info_nonce`. Verified: `join_locked_prompt` with the guest's companion paused (failed before).
+
+---
+
 ## Other work (approved by the maintainer, 2026-12-02)
 
 - **W1. Version plan and release checklist.** **Done:** `AGENTS.md` "Version plan" and "Release checklist"; versions bumped to 1.3.1 for the N2 patch. Write it in `AGENTS.md`, replacing the single "latest release" line:
