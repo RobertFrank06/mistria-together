@@ -12,6 +12,7 @@ pub mod install;
 pub mod lan;
 pub mod paths;
 pub mod proto;
+pub mod report;
 
 use anyhow::Result;
 use std::net::SocketAddr;

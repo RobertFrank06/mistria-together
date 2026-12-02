@@ -69,6 +69,10 @@ pub struct Control {
     pub port: f64,
     #[serde(default)]
     pub password: String,
+    /// With mode "host": host through this relay server instead of from
+    /// this machine ("" = host here).
+    #[serde(default)]
+    pub relay: String,
 }
 
 #[derive(Debug)]
@@ -540,7 +544,14 @@ impl Bridge {
                         unreliable: entry.u == 1,
                         json: entry.d.get().to_owned(),
                     },
-                    -3 => match serde_json::from_str(entry.d.get()) {
+                    -3 => match serde_json::from_str::<serde_json::Value>(entry.d.get()) {
+                        Ok(v) if v.get("t").and_then(|t| t.as_str()) == Some("logs") => {
+                            // W2: the game's "Copy logs for a bug report". The
+                            // answer is a file the game picks up: report.json.
+                            let ipc = p.info.dir.clone();
+                            std::thread::spawn(move || write_report_for_game(&ipc));
+                            continue;
+                        }
                         Ok(v) => OutMsg::Link(v),
                         Err(_) => continue,
                     },
@@ -704,4 +715,24 @@ pub fn host_addresses() -> Vec<String> {
         out.push(format!("{ip} (same network)"));
     }
     out
+}
+
+/// Write the bug report for the game whose exchange folder is `ipc`
+/// (`<data>/mod_data/mistria_together/ipc[_<instance>]`) and leave the answer
+/// in `report.json` there: `{ ok, path }` or `{ ok: false, error }`.
+fn write_report_for_game(ipc: &Path) {
+    let data = ipc.parent().and_then(Path::parent).and_then(Path::parent);
+    let instance = ipc
+        .file_name()
+        .and_then(|n| n.to_str())
+        .and_then(|n| n.strip_prefix("ipc_"))
+        .map(str::to_owned);
+    let answer = match data {
+        Some(d) => match crate::report::write(&[d.to_path_buf()], instance.as_deref()) {
+            Ok(path) => serde_json::json!({ "ok": true, "path": path.display().to_string() }),
+            Err(e) => serde_json::json!({ "ok": false, "error": format!("{e:#}") }),
+        },
+        None => serde_json::json!({ "ok": false, "error": "unknown game folder" }),
+    };
+    let _ = write_atomic(ipc, "report.json", answer.to_string().as_bytes());
 }

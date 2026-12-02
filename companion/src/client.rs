@@ -93,7 +93,12 @@ fn desired_from(control: &Control) -> Desired {
         crate::proto::default_port()
     };
     match control.mode.as_str() {
-        "host" => Desired::Host { port, relay: None },
+        "host" => Desired::Host {
+            port,
+            relay: Some(control.relay.trim())
+                .filter(|r| !r.is_empty())
+                .map(with_default_port),
+        },
         "join" if !control.addr.trim().is_empty() => Desired::Join {
             addr: control.addr.trim().to_string(),
         },
@@ -651,6 +656,7 @@ async fn session(
                         let wanted = desired_from(&c);
                         let same = match (&wanted, current) {
                             (Desired::Host { relay: None, .. }, "host") => true,
+                            (Desired::Host { relay: Some(r), .. }, "host-relay") => *r == cfg.hub_addr,
                             (Desired::Join { addr }, "join") => *addr == cfg.hub_addr,
                             _ => false,
                         } && Some(c.password.clone()).filter(|p| !p.is_empty()) == cfg.password;

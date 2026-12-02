@@ -3,7 +3,7 @@ use clap::{Parser, Subcommand};
 use mistria_together::proto::DEFAULT_PORT;
 use mistria_together::{hub, log, paths, Companion, Mode, Options};
 use std::io::Write;
-use std::net::{SocketAddr, UdpSocket};
+use std::net::SocketAddr;
 use std::path::PathBuf;
 
 #[derive(Parser)]
@@ -37,19 +37,17 @@ struct Cli {
 
 #[derive(Subcommand)]
 enum Command {
-    /// Host a session from your game. Other players join your address.
+    /// Removed in 1.4: host from the game's Multiplayer menu (F9).
+    #[command(hide = true)]
     Host {
-        /// Port to listen on (TCP and UDP).
-        #[arg(long, default_value_t = DEFAULT_PORT)]
-        port: u16,
-        /// Host through a relay server instead of opening a port yourself.
-        #[arg(long, value_name = "ADDR")]
-        relay: Option<String>,
+        #[arg(trailing_var_arg = true, allow_hyphen_values = true)]
+        rest: Vec<String>,
     },
-    /// Join a session.
+    /// Removed in 1.4: join from the game's Multiplayer menu.
+    #[command(hide = true)]
     Join {
-        /// The host's (or relay's) address, e.g. 100.64.0.5 or example.net:7777.
-        addr: String,
+        #[arg(trailing_var_arg = true, allow_hyphen_values = true)]
+        rest: Vec<String>,
     },
     /// Set everything up: run in the background from now on (no window,
     /// starts when you log in) and hand the mod to MOMI. This is also what
@@ -60,6 +58,9 @@ enum Command {
     /// Run in the background mode `install` sets up: wait for the game and
     /// do what the player picks in its Multiplayer menu.
     Daemon,
+    /// Write a ZIP with the logs for a bug report to your desktop (or
+    /// downloads) folder. It holds no saves and no password.
+    Logs,
     /// Run a standalone relay server. It needs no game: host and guests all
     /// connect to it, so nobody at home has to forward a port.
     Relay {
@@ -101,41 +102,6 @@ fn run_setup(install: bool) -> ! {
     std::process::exit(code)
 }
 
-/// The local address the OS would use to reach `probe` (no packet is sent).
-fn local_addr_towards(probe: &str) -> Option<std::net::IpAddr> {
-    let socket = UdpSocket::bind("0.0.0.0:0").ok()?;
-    socket.connect(probe).ok()?;
-    socket
-        .local_addr()
-        .ok()
-        .map(|a| a.ip())
-        .filter(|ip| !ip.is_unspecified() && !ip.is_loopback())
-}
-
-fn print_host_addresses(port: u16) {
-    let lan = local_addr_towards("192.0.2.1:9");
-    // Tailscale's service address: routes via the tailnet interface if any.
-    let tail = local_addr_towards("100.100.100.100:9").filter(|ip| match ip {
-        std::net::IpAddr::V4(v4) => v4.octets()[0] == 100 && (64..128).contains(&v4.octets()[1]),
-        _ => false,
-    });
-    let suffix = if port == DEFAULT_PORT {
-        String::new()
-    } else {
-        format!(":{port}")
-    };
-    log!("hosting on port {port} (TCP + UDP). Other players run:");
-    if let Some(ip) = tail {
-        log!("    mistria-together join {ip}{suffix}      (Tailscale)");
-    }
-    if let Some(ip) = lan.filter(|ip| Some(*ip) != tail) {
-        log!("    mistria-together join {ip}{suffix}      (same network)");
-    }
-    if tail.is_none() {
-        log!("    over the internet: your public address, with port {port} forwarded - or use Tailscale / a relay");
-    }
-}
-
 #[tokio::main]
 async fn main() -> Result<()> {
     let cli = Cli::parse();
@@ -150,18 +116,52 @@ async fn main() -> Result<()> {
         )
         .await?;
         log!("relay listening on {} (TCP + UDP)", hub.tcp_addr);
-        log!("host:   mistria-together host --relay <this machine>:{port}");
-        log!("guests: mistria-together join <this machine>:{port}");
+        log!("host:   Multiplayer > Settings > Host through a relay: <this machine>:{port}");
+        log!("guests: join <this machine>:{port} from the game's Multiplayer menu");
         wait_for_shutdown().await?;
         return Ok(());
     }
 
+    if let Some(Command::Logs) = &cli.command {
+        let dirs = match cli
+            .data_dir
+            .clone()
+            .or_else(mistria_together::install::saved_data_dir)
+        {
+            Some(d) => vec![d],
+            None => paths::data_dir_candidates(),
+        };
+        let code = match mistria_together::report::write(&dirs, cli.instance.as_deref()) {
+            Ok(path) => {
+                println!(
+                    "Wrote {}
+Attach this file to your bug report. It holds no saves and no password.",
+                    path.display()
+                );
+                0
+            }
+            Err(e) => {
+                eprintln!("Could not write the report: {e:#}");
+                1
+            }
+        };
+        pause_if_double_clicked();
+        std::process::exit(code);
+    }
+
+    if let Some(Command::Host { .. } | Command::Join { .. }) = &cli.command {
+        // W6: a terminal session next to the background companion is what
+        // broke sessions before. The game's menu does both now.
+        eprintln!(
+            "The host and join commands were removed in 1.4.\n\
+             Host and join from the game: open Multiplayer on the title screen or press F9.\n\
+             To host through a relay server, set it in Multiplayer > Settings > Host through a relay."
+        );
+        pause_if_double_clicked();
+        std::process::exit(2);
+    }
+
     let mode = match &cli.command {
-        Some(Command::Host { port, relay }) => Mode::Host {
-            port: *port,
-            relay: relay.clone(),
-        },
-        Some(Command::Join { addr }) => Mode::Join { addr: addr.clone() },
         Some(Command::Daemon) => {
             mistria_together::log_to_file(mistria_together::install::log_file());
             Mode::Menu
@@ -175,7 +175,10 @@ async fn main() -> Result<()> {
             }
             run_setup(true)
         }
-        Some(Command::Relay { .. }) => unreachable!(),
+        Some(Command::Relay { .. })
+        | Some(Command::Logs)
+        | Some(Command::Host { .. })
+        | Some(Command::Join { .. }) => unreachable!(),
     };
 
     // The background companion has no arguments: use the folder `install --data-dir` saved.
@@ -212,16 +215,7 @@ async fn main() -> Result<()> {
             std::process::exit(1);
         }
     };
-    match &mode {
-        Mode::Host { relay: None, .. } => {
-            print_host_addresses(companion.hub_addr.map(|a| a.port()).unwrap_or(DEFAULT_PORT))
-        }
-        Mode::Host {
-            relay: Some(addr), ..
-        } => log!("hosting through the relay at {addr}"),
-        Mode::Join { addr } => log!("joining {addr}"),
-        Mode::Menu => log!("waiting for the game; host or join from its Multiplayer menu (F9)"),
-    }
+    log!("waiting for the game; host or join from its Multiplayer menu (F9)");
 
     tokio::signal::ctrl_c().await?;
     log!("shutting down");

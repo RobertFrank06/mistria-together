@@ -482,3 +482,71 @@ async fn session_info_before_ready() {
     // The asker never joined the roster.
     assert!(g.take("welcome").is_none());
 }
+
+/// W6: hosting through a relay needs only the game's control.json (no
+/// terminal `host --relay` command).
+#[tokio::test(flavor = "multi_thread")]
+async fn host_through_a_relay_from_control_json() {
+    let relay = mistria_together::hub::Hub::start(
+        "127.0.0.1:0".parse().unwrap(),
+        mistria_together::hub::HubConfig {
+            password: None,
+            host_key: None,
+        },
+    )
+    .await
+    .unwrap();
+    let relay_addr = format!("127.0.0.1:{}", relay.tcp_addr.port());
+    let tmp = tempfile::tempdir().unwrap();
+    let (hd, gd) = (tmp.path().join("h"), tmp.path().join("g"));
+    let mut h = FakeGame::new(hd.clone(), "RelayHost");
+    let mut g = FakeGame::new(gd.clone(), "Guest");
+    let _hc = menu(&hd).await;
+    let _gc = menu(&gd).await;
+    until(&mut [&mut h, &mut g], "companions idle", |gs| {
+        link(&gs[0].dir)["mode"] == "off" && link(&gs[1].dir)["mode"] == "off"
+    })
+    .await;
+    h.write(
+        "control.json",
+        &json!({ "seq": 1, "mode": "host", "relay": relay_addr }).to_string(),
+    );
+    until(&mut [&mut h, &mut g], "host online at the relay", |gs| {
+        gs[0].inbox.iter().any(|(_, d)| d["t"] == "welcome")
+    })
+    .await;
+    let want = relay_addr.clone();
+    until(&mut [&mut h, &mut g], "link.json names the relay", |gs| {
+        link(&gs[0].dir)["addr"] == want.as_str()
+    })
+    .await;
+    g.write(
+        "control.json",
+        &json!({ "seq": 1, "mode": "join", "addr": relay_addr }).to_string(),
+    );
+    until(&mut [&mut h, &mut g], "guest online", |gs| {
+        gs[1].inbox.iter().any(|(_, d)| d["t"] == "welcome")
+    })
+    .await;
+    g.send(-2, false, json!({ "t": "via-relay" }));
+    until(
+        &mut [&mut h, &mut g],
+        "message reaches the host through the relay",
+        |gs| gs[0].inbox.iter().any(|(_, d)| d["t"] == "via-relay"),
+    )
+    .await;
+    // Re-sending the same choice must not restart the session.
+    h.inbox.clear();
+    h.write(
+        "control.json",
+        &json!({ "seq": 2, "mode": "host", "relay": relay_addr }).to_string(),
+    );
+    for _ in 0..30 {
+        h.pump();
+        tokio::time::sleep(Duration::from_millis(30)).await;
+    }
+    assert!(
+        h.take("bye").is_none(),
+        "the same relay choice kept the session"
+    );
+}
