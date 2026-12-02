@@ -76,7 +76,7 @@ actual game folder.
    a few), in its suggested order.
 3. Test first. For each finding: add the scenario named in it, run it, see
    it fail for the expected reason, then implement until it passes, then run
-   the whole suite.
+   the affected scenarios (the full suite before a release).
 4. GML dialect rules that have already cost time (all verified in this game):
    - `mod` is a reserved word. `noone` does not exist: use `undefined`.
    - Reading a missing struct field with `.` throws: use `s[$ "field"]`.

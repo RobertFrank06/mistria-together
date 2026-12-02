@@ -67,7 +67,7 @@ game touches it.
 | Shared (host-owned world) | Personal (each character) |
 | --- | --- |
 | Every location's grid: soil, crops, trees, rocks, forage, furniture, placed objects | Inventory, equipment, tools |
-| Buildings and their interiors | Gold, in separate-wallet mode |
+| Buildings and their interiors | Gold, in separate-wallet mode (each player's own; recorded in the host's ledger, section 6) |
 | Farm animals and their care state (fed, petted, produce) | Essence, renown, mana |
 | Chest contents and the shipping bin | Skills, experience, perks, spells, recipes |
 | Calendar, clock, weather and forecast | Relationships with townspeople, marriage, children |
@@ -309,7 +309,7 @@ and an installer for each operating system.
 | 2026-11-13 | Dedicated Mistria-styled multiplayer menu instead of chained popups | Clear Join/Host/Settings entry and room for friend lists (structure replaced on 2026-12-02) |
 | 2026-11-14 | Farmhand character stored on the farmhand's own computer | The game can only load a whole save; keeps solo saves untouched and needs no partial character loading |
 | 2026-11-14 | Session clock never waits for menus or scenes; only the host's pause stops it | Matches Stardew; one player's inventory must not freeze everyone |
-| 2026-11-14 | Both wallet modes, separate is the default | Matches Stardew; separate needs no shared ledger and is the safer default |
+| 2026-11-14 | Both wallet modes, separate is the default | Matches Stardew; separate is the safer default (where gold is recorded changed on 2026-12-02) |
 | 2026-12-02 | Gold is recorded only in the host's save (a ledger per farmhand), as in Stardew | Two records of the same gold (the host's pool and each farmhand's save) caused every wallet bug so far, and created gold when a guest left |
 | 2026-12-02 | Menus follow Terraria's structure: Join and Host tabs, host settings before Play, no permanent HUD, personal preferences in the game's Settings | Fewer steps, hosting picks the farm directly, and the settings players never needed are out of sight |
 | 2026-11-14 | A player whose day ends early waits at the overnight summary | Every day-ending path in the game runs through the same function, which the mod cannot cancel; holding the summary is the one point all paths share |

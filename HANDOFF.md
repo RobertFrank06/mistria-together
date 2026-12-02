@@ -80,7 +80,7 @@ Related problems in the same code:
 - switching uses every farmhand the farm knows, including offline ones;
 - `personal` is removed entirely.
 
-Write the rule into `DESIGN.md` section 6 first.
+The rule is already written in `DESIGN.md` section 6 (this review); README still needs it (D-d).
 
 **Scenario first:** `wallet_conservation`. Host 1000, guest 500. Switch to shared, then the guest leaves and rejoins. Switch to separate while the guest is away, then the guest rejoins. Reload both games. Assert after every step that the host's ledger total equals the gold everyone has, and that the offline guest got their share.
 
@@ -193,7 +193,7 @@ A save with the host's farm id and a `role: "host"` sidecar loads as not-a-farmh
 - **W2. "Copy logs for a bug report".** One action (in the F9 panel, and `mistria-together logs` in a terminal) that writes a ZIP to the desktop or the downloads folder. It contains the mod log, the companion log (`companion.log` and its previous file), the versions (mod, companion, game, `MT_PROTO`), the OS and the current `link.json`/`game.json`. Never include saves or the password: strip `password` from any config file copied. Tell the player where the file is.
 - **W3. Prune save backups.** `mod_data/mistria_together/backups` gets an `adopted_*` copy for every adopted save and a first-join copy per farmhand file, and nothing is ever deleted. Keep the newest 3 per farm id and delete older ones when a new backup is written. Never delete the only backup of a file. `AGENTS.md` says never to overwrite the guest-save backup on reconnect; pruning old *extra* copies does not break that rule, but write that down in `AGENTS.md`.
 - **W4. Hide settings players do not need.** Remove `smoothing_frames`, `send_interval` and `no_focus_pause` from the README settings table; they stay in the config file with their defaults. `show_hud` goes with the UI rework (step 7).
-- **W5. `.gitignore`:** `__pycache__/` added in this review.
+- **W5. `.gitignore`:** `__pycache__/`. **Done** in this review.
 - **W6. Remove the terminal `host` and `join` commands.** The background companion plus the in-game menu does both, and running a terminal session next to the background companion is what broke sessions before (H6). Keep `relay`, `install`, `uninstall` and `daemon`.
   - **Catch:** hosting *through a relay* is only possible with `mistria-together host --relay <server>` today. `control.json` has no relay field (`desired_from` always builds `Desired::Host { relay: None }`, [client.rs:96](companion/src/client.rs:96)). Before deleting the command, add an optional `relay` address to the `host` control and to Host settings in the menu ("Host through a relay server", empty = direct). Later this becomes the Servers section of the Join tab.
   - Remove the `Host`/`Join` variants from the CLI (`main.rs`) and the terminal-only address printing; keep the internal `Mode`/`Desired` types the daemon uses.
@@ -235,11 +235,11 @@ A save with the host's farm id and a `role: "host"` sidecar loads as not-a-farmh
 - **T-b. No conservation checks for money.** Every wallet scenario checks one balance. Add a helper `total_gold(session)` and assert it in every wallet and money scenario (N1).
 - **T-c. Mines scenarios turn the mines on after connecting.** The restore path is not covered (N4).
 - **T-d. No test for concurrent transfers** (N3), and none for an unappliable snapshot (N7).
-- **T-e. Pure-logic unit tests still need the game.** `unit_pure_logic` runs `selftest` in the rig, so CI never checks `mt_night_all_ready` or `mt_money_split`. This is still open from the first review's T1. Building a small GML probe runner is optional; at least say in `AGENTS.md` that CI does not cover them.
+- **T-e. Pure-logic unit tests still need the game.** `unit_pure_logic` runs `selftest` in the rig, so CI never checks `mt_night_all_ready` or `mt_money_split`. This is still open from the first review's T1. `AGENTS.md` now says CI does not cover them (done in this review); a small GML probe runner is optional.
 - **T-f. The package is checked unpacked, not as the ZIP.** See N2.
 - **T-g. The release workflow skips `check-gml.sh`.** It runs the lint, fmt and clippy, but never compiles the GML of the package it publishes. `macos-latest` still builds Apple Silicon only, with no Intel build or universal binary.
 - **T-h. The rig is Linux-only, and nothing checks Windows file behaviour** (N6). The maintainer has no Windows machine. CI runs the Rust tests on Windows, which covers the companion's side only. Keep Windows-sensitive GML code defensive (N6) and rely on player logs (W2).
-- **T-i.** About 113 `time.sleep` calls remain in the scenarios. That is accepted in the first review (observation windows), and listed here only so nobody counts it as open work again.
+- **T-i.** About 113 `time.sleep` calls remain in the scenarios. The first review accepted them; T-j step 6 now asks to shorten them for speed, nothing more.
 
 ## Documents
 
@@ -257,7 +257,7 @@ The rules for the host/guest architecture are now in `DESIGN.md`: section 2 (hos
 - **Farmhand id:** generate `fhid` at creation in `mt_farm_enter_create` and store it in the farmhand tag. Existing farmhands without one get it on their next save. Send it in `hi`. The host keeps a roster in its tag: `fhid` → name, last seen.
 - **Ledger in the host tag:** `wallet`, `shared`, `farmhands: { <fhid>: { gold, name } }`. `mt_farm_save_collect` writes it, `mt_farm_save_apply` reads it.
 - **Join:** the host sends `gm { mode, gold }` with this farmhand's balance (separate) or the shared balance (shared); the guest sets `ARI.gold`. An unknown farmhand starts at its current gold. That also migrates 1.3 farmhands; drop their old `personal` field.
-- **Separate mode:** `gr` carries `fhid`; the host updates the ledger entry.
+- **Separate mode:** `gr` carries `fhid`; the host updates the ledger entry. The guest also sends a final `gr` right before it leaves or saves its own day, so the last half second of changes is not lost; the host's ledger is written with the host's own saves.
 - **Switches:** use the whole roster, online or not, as in `DESIGN.md` section 6.
 - **Remove** `_m.personal`, the tag's `personal`, and the restore in `mt_money_reset`.
 - **Messages:** `gm` gains `gold`, `gr` and `hi` gain `fhid`. Bump `MT_PROTO` and update the message table in `AGENTS.md`.
@@ -363,7 +363,7 @@ How to read this: **verified** means I read the code and it does what the fix cl
 
 0. T-j steps 1–4 (parallel runs, timings, quick tier, faster connect), then T-0 (the harness commands the fixes below need; scenario first means the harness comes first).
 1. N2. One line in `package-mod.sh` plus a CI check. Ship a 1.3.1 with it. It needs no harness work, so it may go before step 0.
-2. N1 as the host ledger (`DESIGN.md` section 6; implementation notes below): `DESIGN.md` first, then the `wallet_conservation` scenario, then the code.
+2. N1 as the host ledger (rules in `DESIGN.md` section 6, already written; implementation notes below): the `wallet_conservation` scenario first, then the code.
 3. N3 and N9: send transfers one at a time, decompress off the loop, cargo test for concurrent sends.
 4. N4: build the mines room list when the switch is restored; scenario.
 5. N5 and N7 together: one "host gone / world cannot load" popup with Back to title; scenarios.
