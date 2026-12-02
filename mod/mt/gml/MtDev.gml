@@ -462,6 +462,11 @@ function mt_dev_run(_cmd) {
         case "gold_get":
             _val = { gold: ARI.gold };
             break;
+        case "mine_info":
+            // The day's dungeon rooms as this game knows them.
+            var _mw = mt_world_state();
+            _val = { known: _mw.mine_itin != undefined, rooms: _mw.mine_itin ?? [], enabled: mt_mines_enabled(), setting: _mw.mines };
+            break;
         case "ledger":
             // The wallet ledger as this game sees it (the host's is the record).
             _val = mt_money_ledger_dev();

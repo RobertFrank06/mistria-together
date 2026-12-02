@@ -119,6 +119,8 @@ It usually works today because the terrain is small and finishes first. That is 
 
 #### N4. Shared mines without a shared room list
 
+**Done.** `mt_mines_host_make` tests the host's switch, and a joining guest triggers the list if it is still missing. Verified: `mines_restored_before_guest` (failed with no room list before; now same rooms and same floor digest).
+
 `mt_mines_host_make` returns early unless `mt_mines_enabled()`, and that needs at least one peer online ([MtMines.gml:15-25](mod/mt/gml/MtMines.gml:15)). Both ways of turning the mines on usually happen while the host is still alone:
 
 - `mt_world_on_online` restores the saved switch (`mines_pref`) the moment the host is welcomed, before any guest exists ([MtWorld.gml:46](mod/mt/gml/MtWorld.gml:46)). This is the M19 fix.
@@ -241,7 +243,7 @@ A save with the host's farm id and a `role: "host"` sidecar loads as not-a-farmh
   **Steps 1 to 4 done.** `--jobs N` (worker instances, ports and `MISTRIA_TOGETHER_BEACON_PORT`), timings and the slowest ten, `TAGS`/`QUICK` with `--tag`/`--quick`, character creation skipped unless `CUSTOMIZE = True`, and the fixed `sleep(3)`/`sleep(2)` replaced by waiting for the teleport to finish (`traveling` in the dev state). Verified: `run --quick --jobs 4` passed 14 of 14 in 106 s. Steps 5 to 7 are optional and not done.
 - **T-a. `animals_care` passes without testing anything.** It prints "SKIPPED" and returns, so the runner counts it as a pass ([animals_care.py:15](tools/gametest/scenarios/animals_care.py:15)). Either give the harness a real SKIP result (counted separately and shown in the summary), or set up an animal with a dev command so the scenario runs.
 - **T-b. No conservation checks for money.** **Done:** `ledger`, `total_gold`, `held_gold` and `expect_ledger_matches` in `_wallet.py`, asserted in every wallet and money scenario. Every wallet scenario checks one balance. Add a helper `total_gold(session)` and assert it in every wallet and money scenario (N1).
-- **T-c. Mines scenarios turn the mines on after connecting.** The restore path is not covered (N4).
+- **T-c. Mines scenarios turn the mines on after connecting.** The restore path is not covered (N4). **Done:** `mines_restored_before_guest`.
 - **T-d. No test for concurrent transfers** (N3), and none for an unappliable snapshot (N7). Concurrent transfers: **done** (cargo test).
 - **T-e. Pure-logic unit tests still need the game.** `unit_pure_logic` runs `selftest` in the rig, so CI never checks `mt_night_all_ready` or `mt_money_split`. This is still open from the first review's T1. `AGENTS.md` now says CI does not cover them (done in this review); a small GML probe runner is optional.
 - **T-f. The package is checked unpacked, not as the ZIP.** See N2. **Done** with N2 (`package-mod.sh` checks the ZIP).

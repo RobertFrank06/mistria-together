@@ -22,7 +22,10 @@ function mt_mines_enabled() {
 // seeding does not control, so the host picks them once a day and sends the
 // list. Rooms travel as text: their numeric ids are too big for JSON numbers.
 function mt_mines_host_make() {
-    if (!mt_is_host() || !mt_mines_enabled()) { return; }
+    // The host's switch, not mt_mines_enabled(): the switch is usually turned
+    // on (or restored) before any guest is online, and the list must exist by
+    // the time one joins (N4).
+    if (!mt_is_host() || !mt_world_state().mines) { return; }
     try {
         var _it = create_dungeon_itinerary(undefined);
         var _arr = [];

@@ -53,7 +53,8 @@ function mt_world_on_peer_joined(_id) {
     var _w = mt_world_state();
     _w.time_sent_frame = -100000;    // push the time to the newcomer right away
     mt_progress_send_all(_id);
-    if (mt_is_host() && mt_world_state().mine_itin != undefined) { mt_send(_id, { t: "mi", l: mt_world_state().mine_itin }); }
+    if (mt_is_host() && _w.mines && _w.mine_itin == undefined) { mt_mines_host_make(); }
+    if (mt_is_host() && _w.mine_itin != undefined) { mt_send(_id, { t: "mi", l: _w.mine_itin }); }
 }
 
 // True while the session clock is in charge of this machine's clock.
