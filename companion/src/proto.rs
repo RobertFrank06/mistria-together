@@ -145,8 +145,12 @@ pub enum Frame {
         kind: RelayKind,
         payload: Vec<u8>,
     },
-    /// Client to hub, instead of `Hello`: tell me about the farm.
-    Query,
+    /// Client to hub, instead of `Hello`: tell me about the farm. With a
+    /// password the hub checks it (a wrong one gets `Bye`), and shows the
+    /// names of a locked farm when it is right. Older hubs ignore the body.
+    Query {
+        password: Option<String>,
+    },
     /// Hub to client: the answer to `Query`.
     Info(Info),
 }
@@ -161,6 +165,11 @@ const K_PONG: u8 = 7;
 const K_STATS: u8 = 8;
 const K_RELAY: u8 = 9;
 const K_QUERY: u8 = 10;
+
+#[derive(Serialize, Deserialize)]
+struct QueryBody {
+    password: String,
+}
 const K_INFO: u8 = 11;
 
 #[derive(Serialize, Deserialize)]
@@ -215,7 +224,15 @@ impl Frame {
                     pings: pings.clone(),
                 },
             ),
-            Frame::Query => vec![0, 0, 0, 0, K_QUERY],
+            Frame::Query { password: None } => vec![0, 0, 0, 0, K_QUERY],
+            Frame::Query {
+                password: Some(password),
+            } => json(
+                K_QUERY,
+                &QueryBody {
+                    password: password.clone(),
+                },
+            ),
             Frame::Info(i) => json(K_INFO, i),
             Frame::Relay {
                 peer,
@@ -259,7 +276,13 @@ impl Frame {
             K_STATS => Frame::Stats {
                 pings: serde_json::from_slice::<StatsBody>(body)?.pings,
             },
-            K_QUERY => Frame::Query,
+            K_QUERY => Frame::Query {
+                password: if body.is_empty() {
+                    None
+                } else {
+                    Some(serde_json::from_slice::<QueryBody>(body)?.password)
+                },
+            },
             K_INFO => Frame::Info(serde_json::from_slice(body)?),
             K_RELAY => {
                 if body.len() < 2 {
@@ -354,7 +377,10 @@ mod tests {
                 farm_id: Some("123".into()),
                 farm_name: Some("Farm".into()),
             }),
-            Frame::Query,
+            Frame::Query { password: None },
+            Frame::Query {
+                password: Some("pw".into()),
+            },
             Frame::Info(Info {
                 farm_id: "123".into(),
                 farm_name: "Farm".into(),

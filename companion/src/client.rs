@@ -111,13 +111,13 @@ fn is_query(control: &Control) -> bool {
     control.mode == "query" && !control.addr.trim().is_empty()
 }
 
-async fn query_hub(addr: &str) -> Result<Info> {
+async fn query_hub(addr: &str, password: Option<String>) -> Result<Info> {
     let addr = resolve(addr).await?;
     let mut stream = tokio::time::timeout(Duration::from_secs(6), TcpStream::connect(addr))
         .await
         .map_err(|_| anyhow!("no answer from {addr}"))?
         .map_err(|e| anyhow!("cannot reach {addr}: {e}"))?;
-    write_frame(&mut stream, &Frame::Query).await?;
+    write_frame(&mut stream, &Frame::Query { password }).await?;
     match tokio::time::timeout(Duration::from_secs(8), read_frame(&mut stream)).await {
         Ok(Ok(Frame::Info(i))) => Ok(i),
         Ok(Ok(Frame::Bye { reason })) => Err(anyhow!("{reason}")),
@@ -133,6 +133,7 @@ async fn query_hub(addr: &str) -> Result<Info> {
 /// `link.json` for the game's menu. Never disturbs a running session.
 fn start_query(published: &SharedPublished, control: &Control) {
     let addr = control.addr.trim().to_string();
+    let password = Some(control.password.clone()).filter(|p| !p.is_empty());
     {
         let mut p = published.lock().unwrap();
         p.info = None;
@@ -141,7 +142,7 @@ fn start_query(published: &SharedPublished, control: &Control) {
     }
     let published = published.clone();
     tokio::spawn(async move {
-        let result = query_hub(&addr).await;
+        let result = query_hub(&addr, password).await;
         let mut p = published.lock().unwrap();
         if p.info_addr != addr {
             return; // a newer query replaced this one

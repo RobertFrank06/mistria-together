@@ -82,7 +82,9 @@ async fn host_in(hub_addr: SocketAddr, password: Option<&str>) -> TcpStream {
 
 async fn query(addr: SocketAddr) -> mistria_together::proto::Info {
     let mut s = TcpStream::connect(addr).await.unwrap();
-    write_frame(&mut s, &Frame::Query).await.unwrap();
+    write_frame(&mut s, &Frame::Query { password: None })
+        .await
+        .unwrap();
     match read_frame(&mut s).await.unwrap() {
         Frame::Info(i) => i,
         other => panic!("expected info, got {other:?}"),
@@ -118,4 +120,46 @@ async fn oversized_first_frame_is_dropped() {
     // A stranger announces a 100 KB first frame: the hub hangs up instead of reading it.
     s.write_all(&(100_000u32).to_be_bytes()).await.unwrap();
     assert!(read_frame(&mut s).await.is_err());
+}
+
+/// 1.5: a query that brings a password is checked, so a wrong password is
+/// refused before the player enters any world, and the right one shows names.
+#[tokio::test]
+async fn query_with_a_password_is_checked() {
+    let (_hub, addr) = start(Some("secret")).await;
+    let _host = host_in(addr, Some("secret")).await;
+
+    let mut s = TcpStream::connect(addr).await.unwrap();
+    write_frame(
+        &mut s,
+        &Frame::Query {
+            password: Some("wrong".into()),
+        },
+    )
+    .await
+    .unwrap();
+    match read_frame(&mut s).await.unwrap() {
+        Frame::Bye { reason } => assert!(reason.contains("wrong password"), "{reason}"),
+        other => panic!("expected a refusal, got {other:?}"),
+    }
+
+    let mut s = TcpStream::connect(addr).await.unwrap();
+    write_frame(
+        &mut s,
+        &Frame::Query {
+            password: Some("secret".into()),
+        },
+    )
+    .await
+    .unwrap();
+    match read_frame(&mut s).await.unwrap() {
+        Frame::Info(i) => {
+            assert!(i.locked);
+            assert_eq!(
+                i.farm_name, "Sunny Farm",
+                "the right password shows the names"
+            );
+        }
+        other => panic!("expected info, got {other:?}"),
+    }
 }

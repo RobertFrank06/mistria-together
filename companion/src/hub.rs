@@ -320,24 +320,31 @@ async fn serve(
     drop(pre);
     let mut hello = match first {
         Ok(Ok(Frame::Hello(h))) => h,
-        Ok(Ok(Frame::Query)) => {
+        Ok(Ok(Frame::Query { password })) => {
+            // A query that brings a password is checked like a join.
+            let wrong =
+                matches!((&cfg.password, &password), (Some(want), Some(got)) if want != got);
+            if wrong {
+                tokio::time::sleep(Duration::from_millis(750)).await; // slow down guessing
+                let _ = write_frame(
+                    &mut wr,
+                    &Frame::Bye {
+                        reason: "wrong password".into(),
+                    },
+                )
+                .await;
+                return;
+            }
+            // Anyone can ask before the password is checked: a locked session
+            // only tells them the id they need, not the names.
+            let hide = cfg.password.is_some() && password.is_none();
             let reply = {
                 let st = state.lock().unwrap();
                 match (&st.farm, st.game_proto) {
                     (Some((id, farm, host, ver)), Some(proto)) => Ok(Info {
                         farm_id: id.clone(),
-                        // Anyone can ask before the password is checked: a locked
-                        // session only tells them the id they need, not the names.
-                        farm_name: if cfg.password.is_some() {
-                            String::new()
-                        } else {
-                            farm.clone()
-                        },
-                        host_name: if cfg.password.is_some() {
-                            String::new()
-                        } else {
-                            host.clone()
-                        },
+                        farm_name: if hide { String::new() } else { farm.clone() },
+                        host_name: if hide { String::new() } else { host.clone() },
                         players: st.peers.len() as u32,
                         game_proto: proto,
                         mod_version: ver.clone(),
