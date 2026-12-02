@@ -65,7 +65,7 @@ impl FakeGame {
             let Ok(bytes) = std::fs::read(&path) else {
                 break;
             };
-            std::fs::remove_file(&path).unwrap();
+            let _ = std::fs::remove_file(&path);
             self.in_seq += 1;
             let batch: Value = serde_json::from_slice(&bytes).expect("batch is valid json");
             for m in batch["m"].as_array().unwrap() {
