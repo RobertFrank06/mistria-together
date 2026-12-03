@@ -249,6 +249,16 @@ function mt_money_on_hello(_peer, _d) {
     if (!is_string(_fh) || _fh == "" || string_length(_fh) > 40) { return; }
     var _key = string(_peer.id);
     if (_m.peer_fhid[$ _key] == _fh) { return; }      // a repeated hello (after the night)
+    // The same farmhand save in two games would report into one balance (R7).
+    var _others = struct_get_names(_m.peer_fhid);
+    for (var _i = 0; _i < array_length(_others); _i++) {
+        var _other = _others[_i];
+        if (_other != _key && _m.peer_fhid[$ _other] == _fh && mt_peer(real(_other)) != undefined) {
+            mt_warn("player " + _key + " uses a farmhand that is already playing; refused");
+            mt_send(_peer.id, { t: "gm", dup: true });
+            return;
+        }
+    }
     _m.peer_fhid[$ _key] = _fh;
     var _e = _m.ledger[$ _fh];
     // An entry without `gold` is a farmhand whose first report is on its way.
@@ -311,7 +321,9 @@ function mt_money_on_message(_peer, _t, _d) {
             _m.paying = false;
             break;
         case "gm":
-            if (_peer.id == _rt.host_id) { mt_money_on_mode(_d); }
+            if (_peer.id != _rt.host_id) { break; }
+            if (_d[$ "dup"] == true) { mt_farm_already_playing(); break; }
+            mt_money_on_mode(_d);
             break;
         case "gr":      // guest -> host: own gold, into the ledger
             if (!mt_is_host()) { break; }

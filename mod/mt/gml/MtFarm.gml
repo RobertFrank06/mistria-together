@@ -593,6 +593,15 @@ function mt_farm_world_unloadable(_where) {
     _f.gone_next = 0;
 }
 
+// The host refused this farmhand: another game is playing it right now (R7).
+function mt_farm_already_playing() {
+    var _f = mt_farm_state();
+    _f.load_failed = "This farmhand is already playing on this farm from another game. If your game just crashed, wait a minute and join again. Nothing you do now is saved.";
+    _f.gone_next = 0;
+    mt_log("this farmhand is already playing; leaving the session");
+    mt_menu_set("off");
+}
+
 // The host's hello names its farm; it must be the farm this save belongs to.
 function mt_farm_check_host(_fid) {
     var _f = mt_farm_state();
