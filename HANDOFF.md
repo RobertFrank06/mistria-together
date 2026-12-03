@@ -17,10 +17,11 @@ replaced by this document. Everything here is either **new** or **still open**.
 
 ## 1.6.0 fix pass (2026-12-03, branch `fixes-1.6.0`, not pushed or tagged)
 
-R1 to R10 of the review below are done, and ten new findings (S1 to S10).
+R1 to R10 of the review below are done, and twelve new findings (S1 to S12).
 
 Last full rig run (after S1-S10): **84 of 84 scenarios passed, 366
-assertions** on an 8 GB laptop with one job.
+assertions** on an 8 GB laptop with one job. S11 and S12 came after it
+(companion only, verified by cargo tests).
 
 | # | Status | Verified by |
 | --- | --- | --- |
@@ -44,6 +45,8 @@ assertions** on an 8 GB laptop with one job.
 | S8 | **Done**: the background companion ignored SIGTERM (`systemctl stop`, logout, `pkill`), leaving `link.json` behind | `cli.rs` `a_stopped_daemon_removes_its_status_file` (failed before) |
 | S9 | **Done**: a second companion start moved the running one's log away before it was refused | `cli.rs` `a_second_daemon_keeps_the_running_ones_log` (failed before) |
 | S10 | **Done**: a killed or crashed companion left `link.json`, and the Multiplayer button opened the screen as if it were running. On the title screen it now opens about half a second after the press | `menu_helper_gone` (failed before), `menu` and `smoke` areas 9/9 |
+| S11 | **Done**: a companion killed while writing a received file left `blob_<n>.tmp` (up to 64 MB) for ever | `bridge::tests::leftovers_of_an_earlier_run_are_removed` (failed before) |
+| S12 | **Done**, caused by S8: a reinstall without systemd could start the new companion before the old one had gone, leaving none running | `cli.rs` `a_new_daemon_takes_over_from_one_that_is_stopping` (failed before) |
 
 **Test speed (T-j step 5 done, step 6 partly).** Games are reused between
 scenarios; `gametest.py run` takes `--changed`, `--failed`, `--tag`, `--list`;
@@ -60,10 +63,7 @@ scenarios; `gametest.py run` takes `--changed`, `--failed`, `--tag`, `--list`;
 - T-e (GML probe runner), a Windows player's logs for N6, late-game snapshot
   sizes (N10), the static bed-wait text (U12).
 - S7 has not been tried over a real internet connection.
-- Only partly reviewed this pass: `MtDev.gml` (test builds only). Not fixed,
-  since only a modified client could trigger it (code reading only):
-  `MtPlayers.gml` does not check a peer's held-tool value, so a bad one may
-  make that player's ghost fail and be remade repeatedly.
+- Only partly reviewed this pass: `MtDev.gml` (test builds only).
 
 ---
 
