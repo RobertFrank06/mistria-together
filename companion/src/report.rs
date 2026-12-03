@@ -142,6 +142,11 @@ fn add_file(zip: &mut Zip, name: &str, path: &Path) -> Result<bool> {
     }
 }
 
+/// A companion's log, current or previous: one pair per `--instance`.
+fn is_companion_log(name: &str) -> bool {
+    name.starts_with("companion") && (name.ends_with(".log") || name.ends_with(".log.old"))
+}
+
 /// Write the report for the given game data folders (the folders that hold
 /// `mod_data`). Returns the ZIP's path.
 pub fn write(data_dirs: &[PathBuf], instance: Option<&str>) -> Result<PathBuf> {
@@ -186,8 +191,16 @@ pub fn write(data_dirs: &[PathBuf], instance: Option<&str>) -> Result<PathBuf> {
         }
     }
     if let Ok(dir) = crate::install::install_dir() {
-        for f in ["companion.log", "companion.log.old"] {
-            add_file(&mut zip, &format!("companion/{f}"), &dir.join(f))?;
+        let mut logs: Vec<String> = std::fs::read_dir(&dir)
+            .into_iter()
+            .flatten()
+            .flatten()
+            .map(|e| e.file_name().to_string_lossy().into_owned())
+            .filter(|n| is_companion_log(n))
+            .collect();
+        logs.sort();
+        for f in logs {
+            add_file(&mut zip, &format!("companion/{f}"), &dir.join(&f))?;
         }
     }
     let info = format!(
@@ -239,6 +252,21 @@ mod tests {
         let out = strip_passwords(text);
         assert!(!out.contains("s3cret") && !out.contains("t0ken"), "{out}");
         assert!(out.contains("F9"));
+    }
+
+    #[test]
+    fn every_instances_log_is_reported() {
+        for yes in [
+            "companion.log",
+            "companion.log.old",
+            "companion_two.log",
+            "companion_two.log.old",
+        ] {
+            assert!(is_companion_log(yes), "{yes}");
+        }
+        for no in ["companion.log.lock", "mistria-together", "data-dir.txt"] {
+            assert!(!is_companion_log(no), "{no}");
+        }
     }
 
     #[test]

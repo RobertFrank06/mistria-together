@@ -26,10 +26,16 @@ fn host_and_join_point_at_the_game_menu() {
 /// log or game folder.
 #[cfg(unix)]
 fn daemon(home: &std::path::Path) -> std::process::Child {
+    daemon_with(home, &[])
+}
+
+#[cfg(unix)]
+fn daemon_with(home: &std::path::Path, args: &[&str]) -> std::process::Child {
     Command::new(env!("CARGO_BIN_EXE_mistria-together"))
         .arg("daemon")
         .arg("--data-dir")
         .arg(home.join("data"))
+        .args(args)
         .env("HOME", home)
         .env("XDG_DATA_HOME", home.join("share"))
         .stdout(std::process::Stdio::null())
@@ -47,6 +53,34 @@ fn wait_for(what: &str, mut ready: impl FnMut() -> bool) {
             "timed out waiting for {what}"
         );
         std::thread::sleep(std::time::Duration::from_millis(50));
+    }
+}
+
+/// Two games on one computer run one companion each (`--instance`).
+#[cfg(unix)]
+#[test]
+fn each_instance_has_its_own_log() {
+    let home = tempfile::tempdir().unwrap();
+    let logs = home.path().join(if cfg!(target_os = "macos") {
+        "Library/Application Support/MistriaTogether"
+    } else {
+        "share/mistria-together"
+    });
+    let started = |name: &str| {
+        std::fs::read_to_string(logs.join(name))
+            .unwrap_or_default()
+            .contains("waiting for the game")
+    };
+    let mut running = Vec::new();
+    for instance in ["a", "b"] {
+        let ipc = mistria_together::paths::ipc_dir(&home.path().join("data"), Some(instance));
+        std::fs::create_dir_all(&ipc).unwrap();
+        running.push(daemon_with(home.path(), &["--instance", instance]));
+        wait_for(instance, || started(&format!("companion_{instance}.log")));
+    }
+    for mut child in running {
+        let _ = child.kill();
+        let _ = child.wait();
     }
 }
 

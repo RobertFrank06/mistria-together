@@ -163,7 +163,9 @@ Attach this file to your bug report. It holds no saves and no password.",
 
     let mode = match &cli.command {
         Some(Command::Daemon) => {
-            mistria_together::log_to_file(mistria_together::install::log_file());
+            mistria_together::log_to_file(mistria_together::install::log_file(
+                cli.instance.as_deref(),
+            ));
             Mode::Menu
         }
         Some(Command::Uninstall) => run_setup(false),

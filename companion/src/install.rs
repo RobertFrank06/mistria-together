@@ -45,8 +45,13 @@ fn exe_name() -> &'static str {
     }
 }
 
-pub fn log_file() -> Option<PathBuf> {
-    install_dir().ok().map(|d| d.join("companion.log"))
+/// The background companion's log; each `--instance` has its own.
+pub fn log_file(instance: Option<&str>) -> Option<PathBuf> {
+    let name = match instance {
+        Some(i) if !i.is_empty() => format!("companion_{i}.log"),
+        _ => "companion.log".into(),
+    };
+    install_dir().ok().map(|d| d.join(name))
 }
 
 fn run(cmd: &mut Command) -> bool {
