@@ -19,9 +19,12 @@ replaced by this document. Everything here is either **new** or **still open**.
 
 R1 to R10 of the review below are done, and twelve new findings (S1 to S12).
 
-Last full rig run (after S1-S10): **84 of 84 scenarios passed, 366
-assertions** on an 8 GB laptop with one job. S11 and S12 came after it
-(companion only, verified by cargo tests).
+Last full rig run (after S1-S12): **84 of 84 scenarios passed, 366
+assertions**, with one first-attempt failure (`night_one_waits`). Its cause
+was in the rig: test companions shared the log in the real home, and since S12
+waited for each other's log lock. They now log inside the rig (`bug_report`
+checks it; failed before). Two companions on one computer (`--instance`) still
+share one log: the second starts 3 s late and does not write it.
 
 | # | Status | Verified by |
 | --- | --- | --- |
