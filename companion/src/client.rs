@@ -452,6 +452,17 @@ async fn session(
         Err(e) => return Ended::Lost(e.to_string()),
     };
     let (mut rd, mut wr) = stream.into_split();
+    // Reading a frame must not be interrupted: the bytes already read would be
+    // lost and the stream with them. So it has a task of its own, and the loop
+    // below only waits for whole frames (S7).
+    let (frame_tx, mut frames) = mpsc::channel::<Frame>(64);
+    let reader = tokio::spawn(async move {
+        while let Ok(frame) = read_frame(&mut rd).await {
+            if frame_tx.send(frame).await.is_err() {
+                break;
+            }
+        }
+    });
     let me = welcome.id;
     log!(
         "connected to {hub_addr} as player {me}{}",
@@ -570,10 +581,9 @@ async fn session(
 
     let ended = loop {
         tokio::select! {
-            frame = read_frame(&mut rd) => {
-                let frame = match frame {
-                    Ok(f) => f,
-                    Err(_) => break Ended::Lost("connection to the host was lost".into()),
+            frame = frames.recv() => {
+                let Some(frame) = frame else {
+                    break Ended::Lost("connection to the host was lost".into());
                 };
                 last_frame = Instant::now();
                 match frame {
@@ -712,6 +722,7 @@ async fn session(
         beacon.abort();
     }
     writer.abort();
+    reader.abort();
     blob_sender.abort();
     drop(unpack_q);
     // Remove received files the game never picked up.

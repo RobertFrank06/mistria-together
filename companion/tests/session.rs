@@ -550,3 +550,49 @@ async fn host_through_a_relay_from_control_json() {
         "the same relay choice kept the session"
     );
 }
+
+/// Over a real connection a frame arrives in pieces, while the companion's
+/// timer and the game's own messages keep waking it. None of that may lose the
+/// part already read (S7).
+#[tokio::test(flavor = "multi_thread")]
+async fn a_frame_arriving_in_pieces_is_not_lost() {
+    use mistria_together::proto::{read_frame, write_frame, Frame, RelayKind, Welcome};
+    use tokio::io::AsyncWriteExt;
+
+    let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+    let addr = listener.local_addr().unwrap().to_string();
+    let hub = tokio::spawn(async move {
+        let (mut s, _) = listener.accept().await.unwrap();
+        assert!(matches!(read_frame(&mut s).await.unwrap(), Frame::Hello(_)));
+        let welcome = Welcome {
+            id: 2,
+            host: 1,
+            udp_token: 1,
+            peers: Vec::new(),
+        };
+        write_frame(&mut s, &Frame::Welcome(welcome)).await.unwrap();
+        let frame = Frame::Relay {
+            peer: 1,
+            kind: RelayKind::Msg,
+            payload: br#"{"t":"split","n":7}"#.to_vec(),
+        }
+        .encode();
+        // Half the length prefix, then half the body, with the companion's
+        // once-a-second timer firing in each gap.
+        for part in [&frame[..2], &frame[2..12], &frame[12..]] {
+            s.write_all(part).await.unwrap();
+            tokio::time::sleep(Duration::from_millis(1500)).await;
+        }
+        // Keep the connection open until the test is over.
+        tokio::time::sleep(Duration::from_secs(10)).await;
+    });
+
+    let dir = tempfile::tempdir().unwrap();
+    let _companion = join(dir.path(), &addr, None).await;
+    let mut game = FakeGame::new(dir.path().to_path_buf(), "G");
+    until(&mut [&mut game], "the split message", |g| {
+        g[0].take("split").is_some()
+    })
+    .await;
+    hub.abort();
+}
