@@ -17,10 +17,15 @@ replaced by this document. Everything here is either **new** or **still open**.
 
 ## 1.6.0 fix pass (2026-12-03, branch `fixes-1.6.0`, not pushed or tagged)
 
-R1 to R10 of the review below are done, and four new findings (S1 to S4). Full
-rig suite after R1-R10 and the version bump: **81 of 81 scenarios passed, 352
-assertions, in 1781 s** on an 8 GB laptop with one job (3071 s before the rig
-changes). S1, the R7 reconnect correction and S4 came after that run.
+R1 to R10 of the review below are done, and seven new findings (S1 to S7).
+
+Last full rig run (after S1-S6): **82 of 83 scenarios passed in 1607 s** on an
+8 GB laptop with one job (3071 s before the rig changes). The one failure,
+`live_conflict`, was the kernel killing a game for lack of memory. After that
+run came S7 and the rig's memory limits; the `sync`, `farmhand` and `smoke`
+areas then passed 24 of 25 (the failure was a timing flaw in
+`ipc_write_failures`, since fixed and passing). The whole suite has not been
+run again since.
 
 | # | Status | Verified by |
 | --- | --- | --- |
@@ -38,12 +43,17 @@ changes). S1, the R7 reconnect correction and S4 came after that run.
 | S2 | **Done**: the companion skipped an unreadable batch from the game; it now restarts the session (the other direction of R8) | `bridge::tests::an_unreadable_batch_from_the_game_restarts_the_session` (failed before) |
 | S3 | **Done**: `uninstall` left `link.json` in a `--data-dir` game folder | code only |
 | S4 | **Done**: a farm that failed to load for hosting left the companion in host mode | code only |
+| S5 | **Done**: a chest permission arriving after the player left the room opened the chest from there | `chest_answer_late` (failed before) |
+| S6 | **Done**: password guesses could be piled up on a relay; waiting guesses now count against the 64 stranger slots | `refusals.rs` `parallel_password_guesses_are_limited` (failed before) |
+| S7 | **Done**, the most serious find: the client read frames inside its `select!` loop, so its timer or a game message could drop a half-read frame and end the connection. It shows over a real network, not on one machine. 1.5.0 and earlier releases likely have it | `session.rs` `a_frame_arriving_in_pieces_is_not_lost` (failed before) |
 
 **Test speed (T-j step 5 done, step 6 partly).** Games are reused between
 scenarios; `gametest.py run` takes `--changed`, `--failed`, `--tag`, `--list`;
 `tools/check.sh` runs the no-game checks in parts (`AGENTS.md`).
 
 **Still open**
+- Rig memory: each game takes 2 to 3 GB. Close large programs for a full run
+  on an 8 GB machine.
 - Release: merge `fixes-1.6.0`, tag (the maintainer's step). Everyone must
   update (`MT_PROTO` 13).
 - T-j: more of the fixed sleeps in scenarios; a prepared farm fixture (step 7).
@@ -51,10 +61,8 @@ scenarios; `gametest.py run` takes `--changed`, `--failed`, `--tag`, `--list`;
   boots a new game then (about 20 s lost).
 - T-e (GML probe runner), a Windows player's logs for N6, late-game snapshot
   sizes (N10), the static bed-wait text (U12).
-- Seen, not changed: a public relay slows password guessing per connection
-  only (`hub.rs` releases the pre-handshake slot before the delay); a chest
-  lock answer that arrives after the player left the room still opens it.
-- Not reviewed this pass: `MtDev.gml` beyond what changed, `proto.rs`,
+- S7 has not been tried over a real internet connection.
+- Only partly reviewed this pass: `MtDev.gml`, `MtPlayers.gml`, `proto.rs`,
   `lib.rs`, `main.rs`, the CI workflows.
 
 ---
