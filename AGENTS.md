@@ -21,8 +21,8 @@ the maintainer.
 | --- | --- |
 | `1.3.1` | N2 only: the release ZIP no longer ships the developer hooks (commit `3fda856`) |
 | `1.4.0` | the HANDOFF N findings, including the gold ledger (wire change: everyone must update; commit `f15ca3d`) |
-| `1.5.0` | the UI rework (`DESIGN.md` section 10); `main` is here. None of these is tagged yet |
-| `1.6.0` | the R findings of the 1.5.0 review (wire change: `MT_PROTO` 13, everyone must update); branch `fixes-1.6.0`, not tagged |
+| `1.5.0` | the UI rework (`DESIGN.md` section 10). None of these is tagged yet |
+| `1.6.0` | the R findings of the 1.5.0 review (wire change: `MT_PROTO` 13, everyone must update); `main` is here, not tagged |
 
 ## Release checklist
 

@@ -15,7 +15,7 @@ replaced by this document. Everything here is either **new** or **still open**.
 
 ---
 
-## 1.6.0 fix pass (2026-12-03, branch `fixes-1.6.0`, not pushed or tagged)
+## 1.6.0 fix pass (2026-12-03, on `main`, not tagged)
 
 R1 to R10 of the review below are done, and thirteen new findings (S1 to S13).
 
@@ -56,7 +56,7 @@ scenarios; `gametest.py run` takes `--changed`, `--failed`, `--tag`, `--list`;
 **Still open**
 - Rig memory: each game takes 2 to 3 GB. Close large programs for a full run
   on an 8 GB machine.
-- Release: merge `fixes-1.6.0`, tag (the maintainer's step). Everyone must
+- Release: tag `v1.6.0` (the maintainer's step). Everyone must
   update (`MT_PROTO` 13).
 - T-j: more of the fixed sleeps in scenarios; a prepared farm fixture (step 7).
   Reset after a finished night sometimes does not reach the title; the runner
