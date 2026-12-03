@@ -17,12 +17,11 @@ replaced by this document. Everything here is either **new** or **still open**.
 
 ## 1.6.0 fix pass (2026-12-03, branch `fixes-1.6.0`, not pushed or tagged)
 
-R1 to R10 of the review below are done, and twelve new findings (S1 to S12).
+R1 to R10 of the review below are done, and thirteen new findings (S1 to S13).
 
 Last full rig run (after S1-S12 and the rig fixes): **84 of 84 scenarios
 passed on the first attempt, 367 assertions**, on an 8 GB laptop with one job.
-Two companions on one computer (`--instance`) still share one log: the second
-starts 3 s late and does not write it.
+S13 came after it (companion only, verified by cargo tests).
 
 | # | Status | Verified by |
 | --- | --- | --- |
@@ -48,6 +47,7 @@ starts 3 s late and does not write it.
 | S10 | **Done**: a killed or crashed companion left `link.json`, and the Multiplayer button opened the screen as if it were running. On the title screen it now opens about half a second after the press | `menu_helper_gone` (failed before), `menu` and `smoke` areas 9/9 |
 | S11 | **Done**: a companion killed while writing a received file left `blob_<n>.tmp` (up to 64 MB) for ever | `bridge::tests::leftovers_of_an_earlier_run_are_removed` (failed before) |
 | S12 | **Done**, caused by S8: a reinstall without systemd could start the new companion before the old one had gone, leaving none running | `cli.rs` `a_new_daemon_takes_over_from_one_that_is_stopping` (failed before) |
+| S13 | **Done**: companions for two games on one computer (`--instance`) shared one log, so the second wrote nothing and, since S12, started 3 s late | `cli.rs` `each_instance_has_its_own_log` (failed before), `report::tests::every_instances_log_is_reported` |
 
 **Test speed (T-j step 5 done, step 6 partly).** Games are reused between
 scenarios; `gametest.py run` takes `--changed`, `--failed`, `--tag`, `--list`;
