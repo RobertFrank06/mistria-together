@@ -1,8 +1,8 @@
 # Mistria Together: hand-off for the next session (after the 1.6.0 fix pass)
 
-Reviewed on 2026-12-02 at commit `e252011` (release 1.3.0, `main`).
+Reviewed on 2026-12-02 at commit `ed4d417` (release 1.3.0, `main`).
 
-The first review (1.2.2, commit `17a1373`) and the fix pass that followed are
+The first review (1.2.2, commit `15173ba`) and the fix pass that followed are
 summarised in "Status of the 1.2.2 review" below. That review's long status log has been
 replaced by this document. Everything here is either **new** or **still open**.
 
@@ -67,7 +67,7 @@ scenarios; `gametest.py run` takes `--changed`, `--failed`, `--tag`, `--list`;
 
 ---
 
-## Second review: 1.5.0 (2026-12-02, commit `f1176d8`)
+## Second review: 1.5.0 (2026-12-02, commit `acb5ae2`)
 
 Everything below this section is the 1.3.0 review and its fix pass. This
 section checks whether those fixes are really in the code and lists what is
