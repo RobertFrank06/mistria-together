@@ -227,7 +227,12 @@ function mt_dev_run(_cmd) {
     var _val = undefined;
     switch (_cmd[$ "cmd"]) {
         case "tp":
-            ari_teleport_to_room(string_to_location_id(_cmd.room), _cmd.x, _cmd.y);
+            // Not ari_teleport_to_room: its animation costs 2 s, twice in
+            // almost every scenario. An instant room change does the same.
+            var _trip = TaxiItinerary(location_id_to_gm_room(string_to_location_id(_cmd.room)), undefined);
+            _trip.set_instant(true);
+            _trip.set_exact_position(_cmd.x, _cmd.y);
+            TAXI.taxi_player(_trip);
             break;
         case "pos":
             obj_ari.x = _cmd.x;
