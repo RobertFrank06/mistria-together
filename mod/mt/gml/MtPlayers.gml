@@ -396,6 +396,7 @@ function mt_ghost_step(_g) {
 function mt_ghost_draw(_g, _draw_x, _draw_y) {
     var _hp = mt_peer(_g.mt_peer_id);
     if (_hp != undefined && _hp.hidden) { return; }     // in a scene
+    mt_dev_check_ghost_draw();
     var _x = _draw_x ?? _g.x;
     var _y = _draw_y ?? _g.y;
     _g.par.draw(_x + _g.par_offset.x, _y + _g.par_offset.y + _g.z, _g.depth);

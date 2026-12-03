@@ -162,9 +162,7 @@ function mt_sync_send_snapshot(_to) {
             buffer_delete(_entry.terrain);
         }
         var _data = _entry.data;
-        // Test rig only (dev command corrupt_snapshot): a location no guest can load.
-        if (_s[$ "dev_corrupt"] == _i) { _data = { object_list: "corrupt", inventories: "corrupt", size_x: -1, size_y: -1 }; }
-        array_push(_locations, { loc: _i, data: _data });
+        array_push(_locations, { loc: _i, data: mt_dev_snapshot_data(_i, _data) });
     }
 
     var _dyn = [];
@@ -444,6 +442,7 @@ function mt_sync_try_apply_pending() {
     var _p = _s.pending;
     if (_p[$ "world"] == undefined || _p[$ "need_terrain"] == undefined) { return; }
     if (_p.need_terrain && _p.terrain == undefined) { return; }
+    if (mt_dev_holds_apply()) { return; }
     // Not in the middle of a room change, cutscene or menu-less pause.
     if (!mt_in_world() || TAXI.itinerary != undefined) { return; }
     // Applying rebuilds the room: wait for a scene or an open chest to end.
@@ -990,9 +989,7 @@ function mt_sync_on_message(_peer, _t, _d) {
         case "wo":
         case "wd":
         case "wt":
-            // Test rig only (dev command hold_world): keep what arrives for
-            // later, so that two games can change the same thing unaware.
-            if (is_array(_s[$ "dev_held"])) { array_push(_s.dev_held, [_peer, _t, _d]); break; }
+            if (mt_dev_holds_change(_peer, _t, _d)) { break; }
             if (mt_is_host()) {
                 mt_sync_host_receive(_peer, _t, _d);
                 break;
@@ -1038,149 +1035,4 @@ function mt_sync_tick() {
     }
     mt_sync_try_apply_pending();
     if (_s.adopted) { mt_sync_scan(); }
-}
-
-// ---------------------------------------------------------------------------
-// Test hooks (MtDev.gml)
-// ---------------------------------------------------------------------------
-
-function mt_sync_dev_command(_cmd) {
-    var _val = undefined;
-    var _cx = floor(obj_ari.x / OBJECT_CELL_SIZE);
-    var _cy = floor(obj_ari.y / OBJECT_CELL_SIZE);
-    var _x = (_cmd[$ "x"] ?? (_cx + 2));
-    var _y = (_cmd[$ "y"] ?? (_cy + 2));
-    switch (_cmd[$ "cmd"]) {
-        case "till":
-            // The hoe: the game's own hoe_node. It only works on dirt, so bare
-            // grass is first made dirt (a plain ground write the game saves).
-            if (GRID.node_terrain_ground_kind[GRID.node_index_for_cell(_x, _y)] == GroundKind.Grass) {
-                GRID.write_ground(_x, _y, GroundKind.Dirt);
-            }
-            // The tool plays a sound through a "doppel"; a silent stand-in does here.
-            _val = { tilled: hoe_node(GRID, _x, _y, { play_good: function(_sfx) {} }) };
-            break;
-        case "water":
-            // The watering can: the game's own water_node.
-            _val = { watered: water_node(GRID, (_x div 2) * 2, (_y div 2) * 2) };
-            break;
-        case "put":
-            GRID.write_node(_x, _y, string_to_object_id(_cmd.object));
-            break;
-        case "erase":
-            erase_object_node(GRID, GRID.node_index_for_cell(_x, _y));
-            break;
-        case "hit":
-            var _node = GRID.node_parent[GRID.node_index_for_cell(_x, _y)];
-            _node.hitpoints -= 1;
-            break;
-        case "sig":
-            var _sni = GRID.node_index_for_cell(_x, _y);
-            var _ss = mt_sync_state();
-            mt_dev_note("sig known=" + string(_ss.sigs[$ (string(_x) + ":" + string(_y))] != undefined)
-                + " frame=" + string(_ss.sig_frame[$ (string(_x) + ":" + string(_y))])
-                + " tracking=" + string(_ss.grid == GRID));
-            mt_dev_note("sig " + string_copy(json_stringify(mt_sync_object_data(GRID.node_parent[_sni])), 1, 300));
-            break;
-        case "hold_world":
-            var _hs = mt_sync_state();
-            if (_cmd.on) {
-                _hs.dev_held = [];
-            } else {
-                var _held = _hs[$ "dev_held"] ?? [];
-                _hs.dev_held = undefined;
-                for (var _hi = 0; _hi < array_length(_held); _hi++) {
-                    mt_sync_on_message(_held[_hi][0], _held[_hi][1], _held[_hi][2]);
-                }
-                _val = { released: array_length(_held) };
-            }
-            break;
-        case "newday":
-            new_day();
-            break;
-        case "cell":
-            var _cni = GRID.node_index_for_cell(_x, _y);
-            var _oid = GRID.node_object_id[_cni];
-            var _hp = undefined;
-            var _tl = "";
-            if (_oid != undefined) {
-                _hp = GRID.node_parent[_cni][$ "hitpoints"];
-                _tl = " root=" + string(GRID.node_parent[_cni].top_left_x) + "," + string(GRID.node_parent[_cni].top_left_y);
-            }
-            mt_dev_note("cell " + string(_x) + "," + string(_y) + " obj=" + (_oid == undefined ? "none" : object_id_to_string(_oid))
-                + " hp=" + string(_hp) + _tl
-                + " gk=" + string(GRID.node_terrain_ground_kind[_cni]) + " wet=" + string(GRID.node_terrain_is_watered[_cni]));
-            break;
-        case "find":
-            // Report the first few objects in the current grid.
-            var _found = 0;
-            _val = { objects: [] };
-            for (var _fi = 0; _fi < GRID.node_len && _found < 12; _fi++) {
-                var _fo = GRID.node_object_id[_fi];
-                if (_fo == undefined || GRID.node_parent[_fi].top_left_x != _fi % GRID.dims.x || GRID.node_parent[_fi].top_left_y != _fi div GRID.dims.x) { continue; }
-                if (_cmd[$ "category"] != undefined && object_id_to_object_category(_fo) != _cmd.category) { continue; }
-                mt_dev_note("obj " + object_id_to_string(_fo) + " @" + string(_fi % GRID.dims.x) + "," + string(_fi div GRID.dims.x)
-                    + " cat=" + string(object_id_to_object_category(_fo)));
-                array_push(_val.objects, { name: object_id_to_string(_fo), x: _fi % GRID.dims.x, y: _fi div GRID.dims.x });
-                _found += 1;
-            }
-            break;
-    }
-    return _val;
-}
-
-// Comparable text for the world: two games that agree about it produce the
-// same sorted list. scope "near" = within `radius` cells of the player,
-// "grid" = the whole current grid.
-function mt_sync_digest(_scope = "near", _radius = 14) {
-    var _out = [];
-    if (GRID == undefined || !instance_exists(obj_ari)) { return _out; }
-    var _cx = floor(obj_ari.x / OBJECT_CELL_SIZE);
-    var _cy = floor(obj_ari.y / OBJECT_CELL_SIZE);
-    var _x0 = 0; var _y0 = 0; var _x1 = GRID.dims.x - 1; var _y1 = GRID.dims.y - 1;
-    if (_scope != "grid") {
-        _x0 = max(0, _cx - _radius); _x1 = min(_x1, _cx + _radius);
-        _y0 = max(0, _cy - _radius); _y1 = min(_y1, _cy + _radius);
-    }
-    var _seen = {};
-    var _gw = GRID.dims.x;
-    for (var _yy = _y0; _yy <= _y1; _yy++) {
-        for (var _xx = _x0; _xx <= _x1; _xx++) {
-            var _ni = _yy * _gw + _xx;
-            if ((_xx & 1) == 0 && (_yy & 1) == 0 && (GRID.node_terrain_ground_kind[_ni] == GroundKind.Soil)) {
-                array_push(_out, "soil@" + string(_xx) + "," + string(_yy) + (GRID.node_terrain_is_watered[_ni] ? "#wet" : "#dry"));
-            }
-            if (GRID.node_object_id[_ni] == undefined) { continue; }
-            var _p = GRID.node_parent[_ni];
-            var _key = string(_p.top_left_x) + "," + string(_p.top_left_y);
-            if (_seen[$ _key] != undefined) { continue; }
-            _seen[$ _key] = true;
-            array_push(_out, object_id_to_string(_p.object_id) + "@" + _key + "#" + string(_p[$ "hitpoints"]) + "/" + string(_p[$ "stage"]));
-        }
-    }
-    array_sort(_out, true);
-    return _out;
-}
-
-function mt_sync_dev_state() {
-    var _s = mt_sync_state();
-    var _objects = 0;
-    if (GRID != undefined) {
-        var _n = GRID.node_len;
-        var _w = GRID.dims.x;
-        for (var _i = 0; _i < _n; _i++) {
-            if (GRID.node_object_id[_i] != undefined && GRID.node_parent[_i].top_left_x == _i % _w && GRID.node_parent[_i].top_left_y == _i div _w) { _objects += 1; }
-        }
-    }
-    return {
-        adopted: _s.adopted,
-        applied: _s.applied,
-        want: _s.want_snapshot,
-        snaps: _s.snap_seq,
-        sent: _s.sent,
-        received: _s.received,
-        scan_us: round(_s.scan_us),
-        objects: _objects,
-        dims: GRID == undefined ? [0, 0] : [GRID.dims.x, GRID.dims.y],
-    };
 }

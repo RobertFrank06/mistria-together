@@ -10,6 +10,29 @@ function mt_dev_state() {
 function mt_dev_on_title(_ctx) {
 }
 
+function mt_dev_holds_apply() {
+    return false;
+}
+
+function mt_dev_corrupts_batch() {
+    return false;
+}
+
+function mt_dev_check_ghost_draw() {
+}
+
+function mt_dev_fails_write(_name) {
+    return false;
+}
+
+function mt_dev_snapshot_data(_loc, _data) {
+    return _data;
+}
+
+function mt_dev_holds_change(_peer, _t, _d) {
+    return false;
+}
+
 function mt_dev_note(_text) {
 }
 

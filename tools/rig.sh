@@ -19,8 +19,10 @@ REPO="$(cd "$(dirname "$0")/.." && pwd)"
 # survive a logout or reboot.
 RIG="${MT_RIG:-${XDG_STATE_HOME:-$HOME/.local/state}/mistria-together-rig}"
 GAME_SRC="${MT_GAME:-$HOME/.local/share/Steam/steamapps/common/Fields of Mistria}"
-# MOMI's CLI: $MT_MOMI, else one on the PATH, else the maintainer's folder.
-MOMI="${MT_MOMI:-$(command -v ModsOfMistriaInstaller-cli-linux 2>/dev/null || echo "$HOME/Gamestuff/ModsOfMistriaInstaller-cli-linux")}"
+# MOMI's CLI: $MT_MOMI, else one on the PATH, else <rig>/momi,
+# else the maintainer's folder.
+MOMI="${MT_MOMI:-$(command -v ModsOfMistriaInstaller-cli-linux 2>/dev/null || echo "$RIG/momi/ModsOfMistriaInstaller-cli-linux")}"
+[ -x "$MOMI" ] || MOMI="$HOME/Gamestuff/ModsOfMistriaInstaller-cli-linux"
 FAKE_HOME="$RIG/home"
 GAME="$FAKE_HOME/.local/share/Steam/steamapps/common/Fields of Mistria"
 

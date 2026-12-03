@@ -28,7 +28,7 @@ the maintainer.
 1. `tools/check-versions.sh` (the three version strings agree; bump `MT_PROTO`
    if game messages changed, `WIRE_VERSION` if companion frames changed).
 2. `cargo build --release --locked`, then the full rig suite
-   (`tools/gametest.py run --jobs 4`).
+   (`tools/gametest.py run`).
 3. `tools/package-mod.sh /tmp/mt-pkg` (fails if the folder or the ZIP carries
    the developer hooks instead of the stub) and `tools/check-gml.sh /tmp/mt-pkg/mt/gml`.
 4. README updated for everything players see.
@@ -162,19 +162,34 @@ game has updated.
   exists, not that it is current: after any change under `companion/`, run
   `cargo build --release --locked` before a rig run, or the scenarios test the
   old companion.
-- `tools/gametest.py list [--tag T] [--quick]` / `run [name ...] [--jobs N]
-  [--tag T] [--quick] [--keep] [--players N] [--timeout S] [--retries N]
-  [--no-install]`. It needs `target/release/mistria-together`. The rig always
-  uses its own ports (game `17777 + 10 * worker`, LAN beacon `27778 + worker`),
-  so it runs beside a real companion.
-- `--jobs 4` runs four scenarios at once, each in its own child process with
-  `MT_WORKER=<slot>`, its own instances (`w1p1`, `w1p2`, ...) and ports; each
-  scenario's output is kept in `<rig>/logs/<name>.log`. Every run prints the
-  slowest scenarios at the end. `rig.sh stop` kills every rig game: never call
-  it while a run is going.
-- While working use `--tag <area>` or `--quick` (one or two scenarios per area,
-  about 2 minutes with `--jobs 4`); run the full suite (`--jobs 4`) before a
+- `tools/gametest.py list [--tag T] [--quick]` /
+  `run [name ...] [--tag T ...] [--quick] [--changed [REV]] [--failed]
+  [--list] [--jobs N] [--cold] [--keep] [--players N] [--timeout S]
+  [--retries N] [--no-install] [--reinstall]`. It needs
+  `target/release/mistria-together`. The rig always uses its own ports (game
+  `17777 + 10 * worker`, LAN beacon `27778 + worker`), so it runs beside a
+  real companion.
+- **Run only what you need.** While working: name the scenario, or
+  `run --changed` (the quick tier, changed scenario files and the areas the
+  uncommitted sources cover; `--changed main` for a whole branch; the mapping
+  is `COVERS` in `gametest.py`), `--tag <area>` (repeatable), `--quick`, or
+  `--failed` (what failed in the last run). `--list` shows the selection
+  without running. Run the full suite (`run` with nothing else) before a
   release.
+- Games are **kept running between scenarios** and reset by the dev command
+  `reset` (back to the title, new companion, saves and `mod_data` deleted, the
+  mod's state cleared): about 2 s instead of a 20 s boot. A failed scenario's
+  games are always stopped. `--cold` boots every scenario afresh; use it when
+  a failure might come from state left behind, and add `FRESH = True` to a
+  scenario that must have new processes. New per-run state in `global.__mt`
+  must be added to `mt_dev_reset` (`MtDev.gml`).
+- The mod is only reinstalled into the rig when its files changed.
+- `--jobs N` runs N scenarios at once, each worker with its own games and
+  ports. Each game uses about 2 GB of memory and a core or more: on an 8 GB
+  machine use 1 job. `rig.sh stop` kills every rig game: never call it while a
+  run is going.
+- Output of a parallel run is kept per scenario in `<rig>/logs/<name>.log`.
+  Every run prints the slowest scenarios at the end.
 - Each scenario file defines `NAME`, `TAGS` (its area: `night`, `wallet`,
   `items`, `mines`, `farmhand`, `clock`, `menu`, `progress`, `scene`, `sync`,
   `smoke`, `unit`, `spike`), optional `QUICK = True` (in the quick tier),
@@ -184,7 +199,8 @@ game has updated.
   `tools/gametest/__init__.py`: `Game.cmd/state/wait`, `session.connect()`
   (the host hosts, guests join as farmhands from the title), `join_farmhand`,
   `until`, `expect`, `expect_equal`, `expect_same_world`.
-- Prefer waiting on real state (`until`, `Game.wait`) over `time.sleep`; keep
+- Prefer waiting on real state (`until`, `Game.wait`, `settle`, `teleport`)
+  over `time.sleep`; keep
   fixed windows only for "nothing must happen" checks and pace measurements.
 - Dev commands are implemented in `mod/mt/gml/MtDev.gml` and only work with
   `MISTRIA_TOGETHER_DEV` set. Two kinds:

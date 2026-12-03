@@ -37,10 +37,10 @@ function mt_dev_on_title(_ctx) {
     // A "title" game serves commands at the title from the start; any other
     // game does once it comes back to the title (a scenario reloading it).
     if (_dev.mode == "title" || _dev.started) {
-        if (!_dev[$ "title_loop"]) {
-            _dev.title_loop = true;
-            new_chain().join(LinkId.Timer, 30).append(LinkId.Function, mt_dev_title_loop);
-        }
+        // Always a new loop: loading a save can drop the old chain before it
+        // sees the world, and the game would then take no more commands. A
+        // second live loop does no harm.
+        new_chain().join(LinkId.Timer, 30).append(LinkId.Function, mt_dev_title_loop);
         return;
     }
     if (_dev.started) { return; }
@@ -93,6 +93,125 @@ function mt_dev_autostart() {
         preset_index_selected: 0,
         birthday: DEFAULT_ARI_BIRTHDAY,
     }));
+}
+
+// Test rig only: make a running game look freshly booted, so the next
+// scenario does not have to start a new process (about 20 s each). The harness
+// calls this on the title screen, with the companion stopped and this
+// instance's saves and mod_data already deleted.
+function mt_dev_reset(_cmd) {
+    if (mt_in_world()) { throw "reset: still in a world"; }
+    var _dev = mt_dev_state();
+    var _rt = __mt_rt();
+
+    for (var _i = 0; _i < 8; _i++) {
+        var _popup = ANCHOR.get_menu(Menu.Popup);
+        if (_popup == undefined) { break; }
+        _popup.close();
+    }
+    // The deleted saves must also leave the game's own lists.
+    var _keys = Setup.save_manager.manifest.keys();
+    for (var _k = 0; _k < array_length(_keys); _k++) { Setup.save_manager.manifest.remove(_keys[_k]); }
+    Setup.load_menu_data = List();
+
+    // Everything the mod keeps per run. What stays: hook and hotkey
+    // registrations, the ipc folder and the title button.
+    var _modules = ["farm", "money", "sync", "items", "night", "mines", "progress", "mp",
+        "session_password", "host_setup", "join_addr", "ui_page", "ui_input", "report_polls",
+        "host_error_shown", "flush_fail", "dev_fail_writes", "dev_hold_apply", "dev_corrupt_batch", "dev_ghost_draw_fails", "game_wake"];
+    for (var _m = 0; _m < array_length(_modules); _m++) {
+        if (struct_exists(_rt, _modules[_m])) { struct_remove(_rt, _modules[_m]); }
+    }
+    mt_net_reset("dev reset");
+    _rt.cfg = undefined;
+    _rt.world = undefined;
+    _rt.ready = false;
+    _rt.frame = 0;
+    _rt.in_world = false;
+    _rt.ever_in_world = false;
+    _rt.menu_mode = "off";
+    _rt.link_alive = false;
+    _rt.link_state = "off";
+    _rt.link_detail = "";
+    _rt.link_hb = -1;
+    _rt.link_hb_frame = 0;
+    _rt.epoch = "";
+    _rt.sid = string(irandom(899999) + 100000) + string(floor(get_timer()) % 100000);
+    _rt.in_seq = 0;
+    _rt.out_seq = 0;
+    _rt.outbox = [];
+    _rt.game_dirty = true;
+    _rt.game_written_frame = -100000;
+    _rt.jump_allowed = false;
+    _rt.pose_sent_frame = -100000;
+    mt_config();
+    mt_ipc_write_game(true);
+
+    _dev.log = [];
+    _dev.trace = [];
+    _dev.move = undefined;
+    _dev.mode = _cmd.mode;
+    _dev.started = _cmd.mode != "title";
+    if (_cmd.mode == "title") {
+        // As a freshly booted title screen: tell the new companion to idle, and
+        // move the heartbeat once it has seen the game, which is what pairs them.
+        new_chain()
+            .join(LinkId.Timer, 45)
+            .append(LinkId.Function, mt_dev_reset_wake);
+    } else {
+        new_chain()
+            .join(LinkId.Timer, 5)
+            .append(LinkId.Function, mt_dev_autostart);
+    }
+}
+
+// Test rig: a received world snapshot is not applied while this is on, as when
+// a shop or dialogue stays open (dev command hold_apply).
+function mt_dev_holds_apply() {
+    return __mt_rt()[$ "dev_hold_apply"] == true;
+}
+
+// Test rig: the next inbound message batch reads as damaged (R8).
+function mt_dev_corrupts_batch() {
+    var _rt = __mt_rt();
+    if (_rt[$ "dev_corrupt_batch"] != true) { return false; }
+    _rt.dev_corrupt_batch = false;
+    return true;
+}
+
+// Test rig: drawing another player throws (R5).
+function mt_dev_check_ghost_draw() {
+    if (__mt_rt()[$ "dev_ghost_draw_fails"] == true) { throw "dev: ghost draw fails"; }
+}
+
+function mt_dev_reset_wake() {
+    var _rt = __mt_rt();
+    mt_menu_set("off");
+    _rt.game_wake = (_rt[$ "game_wake"] ?? 0) + 1;
+    mt_ipc_write_game(true);
+}
+
+// Test rig: message batches fail to write (dev command ipc_fail, N6).
+function mt_dev_fails_write(_name) {
+    var _rt = __mt_rt();
+    if ((_rt[$ "dev_fail_writes"] ?? 0) <= 0 || string_copy(_name, 1, 2) != "g_") { return false; }
+    _rt.dev_fail_writes -= 1;
+    return true;
+}
+
+// Test rig: a snapshot location no guest can load (dev command corrupt_snapshot, N7).
+function mt_dev_snapshot_data(_loc, _data) {
+    if (mt_sync_state()[$ "dev_corrupt"] != _loc) { return _data; }
+    return { object_list: "corrupt", inventories: "corrupt", size_x: -1, size_y: -1 };
+}
+
+// Test rig: keep arriving world changes for later (dev command hold_world), so
+// that two games can change the same thing unaware.
+function mt_dev_holds_change(_peer, _t, _d) {
+    var _s = mt_sync_state();
+    if (!is_array(_s[$ "dev_held"])) { return false; }
+    array_push(_s.dev_held, [_peer, _t, _d]);
+    return true;
 }
 
 function mt_dev_note(_text) {
@@ -175,6 +294,9 @@ function mt_dev_run(_cmd) {
             patch_save(_ts.loader);
             mt_farm_close_title();
             Setup.enter_game(_ts);
+            break;
+        case "reset":
+            mt_dev_reset(_cmd);
             break;
         case "quit_to_title":
             Game.exit_to_menu();
@@ -470,6 +592,29 @@ function mt_dev_run(_cmd) {
             var _mw = mt_world_state();
             _val = { known: _mw.mine_itin != undefined, rooms: _mw.mine_itin ?? [], enabled: mt_mines_enabled(), setting: _mw.mines };
             break;
+        case "corrupt_batch":
+            __mt_rt().dev_corrupt_batch = true;
+            break;
+        case "ghost_draw_fail":
+            __mt_rt().dev_ghost_draw_fails = _cmd.on == true;
+            break;
+        case "send_raw":
+            // Send any game message, as a modified or buggy game could (R6).
+            mt_send(_cmd[$ "to"] ?? MT_TO_ALL, _cmd.d);
+            break;
+        case "set_fhid":
+            // As a farmhand save copied to a second computer would have (R7).
+            mt_farm_state().tag.fhid = string(_cmd.fhid);
+            break;
+        case "hold_apply":
+            __mt_rt().dev_hold_apply = _cmd.on == true;
+            break;
+        case "resync":
+            // Guest: ask the host for a snapshot again, as the next morning does.
+            var _rs = mt_sync_state();
+            _rs.want_snapshot = true;
+            _rs.requested_frame = -100000;
+            break;
         case "corrupt_snapshot":
             // Host: every outgoing snapshot carries one location no guest can load (N7).
             mt_sync_state().dev_corrupt = (_cmd[$ "on"] == false) ? undefined : string_to_location_id(_cmd[$ "room"] ?? "farm");
@@ -605,7 +750,7 @@ function mt_dev_poll_commands() {
 function mt_dev_title_loop() {
     var _dev = mt_dev_state();
     var _rt = __mt_rt();
-    if (mt_in_world()) { _dev.title_loop = false; return; }
+    if (mt_in_world()) { return; }
     try {
         if (_rt.dir != undefined) {
             mt_dev_poll_commands();
@@ -737,4 +882,148 @@ function mt_dev_animal_add() {
     } catch (_e) {
         throw "animal_add, " + _step + ": " + string(_e);
     }
+}
+
+// --- world commands and views -----------------------------------------------------
+
+function mt_sync_dev_command(_cmd) {
+    var _val = undefined;
+    var _cx = floor(obj_ari.x / OBJECT_CELL_SIZE);
+    var _cy = floor(obj_ari.y / OBJECT_CELL_SIZE);
+    var _x = (_cmd[$ "x"] ?? (_cx + 2));
+    var _y = (_cmd[$ "y"] ?? (_cy + 2));
+    switch (_cmd[$ "cmd"]) {
+        case "till":
+            // The hoe: the game's own hoe_node. It only works on dirt, so bare
+            // grass is first made dirt (a plain ground write the game saves).
+            if (GRID.node_terrain_ground_kind[GRID.node_index_for_cell(_x, _y)] == GroundKind.Grass) {
+                GRID.write_ground(_x, _y, GroundKind.Dirt);
+            }
+            // The tool plays a sound through a "doppel"; a silent stand-in does here.
+            _val = { tilled: hoe_node(GRID, _x, _y, { play_good: function(_sfx) {} }) };
+            break;
+        case "water":
+            // The watering can: the game's own water_node.
+            _val = { watered: water_node(GRID, (_x div 2) * 2, (_y div 2) * 2) };
+            break;
+        case "put":
+            GRID.write_node(_x, _y, string_to_object_id(_cmd.object));
+            break;
+        case "erase":
+            erase_object_node(GRID, GRID.node_index_for_cell(_x, _y));
+            break;
+        case "hit":
+            var _node = GRID.node_parent[GRID.node_index_for_cell(_x, _y)];
+            _node.hitpoints -= 1;
+            break;
+        case "sig":
+            var _sni = GRID.node_index_for_cell(_x, _y);
+            var _ss = mt_sync_state();
+            mt_dev_note("sig known=" + string(_ss.sigs[$ (string(_x) + ":" + string(_y))] != undefined)
+                + " frame=" + string(_ss.sig_frame[$ (string(_x) + ":" + string(_y))])
+                + " tracking=" + string(_ss.grid == GRID));
+            mt_dev_note("sig " + string_copy(json_stringify(mt_sync_object_data(GRID.node_parent[_sni])), 1, 300));
+            break;
+        case "hold_world":
+            var _hs = mt_sync_state();
+            if (_cmd.on) {
+                _hs.dev_held = [];
+            } else {
+                var _held = _hs[$ "dev_held"] ?? [];
+                _hs.dev_held = undefined;
+                for (var _hi = 0; _hi < array_length(_held); _hi++) {
+                    mt_sync_on_message(_held[_hi][0], _held[_hi][1], _held[_hi][2]);
+                }
+                _val = { released: array_length(_held) };
+            }
+            break;
+        case "newday":
+            new_day();
+            break;
+        case "cell":
+            var _cni = GRID.node_index_for_cell(_x, _y);
+            var _oid = GRID.node_object_id[_cni];
+            var _hp = undefined;
+            var _tl = "";
+            if (_oid != undefined) {
+                _hp = GRID.node_parent[_cni][$ "hitpoints"];
+                _tl = " root=" + string(GRID.node_parent[_cni].top_left_x) + "," + string(GRID.node_parent[_cni].top_left_y);
+            }
+            mt_dev_note("cell " + string(_x) + "," + string(_y) + " obj=" + (_oid == undefined ? "none" : object_id_to_string(_oid))
+                + " hp=" + string(_hp) + _tl
+                + " gk=" + string(GRID.node_terrain_ground_kind[_cni]) + " wet=" + string(GRID.node_terrain_is_watered[_cni]));
+            break;
+        case "find":
+            // Report the first few objects in the current grid.
+            var _found = 0;
+            _val = { objects: [] };
+            for (var _fi = 0; _fi < GRID.node_len && _found < 12; _fi++) {
+                var _fo = GRID.node_object_id[_fi];
+                if (_fo == undefined || GRID.node_parent[_fi].top_left_x != _fi % GRID.dims.x || GRID.node_parent[_fi].top_left_y != _fi div GRID.dims.x) { continue; }
+                if (_cmd[$ "category"] != undefined && object_id_to_object_category(_fo) != _cmd.category) { continue; }
+                mt_dev_note("obj " + object_id_to_string(_fo) + " @" + string(_fi % GRID.dims.x) + "," + string(_fi div GRID.dims.x)
+                    + " cat=" + string(object_id_to_object_category(_fo)));
+                array_push(_val.objects, { name: object_id_to_string(_fo), x: _fi % GRID.dims.x, y: _fi div GRID.dims.x });
+                _found += 1;
+            }
+            break;
+    }
+    return _val;
+}
+
+// Comparable text for the world: two games that agree about it produce the
+// same sorted list. scope "near" = within `radius` cells of the player,
+// "grid" = the whole current grid.
+function mt_sync_digest(_scope = "near", _radius = 14) {
+    var _out = [];
+    if (GRID == undefined || !instance_exists(obj_ari)) { return _out; }
+    var _cx = floor(obj_ari.x / OBJECT_CELL_SIZE);
+    var _cy = floor(obj_ari.y / OBJECT_CELL_SIZE);
+    var _x0 = 0; var _y0 = 0; var _x1 = GRID.dims.x - 1; var _y1 = GRID.dims.y - 1;
+    if (_scope != "grid") {
+        _x0 = max(0, _cx - _radius); _x1 = min(_x1, _cx + _radius);
+        _y0 = max(0, _cy - _radius); _y1 = min(_y1, _cy + _radius);
+    }
+    var _seen = {};
+    var _gw = GRID.dims.x;
+    for (var _yy = _y0; _yy <= _y1; _yy++) {
+        for (var _xx = _x0; _xx <= _x1; _xx++) {
+            var _ni = _yy * _gw + _xx;
+            if ((_xx & 1) == 0 && (_yy & 1) == 0 && (GRID.node_terrain_ground_kind[_ni] == GroundKind.Soil)) {
+                array_push(_out, "soil@" + string(_xx) + "," + string(_yy) + (GRID.node_terrain_is_watered[_ni] ? "#wet" : "#dry"));
+            }
+            if (GRID.node_object_id[_ni] == undefined) { continue; }
+            var _p = GRID.node_parent[_ni];
+            var _key = string(_p.top_left_x) + "," + string(_p.top_left_y);
+            if (_seen[$ _key] != undefined) { continue; }
+            _seen[$ _key] = true;
+            array_push(_out, object_id_to_string(_p.object_id) + "@" + _key + "#" + string(_p[$ "hitpoints"]) + "/" + string(_p[$ "stage"]));
+        }
+    }
+    array_sort(_out, true);
+    return _out;
+}
+
+function mt_sync_dev_state() {
+    var _s = mt_sync_state();
+    var _objects = 0;
+    if (GRID != undefined) {
+        var _n = GRID.node_len;
+        var _w = GRID.dims.x;
+        for (var _i = 0; _i < _n; _i++) {
+            if (GRID.node_object_id[_i] != undefined && GRID.node_parent[_i].top_left_x == _i % _w && GRID.node_parent[_i].top_left_y == _i div _w) { _objects += 1; }
+        }
+    }
+    return {
+        pending: _s.pending[$ "world"] != undefined,
+        adopted: _s.adopted,
+        applied: _s.applied,
+        want: _s.want_snapshot,
+        snaps: _s.snap_seq,
+        sent: _s.sent,
+        received: _s.received,
+        scan_us: round(_s.scan_us),
+        objects: _objects,
+        dims: GRID == undefined ? [0, 0] : [GRID.dims.x, GRID.dims.y],
+    };
 }

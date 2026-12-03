@@ -112,6 +112,7 @@ class Game:
         self.proc = None
         self.companion = None
         self.customize = False
+        self.log_offset = 0
         self.out = RIG / f"{name}.out"
         self.companion_out = RIG / f"{name}.companion.out"
 
@@ -131,15 +132,14 @@ class Game:
         # A new farmhand gets the character-creation screen only in scenarios
         # that ask for it (CUSTOMIZE = True); everywhere else it costs time.
         self.customize = customize
+        self.log_offset = 0
         env = dict(os.environ, MT_RIG=str(RIG), MISTRIA_TOGETHER_DEV=mode,
                    MISTRIA_TOGETHER_DEFAULT_PORT=RIG_PORT,
                    MISTRIA_TOGETHER_BEACON_PORT=BEACON_PORT,
                    MISTRIA_TOGETHER_DEV_CUSTOMIZE="1" if customize else "0",
                    MISTRIA_TOGETHER_DEV_NAME=dev_name or f"P{self.number}")
         env["MISTRIA_TOGETHER_DEV_LOOK"] = str(self.number)
-        self.companion = subprocess.Popen(
-            [str(COMPANION), "daemon", "--data-dir", str(self.data)], env=env,
-            stdout=open(self.companion_out, "wb"), stderr=subprocess.STDOUT, start_new_session=True)
+        self._start_companion("wb")
         self.proc = subprocess.Popen(
             [str(RIG_SH), "run", self.name], env=env,
             stdout=open(self.out, "wb"), stderr=subprocess.STDOUT, start_new_session=True)
@@ -160,6 +160,54 @@ class Game:
                         os.killpg(p.pid, signal.SIGKILL)
                     except ProcessLookupError:
                         pass
+
+    def alive(self):
+        return (self.proc is not None and self.proc.poll() is None
+                and self.companion is not None and self.companion.poll() is None)
+
+    def reset(self, mode, timeout=60):
+        """Make a running game look freshly booted (about 3 s instead of 20):
+        back to the title, a new companion, no saves or mod data, mod state
+        cleared. Raises Failure if the game will not come back."""
+        # The game can ignore the request (during a morning's wake-up, say):
+        # ask again until it is at the title.
+        deadline = time.time() + 30
+        asked = 0
+        while True:
+            st = self.state()
+            if st.get("title"):
+                break
+            if time.time() >= deadline:
+                raise Failure(f"{self.name}: did not return to the title")
+            if st.get("in_world") and time.time() - asked > 4:
+                self.cmd({"cmd": "quit_to_title"})
+                asked = time.time()
+            time.sleep(0.25)
+        os.killpg(self.companion.pid, signal.SIGTERM)
+        self.companion.wait(timeout=10)
+        shutil.rmtree(self.data / "saves", ignore_errors=True)
+        (self.data / "saves").mkdir(parents=True, exist_ok=True)
+        mod_data = self.data / "mod_data"
+        ipc_parent = self.ipc.parent
+        for entry in mod_data.iterdir():
+            if entry != ipc_parent:
+                shutil.rmtree(entry, ignore_errors=True) if entry.is_dir() else entry.unlink(missing_ok=True)
+        for entry in ipc_parent.iterdir():
+            if entry != self.ipc:
+                shutil.rmtree(entry, ignore_errors=True) if entry.is_dir() else entry.unlink(missing_ok=True)
+        for entry in self.ipc.iterdir():
+            entry.unlink(missing_ok=True)
+        self.log_offset = self.out.stat().st_size
+        self._start_companion("wb")
+        self.cmd({"cmd": "reset", "mode": mode})
+        (self.ipc / "dev_state.json").unlink(missing_ok=True)
+
+    def _start_companion(self, how):
+        env = dict(os.environ, MISTRIA_TOGETHER_DEFAULT_PORT=RIG_PORT,
+                   MISTRIA_TOGETHER_BEACON_PORT=BEACON_PORT)
+        self.companion = subprocess.Popen(
+            [str(COMPANION), "daemon", "--data-dir", str(self.data)], env=env,
+            stdout=open(self.companion_out, how), stderr=subprocess.STDOUT, start_new_session=True)
 
     def kill(self):
         """Kill the game and its companion at once, no clean quit (a crash or
@@ -191,10 +239,7 @@ class Game:
         if self.companion is not None and self.companion.poll() is None:
             os.killpg(self.companion.pid, signal.SIGTERM)
             self.companion.wait(timeout=10)
-        self.companion = subprocess.Popen(
-            [str(COMPANION), "daemon", "--data-dir", str(self.data)],
-            env=dict(os.environ, MISTRIA_TOGETHER_DEFAULT_PORT=RIG_PORT),
-            stdout=open(self.companion_out, "ab"), stderr=subprocess.STDOUT, start_new_session=True)
+        self._start_companion("ab")
 
     # -- observation -----------------------------------------------------
     def state(self):
@@ -218,8 +263,11 @@ class Game:
         raise Failure(f"{self.name}: timed out after {timeout}s waiting for {what}")
 
     def log(self):
+        """The game's output since the current scenario started."""
         try:
-            return self.out.read_text(errors="replace")
+            with open(self.out, "rb") as f:
+                f.seek(self.log_offset)
+                return f.read().decode(errors="replace")
         except OSError:
             return ""
 
@@ -301,6 +349,25 @@ def wait_arrived(game, timeout=30, x=FARM_X, y=FARM_Y):
               and not s.get("traveling"), "at the farm spot", timeout)
 
 
+def settle(game, timeout=30):
+    """Wait until `game` is free to play: in the world, no cutscene or menu
+    holding it, no room change running."""
+    game.wait(lambda s: s.get("in_world") and not s.get("paused") and not s.get("traveling"),
+              "free to play", timeout)
+
+
+def teleport(games, room, x, y, timeout=30):
+    """Move every game to (x, y) in `room` and wait until it has arrived. The
+    state's `loc` is a location key (a number for a player's house), so the
+    arrival is recognised by the position."""
+    for g in games:
+        g.cmd({"cmd": "tp", "room": room, "x": x, "y": y})
+    for g in games:
+        g.wait(lambda s: abs((s.get("x") or 0) - x) < 4 and abs((s.get("y") or 0) - y) < 4
+               and not s.get("traveling"),
+               f"arrived in {room}", timeout)
+
+
 def dismiss_customization(guest, wait=12):
     """A new farmhand gets the character-creation screen a moment after joining,
     which pauses the game; close it so the scenario can play. Only scenarios
@@ -323,7 +390,38 @@ def join_farmhand(session, guest, name, addr="127.0.0.1", timeout=90):
                "guest online with the host's world", timeout)
 
 
-def run_scenario(module, players, keep=False, timeout=90):
+class Pool:
+    """Games kept running from one scenario to the next. A game goes back into
+    the pool only after a scenario passed; a failed, killed or special game is
+    stopped and the next scenario boots a new one."""
+
+    def __init__(self):
+        self.games = {}
+
+    def take(self, name, customize):
+        game = self.games.pop(name, None)
+        if game is not None and (not game.alive() or game.customize != customize):
+            game.stop()
+            game = None
+        return game
+
+    def give(self, game):
+        if game.alive():
+            self.games[game.name] = game
+        else:
+            game.stop()
+
+    def trim(self, names):
+        """Stop pooled games the next scenario does not use: each one holds
+        about 2 GB of memory."""
+        for name in [n for n in self.games if n not in names]:
+            self.games.pop(name).stop()
+
+    def close(self):
+        self.trim(())
+
+
+def run_scenario(module, players, keep=False, timeout=90, pool=None):
     """Start fresh instances, run one scenario, always clean up. Returns
     True (pass), False (fail) or "skip" (nothing could be tested)."""
     if not COMPANION.exists():
@@ -332,16 +430,39 @@ def run_scenario(module, players, keep=False, timeout=90):
     n = getattr(module, "PLAYERS", 2)
     if players:
         n = players
-    games = [Game(f"{PREFIX}p{i + 1}") for i in range(n)]
+    names = [f"{PREFIX}p{i + 1}" for i in range(n)]
     # The host plays a new game; guests start at the title and join as farmhands.
     modes = list(getattr(module, "MODES", None) or ["new"] + ["title"] * (n - 1))
+    customize = getattr(module, "CUSTOMIZE", False)
+    # FRESH scenarios are about booting itself and always get new processes.
+    if getattr(module, "FRESH", False) or customize:
+        if pool:
+            pool.close()
+        pool = None
+    elif pool:
+        pool.trim(names)
+    games = []
     ok = False
+    warm = 0
     started = time.time()
     print(f"== {name}", flush=True)
     try:
-        for g, mode in zip(games, modes):
+        for game_name, mode in zip(names, modes):
+            g = pool.take(game_name, customize) if pool else None
+            if g is not None:
+                games.append(g)
+                try:
+                    g.reset(mode)
+                    warm += 1
+                    continue
+                except (Failure, OSError, subprocess.TimeoutExpired) as e:
+                    print(f"    note: could not reuse {game_name} ({e}); booting a new one")
+                    games.pop()
+                    g.stop()
+            g = Game(game_name)
+            games.append(g)
             g.wipe()
-            g.start(mode, customize=getattr(module, "CUSTOMIZE", False))
+            g.start(mode, customize=customize)
         for g, mode in zip(games, modes):
             if mode.startswith("title"):
                 g.wait(lambda s: s.get("title"), "title screen", timeout)
@@ -368,9 +489,12 @@ def run_scenario(module, players, keep=False, timeout=90):
             save_failure(name, games)
         if not keep:
             for g in games:
-                g.stop()
+                if pool and ok:
+                    pool.give(g)
+                else:
+                    g.stop()
     word = "SKIP" if ok == "skip" else ("PASS" if ok else "FAIL")
-    print(f"== {name}: {word} ({time.time() - started:.0f}s)", flush=True)
+    print(f"== {name}: {word} ({time.time() - started:.0f}s{', warm' if warm else ''})", flush=True)
     return ok
 
 

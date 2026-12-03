@@ -2,14 +2,16 @@
 """Automated game test suite. See AGENTS.md, "The test rig and scenarios".
 
   tools/gametest.py list [--tag T] [--quick]
-  tools/gametest.py run [name ...] [--jobs N] [--tag T] [--quick] [--keep]
-                        [--players N] [--timeout S] [--retries N] [--no-install]
+  tools/gametest.py run [name ...] [--jobs N] [--tag T] [--quick] [--changed [REV]]
+                        [--failed] [--list] [--cold] [--keep] [--players N]
+                        [--timeout S] [--retries N] [--no-install] [--reinstall]
 """
 import argparse
+import hashlib
 import importlib
+import json
 import os
 import pkgutil
-import re
 import subprocess
 import sys
 import threading
@@ -36,33 +38,58 @@ def select(scenarios, a):
     names = list(a.names) if getattr(a, "names", None) else sorted(
         n for n, m in scenarios.items() if not getattr(m, "MANUAL", False))
     if a.tag:
-        names = [n for n in names if a.tag in getattr(scenarios.get(n), "TAGS", ())]
+        names = [n for n in names if set(a.tag).intersection(getattr(scenarios.get(n), "TAGS", ()))]
     if a.quick:
         names = [n for n in names if getattr(scenarios.get(n), "QUICK", False)]
     return names
 
 
-def run_one(scenarios, n, a):
+def run_one(scenarios, n, a, pool):
     """Run one scenario in this process, with retries. Returns True, False or "skip"."""
-    ok = gt.run_scenario(scenarios[n], a.players, a.keep, a.timeout)
+    ok = gt.run_scenario(scenarios[n], a.players, a.keep, a.timeout, pool)
     for attempt in range(a.retries):
         if ok:
             break
+        # A failed scenario's games were stopped, so a retry boots new ones.
         print(f"== {n}: failed, retrying (attempt {attempt + 2} of {a.retries + 1})")
-        ok = gt.run_scenario(scenarios[n], a.players, a.keep, a.timeout)
+        ok = gt.run_scenario(scenarios[n], a.players, a.keep, a.timeout, pool)
         if ok:
             print(f"== {n}: PASSED ON RETRY (a flaky scenario, or a slow start)")
     return ok
 
 
-SUMMARY = re.compile(r"(\d+) assertions ok, (\d+) failed")
+def run_timed(scenarios, n, a, pool):
+    """run_one plus its duration and assertion counts."""
+    before = dict(gt._report)
+    started = time.time()
+    ok = run_one(scenarios, n, a, pool)
+    return (ok, time.time() - started,
+            gt._report["passed"] - before["passed"], gt._report["failed"] - before["failed"])
+
+
+RESULT = "@@result "
+
+
+def serve(scenarios, a):
+    """A parallel worker: run the scenarios named on stdin, one per line, with
+    one pool of warm games, and report each as a RESULT line."""
+    pool = None if a.cold or a.keep else gt.Pool()
+    try:
+        for line in sys.stdin:
+            n = line.strip()
+            r = run_timed(scenarios, n, a, pool)
+            print(RESULT + json.dumps(r), flush=True)
+    finally:
+        if pool:
+            pool.close()
+    return 0
 
 
 def run_parallel(names, a):
-    """Run scenarios in `a.jobs` worker slots, each scenario in its own child
-    process with MT_WORKER=<slot> (own instance names and ports). Output of a
-    scenario is printed in one piece when it finishes. Returns
-    {name: (ok, seconds, passed_assertions, failed_assertions)}."""
+    """Run scenarios in `a.jobs` worker processes (MT_WORKER=<slot>: own
+    instance names and ports). Each worker takes the next scenario when it is
+    free. Output of a scenario is printed in one piece when it finishes.
+    Returns {name: (ok, seconds, passed_assertions, failed_assertions)}."""
     queue = list(names)
     lock = threading.Lock()
     results = {}
@@ -70,61 +97,163 @@ def run_parallel(names, a):
     logs.mkdir(parents=True, exist_ok=True)
 
     def worker(slot):
+        cmd = [sys.executable, "-u", str(Path(__file__).resolve()), "worker",
+               "--retries", str(a.retries), "--timeout", str(a.timeout), "--players", str(a.players)]
+        for flag in ("keep", "cold"):
+            if getattr(a, flag):
+                cmd.append(f"--{flag}")
+        child = subprocess.Popen(cmd, env=dict(os.environ, MT_WORKER=str(slot)), text=True,
+                                 stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.STDOUT)
         while True:
             with lock:
                 if not queue:
-                    return
+                    break
                 n = queue.pop(0)
-            cmd = [sys.executable, str(Path(__file__).resolve()), "run", n, "--no-install",
-                   "--retries", str(a.retries), "--timeout", str(a.timeout)]
-            if a.players:
-                cmd += ["--players", str(a.players)]
-            if a.keep:
-                cmd.append("--keep")
-            env = dict(os.environ, MT_WORKER=str(slot))
-            started = time.time()
-            r = subprocess.run(cmd, env=env, capture_output=True, text=True)
-            secs = time.time() - started
-            out = r.stdout + r.stderr
+            lines, result = [], (False, 0.0, 0, 0)
+            try:
+                child.stdin.write(n + "\n")
+                child.stdin.flush()
+                for line in child.stdout:
+                    if line.startswith(RESULT):
+                        result = tuple(json.loads(line[len(RESULT):]))
+                        break
+                    lines.append(line)
+            except OSError as e:
+                lines.append(f"    ERROR: worker {slot} died: {e}\n")
+            out = "".join(lines)
             (logs / f"{n}.log").write_text(out)
-            m = SUMMARY.findall(out)
-            p, f = (int(m[-1][0]), int(m[-1][1])) if m else (0, 0)
             with lock:
-                results[n] = ("skip" if r.returncode == 3 else r.returncode == 0, secs, p, f)
-                # Drop the per-run summary lines; the parent prints its own.
-                body = "\n".join(line for line in out.splitlines()
-                                 if not SUMMARY.search(line) and not line.startswith(("  FAILED ", "  SKIPPED "))
-                                 and not re.match(r"^\d+/\d+ scenarios passed", line)).rstrip()
-                print(f"[w{slot}] {body}\n", flush=True)
+                results[n] = result
+                print(f"[w{slot}] {out.rstrip()}\n", flush=True)
+            if child.poll() is not None:
+                break
+        child.stdin.close()
+        child.wait()
 
     threads = [threading.Thread(target=worker, args=(slot,)) for slot in range(1, a.jobs + 1)]
     for t in threads:
         t.start()
     for t in threads:
         t.join()
+    for n in queue:
+        results[n] = (False, 0.0, 0, 0)
     return results
+
+
+# Which scenario tags cover a source file (run --changed). Files not listed
+# only get the quick tier.
+COVERS = {
+    "MtMoney.gml": ("wallet", "money"),
+    "MtFarm.gml": ("farmhand",),
+    "MtNight.gml": ("night",),
+    "MtWorld.gml": ("clock", "scene", "progress"),
+    "MtSync.gml": ("sync", "scene"),
+    "MtItems.gml": ("items",),
+    "MtMines.gml": ("mines",),
+    "MtProgress.gml": ("progress",),
+    "MtPlayers.gml": ("scene", "smoke"),
+    "MtMenu.gml": ("menu",),
+    "MtScreen.gml": ("menu",),
+    "MtUi.gml": ("menu",),
+    "MtNet.gml": ("sync", "smoke"),
+    "MtIpc.gml": ("sync", "smoke"),
+    "MtBoot.gml": ("smoke", "menu"),
+    "client.rs": ("sync", "farmhand"),
+    "hub.rs": ("sync", "farmhand"),
+    "blob.rs": ("sync",),
+    "lan.rs": ("menu",),
+    "bridge.rs": ("sync", "menu"),
+    "report.rs": ("menu",),
+}
+
+
+def changed_files(base):
+    git = ["git", "-C", str(gt.REPO)]
+    out = subprocess.run(git + ["diff", "--name-only", base], capture_output=True, text=True, check=True).stdout
+    out += subprocess.run(git + ["ls-files", "--others", "--exclude-standard"],
+                          capture_output=True, text=True, check=True).stdout
+    return sorted(set(out.split()))
+
+
+def affected(scenarios, base):
+    """Scenarios worth running for the changes since `base`: the quick tier,
+    changed scenario files, and the areas the changed sources cover."""
+    tags, names = set(), set()
+    files = changed_files(base)
+    by_module = {m.__name__.rsplit(".", 1)[-1]: n for n, m in scenarios.items()}
+    for f in files:
+        path = Path(f)
+        tags.update(COVERS.get(path.name, ()))
+        if path.parent.name == "scenarios" and path.stem in by_module:
+            names.add(by_module[path.stem])
+    if not any(f.startswith(("mod/", "companion/", "tools/gametest", "tools/rig")) for f in files):
+        return names
+    for n, m in scenarios.items():
+        if not getattr(m, "MANUAL", False) and (getattr(m, "QUICK", False)
+                                                 or tags.intersection(getattr(m, "TAGS", ()))):
+            names.add(n)
+    return names
+
+
+def install_key():
+    """What `rig.sh install` depends on: the mod's files and the game copy."""
+    h = hashlib.sha256()
+    for f in sorted((gt.REPO / "mod").rglob("*")):
+        if f.is_file():
+            h.update(str(f.relative_to(gt.REPO)).encode() + b"\0" + f.read_bytes())
+    game = gt.RIG / "home/.local/share/Steam/steamapps/common/Fields of Mistria"
+    for f in (game / "assets.zip", game / "mods/mt/manifest.toml"):
+        st = f.stat() if f.exists() else None
+        h.update(f"{f.name}:{st.st_size if st else 0}:{st.st_mtime_ns if st else 0}".encode())
+    return h.hexdigest()
+
+
+def install(force):
+    """Install the mod into the rig unless it is already there."""
+    stamp = gt.RIG / "installed.sha256"
+    if not force and stamp.exists() and stamp.read_text() == install_key():
+        print("rig already has this mod (--reinstall to force)")
+        return True
+    print("installing mod into the rig ...")
+    stamp.unlink(missing_ok=True)
+    r = subprocess.run([str(gt.RIG_SH), "install"], env=dict(os.environ, MT_RIG=str(gt.RIG)),
+                       capture_output=True, text=True, timeout=900)
+    if r.returncode != 0:
+        print(r.stdout[-2000:], r.stderr[-2000:])
+        return False
+    stamp.write_text(install_key())
+    return True
 
 
 def main():
     ap = argparse.ArgumentParser()
     sub = ap.add_subparsers(dest="what", required=True)
     ls = sub.add_parser("list")
-    ls.add_argument("--tag", help="only scenarios with this tag")
+    ls.add_argument("--tag", action="append", help="only scenarios with this tag; repeatable")
     ls.add_argument("--quick", action="store_true", help="only the quick tier")
     r = sub.add_parser("run")
     r.add_argument("names", nargs="*")
-    r.add_argument("--keep", action="store_true", help="leave instances running afterwards")
-    r.add_argument("--players", type=int, default=0)
-    r.add_argument("--timeout", type=int, default=90)
+    w = sub.add_parser("worker")  # internal: one parallel worker of `run --jobs`
+    for p in (r, w):
+        p.add_argument("--keep", action="store_true", help="leave instances running afterwards")
+        p.add_argument("--players", type=int, default=0)
+        p.add_argument("--timeout", type=int, default=90)
+        p.add_argument("--cold", action="store_true",
+                       help="boot new games for every scenario instead of reusing them")
+        p.add_argument("--retries", type=int, default=1,
+                       help="run a failed scenario again this many times (default 1): the rig is "
+                            "timing-sensitive and a real failure fails every attempt")
     r.add_argument("--no-install", action="store_true")
+    r.add_argument("--reinstall", action="store_true", help="install even if nothing changed")
     r.add_argument("--jobs", "-j", type=int, default=1,
-                   help="run this many scenarios at once (each with its own instances and ports)")
-    r.add_argument("--tag", help="only scenarios with this tag (menu, night, wallet, items, ...)")
+                   help="run this many scenarios at once; each game needs about 2 GB of memory")
+    r.add_argument("--tag", action="append", help="only scenarios with this tag; repeatable")
     r.add_argument("--quick", action="store_true",
                    help="only the quick tier: one or two scenarios per area")
-    r.add_argument("--retries", type=int, default=1,
-                   help="run a failed scenario again this many times (default 1): the rig is "
-                        "timing-sensitive and a real failure fails every attempt")
+    r.add_argument("--changed", nargs="?", const="HEAD", metavar="REV",
+                   help="the scenarios covering what changed since REV (default: uncommitted changes)")
+    r.add_argument("--failed", action="store_true", help="the scenarios that failed in the last run")
+    r.add_argument("--list", action="store_true", help="show what would run, and stop")
     a = ap.parse_args()
 
     scenarios = load_all()
@@ -136,36 +265,49 @@ def main():
             print(f"{name:34} {tags}{quick}")
         return 0
 
+    if a.what == "worker":
+        return serve(scenarios, a)
+
     missing = [n for n in a.names if n not in scenarios]
     if missing:
         print(f"unknown scenario(s): {missing}")
         return 2
     names = select(scenarios, a)
+    last_failed = gt.RIG / "last-failed.json"
+    if a.failed:
+        names = [n for n in json.loads(last_failed.read_text()) if n in scenarios] if last_failed.exists() else []
+    if a.changed:
+        wanted = affected(scenarios, a.changed)
+        names = [n for n in names if n in wanted]
+    # Scenarios with the same number of players share warm games.
+    names.sort(key=lambda n: (getattr(scenarios[n], "FRESH", False), getattr(scenarios[n], "CUSTOMIZE", False),
+                              getattr(scenarios[n], "PLAYERS", 2), n))
+    if a.list:
+        print("\n".join(names))
+        return 0
     if not names:
         print("no scenarios selected")
-        return 2
+        return 0 if a.changed or a.failed else 2
     gt.RIG.mkdir(parents=True, exist_ok=True)
-    if not a.no_install:
-        print("installing mod into the rig ...")
-        r = subprocess.run([str(gt.RIG_SH), "install"], env=dict(os.environ, MT_RIG=str(gt.RIG)),
-                           capture_output=True, text=True, timeout=900)
-        if r.returncode != 0:
-            print(r.stdout[-2000:], r.stderr[-2000:])
-            return 2
+    if not a.no_install and not install(a.reinstall):
+        return 2
     suite_started = time.time()
     if a.jobs > 1 and len(names) > 1:
         print(f"running {len(names)} scenarios, {a.jobs} at a time (logs in {gt.RIG / 'logs'})")
         results = run_parallel(names, a)
-        passed = sum(v[2] for v in results.values())
-        failed_asserts = sum(v[3] for v in results.values())
     else:
         results = {}
-        for n in names:
-            started = time.time()
-            ok = run_one(scenarios, n, a)
-            results[n] = (ok, time.time() - started, 0, 0)
-        passed, failed_asserts = gt._report["passed"], gt._report["failed"]
+        pool = None if a.cold or a.keep else gt.Pool()
+        try:
+            for n in names:
+                results[n] = run_timed(scenarios, n, a, pool)
+        finally:
+            if pool:
+                pool.close()
+    passed = sum(v[2] for v in results.values())
+    failed_asserts = sum(v[3] for v in results.values())
     failed = [n for n, v in results.items() if not v[0]]
+    last_failed.write_text(json.dumps(failed))
     skipped = [n for n, v in results.items() if v[0] == "skip"]
     if len(results) > 1:
         print("\nslowest scenarios:")

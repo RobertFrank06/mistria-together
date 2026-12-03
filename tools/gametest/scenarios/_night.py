@@ -1,15 +1,13 @@
 """Helpers for the night scenarios."""
 import time
 
-from gametest import Failure
+from gametest import Failure, teleport
 
 HOME = {"cmd": "tp", "room": "player_home", "x": 100, "y": 100}
 
 
 def go_home(games):
-    for g in games:
-        g.cmd(HOME)
-    time.sleep(2)
+    teleport(games, HOME["room"], HOME["x"], HOME["y"])
 
 
 def cal(g):
@@ -26,5 +24,5 @@ def finish_night(games, cal0, timeout=150):
                 g.cmd({"cmd": "summary_next"})
         if all(cal(g) != cal0 for g in games):
             return
-        time.sleep(1)
+        time.sleep(0.3)
     raise Failure(f"night did not finish: {[ (g.name, cal(g)) for g in games ]}")

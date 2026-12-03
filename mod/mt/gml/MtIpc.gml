@@ -42,11 +42,7 @@ function mt_ipc_write(_name, _text) {
     var _rt = __mt_rt();
     var _tmp = _rt.dir + "/game.tmp";
     var _dest = _rt.dir + "/" + _name;
-    // Test rig only (dev command ipc_fail): message batches fail to write.
-    if ((_rt[$ "dev_fail_writes"] ?? 0) > 0 && string_copy(_name, 1, 2) == "g_") {
-        _rt.dev_fail_writes -= 1;
-        return false;
-    }
+    if (mt_dev_fails_write(_name)) { return false; }
     try {
         save_text_file(_tmp, _text);
         file_rename(_tmp, _dest);
@@ -165,6 +161,7 @@ function mt_ipc_pump() {
         var _path = _prefix + string(_rt.in_seq) + ".json";
         if (!file_exists(_path)) { break; }
         var _batch = try_read_json_file(_path, undefined, false);
+        if (mt_dev_corrupts_batch()) { _batch = undefined; }
         try { file_delete(_path); } catch (_e) {}
         _rt.in_seq += 1;
         if (!is_struct(_batch) || !is_array(_batch[$ "m"])) {
