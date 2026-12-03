@@ -493,6 +493,11 @@ function mt_farm_on_title() {
     _f.host_left = false;
     _f.load_failed = "";
     _f.gone_next = 0;
+    // What belongs to one farm must not reach the next one played in this run:
+    // a New Game loads no sidecar that would overwrite it (S1).
+    _f.mines_pref = false;
+    _f.host_password = "";
+    struct_remove(__mt_rt(), "money");
     mt_log("title entered, notice pending: " + string(_f.notice != ""));
     if (_f.notice != "") {
         new_chain()

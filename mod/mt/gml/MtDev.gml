@@ -298,6 +298,17 @@ function mt_dev_run(_cmd) {
         case "reset":
             mt_dev_reset(_cmd);
             break;
+        case "title_new":
+            // What New Game on the title screen does.
+            mt_farm_close_title();
+            mt_dev_autostart();
+            break;
+        case "farm_settings":
+            // What would be saved with the loaded farm.
+            var _fsm = mt_money_state();
+            _val = { wallet: _fsm.mode, pending: _fsm.pending, farmhands: array_length(struct_get_names(_fsm.ledger)),
+                     mines: mt_farm_state()[$ "mines_pref"] == true, paid_day: _fsm.paid_day };
+            break;
         case "quit_to_title":
             Game.exit_to_menu();
             break;
@@ -601,6 +612,12 @@ function mt_dev_run(_cmd) {
         case "send_raw":
             // Send any game message, as a modified or buggy game could (R6).
             mt_send(_cmd[$ "to"] ?? MT_TO_ALL, _cmd.d);
+            break;
+        case "hello_as":
+            // Host: a farmhand's hello arriving under player number `id`, as
+            // when it reconnects before its old connection is known to be gone.
+            mt_money_on_hello({ id: _cmd.id, name: "Again" }, { fh: _cmd.fh, run: _cmd[$ "run"] ?? "" });
+            _val = { peers: mt_money_state().peer_fhid };
             break;
         case "set_fhid":
             // As a farmhand save copied to a second computer would have (R7).
