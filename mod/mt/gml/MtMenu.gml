@@ -126,6 +126,9 @@ function mt_menu_save_config() {
 
 
 
+// Microseconds: longer than both looks of mt_menu_open_check together.
+#macro MT_MENU_CHECK_MAX 3000000
+
 // Changes with every status the companion writes ("" = no status file).
 function mt_menu_beat() {
     var _link = mt_menu_link();
@@ -139,8 +142,10 @@ function mt_menu_open(_unused = undefined) {
     var _rt = __mt_rt();
     if (_rt.dir == undefined) { mt_ipc_init(); }
     if (mt_in_world() && _rt.link_alive) { mt_panel_open(); return; }
-    if (_rt[$ "menu_opening"] == true) { return; }     // pressed twice
-    _rt.menu_opening = true;
+    // Pressed twice. A time and not a flag: leaving the world drops the check
+    // below, and the button must not stay dead for it.
+    if (_rt[$ "menu_opening"] != undefined && get_timer() - _rt.menu_opening < MT_MENU_CHECK_MAX) { return; }
+    _rt.menu_opening = get_timer();
     // The companion stops publishing after a long idle time on the title
     // screen. Give it a sign of life before looking.
     _rt.game_wake = (_rt[$ "game_wake"] ?? 0) + 1;
@@ -161,11 +166,11 @@ function mt_menu_open_check(_before, _tries) {
                 .append(LinkId.Function, mt_menu_open_check, [_before, 1]);
             return;
         }
-        _rt.menu_opening = false;
+        _rt.menu_opening = undefined;
         mt_menu_notice("Multiplayer", "The Mistria Together helper is not running. Run its installer once (it then starts by itself), and try again.");
         return;
     }
-    _rt.menu_opening = false;
+    _rt.menu_opening = undefined;
     // At the title: the Multiplayer screen. While playing: the panel.
     if (mt_in_world()) { mt_panel_open(); } else { mt_mp_open("join", 0); }
 }
