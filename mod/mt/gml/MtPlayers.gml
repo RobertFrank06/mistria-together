@@ -58,6 +58,7 @@ function mt_players_send_hello(_to) {
         farm: string(ARI.farm_name),
         fid: mt_is_host() ? mt_farm_id() : "",
         fh: mt_farm_fhid(),
+        run: mt_run_id(),
         ver: MT_VERSION,
         look: _look,
     });

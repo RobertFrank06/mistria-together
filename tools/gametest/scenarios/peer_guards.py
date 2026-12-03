@@ -43,3 +43,12 @@ def run(session):
     until(lambda: "already playing" in second.log(), "the second copy is told it is already playing", 30)
     second.wait(lambda s: not s.get("online"), "and leaves the session", 20)
     expect(first.state().get("online"), "the first one keeps playing")
+
+    # R7: the same running game reconnecting before the host has noticed that
+    # its old connection died is not a second copy.
+    led = ledger(host)
+    key = next(k for k, v in led["peers"].items() if v == taken)
+    run = (led.get("runs") or {}).get(key, "")
+    peers = host.cmd({"cmd": "hello_as", "id": 200, "fh": taken, "run": run})["peers"]
+    expect(peers.get("200") == taken, "the same game is accepted under its new number")
+    expect(key not in peers, "and its old number is forgotten")

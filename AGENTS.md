@@ -398,7 +398,7 @@ with the code; `tools/lint-gml.py` checks that every type has a handler.
 
 | t | From -> to | Reliable | Phase | Meaning |
 | --- | --- | --- | --- | --- |
-| `hi` | any -> all | yes | shipped (+`fh` in 1.4) | name, farm, appearance; `fh` = the farmhand id (empty for the host) |
+| `hi` | any -> all | yes | shipped (+`fh` in 1.4) | name, farm, appearance; `fh` = the farmhand id (empty for the host); `run` = the sending game process (1.6) |
 | `p` | any -> all | no | shipped (+`q` in 7) | pose |
 | `ps` | any -> all | yes | shipped | held item, tool, attachment |
 | `tm` | host -> all | yes | shipped, changed in 1 and 8 | calendar, session time, pause, weather |

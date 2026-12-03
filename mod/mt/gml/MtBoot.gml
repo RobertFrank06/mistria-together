@@ -29,6 +29,7 @@ function __mt_rt() {
             // --- ipc (MtIpc.gml) ---
             dir: undefined,
             sid: "",            // this game process' session id
+            run: "",            // this game process, for good (sent in `hi`, R7)
             epoch: "",          // the companion's session id ("" = none seen)
             link_alive: false,
             link_hb: -1,
@@ -71,6 +72,16 @@ function __mt_rt() {
         };
     }
     return global.__mt;
+}
+
+// Names this game process. Unlike `sid` it never changes while the game runs,
+// so a host can tell a reconnect from a second copy of a farmhand (R7).
+function mt_run_id() {
+    var _rt = __mt_rt();
+    if (_rt.run == "") {
+        _rt.run = string(floor(date_current_datetime() * 86400000) % 100000000000) + "-" + string(get_timer() % 1000000);
+    }
+    return _rt.run;
 }
 
 function mt_log(_msg) {

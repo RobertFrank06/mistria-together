@@ -29,6 +29,7 @@ function mt_money_state() {
             balance_sent: -1,       // host: last shared balance broadcast
             ledger: {},             // host: { <fhid>: { gold, name } } for every farmhand of the farm
             peer_fhid: {},          // host: player number (this session) -> fhid, from `hi`
+            peer_run: {},           // host: player number -> the game process behind it
             gold_reported: -1,      // guest: last gold reported to the host
             synced: false,          // guest: the host's `gm` arrived this session
             seq: 0,
@@ -236,6 +237,7 @@ function mt_money_reset() {
     // it applies at the next morning with others online. Guests never set it.
     _m.synced = false;
     _m.peer_fhid = {};
+    _m.peer_run = {};
     _m.gold_reported = -1;
     _m.balance_sent = -1;
 }
@@ -250,16 +252,24 @@ function mt_money_on_hello(_peer, _d) {
     var _key = string(_peer.id);
     if (_m.peer_fhid[$ _key] == _fh) { return; }      // a repeated hello (after the night)
     // The same farmhand save in two games would report into one balance (R7).
+    // The same game under a new number is a reconnect whose old connection is
+    // not known to be gone yet: only another game is a second copy.
+    var _run = is_string(_d[$ "run"]) ? _d.run : "";
     var _others = struct_get_names(_m.peer_fhid);
     for (var _i = 0; _i < array_length(_others); _i++) {
         var _other = _others[_i];
-        if (_other != _key && _m.peer_fhid[$ _other] == _fh && mt_peer(real(_other)) != undefined) {
+        if (_other == _key || _m.peer_fhid[$ _other] != _fh) { continue; }
+        if (_run != "" && _m.peer_run[$ _other] == _run) {
+            struct_remove(_m.peer_fhid, _other);
+            struct_remove(_m.peer_run, _other);
+        } else if (mt_peer(real(_other)) != undefined) {
             mt_warn("player " + _key + " uses a farmhand that is already playing; refused");
             mt_send(_peer.id, { t: "gm", dup: true });
             return;
         }
     }
     _m.peer_fhid[$ _key] = _fh;
+    _m.peer_run[$ _key] = _run;
     var _e = _m.ledger[$ _fh];
     // An entry without `gold` is a farmhand whose first report is on its way.
     if (_m.mode == "shared") {
@@ -284,6 +294,7 @@ function mt_money_on_leave(_id) {
     var _m = mt_money_state();
     var _key = string(_id);
     if (struct_exists(_m.peer_fhid, _key)) { struct_remove(_m.peer_fhid, _key); }
+    if (struct_exists(_m.peer_run, _key)) { struct_remove(_m.peer_run, _key); }
 }
 
 // Guest: report our gold to the host's ledger now (before saving or leaving).
@@ -364,5 +375,5 @@ function mt_money_tick() {
 // Dev / test view of the wallet ledger.
 function mt_money_ledger_dev() {
     var _m = mt_money_state();
-    return { mode: _m.mode, gold: ARI.gold, farmhands: _m.ledger, peers: _m.peer_fhid, fhid: mt_farm_fhid(), synced: _m.synced };
+    return { mode: _m.mode, gold: ARI.gold, farmhands: _m.ledger, peers: _m.peer_fhid, runs: _m.peer_run, fhid: mt_farm_fhid(), synced: _m.synced };
 }
