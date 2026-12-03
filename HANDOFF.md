@@ -17,7 +17,7 @@ replaced by this document. Everything here is either **new** or **still open**.
 
 ## 1.6.0 fix pass (2026-12-03, on `main`, not tagged)
 
-R1 to R10 of the review below are done, and thirteen new findings (S1 to S13).
+R1 to R10 of the review below are done, and fourteen new findings (S1 to S14).
 
 Last full rig run (after S1-S13, with `bad_network`): **85 of 85 scenarios
 passed on the first attempt, 373 assertions**, in 33 minutes on an 8 GB laptop
@@ -48,6 +48,7 @@ with one job. `tools/check.sh versions gml rust package` passed too.
 | S11 | **Done**: a companion killed while writing a received file left `blob_<n>.tmp` (up to 64 MB) for ever | `bridge::tests::leftovers_of_an_earlier_run_are_removed` (failed before) |
 | S12 | **Done**, caused by S8: a reinstall without systemd could start the new companion before the old one had gone, leaving none running | `cli.rs` `a_new_daemon_takes_over_from_one_that_is_stopping` (failed before) |
 | S13 | **Done**: companions for two games on one computer (`--instance`) shared one log, so the second wrote nothing and, since S12, started 3 s late | `cli.rs` `each_instance_has_its_own_log` (failed before), `report::tests::every_instances_log_is_reported` |
+| S14 | **Done**, caused by S10: leaving the world during the half-second helper check left the Multiplayer button dead until a restart | `menu_check_dropped` (failed before) |
 
 **Test speed (T-j step 5 done, step 6 partly).** Games are reused between
 scenarios; `gametest.py run` takes `--changed`, `--failed`, `--tag`, `--list`;
