@@ -604,7 +604,8 @@ function mt_dev_run(_cmd) {
             break;
         case "set_fhid":
             // As a farmhand save copied to a second computer would have (R7).
-            mt_farm_state().tag.fhid = string(_cmd.fhid);
+            var _ft = mt_farm_state();
+            (is_struct(_ft.tag) ? _ft.tag : _ft.pending).fhid = string(_cmd.fhid);
             break;
         case "hold_apply":
             __mt_rt().dev_hold_apply = _cmd.on == true;
