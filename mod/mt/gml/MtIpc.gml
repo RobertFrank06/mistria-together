@@ -165,8 +165,9 @@ function mt_ipc_pump() {
         try { file_delete(_path); } catch (_e) {}
         _rt.in_seq += 1;
         if (!is_struct(_batch) || !is_array(_batch[$ "m"])) {
-            mt_warn("skipped unreadable batch " + _path);
-            continue;
+            // Its messages are lost: running on would leave a silent gap (R8).
+            mt_ipc_new_identity("unreadable message batch " + _path);
+            return;
         }
         var _msgs = _batch.m;
         var _count = array_length(_msgs);
