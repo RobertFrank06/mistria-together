@@ -2,7 +2,7 @@
 join is refused, and the save is untouched."""
 import time
 
-from gametest import expect, sha256
+from gametest import expect, sha256, until
 from gametest.scenarios._night import cal, finish_night, go_home
 
 NAME = "farmhand_solo_refused"
@@ -19,7 +19,8 @@ def run(session):
     info = solo.cmd({"cmd": "save"})
     before = sha256(info["path"])
     solo.cmd({"cmd": "ui_open", "page": "panel"})
-    time.sleep(1)
+    # Not paired yet right after a start, the panel first checks the helper.
+    until(lambda: solo.cmd({"cmd": "ui_page"})["id"] == "panel", "the panel opens", 10)
     labels = solo.cmd({"cmd": "ui_page"})["labels"]
     expect(not any(l.startswith("Join") for l in labels), f"the panel in a solo game offers no join ({labels})")
     expect("Host this farm" in labels, "only hosting this farm")
