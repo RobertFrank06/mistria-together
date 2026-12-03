@@ -61,8 +61,11 @@ scenarios; `gametest.py run` takes `--changed`, `--failed`, `--tag`, `--list`;
 - T-j: more of the fixed sleeps in scenarios; a prepared farm fixture (step 7).
   Reset after a finished night sometimes does not reach the title; the runner
   boots a new game then (about 20 s lost).
-- T-e (GML probe runner), a Windows player's logs for N6, late-game snapshot
-  sizes (N10), the static bed-wait text (U12).
+- T-e (GML probe runner): MOMI's `momi-gml-check` only compiles (`files`,
+  `unit`), so running GML outside the game would need an interpreter. Use
+  `tools/gametest.py run unit_pure_logic` meanwhile.
+- A Windows player's logs for N6, late-game snapshot sizes (N10), the static
+  bed-wait text (U12).
 - Nothing has been tried over a real internet connection. `bad_network` stands
   in for one: delay, small pieces, about 170 KB/s, no UDP, no packet loss.
 - Only partly reviewed this pass: `MtDev.gml` (test builds only).
