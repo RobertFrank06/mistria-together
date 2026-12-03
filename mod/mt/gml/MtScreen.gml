@@ -461,6 +461,7 @@ function mt_host_play(_unused = 0) {
         Setup.enter_game(_state);
     } catch (_e) {
         mt_warn("could not load the farm to host: " + string(_e));
+        mt_menu_set("off");     // or the companion would host whatever loads next
         mt_popup("host_failed", "Multiplayer", "Could not load that farm.", [["OK"]]);
     }
 }
