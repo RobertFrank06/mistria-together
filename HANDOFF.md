@@ -17,15 +17,12 @@ replaced by this document. Everything here is either **new** or **still open**.
 
 ## 1.6.0 fix pass (2026-12-03, branch `fixes-1.6.0`, not pushed or tagged)
 
-R1 to R10 of the review below are done, and seven new findings (S1 to S7).
+R1 to R10 of the review below are done, and nine new findings (S1 to S9).
 
-Last full rig run (after S1-S6): **82 of 83 scenarios passed in 1607 s** on an
-8 GB laptop with one job (3071 s before the rig changes). The one failure,
-`live_conflict`, was the kernel killing a game for lack of memory. After that
-run came S7 and the rig's memory limits; the `sync`, `farmhand` and `smoke`
-areas then passed 24 of 25 (the failure was a timing flaw in
-`ipc_write_failures`, since fixed and passing). The whole suite has not been
-run again since.
+Last full rig run (after S1-S7 and the rig's memory limits): **83 of 83
+scenarios passed, 363 assertions** on an 8 GB laptop with one job. S8 and S9
+came after the build used in that run; they are companion start and stop only,
+verified by `cli.rs`.
 
 | # | Status | Verified by |
 | --- | --- | --- |
@@ -46,6 +43,8 @@ run again since.
 | S5 | **Done**: a chest permission arriving after the player left the room opened the chest from there | `chest_answer_late` (failed before) |
 | S6 | **Done**: password guesses could be piled up on a relay; waiting guesses now count against the 64 stranger slots | `refusals.rs` `parallel_password_guesses_are_limited` (failed before) |
 | S7 | **Done**, the most serious find: the client read frames inside its `select!` loop, so its timer or a game message could drop a half-read frame and end the connection. It shows over a real network, not on one machine. 1.5.0 and earlier releases likely have it | `session.rs` `a_frame_arriving_in_pieces_is_not_lost` (failed before) |
+| S8 | **Done**: the background companion ignored SIGTERM (`systemctl stop`, logout, `pkill`), leaving `link.json` behind | `cli.rs` `a_stopped_daemon_removes_its_status_file` (failed before) |
+| S9 | **Done**: a second companion start moved the running one's log away before it was refused | `cli.rs` `a_second_daemon_keeps_the_running_ones_log` (failed before) |
 
 **Test speed (T-j step 5 done, step 6 partly).** Games are reused between
 scenarios; `gametest.py run` takes `--changed`, `--failed`, `--tag`, `--list`;
@@ -62,8 +61,10 @@ scenarios; `gametest.py run` takes `--changed`, `--failed`, `--tag`, `--list`;
 - T-e (GML probe runner), a Windows player's logs for N6, late-game snapshot
   sizes (N10), the static bed-wait text (U12).
 - S7 has not been tried over a real internet connection.
-- Only partly reviewed this pass: `MtDev.gml`, `MtPlayers.gml`, `proto.rs`,
-  `lib.rs`, `main.rs`, the CI workflows.
+- Only partly reviewed this pass: `MtDev.gml` (test builds only). Not fixed,
+  since only a modified client could trigger it (code reading only):
+  `MtPlayers.gml` does not check a peer's held-tool value, so a bad one may
+  make that player's ghost fail and be remade repeatedly.
 
 ---
 
