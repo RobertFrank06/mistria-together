@@ -19,11 +19,8 @@ replaced by this document. Everything here is either **new** or **still open**.
 
 R1 to R10 of the review below are done, and ten new findings (S1 to S10).
 
-Last full rig run (after S1-S7 and the rig's memory limits): **83 of 83
-scenarios passed, 363 assertions** on an 8 GB laptop with one job. S8 and S9
-came after the build used in that run; they are companion start and stop only,
-verified by `cli.rs`. S10 came after it too; since then only the `menu` and
-`smoke` areas have run.
+Last full rig run (after S1-S10): **84 of 84 scenarios passed, 366
+assertions** on an 8 GB laptop with one job.
 
 | # | Status | Verified by |
 | --- | --- | --- |
