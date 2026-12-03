@@ -442,7 +442,8 @@ pub fn uninstall() -> Result<Vec<String>> {
     autostart(&dir.join(exe_name()), false, &mut report)?;
     // A killed companion leaves its status file behind; the game would read it
     // as "the helper is running".
-    for ipc in crate::paths::ipc_dirs(None, None) {
+    let saved = saved_data_dir().map(|d| crate::paths::ipc_dir(&d, None));
+    for ipc in crate::paths::ipc_dirs(None, None).into_iter().chain(saved) {
         let _ = std::fs::remove_file(ipc.join("link.json"));
     }
     match std::fs::remove_dir_all(&dir) {
