@@ -426,6 +426,7 @@ impl Bridge {
                 && name.ends_with(".json")
                 || name.starts_with("blob_in_")
                 || name.starts_with("blob_out_")
+                || name.starts_with("blob_") && name.ends_with(".tmp")
                 || name == "link.tmp";
             if stale {
                 let _ = fs::remove_file(entry.path());
@@ -756,6 +757,25 @@ fn write_report_for_game(ipc: &Path) {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// A companion killed while writing a received file leaves a `.tmp` of up
+    /// to 64 MB behind; the next start removes it.
+    #[test]
+    fn leftovers_of_an_earlier_run_are_removed() {
+        let dir = tempfile::tempdir().unwrap();
+        let left = ["blob_in_2_1.dat", "blob_1.tmp", "link.tmp", "l_x_0.json"];
+        let kept = ["game.json", "control.json", "dev_cmd_1.json"];
+        for name in left.iter().chain(&kept) {
+            fs::write(dir.path().join(name), "x").unwrap();
+        }
+        Bridge::clean_dir(dir.path());
+        for name in left {
+            assert!(!dir.path().join(name).exists(), "{name} left behind");
+        }
+        for name in kept {
+            assert!(dir.path().join(name).exists(), "{name} removed");
+        }
+    }
 
     /// The messages of a batch that cannot be read are gone. Running on would
     /// leave a gap, so the pairing and with it the session start over.
