@@ -163,3 +163,26 @@ async fn query_with_a_password_is_checked() {
         other => panic!("expected info, got {other:?}"),
     }
 }
+
+/// Wrong passwords are answered slowly, and the connections waiting for that
+/// answer count against the limit on strangers: guessing cannot be sped up by
+/// opening more of them (S6).
+#[tokio::test]
+async fn parallel_password_guesses_are_limited() {
+    let (_hub, addr) = start(Some("secret")).await;
+    let mut waiting = Vec::new();
+    for _ in 0..64 {
+        let mut s = TcpStream::connect(addr).await.unwrap();
+        let guess = hello(Role::Host, "H", Some("nope"), Some("key"));
+        write_frame(&mut s, &Frame::Hello(guess)).await.unwrap();
+        waiting.push(s);
+    }
+    tokio::time::sleep(std::time::Duration::from_millis(200)).await;
+    let mut one_more = TcpStream::connect(addr).await.unwrap();
+    let guess = hello(Role::Host, "H", Some("nope"), Some("key"));
+    let _ = write_frame(&mut one_more, &Frame::Hello(guess)).await;
+    assert!(
+        read_frame(&mut one_more).await.is_err(),
+        "the 65th guess is not even looked at"
+    );
+}

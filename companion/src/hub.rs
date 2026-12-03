@@ -320,7 +320,9 @@ async fn serve(
         read_frame_max(&mut rd, MAX_FIRST_FRAME),
     )
     .await;
-    drop(pre);
+    // `pre` is held until the stranger is admitted: connections waiting out a
+    // wrong password count against the limit, so guesses cannot be piled up
+    // (S6).
     let mut hello = match first {
         Ok(Ok(Frame::Hello(h))) => h,
         Ok(Ok(Frame::Query { password })) => {
@@ -388,6 +390,7 @@ async fn serve(
             return;
         }
     };
+    drop(pre);
     log!(
         "hub: {} joined as player {id} ({:?}) from {addr}",
         hello.name,
