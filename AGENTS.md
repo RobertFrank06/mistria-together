@@ -83,6 +83,9 @@ the maintainer.
 
 ## Useful checks
 
+`tools/check.sh [versions] [gml] [rust] [package]` runs the checks that need no
+game, only the parts you name (`gml` takes seconds). The individual commands:
+
 ```sh
 cargo fmt --all -- --check
 cargo clippy --workspace --all-targets --all-features -- -D warnings
