@@ -22,6 +22,8 @@ def run(session):
     data["join_passwords"] = {"farm.example:7777": "joinpw-secret"}
     cfg.write_text(json.dumps(data))
     game.wait(lambda s: s.get("link_alive"), "paired with its companion", 30)
+    expect((RIG / game.name / "mistria-together" / "companion.log").exists(),
+           "the test companion logs inside the rig, not in the real home")
     game.cmd({"cmd": "copy_logs"})
     until(lambda: out.exists() and any(out.glob("*.zip")), "the report ZIP", 20)
     time.sleep(1)

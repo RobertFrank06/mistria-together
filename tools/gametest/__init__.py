@@ -206,8 +206,11 @@ class Game:
         (self.ipc / "dev_state.json").unlink(missing_ok=True)
 
     def _start_companion(self, how):
+        # XDG_DATA_HOME: the companion keeps its log there. Without it every rig
+        # companion shared (and rotated) the log in the user's real home.
         env = dict(os.environ, MISTRIA_TOGETHER_DEFAULT_PORT=RIG_PORT,
-                   MISTRIA_TOGETHER_BEACON_PORT=BEACON_PORT)
+                   MISTRIA_TOGETHER_BEACON_PORT=BEACON_PORT,
+                   XDG_DATA_HOME=str(RIG / self.name))
         self.companion = subprocess.Popen(
             [str(COMPANION), "daemon", "--data-dir", str(self.data)], env=env,
             stdout=open(self.companion_out, how), stderr=subprocess.STDOUT, start_new_session=True)
