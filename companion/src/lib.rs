@@ -40,8 +40,14 @@ pub fn log_to_file(path: Option<PathBuf>) {
     else {
         return;
     };
-    if lock.try_lock().is_err() {
-        return;
+    // One that is shutting down (a reinstall stops it and starts us at once)
+    // is waited for: it releases this lock last, after the folder locks.
+    let asked = std::time::Instant::now();
+    while lock.try_lock().is_err() {
+        if asked.elapsed() > std::time::Duration::from_secs(3) {
+            return;
+        }
+        std::thread::sleep(std::time::Duration::from_millis(50));
     }
     let _ = LOG_LOCK.set(lock);
     // Keep the previous run's log next to the new one.

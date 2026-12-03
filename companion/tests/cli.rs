@@ -95,3 +95,27 @@ fn a_second_daemon_keeps_the_running_ones_log() {
     assert!(!second.success());
     assert!(after.starts_with(&before), "log replaced: {after:?}");
 }
+
+/// Reinstalling without systemd stops the old companion and starts the new one
+/// at once, while the old one is still shutting down.
+#[cfg(unix)]
+#[test]
+fn a_new_daemon_takes_over_from_one_that_is_stopping() {
+    let home = tempfile::tempdir().unwrap();
+    let ipc = mistria_together::paths::ipc_dir(&home.path().join("data"), None);
+    std::fs::create_dir_all(&ipc).unwrap();
+    std::fs::write(ipc.join("control.json"), "{}").unwrap();
+    let mut old = daemon(home.path());
+    wait_for("the old daemon", || ipc.join("link.json").exists());
+    let mut new = daemon(home.path());
+    std::thread::sleep(std::time::Duration::from_millis(300));
+    let _ = Command::new("kill")
+        .args(["-TERM", &old.id().to_string()])
+        .status();
+    let _ = old.wait();
+    std::thread::sleep(std::time::Duration::from_secs(1));
+    let running = new.try_wait().unwrap().is_none();
+    let _ = new.kill();
+    let _ = new.wait();
+    assert!(running, "the new daemon gave up");
+}
