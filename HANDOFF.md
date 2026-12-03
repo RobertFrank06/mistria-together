@@ -41,7 +41,7 @@ S13 came after it (companion only, verified by cargo tests).
 | S4 | **Done**: a farm that failed to load for hosting left the companion in host mode | code only |
 | S5 | **Done**: a chest permission arriving after the player left the room opened the chest from there | `chest_answer_late` (failed before) |
 | S6 | **Done**: password guesses could be piled up on a relay; waiting guesses now count against the 64 stranger slots | `refusals.rs` `parallel_password_guesses_are_limited` (failed before) |
-| S7 | **Done**, the most serious find: the client read frames inside its `select!` loop, so its timer or a game message could drop a half-read frame and end the connection. It shows over a real network, not on one machine. 1.5.0 and earlier releases likely have it | `session.rs` `a_frame_arriving_in_pieces_is_not_lost` (failed before) |
+| S7 | **Done**, the most serious find: the client read frames inside its `select!` loop, so its timer or a game message could drop a half-read frame and end the connection. It shows over a real network, not on one machine. 1.5.0 and earlier releases likely have it | `session.rs` `a_frame_arriving_in_pieces_is_not_lost` (failed before); in the game, `bad_network` (with the fix taken out, the guest lost the connection again and again and never got the farm) |
 | S8 | **Done**: the background companion ignored SIGTERM (`systemctl stop`, logout, `pkill`), leaving `link.json` behind | `cli.rs` `a_stopped_daemon_removes_its_status_file` (failed before) |
 | S9 | **Done**: a second companion start moved the running one's log away before it was refused | `cli.rs` `a_second_daemon_keeps_the_running_ones_log` (failed before) |
 | S10 | **Done**: a killed or crashed companion left `link.json`, and the Multiplayer button opened the screen as if it were running. On the title screen it now opens about half a second after the press | `menu_helper_gone` (failed before), `menu` and `smoke` areas 9/9 |
@@ -63,7 +63,8 @@ scenarios; `gametest.py run` takes `--changed`, `--failed`, `--tag`, `--list`;
   boots a new game then (about 20 s lost).
 - T-e (GML probe runner), a Windows player's logs for N6, late-game snapshot
   sizes (N10), the static bed-wait text (U12).
-- S7 has not been tried over a real internet connection.
+- Nothing has been tried over a real internet connection. `bad_network` stands
+  in for one: delay, small pieces, about 170 KB/s, no UDP, no packet loss.
 - Only partly reviewed this pass: `MtDev.gml` (test builds only).
 
 ---
