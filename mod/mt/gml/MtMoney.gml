@@ -172,7 +172,9 @@ function mt_money_switch(_mode) {
         var _sum = ARI.gold;
         for (var _g = 0; _g < array_length(_fhids); _g++) {
             var _e = _m.ledger[$ _fhids[_g]];
-            _sum += _e[$ "gold"] ?? 0;
+            // Gold not reported yet joins the pool when the report arrives.
+            if (!is_numeric(_e[$ "gold"])) { continue; }
+            _sum += _e.gold;
             _e.gold = 0;
         }
         _m.mode = "shared";
@@ -212,8 +214,15 @@ function mt_money_on_mode(_d) {
         ARI.set_gold(_d.gold);
         _m.paying = false;
     }
-    _m.gold_reported = ARI != undefined ? ARI.gold : -1;
     _m.synced = true;
+    if (is_numeric(_d[$ "gold"])) {
+        _m.gold_reported = ARI != undefined ? ARI.gold : -1;
+    } else {
+        // The host does not know our gold yet: report it right away, before
+        // any later switch of the wallet reaches us (R3).
+        _m.gold_reported = -1;
+        mt_money_report_now();
+    }
 }
 
 // The session ended. Leaving never moves gold: nothing is restored.
@@ -242,17 +251,20 @@ function mt_money_on_hello(_peer, _d) {
     if (_m.peer_fhid[$ _key] == _fh) { return; }      // a repeated hello (after the night)
     _m.peer_fhid[$ _key] = _fh;
     var _e = _m.ledger[$ _fh];
+    // An entry without `gold` is a farmhand whose first report is on its way.
     if (_m.mode == "shared") {
         // A new farmhand joins the shared wallet with nothing of its own.
         if (_e == undefined) { _e = { gold: 0 }; _m.ledger[$ _fh] = _e; }
         _e.name = string(_peer.name);
         mt_send(_peer.id, { t: "gm", mode: "shared", gold: ARI.gold });
-    } else if (_e != undefined) {
+    } else if (_e != undefined && is_numeric(_e[$ "gold"])) {
         _e.name = string(_peer.name);
-        mt_send(_peer.id, { t: "gm", mode: "separate", gold: _e[$ "gold"] ?? 0 });
+        mt_send(_peer.id, { t: "gm", mode: "separate", gold: _e.gold });
     } else {
         // Unknown farmhand (new, or from 1.3): it starts at its current gold,
-        // which its first report enters into the ledger.
+        // which it reports as soon as this `gm` arrives.
+        if (_e == undefined) { _e = {}; _m.ledger[$ _fh] = _e; }
+        _e.name = string(_peer.name);
         mt_send(_peer.id, { t: "gm", mode: "separate" });
     }
 }
@@ -294,14 +306,23 @@ function mt_money_on_message(_peer, _t, _d) {
         case "gm":
             if (_peer.id == _rt.host_id) { mt_money_on_mode(_d); }
             break;
-        case "gr":      // guest -> host: own gold, into the ledger (separate mode)
-            if (!mt_is_host() || _m.mode != "separate") { break; }
+        case "gr":      // guest -> host: own gold, into the ledger
+            if (!mt_is_host()) { break; }
             if (!is_numeric(_d[$ "g"]) || _d.g < 0 || _d.g > 1000000000) { break; }
             var _fh = _m.peer_fhid[$ string(_peer.id)];
             if (_fh == undefined || (_d[$ "fh"] != undefined && _d.fh != _fh)) { break; }
             var _e = _m.ledger[$ _fh];
             if (_e == undefined) { _e = { name: string(_peer.name) }; _m.ledger[$ _fh] = _e; }
-            _e.gold = _d.g;
+            if (_m.mode == "separate") {
+                _e.gold = _d.g;
+            } else if (!is_numeric(_e[$ "gold"])) {
+                // First report of a farmhand, overtaken by the switch to the
+                // shared wallet: its gold belongs in the pool.
+                _e.gold = 0;
+                _m.paying = true;
+                ARI.modify_gold(_d.g);
+                _m.paying = false;
+            }
             break;
     }
 }
