@@ -326,8 +326,7 @@ function mt_ghost_set_pose(_g, _sample) {
 // A ghost that keeps throwing is removed; the tick makes a fresh one for its
 // player, so a broken look or pose does not fail every frame for ever (N11).
 function mt_ghost_failed(_g) {
-    _g.mt_errors = (_g[$ "mt_errors"] ?? 0) + 1;
-    if (_g.mt_errors < 60) { return; }
+    if (max(_g.mt_step_errors, _g.mt_draw_errors) < 60) { return; }
     mt_warn("removing the ghost of player " + string(_g.mt_peer_id) + " after 60 errors in a row");
     var _peer = mt_peer(_g.mt_peer_id);
     if (_peer != undefined) {
@@ -431,7 +430,10 @@ object_create(
             self.mt_look_key = "";
             self.mt_state_key = "";
             self.mt_assets = [];
-            self.mt_errors = 0;     // step/draw failures in a row (N11)
+            // Failures in a row, counted apart: a step that works must not
+            // forgive a draw that does not (N11, R5).
+            self.mt_step_errors = 0;
+            self.mt_draw_errors = 0;
 
             self.shadow_caster = undefined;
             try {
@@ -444,17 +446,20 @@ object_create(
         step: function() {
             try {
                 mt_ghost_step(self);
-                self.mt_errors = 0;
+                self.mt_step_errors = 0;
             } catch (_e) {
                 mmapi_warn_rate_limited("mt_ghost_step", MT_MOD, "ghost step failed: " + string(_e));
+                self.mt_step_errors += 1;
                 mt_ghost_failed(self);
             }
         },
         draw: function(draw_x, draw_y, alpha) {
             try {
                 mt_ghost_draw(self, draw_x, draw_y);
+                self.mt_draw_errors = 0;
             } catch (_e) {
                 mmapi_warn_rate_limited("mt_ghost_draw", MT_MOD, "ghost draw failed: " + string(_e));
+                self.mt_draw_errors += 1;
                 mt_ghost_failed(self);
             }
         },
