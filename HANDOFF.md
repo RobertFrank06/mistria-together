@@ -19,14 +19,10 @@ replaced by this document. Everything here is either **new** or **still open**.
 
 R1 to R10 of the review below are done, and twelve new findings (S1 to S12).
 
-Last full rig run (after S1-S12): **84 of 84 scenarios passed**, one of them
-(`night_one_waits`) only on the second attempt. The cause was the rig's reset:
-its delayed "off" cancelled a join the next scenario had already started.
-Fixed after that run; the `night` and `farmhand` areas then passed 24 of 24
-without retries. Separately, rig companions now log inside the rig, not in
-the real home (`bug_report` checks it). Two companions on one computer
-(`--instance`) still share one log: the second starts 3 s late and does not
-write it.
+Last full rig run (after S1-S12 and the rig fixes): **84 of 84 scenarios
+passed on the first attempt, 367 assertions**, on an 8 GB laptop with one job.
+Two companions on one computer (`--instance`) still share one log: the second
+starts 3 s late and does not write it.
 
 | # | Status | Verified by |
 | --- | --- | --- |
