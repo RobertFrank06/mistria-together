@@ -217,7 +217,7 @@ Attach this file to your bug report. It holds no saves and no password.",
     };
     log!("waiting for the game; host or join from its Multiplayer menu (F9)");
 
-    tokio::signal::ctrl_c().await?;
+    wait_for_shutdown().await?;
     log!("shutting down");
     companion.stop();
     Ok(())
