@@ -391,6 +391,9 @@ function mt_items_tick() {
 function mt_items_on_message(_peer, _t, _d) {
     var _it = mt_items_state();
     var _rt = __mt_rt();
+    // Only the host grants, refuses and removes: the same words from anyone
+    // else would duplicate or delete items (R6).
+    if ((_t == "cg" || _t == "cd" || _t == "kg" || _t == "kd" || _t == "ix") && _peer.id != _rt.host_id) { return; }
     try {
         switch (_t) {
             case "id": mt_items_on_id(_peer, _d); break;

@@ -305,7 +305,7 @@ function mt_money_on_message(_peer, _t, _d) {
             if (_peer.id == _rt.host_id) { mt_ui_toast("Not enough gold in the shared wallet"); }
             break;
         case "gb":      // host -> all: the shared balance
-            if (_peer.id != _rt.host_id || _m.mode != "shared") { break; }
+            if (_peer.id != _rt.host_id || _m.mode != "shared" || !is_numeric(_d[$ "b"])) { break; }
             _m.paying = true;
             ARI.set_gold(_d.b);
             _m.paying = false;
