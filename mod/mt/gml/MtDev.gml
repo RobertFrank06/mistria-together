@@ -117,7 +117,7 @@ function mt_dev_reset(_cmd) {
     // Everything the mod keeps per run. What stays: hook and hotkey
     // registrations, the ipc folder and the title button.
     var _modules = ["farm", "money", "sync", "items", "night", "mines", "progress", "mp",
-        "session_password", "host_setup", "join_addr", "ui_page", "ui_input", "report_polls",
+        "session_password", "host_setup", "join_addr", "ui_page", "ui_input", "report_polls", "menu_opening",
         "host_error_shown", "flush_fail", "dev_fail_writes", "dev_hold_apply", "dev_corrupt_batch", "dev_ghost_draw_fails", "dev_chest_wait", "game_wake"];
     for (var _m = 0; _m < array_length(_modules); _m++) {
         if (struct_exists(_rt, _modules[_m])) { struct_remove(_rt, _modules[_m]); }

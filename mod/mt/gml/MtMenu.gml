@@ -126,30 +126,48 @@ function mt_menu_save_config() {
 
 
 
-function mt_menu_open(_retried = false) {
+// Changes with every status the companion writes ("" = no status file).
+function mt_menu_beat() {
+    var _link = mt_menu_link();
+    return _link == undefined ? "" : _link.epoch + "/" + string(_link[$ "hb"]);
+}
+
+// A killed or crashed companion leaves link.json behind, so the file alone does
+// not show that it is running: its heartbeat has to move. In the world the
+// tick already watches it; on the title screen we look twice.
+function mt_menu_open(_unused = undefined) {
     var _rt = __mt_rt();
     if (_rt.dir == undefined) { mt_ipc_init(); }
-    var _link = mt_menu_link();
-    if (_link == undefined && _retried != true) {
-        // The companion stops publishing after a long idle time on the title
-        // screen. Give it a sign of life and look again before complaining.
-        _rt.game_wake = (_rt[$ "game_wake"] ?? 0) + 1;
-        mt_ipc_write_game(true);
-        new_chain()
-            .join(LinkId.Timer, 45)
-            .append(LinkId.Function, mt_menu_open_retry);
-        return;
-    }
-    if (_link == undefined) {
+    if (mt_in_world() && _rt.link_alive) { mt_panel_open(); return; }
+    if (_rt[$ "menu_opening"] == true) { return; }     // pressed twice
+    _rt.menu_opening = true;
+    // The companion stops publishing after a long idle time on the title
+    // screen. Give it a sign of life before looking.
+    _rt.game_wake = (_rt[$ "game_wake"] ?? 0) + 1;
+    mt_ipc_write_game(true);
+    new_chain()
+        .join(LinkId.Timer, 30)
+        .append(LinkId.Function, mt_menu_open_check, [mt_menu_beat(), 0]);
+}
+
+function mt_menu_open_check(_before, _tries) {
+    var _rt = __mt_rt();
+    var _now = mt_menu_beat();
+    if (_now == "" || _now == _before) {
+        // A busy machine may be slow: look once more before giving up.
+        if (_tries == 0) {
+            new_chain()
+                .join(LinkId.Timer, 60)
+                .append(LinkId.Function, mt_menu_open_check, [_before, 1]);
+            return;
+        }
+        _rt.menu_opening = false;
         mt_menu_notice("Multiplayer", "The Mistria Together helper is not running. Run its installer once (it then starts by itself), and try again.");
         return;
     }
+    _rt.menu_opening = false;
     // At the title: the Multiplayer screen. While playing: the panel.
     if (mt_in_world()) { mt_panel_open(); } else { mt_mp_open("join", 0); }
-}
-
-function mt_menu_open_retry() {
-    mt_menu_open(true);
 }
 
 
