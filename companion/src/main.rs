@@ -116,7 +116,7 @@ async fn main() -> Result<()> {
         )
         .await?;
         log!("relay listening on {} (TCP + UDP)", hub.tcp_addr);
-        log!("host:   Multiplayer > Settings > Host through a relay: <this machine>:{port}");
+        log!("host:   in the game: Multiplayer > Host > your farm > Host settings > Relay: <this machine>:{port}");
         log!("guests: join <this machine>:{port} from the game's Multiplayer menu");
         wait_for_shutdown().await?;
         return Ok(());
@@ -155,7 +155,7 @@ Attach this file to your bug report. It holds no saves and no password.",
         eprintln!(
             "The host and join commands were removed in 1.4.\n\
              Host and join from the game: open Multiplayer on the title screen or press F9.\n\
-             To host through a relay server, set it in Multiplayer > Settings > Host through a relay."
+             To host through a relay server, set Relay in Multiplayer > Host > your farm > Host settings."
         );
         pause_if_double_clicked();
         std::process::exit(2);

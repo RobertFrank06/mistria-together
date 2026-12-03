@@ -36,6 +36,7 @@ It has two parts:
 - In a shared wallet, a purchase the host's balance cannot cover is refused with a message, but the item is already in the buyer's inventory.
 - Every player in a session is trusted. Anyone who joins (with the password, if one is set) can change shared state: gold in a shared wallet, dropped items, farm objects. Play with people you trust, and use a strong password on a public relay.
 - A farmhand's character is tied to a sidecar file in `mod_data/mistria_together/saves/`. If the save file is copied somewhere without that folder (for example by a cloud sync that skips it), it loads as an ordinary save of the host's farm, and Join will refuse it. Copy the `mod_data/mistria_together` folder together with the saves.
+- Passwords are stored in clear text on your computer (a host's with its farm, a guest's in the mod's settings file). Do not reuse an important password.
 - Traffic is not encrypted. Use a VPN such as Tailscale (recommended anyway, it needs no port forwarding), or a session password on a network you trust.
 
 ## Install
@@ -119,7 +120,7 @@ cargo build --release           # target/release/mistria-together
 tools/package-mod.sh            # dist/MistriaTogether-mod.zip (without the developer test hooks)
 ```
 
-`tools/rig.sh` (Linux) sets up an isolated copy of the game with its own save folder, and `tools/gametest.py run --jobs 4` drives real instances headless under gamescope against each other through scenario files (`tools/gametest/scenarios/`); `tools/lint-gml.py` checks the mod's GML statically; `MISTRIA_TOGETHER_DEV` turns on the mod's test hooks (`mod/mt/gml/MtDev.gml`). The rig never touches your real install or saves. The rig is timing-sensitive, so a failed scenario is retried once by default (`--retries`); a scenario that only passes on the retry is reported as such.
+`tools/rig.sh` (Linux) sets up an isolated copy of the game with its own save folder, and `tools/gametest.py run` drives real instances headless under gamescope against each other through scenario files (`tools/gametest/scenarios/`; `--changed` or `--tag <area>` runs only part of them); `tools/lint-gml.py` checks the mod's GML statically; `MISTRIA_TOGETHER_DEV` turns on the mod's test hooks (`mod/mt/gml/MtDev.gml`). The rig never touches your real install or saves. The rig is timing-sensitive, so a failed scenario is retried once by default (`--retries`); a scenario that only passes on the retry is reported as such.
 
 Pushing a version tag runs tests and builds release packages for Linux, Windows and macOS. Each package contains the companion, the extracted MOMI mod folder, a convenience mod ZIP, license, and a short first-run guide.
 
