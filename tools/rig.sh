@@ -57,6 +57,8 @@ run)
             "$HOME/.local/share/FieldsOfMistria/settings.json" > "$RIG/$p/FieldsOfMistria/settings.json"
     fi
     cd "$GAME"
+    # Short of memory, the kernel must kill a rig game, never the desktop.
+    echo 1000 2>/dev/null > /proc/self/oom_score_adj || true
     exec env XDG_DATA_HOME="$RIG/$p" MISTRIA_TOGETHER_DEV="${MISTRIA_TOGETHER_DEV:-new}" "$@" \
         gamescope --backend headless -W 960 -H 540 -- ./FieldsOfMistria
     ;;

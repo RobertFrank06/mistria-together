@@ -31,6 +31,9 @@ os.environ["MISTRIA_TOGETHER_DEFAULT_PORT"] = RIG_PORT
 os.environ["MISTRIA_TOGETHER_BEACON_PORT"] = BEACON_PORT
 # Bug reports (W2) go to the rig, never to the real desktop.
 os.environ["MISTRIA_TOGETHER_REPORT_DIR"] = str(RIG / f"reports{WORKER}")
+# A reused game grows by some hundred MB; past this (resident plus swapped, in
+# MB) it is replaced instead.
+MAX_GAME_MB = int(os.environ.get("MT_RIG_MAX_MB") or 2800)
 
 
 class Failure(AssertionError):
@@ -208,6 +211,22 @@ class Game:
         self.companion = subprocess.Popen(
             [str(COMPANION), "daemon", "--data-dir", str(self.data)], env=env,
             stdout=open(self.companion_out, how), stderr=subprocess.STDOUT, start_new_session=True)
+
+    def memory_mb(self):
+        """Resident plus swapped memory of this instance's game, or 0."""
+        want = f"XDG_DATA_HOME={RIG / self.name}".encode()
+        for proc in Path("/proc").glob("[0-9]*"):
+            try:
+                if (proc / "comm").read_text().strip() != "FieldsOfMistria":
+                    continue
+                if want not in (proc / "environ").read_bytes().split(b"\0"):
+                    continue
+                status = (proc / "status").read_text().splitlines()
+                return sum(int(l.split()[1]) for l in status
+                           if l.startswith(("VmRSS:", "VmSwap:"))) // 1024
+            except OSError:
+                continue
+        return 0
 
     def kill(self):
         """Kill the game and its companion at once, no clean quit (a crash or
@@ -400,7 +419,8 @@ class Pool:
 
     def take(self, name, customize):
         game = self.games.pop(name, None)
-        if game is not None and (not game.alive() or game.customize != customize):
+        if game is not None and (not game.alive() or game.customize != customize
+                                 or game.memory_mb() > MAX_GAME_MB):
             game.stop()
             game = None
         return game
@@ -435,7 +455,8 @@ def run_scenario(module, players, keep=False, timeout=90, pool=None):
     modes = list(getattr(module, "MODES", None) or ["new"] + ["title"] * (n - 1))
     customize = getattr(module, "CUSTOMIZE", False)
     # FRESH scenarios are about booting itself and always get new processes.
-    if getattr(module, "FRESH", False) or customize:
+    # Three or more games barely fit in 8 GB: they start from new processes.
+    if getattr(module, "FRESH", False) or customize or n > 2:
         if pool:
             pool.close()
         pool = None

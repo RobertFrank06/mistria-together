@@ -183,7 +183,9 @@ game has updated.
 - Games are **kept running between scenarios** and reset by the dev command
   `reset` (back to the title, new companion, saves and `mod_data` deleted, the
   mod's state cleared): about 2 s instead of a 20 s boot. A failed scenario's
-  games are always stopped. `--cold` boots every scenario afresh; use it when
+  games are always stopped. A game that has grown past `MT_RIG_MAX_MB` (2800)
+  is replaced, and scenarios with three players always boot new ones; rig games
+  are the first the kernel kills when memory runs out. `--cold` boots every scenario afresh; use it when
   a failure might come from state left behind, and add `FRESH = True` to a
   scenario that must have new processes. New per-run state in `global.__mt`
   must be added to `mt_dev_reset` (`MtDev.gml`).
