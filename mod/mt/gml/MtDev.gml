@@ -155,6 +155,7 @@ function mt_dev_reset(_cmd) {
     if (_cmd.mode == "title") {
         // As a freshly booted title screen: tell the new companion to idle, and
         // move the heartbeat once it has seen the game, which is what pairs them.
+        _dev.waking = true;
         new_chain()
             .join(LinkId.Timer, 45)
             .append(LinkId.Function, mt_dev_reset_wake);
@@ -186,6 +187,7 @@ function mt_dev_check_ghost_draw() {
 
 function mt_dev_reset_wake() {
     var _rt = __mt_rt();
+    mt_dev_state().waking = false;
     mt_menu_set("off");
     _rt.game_wake = (_rt[$ "game_wake"] ?? 0) + 1;
     mt_ipc_write_game(true);
@@ -799,6 +801,7 @@ function mt_dev_title_loop() {
                 array_push(_idents, string(Setup.save_manager.manifest.get(_keys[_i]).game_ident));
             }
             mt_ipc_write("dev_state.json", json_stringify({
+                waking: _dev[$ "waking"] == true,
                 title: true, in_world: false, online: false, cmd_seq: _dev.cmd_seq,
                 log: _dev.log, saves: _idents, notice: mt_farm_state().notice, notice_shown: mt_farm_state().notices_shown,
                 join: mt_farm_state().join != undefined,

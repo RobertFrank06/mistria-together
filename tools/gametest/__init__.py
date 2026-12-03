@@ -204,6 +204,10 @@ class Game:
         self._start_companion("wb")
         self.cmd({"cmd": "reset", "mode": mode})
         (self.ipc / "dev_state.json").unlink(missing_ok=True)
+        if mode == "title":
+            # The reset ends with a delayed "off" to the new companion. A
+            # scenario that joins before it has run would be cancelled by it.
+            self.wait(lambda s: s.get("title") and not s.get("waking"), "the reset to finish", 20)
 
     def _start_companion(self, how):
         # XDG_DATA_HOME: the companion keeps its log there. Without it every rig
