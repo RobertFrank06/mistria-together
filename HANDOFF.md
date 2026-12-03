@@ -1,4 +1,4 @@
-# Mistria Together: hand-off for the next session (after the 1.5.0 review)
+# Mistria Together: hand-off for the next session (after the 1.6.0 fix pass)
 
 Reviewed on 2026-12-02 at commit `e252011` (release 1.3.0, `main`).
 
@@ -12,6 +12,50 @@ replaced by this document. Everything here is either **new** or **still open**.
 - Scenario first: write the test named in the finding, see it fail for the expected reason, then fix, then run the affected tag or quick tier. Run the full suite before a release.
 - Rules belong in `DESIGN.md`, facts about the game in `AGENTS.md`, work here.
 - When a finding is done, mark it **done** in place and write one line saying what verified it (scenario name, test, or "code only"). Do not append a running status log; the last review's log had to be thrown away.
+
+---
+
+## 1.6.0 fix pass (2026-12-03, branch `fixes-1.6.0`, not pushed or tagged)
+
+R1 to R10 of the review below are done, and four new findings (S1 to S4). Full
+rig suite after R1-R10 and the version bump: **81 of 81 scenarios passed, 352
+assertions, in 1781 s** on an 8 GB laptop with one job (3071 s before the rig
+changes). S1, the R7 reconnect correction and S4 came after that run.
+
+| # | Status | Verified by |
+| --- | --- | --- |
+| R1 | **Done** | `report::tests::remembered_join_passwords_are_removed` (failed before), `bug_report` |
+| R2 | **Done**: after applying a snapshot the guest sends `wa { ws }` and the host resends newer changes (`MT_PROTO` 13) | `live_during_snapshot` (failed before) |
+| R3 | **Done** as suggested; a first report overtaken by the switch joins the pool | `wallet_untouched_farmhand` (failed before) |
+| R4 | **Done** differently: the hub's queue cap is now the 64 MB transfer limit plus 32 MB, so the transfer limit decides | compile-time assert, cargo tests |
+| R5 | **Done** | `peer_faults` (failed before) |
+| R6 | **Done** | `peer_guards` (failed before for `ix`; the other types are code only) |
+| R7 | **Done**: refused only when the other connection is another game process (`hi.run`) | `peer_guards`, including the reconnect case |
+| R8 | **Done** | `peer_faults` |
+| R9 | **Done** | `peer_guards` |
+| R10 | **Done** except the numbers at the end of this file, replaced by the table above | code only; `tools/check-gml.sh` on source and package |
+| S1 | **Done**: the wallet mode, ledger, queued switch, mines switch and password of one farm carried over into a New Game started in the same run | `farm_state_stays_with_farm` (failed before) |
+| S2 | **Done**: the companion skipped an unreadable batch from the game; it now restarts the session (the other direction of R8) | `bridge::tests::an_unreadable_batch_from_the_game_restarts_the_session` (failed before) |
+| S3 | **Done**: `uninstall` left `link.json` in a `--data-dir` game folder | code only |
+| S4 | **Done**: a farm that failed to load for hosting left the companion in host mode | code only |
+
+**Test speed (T-j step 5 done, step 6 partly).** Games are reused between
+scenarios; `gametest.py run` takes `--changed`, `--failed`, `--tag`, `--list`;
+`tools/check.sh` runs the no-game checks in parts (`AGENTS.md`).
+
+**Still open**
+- Release: merge `fixes-1.6.0`, tag (the maintainer's step). Everyone must
+  update (`MT_PROTO` 13).
+- T-j: more of the fixed sleeps in scenarios; a prepared farm fixture (step 7).
+  Reset after a finished night sometimes does not reach the title; the runner
+  boots a new game then (about 20 s lost).
+- T-e (GML probe runner), a Windows player's logs for N6, late-game snapshot
+  sizes (N10), the static bed-wait text (U12).
+- Seen, not changed: a public relay slows password guessing per connection
+  only (`hub.rs` releases the pre-handshake slot before the delay); a chest
+  lock answer that arrives after the player left the room still opens it.
+- Not reviewed this pass: `MtDev.gml` beyond what changed, `proto.rs`,
+  `lib.rs`, `main.rs`, the CI workflows.
 
 ---
 

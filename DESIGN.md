@@ -53,6 +53,9 @@ mines) the rule is restated here in Mistria's terms.
   created, kept in its save tag. The host keys everything it stores per
   farmhand (gold, the roster of the farm's farmhands) by that id, never by the
   connection's player number, which changes every session.
+- One farmhand is played by one game at a time: a second copy of the same
+  farmhand save is refused while the first is connected. The same running game
+  reconnecting is not a second copy.
 - A farmhand is only played while joined. If the host goes away, the farmhand
   is told that nothing is being saved and is offered the way back to the
   title screen.
