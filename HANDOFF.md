@@ -19,9 +19,9 @@ replaced by this document. Everything here is either **new** or **still open**.
 
 R1 to R10 of the review below are done, and thirteen new findings (S1 to S13).
 
-Last full rig run (after S1-S12 and the rig fixes): **84 of 84 scenarios
-passed on the first attempt, 367 assertions**, on an 8 GB laptop with one job.
-S13 came after it (companion only, verified by cargo tests).
+Last full rig run (after S1-S13, with `bad_network`): **85 of 85 scenarios
+passed on the first attempt, 373 assertions**, in 33 minutes on an 8 GB laptop
+with one job. `tools/check.sh versions gml rust package` passed too.
 
 | # | Status | Verified by |
 | --- | --- | --- |
