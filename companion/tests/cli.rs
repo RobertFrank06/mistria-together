@@ -42,7 +42,10 @@ fn daemon(home: &std::path::Path) -> std::process::Child {
 fn wait_for(what: &str, mut ready: impl FnMut() -> bool) {
     let start = std::time::Instant::now();
     while !ready() {
-        assert!(start.elapsed().as_secs() < 10, "timed out waiting for {what}");
+        assert!(
+            start.elapsed().as_secs() < 10,
+            "timed out waiting for {what}"
+        );
         std::thread::sleep(std::time::Duration::from_millis(50));
     }
 }
@@ -66,4 +69,29 @@ fn a_stopped_daemon_removes_its_status_file() {
     let status = child.wait().unwrap();
     assert!(!ipc.join("link.json").exists(), "link.json left behind");
     assert!(status.success(), "{status:?}");
+}
+
+/// A second start is refused and must leave the running one's log alone.
+#[cfg(unix)]
+#[test]
+fn a_second_daemon_keeps_the_running_ones_log() {
+    let home = tempfile::tempdir().unwrap();
+    let ipc = mistria_together::paths::ipc_dir(&home.path().join("data"), None);
+    std::fs::create_dir_all(&ipc).unwrap();
+    // Where `install::log_file` puts it with this home.
+    let log = home.path().join(if cfg!(target_os = "macos") {
+        "Library/Application Support/MistriaTogether/companion.log"
+    } else {
+        "share/mistria-together/companion.log"
+    });
+    let read = || std::fs::read_to_string(&log).unwrap_or_default();
+    let mut first = daemon(home.path());
+    wait_for("the first log", || read().contains("waiting for the game"));
+    let before = read();
+    let second = daemon(home.path()).wait().unwrap();
+    let after = read();
+    let _ = first.kill();
+    let _ = first.wait();
+    assert!(!second.success());
+    assert!(after.starts_with(&before), "log replaced: {after:?}");
 }

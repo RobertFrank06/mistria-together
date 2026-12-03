@@ -21,6 +21,8 @@ use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::Arc;
 
 static LOG_FILE: std::sync::Mutex<Option<std::fs::File>> = std::sync::Mutex::new(None);
+/// Held as long as this process owns the log file.
+static LOG_LOCK: std::sync::OnceLock<std::fs::File> = std::sync::OnceLock::new();
 
 /// Also write log lines to a file (the background companion has no window).
 pub fn log_to_file(path: Option<PathBuf>) {
@@ -28,6 +30,20 @@ pub fn log_to_file(path: Option<PathBuf>) {
     if let Some(parent) = path.parent() {
         let _ = std::fs::create_dir_all(parent);
     }
+    // A companion that is already running keeps its log: a second start (which
+    // is about to be refused) must not move it away.
+    let Ok(lock) = std::fs::OpenOptions::new()
+        .create(true)
+        .truncate(false)
+        .write(true)
+        .open(path.with_extension("log.lock"))
+    else {
+        return;
+    };
+    if lock.try_lock().is_err() {
+        return;
+    }
+    let _ = LOG_LOCK.set(lock);
     // Keep the previous run's log next to the new one.
     let _ = std::fs::rename(&path, path.with_extension("log.old"));
     *LOG_FILE.lock().unwrap() = std::fs::File::create(path).ok();
