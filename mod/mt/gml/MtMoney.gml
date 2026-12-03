@@ -269,6 +269,13 @@ function mt_money_on_hello(_peer, _d) {
     }
 }
 
+// A player left: its number may be handed out again (R9).
+function mt_money_on_leave(_id) {
+    var _m = mt_money_state();
+    var _key = string(_id);
+    if (struct_exists(_m.peer_fhid, _key)) { struct_remove(_m.peer_fhid, _key); }
+}
+
 // Guest: report our gold to the host's ledger now (before saving or leaving).
 function mt_money_report_now() {
     var _rt = __mt_rt();

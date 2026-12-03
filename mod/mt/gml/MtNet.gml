@@ -154,6 +154,7 @@ function mt_net_dispatch_system(_t, _d) {
             mt_log("player " + string(_d.id) + " left");
             mt_net_remove_peer(_d.id);
             mt_night_on_leave(_d.id);
+            mt_money_on_leave(_d.id);
             mt_items_on_leave(_d.id);
             break;
 
