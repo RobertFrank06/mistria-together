@@ -290,7 +290,7 @@ function mt_sync_apply_snapshot(_snap, _terrain_buffer) {
     var _started = get_timer();
     mt_sync_backup_save();
     var _os = mt_sync_state();
-    if (is_numeric(_snap[$ "ws"])) { _os.seen = max(_os.seen, _snap.ws); }
+    if (is_numeric(_snap[$ "ws"])) { _os.seen = _snap.ws; }
 
     // Farm animals hold references into the grids that are about to go away.
     with (obj_player_animal) { instance_destroy(); }
@@ -482,6 +482,8 @@ function mt_sync_try_apply_pending() {
             mt_ui_toast(_first ? "Loaded " + mt_peer_name(__mt_rt().host_id) + "'s world" : "A new day begins");
             _s.want_snapshot = false;
             if (is_numeric(_snapno)) { _s.last_snap = _snapno; }
+            // Ask for what changed while the snapshot was on its way (R2).
+            if (is_numeric(_snap[$ "ws"])) { mt_send(MT_TO_HOST, { t: "wa", ws: _snap.ws }); }
             // The host's morning is in place: a gate left open by a night this
             // player did not sleep through must not let the next faint through
             // unheld and unreported.
@@ -895,11 +897,35 @@ function mt_sync_remember(_s, _msg, _by) {
     if (_msg.t == "wt") {
         for (var _i = 0; _i < array_length(_msg.c); _i++) {
             var _c = _msg.c[_i];
-            _s.last[$ mt_sync_cell_key(_msg.g, _c)] = { n: _msg.n, by: _by, cell: _c };
+            _s.last[$ mt_sync_cell_key(_msg.g, _c)] = { n: _msg.n, by: _by, cell: _c, g: _msg.g };
         }
     } else {
         _s.last[$ mt_sync_object_key(_msg)] = { n: _msg.n, by: _by, msg: _msg };
     }
+}
+
+// Host: a guest applied a snapshot that held everything up to change `_ws`.
+// Send it every newer change again, in order: the snapshot wiped those it had
+// already applied (its own among them), or it had no world to apply them to.
+function mt_sync_resend(_to, _ws) {
+    var _s = mt_sync_state();
+    var _keys = struct_get_names(_s.last);
+    var _newer = [];
+    for (var _i = 0; _i < array_length(_keys); _i++) {
+        var _e = _s.last[$ _keys[_i]];
+        if (_e.n > _ws) { array_push(_newer, _e); }
+    }
+    array_sort(_newer, function(_a, _b) { return _a.n - _b.n; });
+    for (var _j = 0; _j < array_length(_newer); _j++) {
+        var _c = _newer[_j];
+        var _msg = _c[$ "msg"];
+        // The dungeon is not part of a snapshot, so nothing there was wiped.
+        var _ref = _msg != undefined ? _msg.g : _c.g;
+        if (is_array(_ref) && _ref[0] == LocationId.Dungeon) { continue; }
+        if (_msg != undefined) { mt_send(_to, _msg); }
+        else { mt_send(_to, { t: "wt", g: _c.g, c: [_c.cell], n: _c.n }); }
+    }
+    if (array_length(_newer) > 0) { mt_log("sent " + string(array_length(_newer)) + " change(s) made during a snapshot again"); }
 }
 
 // Was there a change by someone else that this sender had not seen?
@@ -985,6 +1011,9 @@ function mt_sync_on_message(_peer, _t, _d) {
                 for (var _q = 0; _q < array_length(_s.send_to); _q++) { if (_s.send_to[_q] == _peer.id) { _queued = true; } }
                 if (!_queued && _rt.frame - _last > 300) { array_push(_s.send_to, _peer.id); }
             }
+            break;
+        case "wa":
+            if (mt_is_host() && is_numeric(_d[$ "ws"])) { mt_sync_resend(_peer.id, _d.ws); }
             break;
         case "wo":
         case "wd":
