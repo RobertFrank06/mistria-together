@@ -520,6 +520,7 @@ impl Bridge {
 
     fn read_outbound(&mut self) {
         let Some(p) = &mut self.paired else { return };
+        let mut broken = false;
         for _ in 0..32 {
             let path = p.info.dir.join(format!(
                 "g_{}_{}_{}.json",
@@ -533,8 +534,10 @@ impl Bridge {
             let batch: OutBatch = match serde_json::from_slice(&bytes) {
                 Ok(b) => b,
                 Err(e) => {
-                    log!("ignoring unreadable batch from the game: {e}");
-                    continue;
+                    // Its messages are gone: carrying on would leave a gap.
+                    log!("unreadable batch from the game, restarting the session: {e}");
+                    broken = true;
+                    break;
                 }
             };
             for entry in batch.m {
@@ -569,6 +572,13 @@ impl Bridge {
                 };
                 let _ = self.to_net.send(ToNet::Out(msg));
             }
+        }
+        if broken {
+            // The next scan pairs again under a new epoch; the game sees that
+            // and rejoins from a fresh snapshot.
+            self.paired = None;
+            self.pending.clear();
+            let _ = self.to_net.send(ToNet::Game(None));
         }
     }
 
@@ -741,4 +751,50 @@ fn write_report_for_game(ipc: &Path) {
         None => serde_json::json!({ "ok": false, "error": "unknown game folder" }),
     };
     let _ = write_atomic(ipc, "report.json", answer.to_string().as_bytes());
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// The messages of a batch that cannot be read are gone. Running on would
+    /// leave a gap, so the pairing and with it the session start over.
+    #[test]
+    fn an_unreadable_batch_from_the_game_restarts_the_session() {
+        let dir = tempfile::tempdir().unwrap();
+        let (to_net, mut net) = tokio::sync::mpsc::unbounded_channel();
+        let (_game_tx, from_net) = std::sync::mpsc::channel();
+        let mut bridge = Bridge::new(
+            vec![dir.path().to_path_buf()],
+            to_net,
+            from_net,
+            Arc::new(AtomicBool::new(false)),
+            SharedPublished::default(),
+            true,
+        );
+        let game = |hb: u32| {
+            let body = format!(r#"{{"sid":"s1","hb":{hb},"ready":true}}"#);
+            fs::write(dir.path().join("game.json"), body).unwrap();
+        };
+        game(1);
+        bridge.scan();
+        game(2);
+        bridge.scan();
+        assert!(matches!(net.try_recv(), Ok(ToNet::Game(Some(_)))));
+        let epoch = bridge.epoch.clone();
+
+        let batch = dir.path().join(format!("g_s1_{epoch}_0.json"));
+        fs::write(batch, "{\"m\":[{\"to\":-1,\"d\":").unwrap();
+        bridge.read_outbound();
+        assert!(
+            matches!(net.try_recv(), Ok(ToNet::Game(None))),
+            "the session ends"
+        );
+
+        // The same game is paired again, under a new epoch.
+        game(3);
+        bridge.scan();
+        assert!(matches!(net.try_recv(), Ok(ToNet::Game(Some(_)))));
+        assert_ne!(bridge.epoch, epoch);
+    }
 }
