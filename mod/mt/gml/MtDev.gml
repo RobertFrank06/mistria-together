@@ -118,7 +118,7 @@ function mt_dev_reset(_cmd) {
     // registrations, the ipc folder and the title button.
     var _modules = ["farm", "money", "sync", "items", "night", "mines", "progress", "mp",
         "session_password", "host_setup", "join_addr", "ui_page", "ui_input", "report_polls",
-        "host_error_shown", "flush_fail", "dev_fail_writes", "dev_hold_apply", "dev_corrupt_batch", "dev_ghost_draw_fails", "game_wake"];
+        "host_error_shown", "flush_fail", "dev_fail_writes", "dev_hold_apply", "dev_corrupt_batch", "dev_ghost_draw_fails", "dev_chest_wait", "game_wake"];
     for (var _m = 0; _m < array_length(_modules); _m++) {
         if (struct_exists(_rt, _modules[_m])) { struct_remove(_rt, _modules[_m]); }
     }
@@ -522,6 +522,22 @@ function mt_dev_run(_cmd) {
         case "chest_close":
             var _sm = ANCHOR.get_menu(Menu.Storage);
             if (_sm != undefined) { _sm.close(); }
+            break;
+        case "chest_ask":
+            // Ask the host for the chest as an interaction does, but hold its
+            // answer until chest_answer.
+            var _ai = mt_items_state();
+            var _an = GRID.node_parent[mt_sync_find_by_root(GRID, _cmd.x, _cmd.y)];
+            mt_items_on_interact(_an);
+            __mt_rt().dev_chest_wait = { k: _ai.lock_wait, node: _ai.lock_node };
+            _ai.lock_wait = "";     // the real answer is ignored
+            break;
+        case "chest_answer":
+            var _held_ask = __mt_rt().dev_chest_wait;
+            var _bi2 = mt_items_state();
+            _bi2.lock_wait = _held_ask.k;
+            _bi2.lock_node = _held_ask.node;
+            mt_items_on_lock_answer(true, -1);
             break;
         case "chest_state":
             _val = mt_items_dev_state();

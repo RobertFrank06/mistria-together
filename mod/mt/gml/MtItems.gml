@@ -28,6 +28,8 @@ function mt_items_state() {
             held_node: undefined,
             ok_key: "",         // lock granted: let the next interaction through
             lock_wait: "",      // chest key being requested
+            lock_node: undefined,
+            lock_grid: undefined,   // the room it was requested in
         };
     }
     return _rt.items;
@@ -247,6 +249,7 @@ function mt_items_on_interact(_node) {
         }
         _it.lock_wait = _key;
         _it.lock_node = _node;
+        _it.lock_grid = GRID;
         mt_send(MT_TO_HOST, { t: "kl", k: _key });
         return true;
     } catch (_e) {
@@ -262,6 +265,13 @@ function mt_items_on_lock_answer(_granted, _by) {
     _it.lock_wait = "";
     if (_key == "") { return; }
     if (!_granted) { mt_ui_toast("In use by " + mt_peer_name(_by)); return; }
+    // The player left the room while the host was asked: give the chest back
+    // instead of opening it from afar (S5).
+    if (GRID != _it.lock_grid) {
+        if (mt_is_host()) { struct_remove(_it.locks, _key); }
+        else { mt_send(MT_TO_HOST, { t: "kr", k: _key }); }
+        return;
+    }
     _it.ok_key = _key;
     try {
         interact(_node);
