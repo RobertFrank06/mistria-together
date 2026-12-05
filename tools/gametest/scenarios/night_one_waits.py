@@ -19,6 +19,8 @@ def run(session):
     expect(cal(host) == c0 and cal(guest) == c0, "the day did not advance")
     expect(guest.cmd({"cmd": "night_state"})["bed"], "guest reports waiting in bed")
     expect(len(host.cmd({"cmd": "night_state"})["ready"]) == 1, "one player ready")
+    text = guest.cmd({"cmd": "night_state"})["popup_text"]
+    expect("1 of 2 ready" in text, f"the waiting popup says how many are ready ({text})")
     guest.cmd({"cmd": "bed", "action": "get_up"})
     until(lambda: not guest.cmd({"cmd": "night_state"})["bed"]
           and len(host.cmd({"cmd": "night_state"})["ready"]) == 0, "the guest to get up and the host to learn it")

@@ -119,19 +119,31 @@ function mt_night_get_up(_unused = 0) {
     mt_night_report(0, 0);
 }
 
+// Names are drawn in the corner by the HUD (MtUi.gml); the popup only counts,
+// so that its text keeps about the same length.
 function mt_night_status_text() {
-    // Static on purpose: the popup is never rebuilt (that reset its focus and the
-    // popup has no way to update its text). Who is ready is drawn in the corner
-    // by the HUD (MtUi.gml), which also shows while the HUD itself is off.
-    return "Waiting for everyone to go to bed. Who is ready is shown in the top-left corner.";
+    var _total = array_length(__mt_rt().peer_ids) + 1;
+    var _ready = array_length(mt_night_state().ready_ids);
+    return "Waiting for everyone: " + string(_ready) + " of " + string(_total)
+        + " ready. Who is ready is shown in the top-left corner.";
 }
 
 function mt_night_show_popup() {
     var _n = mt_night_state();
     var _text = mt_night_status_text();
-    // Same text on screen already: keep the popup (and its focus) as it is.
-    if (_n.popup != undefined && _n[$ "popup_text"] == _text) { return; }
-    mt_night_close_popup(_n);
+    // Already on screen: change its text in place. Rebuilding the popup would
+    // reset its focus.
+    if (_n.popup != undefined) {
+        if (_n.popup_text != _text) {
+            try {
+                _n.popup.body_text.set_text(_text);
+                _n.popup_text = _text;
+            } catch (_e) {
+                mmapi_warn_rate_limited("mt_night_text", MT_MOD, "could not update the waiting popup: " + string(_e));
+            }
+        }
+        return;
+    }
     _n.popup_text = _text;
     var _popup = popup_creator(mt_menu_text("In bed"), mt_menu_text(_n.popup_text));
     _popup.create_button(mt_menu_text("Get up"), mt_night_get_up);
@@ -363,6 +375,7 @@ function mt_night_dev_state() {
     var _btn = _eod == undefined ? undefined : _eod[$ "next_day_button"];
     return {
         bed: _n.bed, held: _n.held, gate_open: _n.gate_open, ready: _n.ready_ids,
+        popup_text: _n.popup != undefined ? _n.popup.body_text.get_text() : "",
         eod: _eod != undefined,
         eod_button: _btn != undefined,
         eod_locked: _btn != undefined ? !_btn.is_unlocked() : false,
