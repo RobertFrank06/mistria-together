@@ -34,6 +34,9 @@ notice; Cancel and a new join within a third of a second shortens the new
 join's timeout; the Join tab rebuilds (and loses its focus) whenever a nearby
 farm's player count changes.
 
+Full suite after this pass (2026-12-05, one job): 90 of 90 scenarios, 400
+assertions, 0 failed.
+
 ## Third review: 1.6.0 (2026-12-04, commit `1b88fce`, `main`)
 
 A check of the released 1.6.0 on the 8 GB laptop: code reading, the full
