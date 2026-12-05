@@ -41,6 +41,10 @@ The Join tab also rebuilt, losing the selection, whenever a nearby farm's
 player count changed. Only the row's text changes now; a farm appearing,
 leaving, locking or being renamed still rebuilds (`join_tab_refresh`).
 
+The background companion's log was only rotated when it started, so it grew
+without limit on a long run. It now starts again at 5 MB, keeping one older
+file (cargo test `a_full_log_starts_again_and_keeps_one_before`).
+
 CI runs on `main` and on pull requests only (`ci.yml`): pushing `fix/1.6.1`
 alone runs nothing, so Windows and macOS need a pull request.
 

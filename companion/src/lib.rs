@@ -20,9 +20,48 @@ use std::path::PathBuf;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::Arc;
 
-static LOG_FILE: std::sync::Mutex<Option<std::fs::File>> = std::sync::Mutex::new(None);
+static LOG_FILE: std::sync::Mutex<Option<LogFile>> = std::sync::Mutex::new(None);
 /// Held as long as this process owns the log file.
 static LOG_LOCK: std::sync::OnceLock<std::fs::File> = std::sync::OnceLock::new();
+
+/// A log that reaches this size is moved to `.log.old` and started again: the
+/// background companion runs for weeks, and writes every few seconds while it
+/// cannot reach a host.
+const LOG_LIMIT: u64 = 5 * 1024 * 1024;
+
+struct LogFile {
+    /// None when the file could not be created.
+    file: Option<std::fs::File>,
+    path: PathBuf,
+    written: u64,
+    limit: u64,
+}
+
+impl LogFile {
+    /// Start a new file, keeping the one before it as `.log.old`.
+    fn start(path: PathBuf, limit: u64) -> LogFile {
+        let _ = std::fs::rename(&path, path.with_extension("log.old"));
+        let file = std::fs::File::create(&path).ok();
+        LogFile {
+            file,
+            path,
+            written: 0,
+            limit,
+        }
+    }
+
+    fn write(&mut self, line: &str) {
+        use std::io::Write;
+        if self.written >= self.limit {
+            self.file = None; // closed before it is renamed
+            *self = LogFile::start(std::mem::take(&mut self.path), self.limit);
+        }
+        if let Some(file) = self.file.as_mut() {
+            let _ = writeln!(file, "{line}");
+            self.written += line.len() as u64 + 1;
+        }
+    }
+}
 
 /// Also write log lines to a file (the background companion has no window).
 pub fn log_to_file(path: Option<PathBuf>) {
@@ -51,8 +90,7 @@ pub fn log_to_file(path: Option<PathBuf>) {
     }
     let _ = LOG_LOCK.set(lock);
     // Keep the previous run's log next to the new one.
-    let _ = std::fs::rename(&path, path.with_extension("log.old"));
-    *LOG_FILE.lock().unwrap() = std::fs::File::create(path).ok();
+    *LOG_FILE.lock().unwrap() = Some(LogFile::start(path, LOG_LIMIT));
 }
 
 /// "2026-11-27 12:34:56" (UTC) from seconds since 1970, without a date library.
@@ -77,6 +115,28 @@ fn utc_stamp(secs: u64) -> String {
 }
 
 #[cfg(test)]
+mod log_tests {
+    use super::LogFile;
+
+    #[test]
+    fn a_full_log_starts_again_and_keeps_one_before() {
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("companion.log");
+        std::fs::write(&path, "last run\n").unwrap();
+        let mut log = LogFile::start(path.clone(), 20);
+        let read = |p: &std::path::Path| std::fs::read_to_string(p).unwrap();
+        let old = path.with_extension("log.old");
+        assert_eq!(read(&old), "last run\n");
+        for n in 0..5 {
+            log.write(&format!("line number {n}"));
+        }
+        // Two lines pass the limit of 20 bytes, so the third starts a new file.
+        assert_eq!(read(&path), "line number 4\n");
+        assert_eq!(read(&old), "line number 2\nline number 3\n");
+    }
+}
+
+#[cfg(test)]
 mod stamp_tests {
     use super::utc_stamp;
 
@@ -90,15 +150,14 @@ mod stamp_tests {
 
 #[doc(hidden)]
 pub fn log_line(args: std::fmt::Arguments<'_>) {
-    use std::io::Write;
     let secs = std::time::SystemTime::now()
         .duration_since(std::time::UNIX_EPOCH)
         .map(|d| d.as_secs())
         .unwrap_or(0);
     let line = format!("[{}] {}", utc_stamp(secs), args);
     println!("{line}");
-    if let Some(file) = LOG_FILE.lock().unwrap().as_mut() {
-        let _ = writeln!(file, "{line}");
+    if let Some(log) = LOG_FILE.lock().unwrap().as_mut() {
+        log.write(&line);
     }
 }
 
