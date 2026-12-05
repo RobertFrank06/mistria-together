@@ -2,7 +2,7 @@
 leaves the room and comes back. Exactly one copy must be on the ground."""
 import time
 
-from gametest import FARM_ROOM, FARM_X, FARM_Y, expect_equal
+from gametest import FARM_ROOM, FARM_X, FARM_Y, expect_equal, until
 
 NAME = "items_leave_return"
 TAGS = ("items",)
@@ -15,7 +15,7 @@ def run(session):
     host, guest = session.host, session.guests[0]
     farm_loc = host.state().get("loc")
     host.cmd({"cmd": "drop"})
-    time.sleep(3)
+    until(lambda: any(i["gid"] for i in host.cmd({"cmd": "items_near"})["items"]), "the dropped item to be tagged")
     expect_equal(len(host.cmd({"cmd": "items_near"})["items"]), 1, "one item on the ground before leaving")
     # The dropping player leaves the room and comes back.
     host.cmd({"cmd": "tp", "room": "player_home", "x": 100, "y": 100})

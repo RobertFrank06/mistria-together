@@ -1,7 +1,5 @@
 """A guest joins from the title screen: a farmhand with the host's farm id."""
-import time
-
-from gametest import expect, expect_equal, join_farmhand
+from gametest import expect, expect_equal, join_farmhand, until
 from gametest.scenarios._night import cal, finish_night, go_home
 
 NAME = "farmhand_first_join"
@@ -24,8 +22,8 @@ def run(session):
     host.cmd({"cmd": "bed", "action": "sleep"})
     guest.cmd({"cmd": "bed", "action": "sleep"})
     finish_night(session.all, c0)
-    time.sleep(5)
     save = guest.data / "saves" / f"game-{gi['ident']}-autosave.sav"
-    expect(save.exists(), f"farmhand save written: {save.name}")
     tag = guest.data / "mod_data" / "mistria_together" / "saves" / f"{gi['ident']}.json"
+    until(lambda: save.exists() and tag.exists() and "farmhand" in tag.read_text(), "the farmhand save", 30)
+    expect(save.exists(), f"farmhand save written: {save.name}")
     expect(tag.exists() and "farmhand" in tag.read_text(), "farmhand save is tagged")

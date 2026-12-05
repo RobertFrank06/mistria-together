@@ -4,12 +4,20 @@ is made, the host's world is loaded and the save is marked again."""
 import json
 import time
 
-from gametest import dismiss_customization, expect, join_farmhand
+from gametest import dismiss_customization, expect, join_farmhand, until
 
 NAME = "farmhand_adopt_copy"
 TAGS = ("farmhand",)
 PLAYERS = 2
 MODES = ["new", "title"]
+
+
+def role(tag):
+    """The role in a save's sidecar, or None while it is not (fully) there."""
+    try:
+        return json.loads(tag.read_text()).get("role")
+    except (OSError, ValueError):
+        return None
 
 
 def run(session):
@@ -21,9 +29,9 @@ def run(session):
     time.sleep(3)
     ident = guest.cmd({"cmd": "save_info"})["ident"]
     guest.cmd({"cmd": "save"})
-    time.sleep(2)
     mod_data = guest.data / "mod_data" / "mistria_together"
     tag = mod_data / "saves" / f"{ident}.json"
+    until(lambda: role(tag) == "farmhand", "the save to be marked", 20)
     expect(tag.exists(), "the farmhand save is marked")
     # The save travels without its mark.
     guest.cmd({"cmd": "quit_to_title"})
@@ -43,7 +51,7 @@ def run(session):
     expect(len(backups) >= 1, f"a backup of the save was made first ({[b.name for b in backups]})")
     dismiss_customization(guest)
     guest.cmd({"cmd": "save"})
-    time.sleep(2)
+    until(lambda: role(tag) == "farmhand", "the save to be marked again", 20)
     expect(tag.exists() and json.loads(tag.read_text()).get("role") == "farmhand", "the save is marked as a farmhand again")
 
     # N8: the same save, now with a host tag (this player once hosted a copy
@@ -58,7 +66,7 @@ def run(session):
     guest.wait(lambda s: s.get("online") and (s.get("sync") or {}).get("adopted"),
                "a host-tagged copy is adopted and joins", 90)
     guest.cmd({"cmd": "save"})
-    time.sleep(2)
+    until(lambda: role(tag) == "farmhand", "the host-tagged copy to be marked", 20)
     expect(json.loads(tag.read_text()).get("role") == "farmhand", "the host-tagged copy is a farmhand now")
     # W3: adopted copies are tracked for pruning (newest 3 kept per save).
     index = json.loads((mod_data / "backups" / "index.json").read_text())
