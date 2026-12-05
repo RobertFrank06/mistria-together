@@ -208,6 +208,20 @@ def install_key():
     return h.hexdigest()
 
 
+def leftover_companions():
+    """Process ids of rig companions that are still running (a killed run
+    leaves them behind; their folder locks make every later join fail)."""
+    want = f"daemon\0--data-dir\0{gt.RIG}/".encode()
+    found = []
+    for proc in Path("/proc").glob("[0-9]*"):
+        try:
+            if want in (proc / "cmdline").read_bytes():
+                found.append(int(proc.name))
+        except OSError:
+            continue
+    return found
+
+
 def install(force):
     """Install the mod into the rig unless it is already there."""
     stamp = gt.RIG / "installed.sha256"
@@ -298,6 +312,11 @@ def main():
         print("no scenarios selected")
         return 0 if a.changed or a.failed else 2
     gt.RIG.mkdir(parents=True, exist_ok=True)
+    stale = leftover_companions()
+    if stale:
+        print(f"rig companions are still running (pid {', '.join(map(str, stale))}): "
+              "another run is going, or one was killed. If none is going: tools/rig.sh stop")
+        return 2
     if not a.no_install and not install(a.reinstall):
         return 2
     suite_started = time.time()

@@ -8,7 +8,7 @@
 #   tools/rig.sh run <p> [env..]  run instance <p> (p1, p2, ...) headless
 #   tools/rig.sh cmd <p> '<json>' queue a dev command for instance <p>
 #   tools/rig.sh state <p>        print instance <p>'s dev state
-#   tools/rig.sh stop             kill all rig instances
+#   tools/rig.sh stop             kill all rig instances and their companions
 #
 # Environment: MT_RIG (rig folder, default ~/.local/state/mistria-together-rig),
 # MT_GAME (game folder to copy), MT_MOMI (MOMI's CLI).
@@ -73,6 +73,9 @@ state)
     ;;
 stop)
     pkill -f "$GAME/FieldsOfMistria" 2>/dev/null || true
+    # The companions the runner started: a leftover one keeps its folder lock,
+    # and every later join fails.
+    pkill -f "mistria-together daemon --data-dir $RIG/" 2>/dev/null || true
     # Only this rig's gamescopes (running in the rig's game copy), not every
     # headless gamescope of the user.
     for pid in $(pgrep -f "gamescope --backend headless" || true); do
