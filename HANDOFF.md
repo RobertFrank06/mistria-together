@@ -70,6 +70,7 @@ verified each. The descriptions below are kept as written by the review.
 After the last fix: `tools/check.sh versions gml rust package` passed, and
 `gametest.py run --jobs 1 --retries 0` passed **89 of 89** on the first
 attempt (390 assertions, 36 min). The manual `fuzz_messages` passed too.
+Again after U12 and the 1.6.1 version bump: **89 of 89** (391 assertions).
 
 | # | Severity | Problem |
 | --- | --- | --- |
