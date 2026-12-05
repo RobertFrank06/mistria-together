@@ -44,7 +44,7 @@ leaving, locking or being renamed still rebuilds (`join_tab_refresh`).
 CI runs on `main` and on pull requests only (`ci.yml`): pushing `fix/1.6.1`
 alone runs nothing, so Windows and macOS need a pull request.
 
-Full suite after this pass (2026-12-05, one job): 90 of 90 scenarios, 400
+Full suite after both rounds (2026-12-05, one job): 91 of 91 scenarios, 404
 assertions, 0 failed.
 
 ## Third review: 1.6.0 (2026-12-04, commit `1b88fce`, `main`)
