@@ -5,7 +5,7 @@ import shutil
 import time
 import zipfile
 
-from gametest import RIG, WORKER, expect, until
+from gametest import RIG, WORKER, expect, expect_equal, until
 
 NAME = "bug_report"
 TAGS = ("menu",)
@@ -44,3 +44,15 @@ def run(session):
     ipc = game.ipc / "report.json"
     until(lambda: not ipc.exists() and game.cmd({"cmd": "offline_notice"})["popup"], "the notice naming the file", 15)
     expect(True, "the player was told where the report is")
+
+    # Pressed again before the first answer: one notice, not a second request
+    # and a second notice some seconds later.
+    def written():
+        return game.log().count("bug report written: ")
+
+    before = written()
+    game.cmd({"cmd": "copy_logs"})
+    game.cmd({"cmd": "copy_logs"})
+    until(lambda: written() > before, "the report is announced", 20)
+    time.sleep(8)   # longer than the game waits before asking again
+    expect_equal(written() - before, 1, "pressing twice announces one report")

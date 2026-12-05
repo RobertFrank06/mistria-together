@@ -31,6 +31,8 @@ Then, in the game:
     it is remembered. You then pick a farmhand name and create your
     character on the host's farm. Your own saves are never used for joining.
 
-To remove it again:  mistria-together uninstall
+To remove it again, in a terminal in this folder:
+        Windows:        mistria-together.exe uninstall
+        Linux / macOS:  ./mistria-together uninstall
 
 More: https://github.com/RobertFrank06/mistria-together

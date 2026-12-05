@@ -226,16 +226,20 @@ function mt_farm_cancel_join() {
     _f.join = undefined;
 }
 
+// The nonce names the join being polled: a cancelled join's timer must not
+// carry on as a second poll of the next one (it would halve its timeout).
 function mt_farm_arm_poll() {
+    var _j = mt_farm_state().join;
+    if (_j == undefined) { return; }
     new_chain()
         .join(LinkId.Timer, 20)
-        .append(LinkId.Function, mt_farm_poll);
+        .append(LinkId.Function, mt_farm_poll, [_j.nonce]);
 }
 
-function mt_farm_poll() {
+function mt_farm_poll(_nonce) {
     var _f = mt_farm_state();
     var _j = _f.join;
-    if (_j == undefined) { return; }
+    if (_j == undefined || _j.nonce != _nonce) { return; }
     _j.polls += 1;
     try {
         var _link = mt_menu_link();

@@ -51,7 +51,7 @@ Everyone who plays needs both parts, in the same version.
    - **macOS:** if it "cannot be opened" or "cannot be verified", open **System Settings > Privacy & Security** and choose **Open Anyway** (on older versions: right-click the program and choose **Open**), then run it again.
 4. Open MOMI and press Install. MOMI needs the extracted folder with `manifest.toml` directly inside `mt`; the optional ZIP is for manual distribution only. Remove any other multiplayer mod first.
 
-To undo the companion setup, run `mistria-together uninstall` from a terminal. This removes its background startup and installed companion; remove the mod through MOMI separately.
+To undo the companion setup, run `mistria-together uninstall` from a terminal in the extracted package folder (`./mistria-together uninstall` on Linux and macOS). This removes its background startup and installed companion; remove the mod through MOMI separately.
 
 ## Play
 
@@ -78,7 +78,7 @@ Hosting and joining happen in the game's Multiplayer menu, with the companion ru
 
 Passwords on a relay: a relay started **without** `--password` asks guests for the farm's password from Host settings. A relay started **with** one asks everybody for that password, so leave the farm's password the same as the relay's (a different one is refused). Anyone who knows a relay's password, or can reach a relay without one, can host there while you are not.
 
-`logs` writes a ZIP for a bug report to your desktop (or downloads folder): the mod's and the companion's logs, the versions and your settings without passwords and with addresses blanked. It never contains saves. The logs do name the addresses you hosted or joined, so look before attaching it somewhere public. The same is in the game: **Multiplayer > Copy logs for a bug report**.
+`logs` writes a ZIP for a bug report to your desktop (or downloads folder): the mod's and the companion's logs, the versions and your settings without passwords and with addresses blanked. It never contains saves. The logs do name the addresses you hosted or joined, so look before attaching it somewhere public. The same is in the game: while playing, press `F9`, then **Copy logs for a bug report**.
 
 Other options: `--data-dir <folder>` if the game's data folder is not found automatically, and `--instance <name>` together with the environment variable `MISTRIA_TOGETHER_INSTANCE=<name>` on the game, to run two games on one machine.
 
@@ -100,7 +100,7 @@ Other options: `--data-dir <folder>` if the game's data folder is not found auto
 - **A farm on the same network is not listed under Nearby:** a firewall may be dropping the discovery broadcast. Allow incoming UDP 7778 on the joining computer, or add the host by address with **Add friend**.
 - **Guest cannot connect:** the host's port 7777 must be reachable over TCP and UDP. Tailscale avoids the question entirely. If only UDP is blocked the session still works, movement just rides on TCP.
 - **"mod version mismatch":** everyone needs the same release of both parts.
-- Logs: **Multiplayer > Copy logs for a bug report** (or `mistria-together logs`) collects everything into one ZIP. By hand: `companion.log` in the companion's install folder, and `mod_data/mistria_together/logs/mistria_together.log`.
+- Logs: **Copy logs for a bug report** in the in-game `F9` panel (or `mistria-together logs`) collects everything into one ZIP. By hand: `companion.log` in the companion's install folder, and `mod_data/mistria_together/logs/mistria_together.log`.
 
 ## How it works
 

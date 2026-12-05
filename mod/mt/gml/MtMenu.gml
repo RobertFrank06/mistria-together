@@ -169,12 +169,15 @@ function mt_menu_copy_logs(_unused = 0) {
     mt_send_link({ t: "logs" });
     mt_ipc_flush();
     _rt.report_polls = 0;
+    // Pressed again: only the newest press waits for the answer.
+    _rt.report_gen = (_rt[$ "report_gen"] ?? 0) + 1;
     mt_ui_toast("Writing the bug report...");
-    new_chain().join(LinkId.Timer, 15).append(LinkId.Function, mt_menu_report_poll);
+    new_chain().join(LinkId.Timer, 15).append(LinkId.Function, mt_menu_report_poll, [_rt.report_gen]);
 }
 
-function mt_menu_report_poll() {
+function mt_menu_report_poll(_gen) {
     var _rt = __mt_rt();
+    if (_gen != _rt.report_gen) { return; }
     var _path = _rt.dir + "/report.json";
     try {
         if (file_exists(_path)) {
@@ -199,10 +202,11 @@ function mt_menu_report_poll() {
         mt_ipc_flush();
     }
     if (_rt.report_polls > 40) {
+        mt_log("the companion did not answer the bug report request");
         mt_menu_notice("Bug report", "The companion did not answer. Run \"mistria-together logs\" in a terminal to write the report instead.");
         return;
     }
-    new_chain().join(LinkId.Timer, 15).append(LinkId.Function, mt_menu_report_poll);
+    new_chain().join(LinkId.Timer, 15).append(LinkId.Function, mt_menu_report_poll, [_gen]);
 }
 
 function mt_menu_toggle_mines(_on) {

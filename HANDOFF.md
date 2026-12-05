@@ -28,11 +28,20 @@ A further read of the companion and the mod after V1-V16. All fixed:
 | Removing a friend kept the password remembered for its address | forgotten, unless another friend uses the address | `unit_pure_logic` |
 | The panel listed four other players and silently dropped the rest | "and N more" | code only (the rig has two players) |
 
-Seen and left alone (very unlikely, or a design choice): pressing "Copy logs"
-twice before the first answer can show "did not answer" after the success
-notice; Cancel and a new join within a third of a second shortens the new
-join's timeout; the Join tab rebuilds (and loses its focus) whenever a nearby
+A second round the same day:
+
+| What was wrong | Fix | Checked by |
+|---|---|---|
+| "Copy logs" pressed twice: two poll chains, a second request after 3 s, a second ZIP and notice | only the newest press waits | `bug_report` (2 notices before) |
+| A cancelled join's timer could carry on polling the next join and halve its timeout | the poll names its join | code only |
+| The report ZIP's entries were dated month 0, day 0 | 1 January 1980 | cargo test `zip_is_readable` |
+| README sent players to "Multiplayer > Copy logs"; the button is only in the F9 panel. Uninstall was given as a bare command that is not on PATH | corrected, also in READ-ME-FIRST.txt | read against the code |
+
+Left alone: the Join tab rebuilds (and loses its focus) whenever a nearby
 farm's player count changes.
+
+CI runs on `main` and on pull requests only (`ci.yml`): pushing `fix/1.6.1`
+alone runs nothing, so Windows and macOS need a pull request.
 
 Full suite after this pass (2026-12-05, one job): 90 of 90 scenarios, 400
 assertions, 0 failed.

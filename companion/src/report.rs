@@ -15,6 +15,10 @@ use std::path::{Path, PathBuf};
 
 const MOD_NAME: &str = "mistria_together";
 
+/// Midnight, 1 January 1980, the earliest date a ZIP can hold. All zeros is
+/// month 0, day 0, which some unpackers complain about.
+const DOS_TIME_DATE: u32 = 0x0021 << 16;
+
 /// A minimal ZIP writer (deflate, no ZIP64): enough for a few log files.
 struct Zip {
     out: Vec<u8>,
@@ -45,7 +49,7 @@ impl Zip {
         self.out.extend_from_slice(&20u16.to_le_bytes()); // version needed
         self.out.extend_from_slice(&0x0800u16.to_le_bytes()); // UTF-8 names
         self.out.extend_from_slice(&8u16.to_le_bytes()); // deflate
-        self.out.extend_from_slice(&0u32.to_le_bytes()); // time, date
+        self.out.extend_from_slice(&DOS_TIME_DATE.to_le_bytes());
         self.out.extend_from_slice(&crc.sum().to_le_bytes());
         self.out.extend_from_slice(&packed_len.to_le_bytes());
         self.out.extend_from_slice(&size.to_le_bytes());
@@ -61,7 +65,7 @@ impl Zip {
         c.extend_from_slice(&20u16.to_le_bytes()); // needed
         c.extend_from_slice(&0x0800u16.to_le_bytes());
         c.extend_from_slice(&8u16.to_le_bytes());
-        c.extend_from_slice(&0u32.to_le_bytes());
+        c.extend_from_slice(&DOS_TIME_DATE.to_le_bytes());
         c.extend_from_slice(&crc.sum().to_le_bytes());
         c.extend_from_slice(&packed_len.to_le_bytes());
         c.extend_from_slice(&size.to_le_bytes());
@@ -322,12 +326,12 @@ mod tests {
         std::fs::write(&path, &bytes).unwrap();
         // Python's zipfile is the independent reader, where available.
         if let Ok(out) = std::process::Command::new("python3")
-            .args(["-I", "-c", "import sys,zipfile;z=zipfile.ZipFile(sys.argv[1]);print(z.testzip(), z.read('a.txt').decode())"])
+            .args(["-I", "-c", "import sys,zipfile;z=zipfile.ZipFile(sys.argv[1]);print(z.testzip(), z.read('a.txt').decode(), z.getinfo('a.txt').date_time[:3])"])
             .arg(&path)
             .output()
         {
             if out.status.success() {
-                assert_eq!(String::from_utf8_lossy(&out.stdout).trim(), "None hello hello hello");
+                assert_eq!(String::from_utf8_lossy(&out.stdout).trim(), "None hello hello hello (1980, 1, 1)");
             }
         }
         // The end record names two entries.
