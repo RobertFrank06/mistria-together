@@ -441,15 +441,33 @@ fn xml_escape(text: &str) -> String {
         .replace('>', "&gt;")
 }
 
+/// Remove `link.json` from every exchange folder of one game data folder:
+/// `ipc` and each `--instance`'s `ipc_<name>`.
+fn remove_status_files(data_dir: &Path) {
+    let ipc = crate::paths::ipc_dir(data_dir, None);
+    let Some(Ok(entries)) = ipc.parent().map(std::fs::read_dir) else {
+        return;
+    };
+    for entry in entries.flatten() {
+        let name = entry.file_name();
+        let name = name.to_string_lossy();
+        if name == "ipc" || name.starts_with("ipc_") {
+            let _ = std::fs::remove_file(entry.path().join("link.json"));
+        }
+    }
+}
+
 pub fn uninstall() -> Result<Vec<String>> {
     let mut report = Vec::new();
     let dir = install_dir()?;
     autostart(&dir.join(exe_name()), false, &mut report)?;
     // A killed companion leaves its status file behind; the game would read it
     // as "the helper is running".
-    let saved = saved_data_dir().map(|d| crate::paths::ipc_dir(&d, None));
-    for ipc in crate::paths::ipc_dirs(None, None).into_iter().chain(saved) {
-        let _ = std::fs::remove_file(ipc.join("link.json"));
+    for data in crate::paths::data_dir_candidates()
+        .into_iter()
+        .chain(saved_data_dir())
+    {
+        remove_status_files(&data);
     }
     match std::fs::remove_dir_all(&dir) {
         Ok(()) => report.push("Background companion removed.".into()),
@@ -481,6 +499,20 @@ mod tests {
     #[test]
     fn paths_are_escaped_for_plists() {
         assert_eq!(xml_escape("/a&b<c>"), "/a&amp;b&lt;c&gt;");
+    }
+
+    #[test]
+    fn every_instances_status_file_is_removed() {
+        let data = tempfile::tempdir().unwrap();
+        let dirs = [None, Some("two")].map(|i| crate::paths::ipc_dir(data.path(), i));
+        for dir in &dirs {
+            std::fs::create_dir_all(dir).unwrap();
+            std::fs::write(dir.join("link.json"), "{}").unwrap();
+        }
+        remove_status_files(data.path());
+        for dir in &dirs {
+            assert!(!dir.join("link.json").exists(), "{}", dir.display());
+        }
     }
 
     fn mod_tree(root: &Path, name: &str, content: &str) -> PathBuf {
