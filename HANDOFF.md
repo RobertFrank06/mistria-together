@@ -33,12 +33,13 @@ A second round the same day:
 | What was wrong | Fix | Checked by |
 |---|---|---|
 | "Copy logs" pressed twice: two poll chains, a second request after 3 s, a second ZIP and notice | only the newest press waits | `bug_report` (2 notices before) |
-| A cancelled join's timer could carry on polling the next join and halve its timeout | the poll names its join | code only |
+| A cancelled join's timer could carry on polling the next join and halve its timeout | the poll names its join | `join_tab_refresh` (18 polls against 9 without the fix) |
 | The report ZIP's entries were dated month 0, day 0 | 1 January 1980 | cargo test `zip_is_readable` |
 | README sent players to "Multiplayer > Copy logs"; the button is only in the F9 panel. Uninstall was given as a bare command that is not on PATH | corrected, also in READ-ME-FIRST.txt | read against the code |
 
-Left alone: the Join tab rebuilds (and loses its focus) whenever a nearby
-farm's player count changes.
+The Join tab also rebuilt, losing the selection, whenever a nearby farm's
+player count changed. Only the row's text changes now; a farm appearing,
+leaving, locking or being renamed still rebuilds (`join_tab_refresh`).
 
 CI runs on `main` and on pull requests only (`ci.yml`): pushing `fix/1.6.1`
 alone runs nothing, so Windows and macOS need a pull request.

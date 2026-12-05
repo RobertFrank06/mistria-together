@@ -18,7 +18,9 @@
 // --- the page registry ------------------------------------------------------------
 
 function mt_ui_page_begin(_id) {
-    __mt_rt().ui_page = { id: _id, items: [] };
+    var _rt = __mt_rt();
+    _rt.ui_page = { id: _id, items: [] };
+    _rt.ui_page_seq = (_rt[$ "ui_page_seq"] ?? 0) + 1;     // tells the rig a rebuild
 }
 
 function mt_ui_page_add(_label, _node) {
@@ -142,26 +144,58 @@ function mt_mp_open(_tab = "join", _page = 0) {
 
 function mt_mp_lan() {
     var _link = mt_menu_link();
-    return (_link != undefined && is_array(_link[$ "lan"])) ? _link.lan : [];
+    return mt_dev_lan((_link != undefined && is_array(_link[$ "lan"])) ? _link.lan : []);
 }
 
+// What the rows are and do. The player counts are left out: they only change a
+// row's text, which is updated in place.
 function mt_mp_lan_key() {
     var _lan = mt_mp_lan();
     var _key = "";
     for (var _i = 0; _i < array_length(_lan); _i++) {
         var _g = _lan[_i];
-        _key += string(_g[$ "addr"]) + "|" + string(_g[$ "players"]) + "|" + string(_g[$ "locked"]) + ";";
+        _key += string(_g[$ "addr"]) + "|" + string(_g[$ "locked"]) + "|" + mt_mp_lan_farm(_g) + ";";
     }
     return _key;
 }
 
-// Every half second: rebuild the Join tab when the nearby list changed.
+function mt_mp_lan_farm(_g) {
+    return is_string(_g[$ "farm"]) && _g.farm != "" ? _g.farm : string(_g[$ "name"]);
+}
+
+function mt_mp_lan_label(_g) {
+    return mt_ui_fit(mt_mp_lan_farm(_g), 14) + "  " + string(_g[$ "players"] ?? "?") + "/8" + (_g[$ "locked"] == true ? "  (locked)" : "");
+}
+
+// Bring the player counts of the shown rows up to date.
+function mt_mp_relabel(_popup) {
+    var _rows = _popup[$ "mt_rows"];
+    if (_rows == undefined) { return; }
+    var _lan = mt_mp_lan();
+    var _items = __mt_rt().ui_page.items;
+    for (var _i = 0; _i < min(array_length(_rows), array_length(_lan)); _i++) {
+        var _row = _rows[_i];
+        var _label = mt_mp_lan_label(_lan[_i]);
+        if (_label == _row.label) { continue; }
+        _row.label = _label;
+        _row.node.text_label.set_text(mt_menu_text(mt_ui_fit(_label, 40)));
+        for (var _j = 0; _j < array_length(_items); _j++) {
+            if (_items[_j].node == _row.node) { _items[_j].label = _label; }
+        }
+    }
+}
+
+// Every half second: bring the Join tab up to date with the nearby list.
 function mt_mp_watch(_popup, _key) {
     var _rt = __mt_rt();
     _popup.mt_watch = (_popup[$ "mt_watch"] ?? 0) + 1;
     if (_popup.mt_watch % 30 != 0) { return; }
     if (_popup.close_requested || ANCHOR.get_menu(Menu.Popup) != _popup || !_popup.canvas.is_unlocked()) { return; }
-    if (mt_mp_lan_key() == _key) { return; }
+    if (mt_mp_lan_key() == _key) {
+        try { mt_mp_relabel(_popup); }
+        catch (_e) { mmapi_warn_rate_limited("mt_mp_relabel", MT_MOD, "could not update the nearby list: " + string(_e)); }
+        return;
+    }
     var _mp = _rt[$ "mp"] ?? { tab: "join", page: 0 };
     _popup.close();
     mt_mp_open(_mp.tab, _mp.page);
@@ -180,11 +214,12 @@ function mt_mp_join_tab(_s, _page) {
     if (array_length(_lan) == 0) {
         mt_screen_label(_s, "Searching for nearby farms...");
     }
+    _s.popup.mt_rows = [];
     for (var _i = 0; _i < min(array_length(_lan), MT_SCREEN_ROWS); _i++) {
         var _g = _lan[_i];
-        var _farm = is_string(_g[$ "farm"]) && _g.farm != "" ? _g.farm : string(_g[$ "name"]);
-        var _label = mt_ui_fit(_farm, 14) + "  " + string(_g[$ "players"] ?? "?") + "/8" + (_g[$ "locked"] == true ? "  (locked)" : "");
-        mt_screen_button(_s, _label, mt_mp_choose, [string(_g[$ "addr"]), _g[$ "locked"] == true, _farm], 0, 1, 40);
+        var _label = mt_mp_lan_label(_g);
+        var _node = mt_screen_button(_s, _label, mt_mp_choose, [string(_g[$ "addr"]), _g[$ "locked"] == true, mt_mp_lan_farm(_g)], 0, 1, 40);
+        array_push(_s.popup.mt_rows, { node: _node, label: _label });
     }
     mt_screen_label(_s, "Friends", true);
     var _friends = mt_config().friends;

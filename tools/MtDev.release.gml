@@ -7,6 +7,10 @@ function mt_dev_state() {
     return { mode: "" };
 }
 
+function mt_dev_lan(_lan) {
+    return _lan;
+}
+
 function mt_dev_on_title(_ctx) {
 }
 

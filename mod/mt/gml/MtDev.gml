@@ -31,6 +31,10 @@ function mt_dev_state() {
     return global.__mt_dev;
 }
 
+function mt_dev_lan(_lan) {
+    return __mt_rt()[$ "dev_lan"] ?? _lan;
+}
+
 function mt_dev_on_title(_ctx) {
     var _dev = mt_dev_state();
     if (!_dev.enabled) { return; }
@@ -758,11 +762,28 @@ function mt_dev_run(_cmd) {
                 case "notice": mt_menu_notice("Multiplayer", "A sample notice."); break;
             }
             break;
+        case "fake_lan":
+            // The nearby list the Join tab shows ("games" omitted: the real one).
+            __mt_rt().dev_lan = _cmd[$ "games"];
+            break;
+        case "join_probe":
+            // Join an address; with `again`, cancel at once and join once more.
+            mt_farm_begin_join("203.0.113.1", "", true, false);
+            if (_cmd.again == true) {
+                mt_farm_cancel_join();
+                mt_farm_begin_join("203.0.113.1", "", true, false);
+            }
+            break;
+        case "join_probe_end":
+            var _pj = mt_farm_state().join;
+            _val = { polls: _pj == undefined ? 0 : _pj.polls };
+            mt_farm_cancel_join();
+            break;
         case "ui_page":
             var _pg = __mt_rt()[$ "ui_page"];
             var _labels = [];
             if (_pg != undefined) { for (var _li = 0; _li < array_length(_pg.items); _li++) { array_push(_labels, _pg.items[_li].label); } }
-            _val = { id: _pg == undefined ? "" : _pg.id, labels: _labels, popup: ANCHOR.get_menu(Menu.Popup) != undefined, settings: ANCHOR.get_menu(Menu.Settings) != undefined };
+            _val = { id: _pg == undefined ? "" : _pg.id, seq: __mt_rt()[$ "ui_page_seq"] ?? 0, labels: _labels, popup: ANCHOR.get_menu(Menu.Popup) != undefined, settings: ANCHOR.get_menu(Menu.Settings) != undefined };
             break;
         case "ui_tap":
             // Tap the button with this label (exact, else the first that starts with it).
