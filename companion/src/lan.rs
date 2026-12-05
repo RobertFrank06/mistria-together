@@ -56,6 +56,17 @@ fn reusable_socket(port: u16) -> std::io::Result<UdpSocket> {
     UdpSocket::from_std(socket.into())
 }
 
+/// Hosts remembered at once. Beacon ids are whatever a datagram says, so a
+/// flood of them must not grow the list without end.
+const MAX_HEARD: usize = 64;
+
+/// Note a beacon. A new id is skipped while the list is full.
+fn remember<T>(seen: &mut HashMap<String, T>, id: String, value: T) {
+    if seen.len() < MAX_HEARD || seen.contains_key(&id) {
+        seen.insert(id, value);
+    }
+}
+
 /// Listen for beacons for as long as the companion runs.
 pub async fn listen(published: SharedPublished, own_id: String) {
     let beacon = beacon_port();
@@ -77,7 +88,7 @@ pub async fn listen(published: SharedPublished, own_id: String) {
                 let Ok(b) = serde_json::from_slice::<Beacon>(&buf[..n]) else { continue };
                 if b.app != BEACON_MAGIC || b.id == own_id || b.name.len() > 64 || b.farm.len() > 64 || b.farm_id.len() > 32 { continue; }
                 let addr = if b.port == crate::proto::default_port() { from.ip().to_string() } else { format!("{}:{}", from.ip(), b.port) };
-                seen.insert(b.id, (LanGame { name: b.name, addr, players: b.players, locked: b.locked, farm_id: b.farm_id, farm: b.farm }, Instant::now()));
+                remember(&mut seen, b.id, (LanGame { name: b.name, addr, players: b.players, locked: b.locked, farm_id: b.farm_id, farm: b.farm }, Instant::now()));
             }
             _ = tick.tick() => {
                 seen.retain(|_, (_, at)| at.elapsed() < Duration::from_secs(4));
@@ -203,6 +214,24 @@ fn lan_broadcast() -> Option<Ipv4Addr> {
 fn broadcast_of(ip: Ipv4Addr) -> Ipv4Addr {
     let o = ip.octets();
     Ipv4Addr::new(o[0], o[1], o[2], 255)
+}
+
+#[cfg(test)]
+mod heard_tests {
+    use super::{remember, MAX_HEARD};
+    use std::collections::HashMap;
+
+    #[test]
+    fn a_flood_of_ids_is_bounded() {
+        let mut seen = HashMap::new();
+        for n in 0..1000 {
+            remember(&mut seen, n.to_string(), n);
+        }
+        assert_eq!(seen.len(), MAX_HEARD);
+        // Hosts already listed are still refreshed.
+        remember(&mut seen, "0".into(), 7);
+        assert_eq!(seen["0"], 7);
+    }
 }
 
 #[cfg(test)]
