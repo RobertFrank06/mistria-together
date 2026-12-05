@@ -25,7 +25,8 @@ struct Cli {
     #[arg(long, global = true, value_name = "NAME")]
     instance: Option<String>,
 
-    /// Session password. Everyone must use the same one.
+    /// Relay password (for `relay`). A farm's password is set in the game,
+    /// under Host settings.
     #[arg(
         long,
         global = true,
@@ -59,7 +60,8 @@ enum Command {
     /// do what the player picks in its Multiplayer menu.
     Daemon,
     /// Write a ZIP with the logs for a bug report to your desktop (or
-    /// downloads) folder. It holds no saves and no password.
+    /// downloads) folder. It holds no saves and no password; the logs name the
+    /// addresses you hosted or joined.
     Logs,
     /// Run a standalone relay server. It needs no game: host and guests all
     /// connect to it, so nobody at home has to forward a port.
@@ -135,7 +137,8 @@ async fn main() -> Result<()> {
             Ok(path) => {
                 println!(
                     "Wrote {}
-Attach this file to your bug report. It holds no saves and no password.",
+Attach this file to your bug report. It holds no saves and no password.
+Its logs name the addresses you hosted or joined.",
                     path.display()
                 );
                 0

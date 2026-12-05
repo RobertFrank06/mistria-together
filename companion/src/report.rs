@@ -3,7 +3,9 @@
 //!
 //! It holds the mod's logs, the companion's logs, the versions, the OS, and
 //! the current `link.json` / `game.json`. It never holds saves, and every
-//! password is removed from the config files it copies.
+//! password is removed from the config files it copies. Addresses in those
+//! files are masked (the report is usually attached to a public issue); the
+//! logs still name them.
 
 use anyhow::{anyhow, Result};
 use flate2::write::DeflateEncoder;
@@ -87,14 +89,42 @@ impl Zip {
     }
 }
 
-/// A config file with every field whose name contains "password" removed, at
-/// any depth: `password`, the remembered `join_passwords`, and later ones.
-pub fn strip_passwords(text: &str) -> String {
+/// Fields that hold an address: of a friend, a relay, a heard host or this
+/// machine.
+const ADDRESS_KEYS: [&str; 6] = [
+    "addr",
+    "address",
+    "hosts",
+    "info_addr",
+    "last_address",
+    "relay",
+];
+
+/// Replace every non-empty string in `v`, keeping how many there were.
+fn mask(v: &mut serde_json::Value) {
+    match v {
+        serde_json::Value::String(s) if !s.is_empty() => *s = "(address)".into(),
+        serde_json::Value::Array(items) => items.iter_mut().for_each(mask),
+        serde_json::Value::Object(map) => map.values_mut().for_each(mask),
+        _ => {}
+    }
+}
+
+/// A config file made fit to publish, at any depth: every field whose name
+/// contains "password" is removed (`password`, the remembered
+/// `join_passwords`, and later ones) and addresses are masked.
+pub fn sanitize(text: &str) -> String {
     fn strip(v: &mut serde_json::Value) {
         match v {
             serde_json::Value::Object(map) => {
                 map.retain(|key, _| !key.to_ascii_lowercase().contains("password"));
-                map.values_mut().for_each(strip);
+                for (key, value) in map.iter_mut() {
+                    if ADDRESS_KEYS.contains(&key.as_str()) {
+                        mask(value);
+                    } else {
+                        strip(value);
+                    }
+                }
             }
             serde_json::Value::Array(items) => items.iter_mut().for_each(strip),
             _ => {}
@@ -180,13 +210,13 @@ pub fn write(data_dirs: &[PathBuf], instance: Option<&str>) -> Result<PathBuf> {
         if let Ok(text) = std::fs::read_to_string(root.join(format!("{MOD_NAME}.json"))) {
             zip.add(
                 &format!("{prefix}{MOD_NAME}.json"),
-                strip_passwords(&text).as_bytes(),
+                sanitize(&text).as_bytes(),
             )?;
         }
         let ipc = crate::paths::ipc_dir(data, instance);
         for f in ["link.json", "game.json"] {
             if let Ok(text) = std::fs::read_to_string(ipc.join(f)) {
-                zip.add(&format!("{prefix}{f}"), strip_passwords(&text).as_bytes())?;
+                zip.add(&format!("{prefix}{f}"), sanitize(&text).as_bytes())?;
             }
         }
     }
@@ -236,22 +266,34 @@ mod tests {
     fn passwords_are_removed_at_any_depth() {
         let text =
             r#"{"password":"hunter2","friends":[{"name":"a","password":"x"}],"menu_key":"F9"}"#;
-        let out = strip_passwords(text);
+        let out = sanitize(text);
         assert!(!out.contains("hunter2") && !out.contains("\"x\""), "{out}");
         assert!(out.contains("F9"));
-        assert_eq!(
-            strip_passwords("password=hunter2"),
-            "(not valid JSON; left out)"
-        );
+        assert_eq!(sanitize("password=hunter2"), "(not valid JSON; left out)");
     }
 
     #[test]
     fn remembered_join_passwords_are_removed() {
         let text = r#"{"join_passwords":{"farm.example:7777":"s3cret"},"menu_key":"F9",
             "friends":[{"name":"a","SavedPassword":"t0ken"}]}"#;
-        let out = strip_passwords(text);
+        let out = sanitize(text);
         assert!(!out.contains("s3cret") && !out.contains("t0ken"), "{out}");
         assert!(out.contains("F9"));
+    }
+
+    #[test]
+    fn addresses_are_masked() {
+        let text = r#"{"friends":[{"name":"Mia","address":"friend.example:7777"}],
+            "last_address":"10.1.2.3","relay":"relay.example","addr":"10.9.9.9",
+            "hosts":["100.64.0.7 (Tailscale)","192.168.1.4 (same network)"],
+            "lan":[{"name":"Sam","addr":"192.168.1.9"}],"info_addr":"farm.example"}"#;
+        let out = sanitize(text);
+        for secret in ["example", "10.", "100.64", "192.168"] {
+            assert!(!out.contains(secret), "{secret} in {out}");
+        }
+        let v: serde_json::Value = serde_json::from_str(&out).unwrap();
+        assert_eq!(v["friends"][0]["name"], "Mia");
+        assert_eq!(v["hosts"].as_array().unwrap().len(), 2);
     }
 
     #[test]

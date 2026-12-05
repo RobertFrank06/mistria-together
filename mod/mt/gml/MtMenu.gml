@@ -204,7 +204,7 @@ function mt_menu_report_poll() {
             file_delete(_path);
             if (is_struct(_r) && _r[$ "ok"] == true) {
                 mt_log("bug report written: " + string(_r.path));
-                mt_menu_notice("Bug report", "Saved to " + string(_r.path) + ". Attach this file to your bug report. It holds no saves and no password.");
+                mt_menu_notice("Bug report", "Saved to " + string(_r.path) + ". Attach this file to your bug report. No saves or passwords are in it; its logs name the addresses you joined.");
             } else {
                 mt_menu_notice("Bug report", "Could not write the report: " + string(is_struct(_r) ? _r[$ "error"] : "no answer"));
             }
