@@ -254,6 +254,8 @@ def main():
                    help="the scenarios covering what changed since REV (default: uncommitted changes)")
     r.add_argument("--failed", action="store_true", help="the scenarios that failed in the last run")
     r.add_argument("--list", action="store_true", help="show what would run, and stop")
+    r.add_argument("--shuffle", type=int, metavar="SEED",
+                   help="random order within each group of warm games, to find state one scenario leaves for the next")
     a = ap.parse_args()
 
     scenarios = load_all()
@@ -279,9 +281,16 @@ def main():
     if a.changed:
         wanted = affected(scenarios, a.changed)
         names = [n for n in names if n in wanted]
+    order = {}
+    if a.shuffle is not None:
+        import random
+        shuffled = list(names)
+        random.Random(a.shuffle).shuffle(shuffled)
+        order = {n: f"{i:04d}" for i, n in enumerate(shuffled)}
     # Scenarios with the same number of players share warm games.
     names.sort(key=lambda n: (getattr(scenarios[n], "FRESH", False), getattr(scenarios[n], "CUSTOMIZE", False),
-                              getattr(scenarios[n], "PLAYERS", 2), n))
+                              getattr(scenarios[n], "PLAYERS", 2),
+                              order.get(n, n) if a.shuffle is not None else n))
     if a.list:
         print("\n".join(names))
         return 0

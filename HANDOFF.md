@@ -1,4 +1,4 @@
-# Mistria Together: hand-off for the next session (after the 1.6.0 fix pass)
+# Mistria Together: hand-off for the next session (after the 1.6.0 review)
 
 Reviewed on 2026-12-02 at commit `ed4d417` (release 1.3.0, `main`).
 
@@ -12,6 +12,378 @@ replaced by this document. Everything here is either **new** or **still open**.
 - Scenario first: write the test named in the finding, see it fail for the expected reason, then fix, then run the affected tag or quick tier. Run the full suite before a release.
 - Rules belong in `DESIGN.md`, facts about the game in `AGENTS.md`, work here.
 - When a finding is done, mark it **done** in place and write one line saying what verified it (scenario name, test, or "code only"). Do not append a running status log; the last review's log had to be thrown away.
+
+---
+
+## Third review: 1.6.0 (2026-12-04, commit `1b88fce`, `main`)
+
+A check of the released 1.6.0 on the 8 GB laptop: code reading, the full
+suite (twice, once in a shuffled order), repeated runs of the timing-heavy
+areas, a message fuzz probe, and throwaway probes for single findings. **No
+fixes were made**, and every probe and temporary dev command was removed
+again. **V16 is High**: nearby changes of two players can silently swallow
+each other, confirmed deterministically, and it is why
+`live_during_snapshot` is flaky. Three are Medium, each confirmed by a test:
+V6 (bug report vs. bridge temp file), V10 (farm password ignored on a relay)
+and V15 (a guest acting in its own morning). The rest are Low. Test-side
+problems are T-k to T-n under "Tools and documents".
+
+### Results
+
+| Check | Result |
+| --- | --- |
+| `tools/check.sh versions gml rust package` | pass: 40 cargo tests (20 unit, 5 cli, 1 lock, 7 refusals, 7 session), lint 0 findings, GML compiles (source and package), versions agree at 1.6.0 |
+| `cargo build --release --locked` | pass (the release binary in `target/` was older than the source: rebuild before a rig run, as `AGENTS.md` says) |
+| Full rig suite, `gametest.py run --jobs 1 --retries 0` | **86 of 86 passed on the first attempt, 0 skipped, 373 assertions, 1962 s (33 min)**. Slowest: `night_join_during` 63 s, `live_conflict` 61 s, `world_unloadable` 60 s |
+| Full suite again, shuffled (`run --shuffle 42 --retries 0`, T-k) | 86 of 86, 2169 s: no state leaking between scenarios |
+| `--tag night --tag sync --tag items --retries 0`, 3 rounds (shuffle 101-103) | 28/29, 28/29, 29/29: `live_during_snapshot` failed twice (T-l, caused by V16), and 2 of 6 more single runs failed the same way |
+| Fuzz probe (594 broken messages) | V11 confirmed; everything else ignored or caught |
+| Probes for V6, V10, V15, V16 | each confirmed (details under the finding) |
+| `bad_network`, `reconnect`, `away_and_back`, 3 rounds | 9 of 9 passed |
+
+Memory during the run: two rig games took 2.2 and 2.5 GB, which left about
+0.5 GB free; zram swap (7.5 GB, 2.7 GB used) took the rest. The four
+three-player scenarios (`peer_guards`, `live_conflict`, `night_join_at_summary`,
+`night_join_during`) passed, but they depend on that swap. On an 8 GB machine
+without swap they may be killed for lack of memory.
+
+### Read this time
+
+`main.rs`, `install.rs`, `paths.rs`, `lan.rs` (never read line by line
+before), `MtMenu.gml`, `MtScreen.gml`, `MtUi.gml`, the join part of
+`MtFarm.gml`, `mt_dev_reset`, the hub's per-connection loop; later also
+`MtSync.gml`, `MtItems.gml`, `MtNet.gml`, `MtIpc.gml`, `MtWorld.gml`, the
+handlers of `MtMoney`, `MtProgress` and `MtMines`, the rest of `MtFarm.gml`,
+`bridge.rs`, `report.rs`, `proto.rs` (decoding is panic-free and bounded),
+`blob.rs` limits, `hub.rs` admission, `client.rs` run loop, `lib.rs`, both
+workflows. Not read: `MtPlayers.gml` beyond its handlers, most of `MtDev.gml`. I also checked
+whether S7's problem (a frame read cancelled inside `select!`) exists anywhere
+else. It does not: the hub's loop only ends the connection when the other
+branch wins, and the client reads in its own task. `mt_dev_reset` clears every
+`global.__mt` field that is assigned anywhere, apart from `default_port` and
+`hotkey_registered`, which are meant to stay.
+
+### New findings
+
+| # | Severity | Problem |
+| --- | --- | --- |
+| V1 | Low | The relay setting is global, but the README says Host settings are stored with the farm |
+| V2 | Low | The LAN listener's list of heard hosts has no size limit |
+| V3 | Low | Stale CLI text: `--password` says "Everyone must use the same one" for every command |
+| V4 | Low | `uninstall` only removes the default instance's `link.json` |
+| V5 | Low | Tidiness: about 35 empty lines left in `MtMenu.gml` from removed functions |
+| V6 | **Medium** | The bug-report thread and the bridge share one temp file name: a report pressed mid-session can replace a message batch to the game (session restarts) or be lost |
+| V7 | Low | An exception in the snapshot apply outside the per-location `try` is not counted towards N7's three attempts |
+| V8 | Low | `items.by_inst` is never cleared during a session |
+| V9 | Low (privacy) | The bug-report ZIP holds friends' names and addresses, the relay, and this machine's own IP addresses |
+| V10 | **Medium** | Hosting through a relay ignores the farm's password: the relay checks only its own `--password`, so a "locked" farm on an open relay lets anyone in |
+| V11 | Low | `md` (mine depth) from any player is taken without an upper bound or integer check, and saved in the host's world |
+| V12 | Low (docs, unverified) | Nothing tells a macOS or Windows player that the unsigned companion will be blocked on first start (Gatekeeper, SmartScreen) |
+| V13 | Low | A batch that cannot be serialized is dropped whole, without restarting the session (the gap R8 and N6 closed elsewhere) |
+| V14 | Low | `mt_tick` has no per-subsystem `try`: one subsystem that throws every frame stops all outgoing messages without any sign |
+| V15 | **Medium** | A guest that wakes before the host acts in its own morning, and the host applies those changes to the previous day (confirmed in the game) |
+| V16 | **High** | Applying another player's change silently swallows this player's own not-yet-reported changes within 12 cells: the worlds differ until morning (confirmed deterministically; also the cause of the `live_during_snapshot` flake) |
+
+- **V1.** `mt_host_set_relay` writes `mt_config().relay` (the mod's config),
+  not the farm's host tag ([MtScreen.gml:438](mod/mt/gml/MtScreen.gml:438)). The
+  README's Play step lists relay among the Host settings and says "the settings
+  are stored with that farm" ([README.md:57](README.md:57)). So a relay set
+  for one farm also applies to every other farm. **Fix:** either store `relay`
+  in the host tag like `password` and `mines`, or say in the README (and on the
+  button) that the relay applies to every farm. The second is enough.
+- **V2.** `lan::listen` keeps every beacon id it hears for 4 s and only
+  truncates the list it publishes to 8 ([lan.rs:80](companion/src/lan.rs:80)).
+  If someone on the LAN floods it with random ids, the map grows without
+  limit. **Fix:** skip new ids once the map holds about 64 entries.
+- **V3.** The global `--password` (and `MISTRIA_TOGETHER_PASSWORD`) is only
+  meaningful for `relay` now, but its help still reads like the pre-1.4
+  session password ([main.rs:28](companion/src/main.rs:28)). The daemon
+  also starts with it until the first `control.json` replaces it, which does
+  no harm. **Fix:** move it to the `Relay` subcommand, or change the help to
+  "Relay password".
+- **V4.** `install::uninstall` removes `link.json` from `ipc/` only, not from
+  `ipc_<instance>/` ([install.rs:450](companion/src/install.rs:450)). Instances
+  are a rig and developer feature, so players never hit this. Code only.
+- **V5.** [MtMenu.gml](mod/mt/gml/MtMenu.gml) lines 114-128, 177-180, 229-231
+  and 274-277 are empty. Also: the config key `last_address` is written
+  ([MtMenu.gml:60](mod/mt/gml/MtMenu.gml:60)) but nothing reads it since
+  the Join box went away in the UI rework. It only keeps an address on disk
+  (and in bug reports, V9): drop it from `mt_config` and the README table.
+  The README's settings path lists Windows and Linux only; add macOS
+  (`~/Library/Application Support/FieldsOfMistria`, as in `paths.rs`).
+- **V6 (Medium, confirmed by a test).** `write_atomic` always writes to
+  `<ipc>/link.tmp` and then renames it ([bridge.rs:219](companion/src/bridge.rs:219)).
+  The bridge thread uses it for `link.json` (every 250 ms) and for every
+  `l_*.json` batch to the game (up to every 8 ms). `write_report_for_game`
+  runs on **another thread** (`std::thread::spawn`, [bridge.rs:561](companion/src/bridge.rs:561))
+  and uses it for `report.json` ([bridge.rs:754](companion/src/bridge.rs:754)). When the two
+  overlap, one side renames the other's content:
+  - a batch `l_N.json` holds the report text. The game cannot read it, so
+    (since R8) it restarts the session, or, if the report's rename wins, the
+    batch is missing and the game waits for it;
+  - `report.json` holds `link.json` or batch text, or is never written. The
+    game then says "Could not write the report" or "The companion did not
+    answer".
+
+  The window is short (one write and one rename), so this is rare per press.
+  But "Copy logs" is pressed exactly when something is wrong, mid-session.
+  **Proof:** a throwaway unit test (since removed) with two threads, one
+  writing `report.json` and one writing 3000 numbered batches through
+  `write_atomic` in the same folder. It failed on 3 of 3 runs, with 4 to 7
+  wrong or missing files on each side. **Fix:** a temp name per destination
+  (`<name>.tmp`), and `clean_dir` removes `*.tmp`. Or send the report answer
+  through the bridge thread (a channel) instead of writing from the report
+  thread. **Test first:** keep that two-thread test as
+  `bridge::tests::concurrent_writes_do_not_mix` (it fails today).
+- **V7.** In `mt_sync_apply_snapshot`, only the per-location loads are inside
+  a `try`. The rest runs outside it, and an exception there is caught by
+  `mt_sync_try_apply_pending` ([MtSync.gml:492](mod/mt/gml/MtSync.gml:492)),
+  which asks for the world again without raising `apply_failures`. The rest
+  is: the interior loop, the header, and the room re-entry, where
+  `DYNAMIC_GRIDS.get(_dyn_index)` asserts its index is in range
+  ([MtSync.gml:371](mod/mt/gml/MtSync.gml:371)). If the guest stands in an
+  interior whose index the host's world does not have, this can fail the same
+  way every time: the endless re-download N7 was meant to stop, on a world
+  that is already half replaced. **Fix:** use `DYNAMIC_GRIDS.try_get`, and
+  count an exception from the apply like a failed location. Not reproduced;
+  `assert` was not found in the extracted scripts, so whether it throws in
+  the shipped build is unchecked.
+- **V8.** `mt_items_on_new_day` clears `live`, `meta` and `tracked`, but
+  `by_inst` (instance id → gid) only grows until the session resets. It holds
+  one short string per item ever dropped, so a long session wastes a little
+  memory. Clear it with the others.
+- **V9.** `report::write` strips every `*password*` key (R1) but copies the
+  rest of `mistria_together.json` and `link.json` ([report.rs:180](companion/src/report.rs:180)).
+  That means `friends[].name/address`, `last_address`, `relay`, `link.json`'s
+  `hosts` (this machine's Tailscale and LAN IP) and `lan` (nearby hosts and
+  their IPs). The mod and companion logs also name every address joined. The
+  player is told to attach the ZIP to a bug report, which is usually public.
+  No password is logged anywhere (grepped). **Fix:** in the copied config,
+  replace `friends[].address`, `last_address`, `relay`, `hosts` and
+  `lan[].addr` with a placeholder (keep the friend count). At least, say "it
+  contains your friends' addresses" in the notice and the README, next to
+  "no saves and no password". Masking addresses inside the logs is optional.
+  **Test:** extend `report::tests` with a config holding a friend address.
+- **V10 (Medium).** With Relay set in Host settings, the host's companion
+  connects to the relay's hub as host and sends the farm password in its
+  `Hello` ([client.rs:286](companion/src/client.rs:286)). The relay's hub was
+  started with `HubConfig { password: cli.password }` ([main.rs:110](companion/src/main.rs:110)),
+  and `admit` checks only that ([hub.rs:491](companion/src/hub.rs:491)). So:
+  - relay without `--password`, farm with a password: every guest is let in
+    without one, and `query` reports the farm as not locked. The host set a
+    password and believes the farm is locked;
+  - relay with `--password P`, farm with password X ≠ P: the **host** is
+    refused with "wrong password", and the popup does not say it is the
+    relay's password;
+  - anyone who has the relay's password can register as host while the real
+    host is away (`host_key` is `None` on a relay). The farm's guests retry
+    every 3 s and would join that host. They are trusted players, but say so.
+
+  **Fix (choose):** (a) the host's hub password becomes per session on the
+  relay: the relay stores the host's `Hello.password` as that session's
+  password and checks guests against it (the relay's own `--password` stays
+  an extra gate for connecting at all). Or (b) Host settings refuses a farm
+  password together with a relay and says the relay's password is the one
+  that counts (README too). (a) matches what players expect. **Test first:**
+  a `session.rs` test: a relay without a password, a host with password
+  "x" through it, a guest with no password must be refused. **Confirmed:**
+  that test, written as a throwaway copy of
+  `host_through_a_relay_from_control_json` with `"password": "secret"` in the
+  host's control, failed with the guest welcomed into the session.
+- **V11.** `mt_progress_apply_depth` sets `MAXIMUM_REACHED_DUNGEON_LEVEL` to
+  any number larger than the current one ([MtProgress.gml:80](mod/mt/gml/MtProgress.gml:80)),
+  whoever sends it. It is saved (`maximum_mines_level`) and used by the game's
+  `ElevatorMenu` (`max_level = MAXIMUM_REACHED_DUNGEON_LEVEL + 1`) and the
+  blacksmith. One buggy or modified message (`l: 1e12`, or `2.5`) changes
+  the host's save for good, the same class of problem as R6. **Fix:** accept
+  only whole numbers up to the game's deepest floor (the debug new game uses
+  100; read the real number from the dungeon data), and step by at most a few
+  floors at a time, the way the runner reports them. The snapshot's
+  `max_dungeon` goes through the same check. `gd` and `gr` likewise accept
+  fractional gold (`a: 0.5`): check `a == floor(a)` too. **Confirmed in the
+  game** by the fuzz probe below: the host's deepest floor went from 0 to
+  1000000000000.
+
+- **V12 (unverified: no Mac or Windows here).** The release builds are not
+  signed ([release.yml](.github/workflows/release.yml)). On macOS a binary
+  unpacked from a downloaded `.tar.gz` carries the quarantine attribute, and
+  recent macOS refuses to run an unsigned one ("cannot be verified"; on 15+
+  the way out is System Settings > Privacy & Security > Open Anyway).
+  `copy_self` uses `std::fs::copy`, which on macOS copies extended attributes
+  as well, so the LaunchAgent copy may be quarantined too and fail to start
+  at login without any message. On Windows, SmartScreen stops `Install.bat`'s
+  exe the first time ("More info > Run anyway"). README and `READ-ME-FIRST.txt`
+  say nothing about either. **Do:** add the steps to both files. On macOS,
+  have `install` remove `com.apple.quarantine` from the copied binary
+  (`xattr -d`), and ask a Mac player to confirm. This goes with N6 and T-h
+  (Windows and macOS have not been play-tested).
+
+- **V13.** `mt_ipc_flush` drops every queued message when `json_stringify`
+  throws ([MtIpc.gml:211](mod/mt/gml/MtIpc.gml:211)), for example on one
+  message that by mistake holds a method or an instance reference
+  (`AGENTS.md` names that crash). The reliable messages of that frame are gone
+  and the session goes on with a gap. **Fix:** stringify message by message,
+  drop and warn about only the bad one (naming its `t`), or call
+  `mt_ipc_new_identity` like the write-failure path. Code only; no known
+  message triggers it today.
+
+- **V14.** `mt_tick` ([MtBoot.gml:159](mod/mt/gml/MtBoot.gml:159)) calls
+  every subsystem in a row with no `try` of its own: pump, farm ticks,
+  players, world (money, mines, progress, items, sync scan and snapshot
+  apply), night, then `mt_ipc_flush`. MMAPI catches an exception around the
+  whole call (`mmapi.gml`: "every call into mod-supplied code sits in a plain
+  try/catch"). So one subsystem that throws every frame, for example the
+  sync scan on a grid it does not expect, skips `mt_ipc_flush` every frame.
+  Nothing more is sent, while `game.json` (written in the pump) keeps the
+  session looking alive, and the players see each other freeze with no
+  message. **Fix:** wrap each subsystem call in `try/catch` with
+  `mmapi_warn_rate_limited` (rule 7 in `AGENTS.md`, applied to the tick), and
+  call `mt_ipc_flush` whatever happened before it. Code only; no known
+  trigger.
+
+- **V15 (Medium, confirmed in the game).** After `ng` each player finishes
+  its own summary. A guest that finishes first wakes in **its own simulated
+  morning** while the host still sits at its summary, before its `new_day`.
+  "Waiting for the host's morning..." stops coming back after three
+  dismissals (`mt_night_tick_morning`, on purpose, so it can never trap
+  anyone), and `mt_sync_scan` keeps running because `adopted` stays true. The
+  guest's world changes then go to the host, which applies them to
+  **yesterday's** world; its own `new_day` runs over them afterwards. This
+  breaks `DESIGN.md` section 5 ("a farmhand's own overnight simulation never
+  decides what the world looks like in the morning ... adopt it before they
+  can act"). **Probe** (`probe_guest_morning_early`, throwaway; it needed two
+  temporary dev commands, `popup_close` and `farm_cell`, which reads
+  `GRIDS[farm]` while the host has no world loaded). Both sleep; only the
+  guest taps through its summary; the guest dismisses the popup for 10 s,
+  goes to the farm, tills and waters one block:
+
+  | When | Host | Guest |
+  | --- | --- | --- |
+  | before the night | grass, dry | grass, dry |
+  | guest tilled + watered in its own morning | (still at summary) | tilled, wet |
+  | 2 s later, host still at summary | **tilled, wet** (applied to yesterday) | tilled, wet |
+  | after the host's morning | tilled, dry | tilled, dry |
+
+  The guest's watering for the new day is lost (the host's `new_day` dried
+  it), and the tilling happened "yesterday". Planting, harvesting or chopping
+  in that window behave the same way: a crop planted then grows one day in the
+  host's `new_day`. A harvest takes yesterday's crop, and the guest keeps the
+  item. **Fix (both):** (1) the guest does not publish world changes while
+  `night.morning` is pending (it is between its own `new_day` and the host's
+  morning snapshot). Hold them, or better, freeze its scan baseline until
+  the snapshot. (2) The host drops `wo`/`wd`/`wt` that arrive between `ng`
+  and its own `new_day`, answering with its own version like a stale change.
+  **Scenario:** keep the probe as `night_guest_acts_early` with the two dev
+  commands. Expected after the fix: the host's cell is untouched until its
+  morning, and both agree afterwards.
+
+- **V16 (High, confirmed deterministically in the game).** Applying a
+  change from another player re-baselines a whole block of the receiver's
+  private copy: `mt_sync_apply_object` and `mt_sync_apply_delete` call
+  `mt_sync_rebaseline_rect(_grid, x - 1, y - 1, x + 12, y + 12)`
+  ([MtSync.gml:815](mod/mt/gml/MtSync.gml:815), [:835](mod/mt/gml/MtSync.gml:835)).
+  That copies the **current** state of all 14×14 cells into the baseline,
+  including a change this player made there that the scan has not reported
+  yet. The scan then never sees it: it is never sent, and the worlds differ
+  until the next morning's snapshot. The window is the time until the scan
+  reaches the cell: up to 4 frames next to the player, and a whole sweep
+  (several seconds on the 276×206 farm, at 600 cells per frame) elsewhere.
+  It affects any two players working within about 12 cells of each other,
+  which is the normal case in co-op (clearing the farm together). It also
+  works the other way round: the **host's** own unreported change near a
+  guest's change is swallowed, and no guest ever gets it.
+  **Proof:** a throwaway scenario with a temporary dev command
+  `erase_then_remote`. In one frame on the guest it erases its own branch at
+  (104,90), then applies a remote `wd` for the branch at (102,86) through
+  `mt_sync_apply_change`. Twice out of twice: `sync.sent` stayed 0, the guest
+  no longer had the branch, the host still did. It is also the cause of
+  T-l. **Fix:** before applying a remote change, scan the rectangle the
+  apply will re-baseline (`mt_sync_scan_cell` for each cell, so pending
+  local changes are published first), then apply. Or re-baseline only the
+  cells the apply actually changed: compare each cell with its state just
+  before the apply. Soil (`mt_sync_apply_terrain`) re-baselines only its own
+  2×2 block, which is the conflict case the host's order already handles.
+  **Scenario:** keep the probe as `live_change_next_to_remote` with the dev
+  command (both directions: guest-local and host-local). Then rerun
+  `live_during_snapshot` ten times; all should pass.
+
+### Fuzz probe of the message handlers (2026-12-04)
+
+A throwaway three-player scenario (`probe_fuzz_messages`, not committed;
+recreate it from this description). One guest sent 594 broken messages
+through `send_raw`, to everybody and to the host. Every type in the message
+table plus an unknown one was sent with no fields, then with every field set
+to a string, -1, 10^12, `[]`, `{}`, a nested array, null and 0.5. Result:
+both other games stayed online and in the world, nobody's gold changed
+(separate wallet), and the worlds stayed equal (130 entries). Only two
+handlers logged anything (`an` without `i`, `id` without `gid`), and both
+were caught. The one real effect was V11. Worth keeping as a scenario once
+V11 is fixed (tag `spike` or a new `fuzz` tag; it takes about 2 minutes).
+
+### Still open from before (unchanged)
+
+T-j steps 6 and 7, T-e, a Windows player's logs (N6), late-game snapshot
+sizes (N10), U12, a real internet test (only `bad_network` so far), and
+`MtDev.gml` read in part only. The passwords in clear on the wire and on disk
+are documented in the README (lines 39-40). Note that a LAN beacon can be
+spoofed, but a remembered password is sent only to the exact address it was
+saved for.
+
+### Tools and documents
+
+- **T-k (added in this review, not committed).** `gametest.py run --shuffle SEED`
+  runs the scenarios in a random order within each group of warm games.
+  Normally the order is always alphabetical, so state that one scenario
+  leaves for the next is only ever tested against one neighbour. Use it now
+  and then for a full run; pass the seed again to repeat an order. First use:
+  `run --shuffle 42 --retries 0` **passed 86 of 86** (373 assertions,
+  2169 s), so no leaked state was found.
+- **T-l. `live_during_snapshot` is flaky because of V16 (a mod bug, not the
+  test).** It failed in 2 of 3 focused runs (`--tag night --tag sync --tag
+  items`, `--retries 0`) and in 2 of 6 single runs, always with "p2: timed
+  out after 10s waiting for the guest reports its removal". The host removes
+  the branch at (104,90) and the guest removes the one at (106,94) right
+  after; when the host's `wd` reaches the guest before its scan has seen its
+  own removal, V16 swallows it. The suite's full runs passed it only by
+  timing. Fix V16, and the scenario should pass every time. A smaller,
+  separate point: the dev commands `erase` and `hit` use
+  `node_index_for_cell` on the object's top-left cell, which for trees is not
+  part of the object ([MtDev.gml:955](mod/mt/gml/MtDev.gml:955)). Use
+  `mt_sync_find_by_root` as `sig` and `mine_break` do, and throw when nothing
+  is there.
+- **T-m. `rig.sh stop` leaves the rig's companions running.** It kills the
+  games and the rig's gamescopes ([rig.sh:74](tools/rig.sh:74)), not the
+  `mistria-together daemon --data-dir <rig>/pN/...` processes. After a run is
+  killed (Ctrl+C, a timeout, an agent stopping it), those companions keep
+  their folder locks. Every later scenario then fails at `connect()` with
+  "p2: timed out after 90s waiting for guest online with the host's world",
+  `--cold` too, and nothing says why. Happened twice in this review. **Fix:**
+  `stop` also kills companions whose `--data-dir` is under `$RIG`, and the
+  runner checks at start that no rig companion is running and names it if
+  one is.
+- **T-n. A failing CLI test leaks a background companion for ever.**
+  `cli.rs` `each_instance_has_its_own_log` (and the other tests that
+  `spawn()` a daemon) kill their children only at the end of the test
+  ([cli.rs:81](companion/tests/cli.rs:81)). If `wait_for` panics first (its
+  10 s limit on a busy machine), the child runs on. Found here: a
+  `target/debug/mistria-together daemon --data-dir /tmp/.tmpJQiKkb/data
+  --instance a` that had been running for **one day**, with its temp folder
+  long gone (killed in this review). **Fix:** hold each `Child` in a guard
+  whose `Drop` kills and waits, so a panic cleans up too.
+- **D-e.** `AGENTS.md` "Reading the game's scripts" uses the Steam install
+  (`~/.local/share/Steam/.../assets.bak.zip`). On this laptop the game exists
+  only inside the rig
+  (`~/.local/state/mistria-together-rig/home/.local/share/Steam/steamapps/common/Fields of Mistria/assets.bak.zip`).
+  Mention both paths. The archive's files are read-only once extracted:
+  `chmod -R u+rwX` the copy before grepping it.
+
+### Suggested order
+
+**V16 first** (the only High; it also fixes the T-l flake), then V6, V10 and V15 (each with its test; V10 (a) changes what the relay checks,
+so bump `WIRE_VERSION` if frames change), then V7, V9, V1 (README line, or store it in the tag),
+V3, V2, V8, V5, V4: one small `1.6.1`
+if anything ships before the next minor release. None of them changes
+messages, so no `MT_PROTO` bump is needed.
 
 ---
 
