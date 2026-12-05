@@ -484,6 +484,24 @@ function mt_dev_run(_cmd) {
             var _sp3 = mt_money_split(10, [1, 2, 3], 2);
             array_push(_r, { name: "split_three_total", ok: _sp3[$ "1"] + _sp3[$ "2"] + _sp3[$ "3"] == 10 && _sp3[$ "2"] == 4 });
             array_push(_r, { name: "split_none", ok: array_length(struct_get_names(mt_money_split(5, [], 1))) == 0 });
+            array_push(_r, { name: "advice_port", ok: string_pos("port", mt_host_error_advice("cannot host: cannot listen on 0.0.0.0:7777")) > 0 });
+            array_push(_r, { name: "advice_password", ok: string_pos("password", mt_host_error_advice("wrong password: this relay has a password of its own")) > 0 });
+            array_push(_r, { name: "advice_retry", ok: string_pos("keeps trying", mt_host_error_advice("cannot reach 203.0.113.1:7777 - retrying")) > 0 });
+            array_push(_r, { name: "advice_other", ok: string_pos("port", mt_host_error_advice("version mismatch")) == 0 });
+            var _fc = mt_config();
+            var _friends_were = _fc.friends;
+            var _pw_were = _fc.join_passwords;
+            _fc.friends = [{ name: "A", address: "a.invalid" }, { name: "B", address: "b.invalid" }, { name: "B2", address: "b.invalid" }];
+            _fc.join_passwords = { };
+            _fc.join_passwords[$ "a.invalid"] = "pa";
+            _fc.join_passwords[$ "b.invalid"] = "pb";
+            mt_mp_forget_friend(1);
+            array_push(_r, { name: "forget_shared_address_keeps_password", ok: mt_join_password("b.invalid") == "pb" });
+            mt_mp_forget_friend(0);
+            array_push(_r, { name: "forget_friend_forgets_password", ok: mt_join_password("a.invalid") == "" && array_length(_fc.friends) == 1 });
+            _fc.friends = _friends_were;
+            _fc.join_passwords = _pw_were;
+            mt_menu_save_config();
             break;
         case "scene_flag":
             // As a story scene does: the cutscene pause flag.

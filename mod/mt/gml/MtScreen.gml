@@ -216,10 +216,22 @@ function mt_mp_friend(_index) {
 }
 
 function mt_mp_friend_remove(_index) {
-    var _friends = mt_config().friends;
-    if (_index >= 0 && _index < array_length(_friends)) { array_delete(_friends, _index, 1); }
-    mt_menu_save_config();
+    mt_mp_forget_friend(_index);
     mt_mp_open("join", 0);
+}
+
+// Remove a saved friend, and the password remembered for its address unless
+// another friend uses the same one.
+function mt_mp_forget_friend(_index) {
+    var _friends = mt_config().friends;
+    if (_index < 0 || _index >= array_length(_friends)) { return; }
+    var _addr = _friends[_index].address;
+    array_delete(_friends, _index, 1);
+    for (var _i = 0; _i < array_length(_friends); _i++) {
+        if (_friends[_i].address == _addr) { _addr = ""; break; }
+    }
+    if (_addr != "") { struct_remove(mt_config().join_passwords, string(_addr)); }
+    mt_menu_save_config();
 }
 
 // Add friend: the address first. It can be joined once, or saved with a name.
@@ -556,11 +568,15 @@ function mt_panel_open(_unused = 0) {
     if (_mode == "off" && _rt.menu_mode != "off") { _mode = _rt.menu_mode; }
     if (_rt.online) {
         mt_screen_label(_s, (mt_is_host() ? "Hosting: " : "Playing on " + mt_peer_name(_rt.host_id) + "'s farm: ") + string(array_length(_rt.peer_ids) + 1) + "/8");
-        for (var _i = 0; _i < min(array_length(_rt.peer_ids), 4); _i++) {
+        // Four lines fit: with more players the last one counts the rest.
+        var _others = array_length(_rt.peer_ids);
+        var _named = _others > 4 ? 3 : _others;
+        for (var _i = 0; _i < _named; _i++) {
             var _peer = _rt.peers[$ string(_rt.peer_ids[_i])];
             if (_peer == undefined) { continue; }
             mt_screen_label(_s, mt_ui_fit(_peer.name, 14) + (_peer.id == _rt.host_id ? " (host)" : "") + (_peer.ping >= 0 ? "  " + string(round(_peer.ping)) + " ms" : ""));
         }
+        if (_others > _named) { mt_screen_label(_s, "and " + string(_others - _named) + " more"); }
         if (mt_is_host()) {
             var _hosts = _link[$ "hosts"];
             if (is_array(_hosts) && array_length(_hosts) > 0) { mt_screen_label(_s, "Join at: " + string(_hosts[0])); }
@@ -651,14 +667,24 @@ function mt_settings_fill() {
     });
 }
 
+// What a host can do about the companion's error `_d`.
+function mt_host_error_advice(_d) {
+    if (string_pos("cannot host", _d) > 0) { return "If another program uses that port, close it; then host again from the multiplayer key."; }
+    if (string_pos("wrong password", _d) > 0) { return "Choose Stop hosting, then Host this farm to change the password."; }
+    if (string_pos(" - retrying", _d) > 0) { return "It keeps trying by itself. Choose Stop hosting to give up."; }
+    return "Choose Stop hosting, then host again from the multiplayer key.";
+}
+
 // Per frame while playing: a host whose hosting failed (port in use, relay
 // unreachable) gets a popup that says what happened, once per problem.
 function mt_screen_tick_errors() {
     var _rt = __mt_rt();
+    // Hosting worked or was stopped: the next failure is news again.
+    if (_rt.link_state == "hosting" || _rt.link_state == "idle") { _rt.host_error_shown = ""; }
     if (_rt.online || _rt.link_state != "error" || _rt[$ "menu_mode"] != "host") { return; }
     var _d = string(_rt.link_detail);
     if (_d == "" || _d == (_rt[$ "host_error_shown"] ?? "")) { return; }
     if (ANCHOR.get_menu(Menu.Popup) != undefined) { return; }
     _rt.host_error_shown = _d;
-    mt_popup("host_error", "Cannot host", _d + ". If another program uses that port, close it; then host again from the multiplayer key.", [["OK"]]);
+    mt_popup("host_error", "Cannot host", _d + ". " + mt_host_error_advice(_d), [["OK"]]);
 }

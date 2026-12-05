@@ -366,7 +366,14 @@ function mt_night_on_leave(_id) {
         if (_n.ready[$ string(_id)] != undefined) { struct_remove(_n.ready, string(_id)); }
         mt_night_host_check();
     }
-    if (array_length(__mt_rt().peer_ids) == 0) { mt_night_reset(); }
+    if (array_length(__mt_rt().peer_ids) == 0) {
+        // The waiting popup closes with the group: say why.
+        if (_n.bed) {
+            mt_log("everyone else left while waiting in bed");
+            mt_ui_toast("Everyone else left. Go to bed again to end the day.");
+        }
+        mt_night_reset();
+    }
 }
 
 function mt_night_dev_state() {
