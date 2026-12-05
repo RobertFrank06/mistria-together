@@ -57,7 +57,7 @@ To undo the companion setup, run `mistria-together uninstall` from a terminal. T
 
 1. Start Fields of Mistria. The helper runs in the background after setup.
 2. Choose **Multiplayer** in the title menu, below **New Game**. It has two tabs, **Join** and **Host**.
-3. **Host:** pick one of your farms, check **Host settings** (password, separate or shared wallet, shared mines, relay), then **Play**. The farm loads and hosting starts. The settings are stored with that farm for next time. You can also host the farm you are playing: press `F9`, then **Host this farm**.
+3. **Host:** pick one of your farms, check **Host settings** (password, separate or shared wallet, shared mines, relay), then **Play**. The farm loads and hosting starts. The settings are stored with that farm for next time, except the relay, which applies to every farm you host. You can also host the farm you are playing: press `F9`, then **Host this farm**.
 4. **Join:** farms on your network appear under **Nearby** by themselves; your saved friends are listed under **Friends**. **Add friend** takes a host name or address, then joins it once or saves it with a name. DNS names work when the network or VPN resolves them. A locked farm asks for its password when you choose it.
 5. Then **Continue as <name>** with your farmhand on that farm, or **Create farmhand** on your first visit (name, then the game's character creation). A farmhand save cannot be played without its host: loading it from the normal load menu sends you back to the title. The same farmhand cannot play from two computers at once: the second one is turned away.
 6. While playing, `F9` opens a small panel: who is online with their ping, the address friends can use, the host's controls (pause, wallet, mines), **Copy logs for a bug report**, and **Leave** / **Stop hosting**. There is no permanent status in the corner: joining and leaving are short notices, problems are popups. Show player names and the multiplayer key (F5 to F11) are changed under the game's **Settings > Multiplayer**.
@@ -84,7 +84,7 @@ Other options: `--data-dir <folder>` if the game's data folder is not found auto
 
 ### Settings
 
-`mod_data/mistria_together/mistria_together.json` in the game's data folder (`%LOCALAPPDATA%\FieldsOfMistria` on Windows, `~/.local/share/FieldsOfMistria` on Linux) is created on first run:
+`mod_data/mistria_together/mistria_together.json` in the game's data folder (`%LOCALAPPDATA%\FieldsOfMistria` on Windows, `~/.local/share/FieldsOfMistria` on Linux, `~/Library/Application Support/FieldsOfMistria` on macOS) is created on first run:
 
 | Key | Default | |
 | --- | --- | --- |
@@ -92,7 +92,6 @@ Other options: `--data-dir <folder>` if the game's data folder is not found auto
 | `name_tags` | `true` | Names above other players. |
 | `join_passwords` | `{}` | Passwords of locked farms you joined, by address; filled in for you. A host's own password is stored with its farm. |
 | `relay` | `""` | Relay server to host through, set in Host settings (empty = host from this computer). |
-| `last_address` | `""` | The last address you joined; filled in for you. |
 | `friends` | `[]` | Saved friends (`name` and `address`), managed from the Join menu. |
 
 ### Troubleshooting

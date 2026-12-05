@@ -57,10 +57,6 @@ function mt_menu_set(_mode, _addr = "") {
     }));
     _rt.menu_mode = _mode;
     if (_mode == "join") { _rt.join_addr = _addr; }
-    if (_mode == "join" && _addr != "" && _addr != _cfg.last_address) {
-        _cfg.last_address = _addr;
-        mmapi_config_write(MT_MOD, MT_CONFIG_VERSION, _cfg);
-    }
     mt_log("multiplayer menu: " + _mode + (_addr != "" ? " " + _addr : ""));
 }
 
@@ -111,21 +107,6 @@ function mt_menu_save_config() {
     mmapi_config_write(MT_MOD, MT_CONFIG_VERSION, mt_config());
 }
 
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
 // Microseconds: longer than both looks of mt_menu_open_check together.
 #macro MT_MENU_CHECK_MAX 3000000
 
@@ -174,9 +155,6 @@ function mt_menu_open_check(_before, _tries) {
     // At the title: the Multiplayer screen. While playing: the panel.
     if (mt_in_world()) { mt_panel_open(); } else { mt_mp_open("join", 0); }
 }
-
-
-
 
 // W2: the companion writes a ZIP of the logs to the desktop (or downloads)
 // folder and answers with report.json in the exchange folder.
@@ -227,8 +205,6 @@ function mt_menu_report_poll() {
     new_chain().join(LinkId.Timer, 15).append(LinkId.Function, mt_menu_report_poll);
 }
 
-
-
 function mt_menu_toggle_mines(_on) {
     mt_mines_host_set(_on);
     mt_ui_toast("Shared mines " + (_on ? "on" : "off") + " (applies to the next trip into the mines)");
@@ -271,9 +247,6 @@ function mt_menu_do_disconnect() {
     }
     mt_menu_set("off");
 }
-
-
-
 
 // --- title screen ----------------------------------------------------------
 

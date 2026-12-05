@@ -77,8 +77,11 @@ function mt_progress_award_set(_item_id) {
 
 // --- mine depth ------------------------------------------------------------------------------
 
+// The value is saved with the host's farm and opens the elevator, so only a
+// floor that exists is taken (V11).
 function mt_progress_apply_depth(_level) {
-    if (is_numeric(_level) && _level > MAXIMUM_REACHED_DUNGEON_LEVEL) { MAXIMUM_REACHED_DUNGEON_LEVEL = _level; }
+    if (!is_numeric(_level) || _level != floor(_level) || _level > DUNGEON_FLOOR_COUNT) { return; }
+    if (_level > MAXIMUM_REACHED_DUNGEON_LEVEL) { MAXIMUM_REACHED_DUNGEON_LEVEL = _level; }
 }
 
 // --- animals ----------------------------------------------------------------------------------

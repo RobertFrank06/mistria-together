@@ -361,6 +361,7 @@ function mt_items_on_new_day() {
     _it.live = {};
     _it.meta = {};
     _it.tracked = {};
+    _it.by_inst = {};
 }
 
 // True once when the local player has just entered another room.

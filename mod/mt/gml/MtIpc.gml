@@ -197,6 +197,21 @@ function mt_send_link(_data) {
     array_push(_rt.outbox, { to: -3, u: 0, d: _data });
 }
 
+// The entries that can be turned into text; the others are named in the log.
+function mt_ipc_writable(_entries) {
+    var _out = [];
+    for (var _i = 0; _i < array_length(_entries); _i++) {
+        try {
+            json_stringify(_entries[_i]);
+            array_push(_out, _entries[_i]);
+        } catch (_e) {
+            var _d = _entries[_i].d;
+            mt_warn("dropping a message that cannot be sent (" + string(is_struct(_d) ? _d[$ "t"] : "?") + "): " + string(_e));
+        }
+    }
+    return _out;
+}
+
 function mt_ipc_flush() {
     var _rt = __mt_rt();
     if (array_length(_rt.outbox) == 0) { return; }
@@ -209,7 +224,10 @@ function mt_ipc_flush() {
     try {
         _text = json_stringify({ m: _rt.outbox });
     } catch (_e) {
-        mt_warn("dropping unserializable batch: " + string(_e));
+        // One message cannot be written out: drop only that one (V13).
+        _rt.outbox = mt_ipc_writable(_rt.outbox);
+        if (array_length(_rt.outbox) == 0) { return; }
+        try { _text = json_stringify({ m: _rt.outbox }); } catch (_e2) { mt_warn("dropping unserializable batch: " + string(_e2)); }
     }
     if (_text == undefined) { _rt.outbox = []; return; }
     if (mt_ipc_write(_name, _text)) {

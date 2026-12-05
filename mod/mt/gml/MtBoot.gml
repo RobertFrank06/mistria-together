@@ -99,7 +99,6 @@ function mt_config() {
     var _src = mmapi_config_read_valid(MT_MOD, MT_CONFIG_VERSION);
     var _key = _src[$ "menu_key"];
     if (!is_string(_key) || mmapi_hotkey_binding_from_name(_key) == undefined) { _key = "F9"; }
-    var _last = _src[$ "last_address"];
     var _relay = _src[$ "relay"];
     _rt.cfg = {
         // Draw each player's name above their head.
@@ -109,8 +108,6 @@ function mt_config() {
         // Passwords remembered per address for locked farms (a host's own
         // password is stored with its farm, in the host tag).
         join_passwords: is_struct(_src[$ "join_passwords"]) ? _src.join_passwords : {},
-        // The address typed into the Join box last time.
-        last_address: is_string(_last) ? _last : "",
         // Host through this relay server instead of from this computer ("" = direct).
         relay: is_string(_relay) ? string_trim(_relay) : "",
         // Personal connection profiles. The label is user-entered, not a
@@ -154,6 +151,10 @@ function mt_in_world() {
     return instance_exists(obj_ari) && GRID != undefined && ARI != undefined;
 }
 
+function mt_tick_error(_part, _e) {
+    mmapi_warn_rate_limited("mt_tick_" + _part, MT_MOD, "the " + _part + " step failed: " + string(_e));
+}
+
 // The per-frame tick, queued with mmapi_register. Runs from the Game object's
 // begin_step, so it only runs while a save is loaded (never on the title).
 function mt_tick() {
@@ -175,23 +176,27 @@ function mt_tick() {
         _rt.game_dirty = true;
     }
 
-    mt_ipc_pump();
-    mt_farm_tick_fatal();
-    mt_farm_tick_offline();
-    if (_in_world) { mt_screen_tick_errors(); }
+    // Each part on its own (V14): one that throws every frame must not stop
+    // the others, least of all the sending at the end.
+    try { mt_ipc_pump(); } catch (_e) { mt_tick_error("pump", _e); }
+    try { mt_farm_tick_fatal(); } catch (_e) { mt_tick_error("farm_fatal", _e); }
+    try { mt_farm_tick_offline(); } catch (_e) { mt_tick_error("farm_offline", _e); }
+    if (_in_world) {
+        try { mt_screen_tick_errors(); } catch (_e) { mt_tick_error("screen", _e); }
+    }
 
     if (_rt.online) {
         if (_in_world) {
-            mt_players_tick();
-            mt_world_tick();
+            try { mt_players_tick(); } catch (_e) { mt_tick_error("players", _e); }
+            try { mt_world_tick(); } catch (_e) { mt_tick_error("world", _e); }
         } else if (mt_is_host() && array_length(_rt.peer_ids) > 0) {
-            mt_world_tick_summary();
+            try { mt_world_tick_summary(); } catch (_e) { mt_tick_error("summary", _e); }
         }
-        mt_night_tick();
-        mt_net_tick();
+        try { mt_night_tick(); } catch (_e) { mt_tick_error("night", _e); }
+        try { mt_net_tick(); } catch (_e) { mt_tick_error("net", _e); }
     }
 
-    mt_ipc_flush();
+    try { mt_ipc_flush(); } catch (_e) { mt_tick_error("flush", _e); }
     mt_dev_tick();
 }
 
