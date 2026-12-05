@@ -348,9 +348,13 @@ pub async fn run(
                     tokio::select! {
                         _ = tokio::time::sleep_until(retry_at) => break,
                         msg = from_bridge.recv() => {
+                            // Choosing something in the menu, even the same
+                            // farm again, is asking for another try now: the
+                            // password may be new, or a slot free.
+                            let asked = matches!(&msg, Some(ToNet::Control(c)) if !is_query(c));
                             if !st.apply(msg) { return; }
                             let now = (st.desired.clone(), st.game.as_ref().map(|g| g.sid.clone()));
-                            if now != before || !is_ready(&st.game) { break; }
+                            if asked || now != before || !is_ready(&st.game) { break; }
                         }
                     }
                 }

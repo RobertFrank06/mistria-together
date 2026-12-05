@@ -551,6 +551,45 @@ async fn host_through_a_relay_from_control_json() {
     );
 }
 
+/// A refusal that retrying cannot fix stops the retries, but the player asking
+/// again (here: with the right password this time) must be tried at once.
+#[tokio::test(flavor = "multi_thread")]
+async fn asking_again_after_a_refusal_is_tried_again() {
+    let relay = mistria_together::hub::Hub::start(
+        "127.0.0.1:0".parse().unwrap(),
+        mistria_together::hub::HubConfig {
+            password: Some("relaypw".into()),
+            host_key: None,
+        },
+    )
+    .await
+    .unwrap();
+    let relay_addr = format!("127.0.0.1:{}", relay.tcp_addr.port());
+    let tmp = tempfile::tempdir().unwrap();
+    let hd = tmp.path().join("h");
+    let mut h = FakeGame::new(hd.clone(), "RelayHost");
+    let _hc = menu(&hd).await;
+    until(&mut [&mut h], "companion idle", |gs| {
+        link(&gs[0].dir)["mode"] == "off"
+    })
+    .await;
+    let host = |seq: u32, password: &str| {
+        json!({ "seq": seq, "mode": "host", "relay": relay_addr, "password": password }).to_string()
+    };
+    h.write("control.json", &host(1, "wrong"));
+    until(&mut [&mut h], "refusal reaches the game", |gs| {
+        link(&gs[0].dir)["detail"]
+            .as_str()
+            .is_some_and(|d| d.contains("wrong password"))
+    })
+    .await;
+    h.write("control.json", &host(2, "relaypw"));
+    until(&mut [&mut h], "host online at the relay", |gs| {
+        gs[0].inbox.iter().any(|(_, d)| d["t"] == "welcome")
+    })
+    .await;
+}
+
 /// Over a real connection a frame arrives in pieces, while the companion's
 /// timer and the game's own messages keep waking it. None of that may lose the
 /// part already read (S7).
