@@ -928,6 +928,16 @@ function mt_dev_animal_add() {
 
 // --- world commands and views -----------------------------------------------------
 
+// A cell of the object whose footprint starts at (_x, _y): the top-left cell
+// itself is not part of every object (trees).
+function mt_dev_object_cell(_x, _y) {
+    var _ni = mt_sync_find_by_root(GRID, _x, _y) ?? GRID.node_index_for_cell(_x, _y);
+    if (GRID.node_object_id[_ni] == undefined) {
+        throw "no object at " + string(_x) + "," + string(_y);
+    }
+    return _ni;
+}
+
 function mt_sync_dev_command(_cmd) {
     var _val = undefined;
     var _cx = floor(obj_ari.x / OBJECT_CELL_SIZE);
@@ -952,11 +962,26 @@ function mt_sync_dev_command(_cmd) {
             GRID.write_node(_x, _y, string_to_object_id(_cmd.object));
             break;
         case "erase":
-            erase_object_node(GRID, GRID.node_index_for_cell(_x, _y));
+            erase_object_node(GRID, mt_dev_object_cell(_x, _y));
             break;
         case "hit":
-            var _node = GRID.node_parent[GRID.node_index_for_cell(_x, _y)];
+            var _node = GRID.node_parent[mt_dev_object_cell(_x, _y)];
             _node.hitpoints -= 1;
+            break;
+        case "erase_then_remote":
+            // V16: in one frame, so the scan cannot run in between: a local
+            // removal, then somebody else's change is applied next to it.
+            erase_object_node(GRID, mt_dev_object_cell(_x, _y));
+            var _ref = mt_sync_grid_ref(GRID);
+            if (_cmd.remote == "wd") {
+                mt_sync_apply_change("wd", { g: _ref, x: _cmd.rx, y: _cmd.ry });
+            } else {
+                // The soil of the 2x2 block the object stood on changes.
+                var _bx = (_x div 2) * 2;
+                var _by = (_y div 2) * 2;
+                var _wet = GRID.node_terrain_is_watered[GRID.node_index_for_cell(_bx, _by)];
+                mt_sync_apply_change("wt", { g: _ref, c: [[_bx, _by, -1, _wet ? 0 : 1]] });
+            }
             break;
         case "sig":
             var _sni = GRID.node_index_for_cell(_x, _y);

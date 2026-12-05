@@ -560,26 +560,49 @@ function mt_sync_baseline(_grid) {
     _s.terrain_out = [];
 }
 
-// Copy the live state of a block of cells into the private copy, so a change
-// we applied ourselves is not reported back as a local one.
-function mt_sync_rebaseline_rect(_grid, _x0, _y0, _x1, _y1) {
+// What a block of cells holds right now, taken before somebody else's change
+// is applied to it. undefined when that grid is not the one being scanned.
+function mt_sync_capture_rect(_grid, _x0, _y0, _x1, _y1) {
     var _s = mt_sync_state();
-    if (_s.grid != _grid) { return; }
+    if (_s.grid != _grid) { return undefined; }
     var _w = _grid.dims.x;
     _x0 = max(0, _x0);
     _y0 = max(0, _y0);
     _x1 = min(_w - 1, _x1);
     _y1 = min(_grid.dims.y - 1, _y1);
+    var _cells = [];
     for (var _yy = _y0; _yy <= _y1; _yy++) {
         for (var _xx = _x0; _xx <= _x1; _xx++) {
             var _ni = _yy * _w + _xx;
             var _o = _grid.node_object_id[_ni];
-            _s.oid[_ni] = _o;
-            _s.rx[_ni] = _o == undefined ? undefined : _grid.node_parent[_ni].top_left_x;
-            _s.ry[_ni] = _o == undefined ? undefined : _grid.node_parent[_ni].top_left_y;
-            _s.gk[_ni] = _grid.node_terrain_ground_kind[_ni];
-            _s.wet[_ni] = _grid.node_terrain_is_watered[_ni];
+            array_push(_cells, [_ni, _o,
+                _o == undefined ? undefined : _grid.node_parent[_ni].top_left_x,
+                _o == undefined ? undefined : _grid.node_parent[_ni].top_left_y,
+                _grid.node_terrain_ground_kind[_ni], _grid.node_terrain_is_watered[_ni]]);
         }
+    }
+    return _cells;
+}
+
+// Put what applying that change altered into the private copy, so it is not
+// reported back as a local one. Only that: a change this player made nearby
+// that the scan has not reached yet must stay different, or it is never sent.
+function mt_sync_rebaseline_changed(_grid, _before) {
+    var _s = mt_sync_state();
+    if (_before == undefined || _s.grid != _grid) { return; }
+    for (var _i = 0; _i < array_length(_before); _i++) {
+        var _b = _before[_i];
+        var _ni = _b[0];
+        var _o = _grid.node_object_id[_ni];
+        var _rx = _o == undefined ? undefined : _grid.node_parent[_ni].top_left_x;
+        var _ry = _o == undefined ? undefined : _grid.node_parent[_ni].top_left_y;
+        if (_o != _b[1] || _rx != _b[2] || _ry != _b[3]) {
+            _s.oid[_ni] = _o;
+            _s.rx[_ni] = _rx;
+            _s.ry[_ni] = _ry;
+        }
+        if (_grid.node_terrain_ground_kind[_ni] != _b[4]) { _s.gk[_ni] = _grid.node_terrain_ground_kind[_ni]; }
+        if (_grid.node_terrain_is_watered[_ni] != _b[5]) { _s.wet[_ni] = _grid.node_terrain_is_watered[_ni]; }
     }
 }
 
@@ -804,6 +827,7 @@ function mt_sync_apply_object(_d) {
     if (_grid.try_node_index_for_cell(_d.x, _d.y) == undefined) { return; }
     var _oid = try_string_to_object_id(_obj[$ "object_id"]);
     if (_oid == undefined || !mt_sync_object_synced(_oid)) { return; }
+    var _before = mt_sync_capture_rect(_grid, _d.x - 1, _d.y - 1, _d.x + 12, _d.y + 12);
     // An older version of the same object makes way for the incoming one.
     var _existing = mt_sync_find_by_root(_grid, _d.x, _d.y);
     if (_existing != undefined) { erase_object_node(_grid, _existing); }
@@ -812,7 +836,7 @@ function mt_sync_apply_object(_d) {
     var _s = mt_sync_state();
     if (_s.grid == _grid) {
         var _key = string(_d.x) + ":" + string(_d.y);
-        mt_sync_rebaseline_rect(_grid, _d.x - 1, _d.y - 1, _d.x + 12, _d.y + 12);
+        mt_sync_rebaseline_changed(_grid, _before);
         var _ni = mt_sync_find_by_root(_grid, _d.x, _d.y);
         if (_ni != undefined) {
             _s.live[$ _key] = _grid.node_object_id[_ni];
@@ -828,11 +852,12 @@ function mt_sync_apply_delete(_d) {
     if (_grid == undefined || !is_numeric(_d[$ "x"]) || !is_numeric(_d[$ "y"])) { return; }
     var _ni = mt_sync_find_by_root(_grid, _d.x, _d.y);
     if (_ni == undefined || !mt_sync_object_synced(_grid.node_object_id[_ni])) { return; }
+    var _before = mt_sync_capture_rect(_grid, _d.x - 1, _d.y - 1, _d.x + 12, _d.y + 12);
     erase_object_node(_grid, _ni);
     var _s = mt_sync_state();
     if (_s.grid == _grid) {
         var _key = string(_d.x) + ":" + string(_d.y);
-        mt_sync_rebaseline_rect(_grid, _d.x - 1, _d.y - 1, _d.x + 12, _d.y + 12);
+        mt_sync_rebaseline_changed(_grid, _before);
         struct_remove(_s.live, _key);
         struct_remove(_s.sigs, _key);
     }
@@ -851,6 +876,7 @@ function mt_sync_apply_terrain(_d) {
         var _y = _c[1];
         if (!is_numeric(_x) || !is_numeric(_y) || _x < 0 || _y < 0 || _x > _grid.dims.x - 2 || _y > _grid.dims.y - 2) { continue; }
         var _ni = _y * _w + _x;
+        var _before = mt_sync_capture_rect(_grid, _x, _y, _x + 1, _y + 1);
         var _gk = _c[2];
         if (is_numeric(_gk) && _gk >= 0 && _grid.node_terrain_ground_kind[_ni] != _gk) {
             _grid.write_ground(_x, _y, _gk);
@@ -863,7 +889,7 @@ function mt_sync_apply_terrain(_d) {
             _grid.node_terrain_is_watered[_ni + _w + 1] = _wet;
             if (_current && _grid.is_setup) { _grid.update_tilemap_for_node(_x, _y); }
         }
-        mt_sync_rebaseline_rect(_grid, _x, _y, _x + 1, _y + 1);
+        mt_sync_rebaseline_changed(_grid, _before);
     }
 }
 
