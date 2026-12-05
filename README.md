@@ -73,6 +73,8 @@ mistria-together uninstall
 
 Hosting and joining happen in the game's Multiplayer menu, with the companion running in the background; the terminal `host` and `join` commands were removed in 1.4. `relay` runs a standalone session server that needs no game. Put it on any machine both players can reach (a small VPS is enough): the host sets it as **Relay** in Host settings, guests join `<server>`, and nobody has to forward a port at home. The relay's password can also be given in the `MISTRIA_TOGETHER_PASSWORD` environment variable, which keeps it out of the process list.
 
+Passwords on a relay: a relay started **without** `--password` asks guests for the farm's password from Host settings. A relay started **with** one asks everybody for that password, so leave the farm's password the same as the relay's (a different one is refused). Anyone who knows a relay's password, or can reach a relay without one, can host there while you are not.
+
 `logs` writes a ZIP for a bug report to your desktop (or downloads folder): the mod's and the companion's logs, the versions and your settings without the password. It never contains saves. The same is in the game: **Multiplayer > Copy logs for a bug report**.
 
 Other options: `--data-dir <folder>` if the game's data folder is not found automatically, and `--instance <name>` together with the environment variable `MISTRIA_TOGETHER_INSTANCE=<name>` on the game, to run two games on one machine.

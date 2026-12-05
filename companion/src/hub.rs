@@ -54,6 +54,14 @@ struct State {
     game_proto: Option<u32>,
     /// The host's farm, for `Query` (farm id, farm name, host name, mod version).
     farm: Option<(String, String, String, String)>,
+    /// On a relay without a password of its own: the one the host brought,
+    /// which guests of this session must give (V10).
+    session_password: Option<String>,
+}
+
+/// The password a guest of the current session needs.
+fn wanted_password(cfg: &HubConfig, st: &State) -> Option<String> {
+    cfg.password.clone().or_else(|| st.session_password.clone())
 }
 
 type Shared = Arc<Mutex<State>>;
@@ -142,6 +150,7 @@ impl Hub {
         st.peers.clear();
         st.tokens.clear();
         st.host = None;
+        st.session_password = None;
     }
 }
 
@@ -327,8 +336,8 @@ async fn serve(
         Ok(Ok(Frame::Hello(h))) => h,
         Ok(Ok(Frame::Query { password })) => {
             // A query that brings a password is checked like a join.
-            let wrong =
-                matches!((&cfg.password, &password), (Some(want), Some(got)) if want != got);
+            let want = wanted_password(&cfg, &state.lock().unwrap());
+            let wrong = matches!((&want, &password), (Some(want), Some(got)) if want != got);
             if wrong {
                 tokio::time::sleep(Duration::from_millis(750)).await; // slow down guessing
                 let _ = write_frame(
@@ -342,7 +351,7 @@ async fn serve(
             }
             // Anyone can ask before the password is checked: a locked session
             // only tells them the id they need, not the names.
-            let hide = cfg.password.is_some() && password.is_none();
+            let hide = want.is_some() && password.is_none();
             let reply = {
                 let st = state.lock().unwrap();
                 match (&st.farm, st.game_proto) {
@@ -353,7 +362,7 @@ async fn serve(
                         players: st.peers.len() as u32,
                         game_proto: proto,
                         mod_version: ver.clone(),
-                        locked: cfg.password.is_some(),
+                        locked: want.is_some(),
                     }),
                     _ => Err("the host is not in the game yet".to_string()),
                 }
@@ -488,12 +497,17 @@ fn admit(
     if hello.wire != WIRE_VERSION {
         bail!("companion version mismatch (theirs speaks protocol {}, this session {WIRE_VERSION}) - update Mistria Together on both sides", hello.wire);
     }
-    if let Some(pw) = &cfg.password {
+    let mut st = state.lock().unwrap();
+    if let Some(pw) = wanted_password(cfg, &st) {
         if hello.password.as_deref() != Some(pw.as_str()) {
+            // Only a relay has no host key: its host may not know that the
+            // relay's own password is the one that counts there.
+            if cfg.host_key.is_none() && cfg.password.is_some() && hello.role == Role::Host {
+                bail!("wrong password: this relay has a password of its own, set the farm's password to the same one");
+            }
             bail!("wrong password");
         }
     }
-    let mut st = state.lock().unwrap();
     if st.peers.is_empty() {
         st.game_proto = None;
     }
@@ -533,6 +547,12 @@ fn admit(
     st.game_proto = Some(hello.game_proto);
     if hello.role == Role::Host {
         st.host = Some(id);
+        // A hub with a host key runs inside the host's own companion, which
+        // set `cfg.password` already.
+        st.session_password = hello
+            .password
+            .clone()
+            .filter(|p| !p.is_empty() && cfg.host_key.is_none());
         st.farm = Some((
             hello.farm_id.clone().unwrap_or_default(),
             hello.farm_name.clone().unwrap_or_default(),
@@ -604,6 +624,7 @@ fn remove_peer(state: &Shared, id: u8, why: &str) {
         // The world lives in the host's game: without it there is no session.
         st.host = None;
         st.farm = None;
+        st.session_password = None;
         let bye = Arc::new(
             Frame::Bye {
                 reason: "the host left".into(),

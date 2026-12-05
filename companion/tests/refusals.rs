@@ -186,3 +186,55 @@ async fn parallel_password_guesses_are_limited() {
         "the 65th guess is not even looked at"
     );
 }
+
+/// What `mistria-together relay` runs: no host key, so any companion can host.
+async fn relay(password: Option<&str>) -> (Hub, SocketAddr) {
+    let hub = Hub::start(
+        SocketAddr::from(([127, 0, 0, 1], 0)),
+        HubConfig {
+            password: password.map(String::from),
+            host_key: None,
+        },
+    )
+    .await
+    .unwrap();
+    let addr = hub.tcp_addr;
+    (hub, addr)
+}
+
+/// V10: a farm's password counts on a relay that has none of its own.
+#[tokio::test]
+async fn a_relay_enforces_the_farms_password() {
+    let (_hub, addr) = relay(None).await;
+    let host = host_in(addr, Some("secret")).await;
+    for password in [None, Some("nope")] {
+        let reason = refused(addr, hello(Role::Guest, "G", password, None)).await;
+        assert!(reason.contains("wrong password"), "{password:?}: {reason}");
+    }
+    let info = query(addr).await;
+    assert!(info.locked, "the farm is reported as locked");
+    assert_eq!(info.farm_name, "");
+    let mut guest = TcpStream::connect(addr).await.unwrap();
+    let h = hello(Role::Guest, "G", Some("secret"), None);
+    write_frame(&mut guest, &Frame::Hello(h)).await.unwrap();
+    assert!(matches!(
+        read_frame(&mut guest).await.unwrap(),
+        Frame::Welcome(_)
+    ));
+
+    // The password leaves with its host: the next farm on the relay has none.
+    drop(host);
+    drop(guest);
+    tokio::time::sleep(std::time::Duration::from_millis(300)).await;
+    let _open = host_in(addr, None).await;
+    assert!(!query(addr).await.locked);
+}
+
+/// A relay with its own password asks a host for that one, and says so.
+#[tokio::test]
+async fn a_relays_own_password_is_named_when_a_host_misses_it() {
+    let (_hub, addr) = relay(Some("relaypw")).await;
+    let reason = refused(addr, hello(Role::Host, "H", Some("farmpw"), None)).await;
+    assert!(reason.contains("wrong password"), "{reason}");
+    assert!(reason.contains("relay"), "{reason}");
+}
