@@ -65,6 +65,12 @@ branch wins, and the client reads in its own task. `mt_dev_reset` clears every
 
 ### New findings
 
+All sixteen are done on branch `fix/1.6.1` (2026-12-05); the table says what
+verified each. The descriptions below are kept as written by the review.
+After the last fix: `tools/check.sh versions gml rust package` passed, and
+`gametest.py run --jobs 1 --retries 0` passed **89 of 89** on the first
+attempt (390 assertions, 36 min). The manual `fuzz_messages` passed too.
+
 | # | Severity | Problem |
 | --- | --- | --- |
 | V1 | Low | The relay setting is global, but the README says Host settings are stored with the farm |
@@ -83,6 +89,29 @@ branch wins, and the client reads in its own task. `mt_dev_reset` clears every
 | V14 | Low | `mt_tick` has no per-subsystem `try`: one subsystem that throws every frame stops all outgoing messages without any sign |
 | V15 | **Medium** | A guest that wakes before the host acts in its own morning, and the host applies those changes to the previous day (confirmed in the game) |
 | V16 | **High** | Applying another player's change silently swallows this player's own not-yet-reported changes within 12 cells: the worlds differ until morning (confirmed deterministically; also the cause of the `live_during_snapshot` flake) |
+
+#### Status
+
+| # | Status | Verified by |
+| --- | --- | --- |
+| V1 | **Done** (README only, the second option). | docs |
+| V2 | **Done**: at most 64 heard hosts. | `lan::heard_tests::a_flood_of_ids_is_bounded` |
+| V3 | **Done**: help text. | code only |
+| V4 | **Done**. | `install::tests::every_instances_status_file_is_removed` |
+| V5 | **Done**: empty lines and `last_address` removed; macOS path added. | GML compile, full suite |
+| V6 | **Done**: one temp file per destination. | `bridge::tests::concurrent_writes_do_not_mix` (failed before) |
+| V7 | **Done**: `try_get`, and a thrown apply counts towards the three attempts. | `world_apply_throws` |
+| V8 | **Done**. | code only |
+| V9 | **Done**: addresses masked in the copied config files; the notice and README say the logs still name them. | `report::tests::addresses_are_masked`, `bug_report` |
+| V10 | **Done**: a relay without a password enforces the farm's. With one, the farm's must match (a guest sends only one password) and the refusal says so. No frame change. | `refusals.rs` `a_relay_enforces_the_farms_password` and `a_relays_own_password_is_named_when_a_host_misses_it` (both failed before) |
+| V11 | **Done**: whole numbers up to the game's floor count, in `md` and the snapshot; whole gold amounts in `gd`/`gr`. No step limit: a newcomer must take the host's depth at once. | `fuzz_messages` (manual), `progress_mine_depth` |
+| V12 | **Done, unverified**: README and READ-ME-FIRST steps; the macOS copy drops the quarantine mark. Needs a Mac and a Windows player. | docs and code only |
+| V13 | **Done**: only the bad message is dropped and named. | code only |
+| V14 | **Done**: each tick step has its own `try`; the flush always runs. | code only, full suite |
+| V15 | **Done**: both halves. | `night_guest_acts_early` (failed before) |
+| V16 | **Done**: only what the apply altered is re-read. | `live_change_next_to_remote` (failed before), `live_during_snapshot` 10 of 10 |
+
+#### Details
 
 - **V1.** `mt_host_set_relay` writes `mt_config().relay` (the mod's config),
   not the farm's host tag ([MtScreen.gml:438](mod/mt/gml/MtScreen.gml:438)). The
@@ -331,14 +360,15 @@ saved for.
 
 ### Tools and documents
 
-- **T-k (added in this review, not committed).** `gametest.py run --shuffle SEED`
+- **T-k. **Done** (committed).** `gametest.py run --shuffle SEED`
   runs the scenarios in a random order within each group of warm games.
   Normally the order is always alphabetical, so state that one scenario
   leaves for the next is only ever tested against one neighbour. Use it now
   and then for a full run; pass the seed again to repeat an order. First use:
   `run --shuffle 42 --retries 0` **passed 86 of 86** (373 assertions,
   2169 s), so no leaked state was found.
-- **T-l. `live_during_snapshot` is flaky because of V16 (a mod bug, not the
+- **T-l. Done** (V16; `erase` and `hit` find objects by their root).
+  **`live_during_snapshot` is flaky because of V16 (a mod bug, not the
   test).** It failed in 2 of 3 focused runs (`--tag night --tag sync --tag
   items`, `--retries 0`) and in 2 of 6 single runs, always with "p2: timed
   out after 10s waiting for the guest reports its removal". The host removes
@@ -351,7 +381,8 @@ saved for.
   part of the object ([MtDev.gml:955](mod/mt/gml/MtDev.gml:955)). Use
   `mt_sync_find_by_root` as `sig` and `mine_break` do, and throw when nothing
   is there.
-- **T-m. `rig.sh stop` leaves the rig's companions running.** It kills the
+- **T-m. Done** (tried with a leftover companion: the runner refused, `stop`
+  removed it). **`rig.sh stop` leaves the rig's companions running.** It kills the
   games and the rig's gamescopes ([rig.sh:74](tools/rig.sh:74)), not the
   `mistria-together daemon --data-dir <rig>/pN/...` processes. After a run is
   killed (Ctrl+C, a timeout, an agent stopping it), those companions keep
@@ -361,7 +392,8 @@ saved for.
   `stop` also kills companions whose `--data-dir` is under `$RIG`, and the
   runner checks at start that no rig companion is running and names it if
   one is.
-- **T-n. A failing CLI test leaks a background companion for ever.**
+- **T-n. Done** (code only: `Daemon` guard in `cli.rs`). **A failing CLI test
+  leaks a background companion for ever.**
   `cli.rs` `each_instance_has_its_own_log` (and the other tests that
   `spawn()` a daemon) kill their children only at the end of the test
   ([cli.rs:81](companion/tests/cli.rs:81)). If `wait_for` panics first (its
@@ -370,7 +402,7 @@ saved for.
   --instance a` that had been running for **one day**, with its temp folder
   long gone (killed in this review). **Fix:** hold each `Child` in a guard
   whose `Drop` kills and waits, so a panic cleans up too.
-- **D-e.** `AGENTS.md` "Reading the game's scripts" uses the Steam install
+- **D-e. Done.** `AGENTS.md` "Reading the game's scripts" uses the Steam install
   (`~/.local/share/Steam/.../assets.bak.zip`). On this laptop the game exists
   only inside the rig
   (`~/.local/state/mistria-together-rig/home/.local/share/Steam/steamapps/common/Fields of Mistria/assets.bak.zip`).
@@ -379,11 +411,17 @@ saved for.
 
 ### Suggested order
 
-**V16 first** (the only High; it also fixes the T-l flake), then V6, V10 and V15 (each with its test; V10 (a) changes what the relay checks,
-so bump `WIRE_VERSION` if frames change), then V7, V9, V1 (README line, or store it in the tag),
-V3, V2, V8, V5, V4: one small `1.6.1`
-if anything ships before the next minor release. None of them changes
-messages, so no `MT_PROTO` bump is needed.
+All done (see "Status" above). No game message or companion frame changed, so
+`MT_PROTO` and `WIRE_VERSION` stay. What is left for the maintainer:
+
+- Merge `fix/1.6.1`; release it as `1.6.1` with the release checklist in
+  `AGENTS.md` (the version strings are still 1.6.0).
+- Ask a Mac and a Windows player about V12.
+- Not done, on purpose (the older list under "Still open from before"): T-j
+  steps 6 and 7 (optional; most remaining sleeps are "nothing must happen"
+  windows), T-e (needs a GML interpreter), U12 (the popup cannot change its
+  text). A Windows player's logs (N6), late-game snapshot sizes (N10) and a
+  real internet test need people or data this machine does not have.
 
 ---
 

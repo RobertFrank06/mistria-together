@@ -202,9 +202,13 @@ files are read-only until you `chmod -R u+rwX` them.
   run is going.
 - Output of a parallel run is kept per scenario in `<rig>/logs/<name>.log`.
   Every run prints the slowest scenarios at the end.
+- `run --shuffle SEED` runs the scenarios in a random order within each group
+  of warm games, to find state that one leaves for the next.
+- The runner refuses to start while a rig companion from an earlier, killed run
+  is still running; `rig.sh stop` removes them.
 - Each scenario file defines `NAME`, `TAGS` (its area: `night`, `wallet`,
   `items`, `mines`, `farmhand`, `clock`, `menu`, `progress`, `scene`, `sync`,
-  `smoke`, `unit`, `spike`), optional `QUICK = True` (in the quick tier),
+  `smoke`, `unit`, `spike`, `fuzz`), optional `QUICK = True` (in the quick tier),
   `PLAYERS`, optional `SETUP = "farm"`, optional `MODES`, optional
   `CUSTOMIZE = True` (new farmhands get the character-creation screen; it is
   skipped otherwise), and `def run(session)`. Helpers live in

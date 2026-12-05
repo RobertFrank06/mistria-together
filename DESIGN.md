@@ -124,6 +124,9 @@ Rules that follow from the table:
   new morning to every farmhand, whose games adopt it before they can act.
   A farmhand's own overnight simulation never decides what the world looks
   like in the morning.
+- Until it has that morning, nothing a farmhand does changes the farm: its
+  game reports no changes, and from the announced night to its own new day the
+  host takes none.
 - A player who disconnects stops counting toward readiness. A player who joins
   during the night waits for the morning.
 - No player can advance the day alone while others are online, by any path.
@@ -296,6 +299,8 @@ navigable without leaving the screen.
   that both sides connect out to.
 - Connections are not encrypted. The optional session password keeps
   strangers out; it does not protect traffic.
+- A farm's password counts through a relay too. A relay that has a password of
+  its own asks everyone for that one instead, so the two must then be equal.
 
 ## 15. Distribution
 
