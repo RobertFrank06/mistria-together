@@ -15,6 +15,25 @@ replaced by this document. Everything here is either **new** or **still open**.
 
 ---
 
+## Fourth pass on 1.6.1 (2026-12-05, branch `fix/1.6.1`)
+
+A further read of the companion and the mod after V1-V16. All fixed:
+
+| What was wrong | Fix | Checked by |
+|---|---|---|
+| After "wrong password", "session is full" or "version mismatch" the companion waits a day; choosing the same thing again (also with a corrected password) was ignored | any choice in the menu tries again at once | cargo test `asking_again_after_a_refusal_is_tried_again` (failed before) |
+| A farm first hosted from inside a solo game had no tag in memory: stopping before a save lost wallet mode, farmhand balances, shared mines and password, and hosting again offered no password | the tag is made when the farm comes online, and kept | `host_first_time_kept` (failed before) |
+| "Cannot host" advised on ports for every error, and was not shown again for the same error after hosting had been stopped | advice per kind of error; shown again | `unit_pure_logic` (advice); the repeat is code only |
+| The waiting-in-bed popup closed without a word when everyone else left | a notification says why | `night_disconnect` (log line) |
+| Removing a friend kept the password remembered for its address | forgotten, unless another friend uses the address | `unit_pure_logic` |
+| The panel listed four other players and silently dropped the rest | "and N more" | code only (the rig has two players) |
+
+Seen and left alone (very unlikely, or a design choice): pressing "Copy logs"
+twice before the first answer can show "did not answer" after the success
+notice; Cancel and a new join within a third of a second shortens the new
+join's timeout; the Join tab rebuilds (and loses its focus) whenever a nearby
+farm's player count changes.
+
 ## Third review: 1.6.0 (2026-12-04, commit `1b88fce`, `main`)
 
 A check of the released 1.6.0 on the 8 GB laptop: code reading, the full
