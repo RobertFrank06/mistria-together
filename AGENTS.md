@@ -155,6 +155,12 @@ installed hook list is `assets/gml/scripts/mmapi/mmapi_hook_catalog.gml` in the
 modded `assets.zip`. Line numbers below are for game v1.0.8; re-grep if the
 game has updated.
 
+On a machine without the Steam install (the maintainer's laptop), the only copy
+is the rig's:
+`~/.local/state/mistria-together-rig/home/.local/share/Steam/steamapps/common/Fields of Mistria/assets.bak.zip`.
+Extract into a scratch folder if you need to grep many files; the extracted
+files are read-only until you `chmod -R u+rwX` them.
+
 ---
 
 ## The test rig and scenarios
