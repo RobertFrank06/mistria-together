@@ -22,16 +22,44 @@ fn host_and_join_point_at_the_game_menu() {
     }
 }
 
+/// A spawned companion that is killed when the test ends, also when it ends in
+/// a panic: a leaked one runs on for ever.
+#[cfg(unix)]
+struct Daemon(std::process::Child);
+
+#[cfg(unix)]
+impl std::ops::Deref for Daemon {
+    type Target = std::process::Child;
+    fn deref(&self) -> &Self::Target {
+        &self.0
+    }
+}
+
+#[cfg(unix)]
+impl std::ops::DerefMut for Daemon {
+    fn deref_mut(&mut self) -> &mut Self::Target {
+        &mut self.0
+    }
+}
+
+#[cfg(unix)]
+impl Drop for Daemon {
+    fn drop(&mut self) {
+        let _ = self.0.kill();
+        let _ = self.0.wait();
+    }
+}
+
 /// The background companion with its own home, so it never touches the real
 /// log or game folder.
 #[cfg(unix)]
-fn daemon(home: &std::path::Path) -> std::process::Child {
+fn daemon(home: &std::path::Path) -> Daemon {
     daemon_with(home, &[])
 }
 
 #[cfg(unix)]
-fn daemon_with(home: &std::path::Path, args: &[&str]) -> std::process::Child {
-    Command::new(env!("CARGO_BIN_EXE_mistria-together"))
+fn daemon_with(home: &std::path::Path, args: &[&str]) -> Daemon {
+    let child = Command::new(env!("CARGO_BIN_EXE_mistria-together"))
         .arg("daemon")
         .arg("--data-dir")
         .arg(home.join("data"))
@@ -41,7 +69,8 @@ fn daemon_with(home: &std::path::Path, args: &[&str]) -> std::process::Child {
         .stdout(std::process::Stdio::null())
         .stderr(std::process::Stdio::null())
         .spawn()
-        .unwrap()
+        .unwrap();
+    Daemon(child)
 }
 
 #[cfg(unix)]
@@ -77,10 +106,6 @@ fn each_instance_has_its_own_log() {
         std::fs::create_dir_all(&ipc).unwrap();
         running.push(daemon_with(home.path(), &["--instance", instance]));
         wait_for(instance, || started(&format!("companion_{instance}.log")));
-    }
-    for mut child in running {
-        let _ = child.kill();
-        let _ = child.wait();
     }
 }
 
@@ -119,13 +144,12 @@ fn a_second_daemon_keeps_the_running_ones_log() {
         "share/mistria-together/companion.log"
     });
     let read = || std::fs::read_to_string(&log).unwrap_or_default();
-    let mut first = daemon(home.path());
+    let first = daemon(home.path());
     wait_for("the first log", || read().contains("waiting for the game"));
     let before = read();
     let second = daemon(home.path()).wait().unwrap();
     let after = read();
-    let _ = first.kill();
-    let _ = first.wait();
+    drop(first);
     assert!(!second.success());
     assert!(after.starts_with(&before), "log replaced: {after:?}");
 }
@@ -149,7 +173,5 @@ fn a_new_daemon_takes_over_from_one_that_is_stopping() {
     let _ = old.wait();
     std::thread::sleep(std::time::Duration::from_secs(1));
     let running = new.try_wait().unwrap().is_none();
-    let _ = new.kill();
-    let _ = new.wait();
     assert!(running, "the new daemon gave up");
 }
