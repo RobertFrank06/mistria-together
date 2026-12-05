@@ -127,6 +127,7 @@ function mt_net_dispatch_system(_t, _d) {
             mt_log("online as player " + string(_rt.self_id) + (mt_is_host() ? " (host)" : " (guest)")
                 + ", " + string(array_length(_rt.peer_ids)) + " other player(s)");
             if (mt_is_host()) {
+                mt_farm_ensure_host_tag();
                 mt_ui_toast("Hosting " + (mt_in_world() ? string(ARI.farm_name) : "your farm"));
                 // For internet play: the address friends type (also in the panel).
                 var _hl = mt_menu_link();

@@ -364,6 +364,15 @@ function mt_host_settings_open(_index) {
     mt_host_settings();
 }
 
+// The loaded farm's password as the running game has it (the file is only as
+// new as the last save), else `_saved`.
+function mt_host_password_here(_saved) {
+    var _f = mt_farm_state();
+    if (is_struct(_f.tag) && _f.tag[$ "role"] == "host" && is_string(_f.tag[$ "password"])) { return _f.tag.password; }
+    var _kept = _f[$ "host_password"];
+    return (is_string(_kept) && _kept != "") ? _kept : _saved;
+}
+
 // Inside a solo game: host the farm that is loaded (from the F9 panel).
 function mt_host_settings_here(_unused = 0) {
     var _rt = __mt_rt();
@@ -372,6 +381,7 @@ function mt_host_settings_here(_unused = 0) {
     // The running game is the record: its wallet and mines, not the file's.
     _rt.host_setup.wallet = mt_money_state().mode;
     _rt.host_setup.mines = mt_farm_state()[$ "mines_pref"] == true;
+    _rt.host_setup.password = mt_host_password_here(_rt.host_setup.password);
     mt_host_settings();
 }
 
@@ -526,8 +536,7 @@ function mt_host_setup_current() {
     _hs.index = -1;
     _hs.wallet = mt_money_state().mode;
     _hs.mines = mt_farm_state()[$ "mines_pref"] == true;
-    var _f = mt_farm_state();
-    if (is_struct(_f.tag) && is_string(_f.tag[$ "password"])) { _hs.password = _f.tag.password; }
+    _hs.password = mt_host_password_here(_hs.password);
     return _hs;
 }
 

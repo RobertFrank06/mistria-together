@@ -101,6 +101,7 @@ function mt_farm_register() {
 
 function mt_farm_save_collect() {
     var _f = mt_farm_state();
+    if (mt_is_host()) { mt_farm_ensure_host_tag(); }
     if (!is_struct(_f.tag) && is_struct(_f.pending)) {
         _f.tag = _f.pending;
         _f.pending = undefined;
@@ -120,10 +121,16 @@ function mt_farm_save_collect() {
         }
         return _f.tag;
     }
-    if (mt_is_host()) {
-        return { v: 1, role: "host", farm_id: mt_farm_id(), farm_name: string(ARI.farm_name), host_name: string(ARI.name), wallet: mt_money_state().mode, farmhands: mt_money_state().ledger, mines: _f[$ "mines_pref"] == true, password: _f[$ "host_password"] ?? "" };
-    }
     return undefined;
+}
+
+// A farm hosted for the first time has no tag yet. It is made as soon as the
+// farm is online and kept, so that the saves made after hosting stopped still
+// record its wallet, farmhands, mines and password.
+function mt_farm_ensure_host_tag() {
+    var _f = mt_farm_state();
+    if (is_struct(_f.tag) || is_struct(_f.pending) || ARI == undefined) { return; }
+    _f.tag = { v: 1, role: "host", farm_id: mt_farm_id(), farm_name: string(ARI.farm_name), host_name: string(ARI.name), wallet: mt_money_state().mode, farmhands: mt_money_state().ledger, mines: _f[$ "mines_pref"] == true, password: _f[$ "host_password"] ?? "" };
 }
 
 function mt_farm_save_apply(_data) {
