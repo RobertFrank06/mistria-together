@@ -14,6 +14,11 @@ Everyone who plays does this once:
      mods folder. MOMI needs manifest.toml directly inside that folder;
      it cannot install the convenience ZIP by itself.
 
+     The helper is not code-signed, so the first start may be stopped:
+        Windows:  "Windows protected your PC" - More info, then Run anyway.
+        macOS:    "cannot be opened / verified" - System Settings,
+                  Privacy & Security, Open Anyway; then run it again.
+
   3. Open MOMI and press Install. Remove any other multiplayer mod first.
 
 Then, in the game:

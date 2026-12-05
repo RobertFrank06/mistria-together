@@ -46,6 +46,9 @@ Everyone who plays needs both parts, in the same version.
 1. Install [MOMI](https://github.com/Garethp/Mods-of-Mistria-Installer/releases) 0.17.0 or newer and run it once so it creates its mods folder.
 2. Download the companion package for your system from the [releases page](https://github.com/RobertFrank06/mistria-together/releases): `MistriaTogether-windows.zip`, `MistriaTogether-linux.tar.gz`, or `MistriaTogether-macos.tar.gz`.
 3. Extract the complete package and run `mistria-together` (Windows: `mistria-together.exe`) once. It installs a background companion and copies the extracted `mt` folder into the MOMI mods folder. If it cannot find the folder, copy the package's `mt` folder into MOMI's mods folder yourself.
+   The program is not code-signed, so your system may stop it the first time:
+   - **Windows:** if SmartScreen says "Windows protected your PC", choose **More info**, then **Run anyway**.
+   - **macOS:** if it "cannot be opened" or "cannot be verified", open **System Settings > Privacy & Security** and choose **Open Anyway** (on older versions: right-click the program and choose **Open**), then run it again.
 4. Open MOMI and press Install. MOMI needs the extracted folder with `manifest.toml` directly inside `mt`; the optional ZIP is for manual distribution only. Remove any other multiplayer mod first.
 
 To undo the companion setup, run `mistria-together uninstall` from a terminal. This removes its background startup and installed companion; remove the mod through MOMI separately.

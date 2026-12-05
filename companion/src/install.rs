@@ -226,6 +226,14 @@ fn copy_self(dir: &Path) -> Result<PathBuf> {
     if old.exists() {
         std::fs::remove_file(old)?;
     }
+    // The copy keeps the download's quarantine mark, and macOS would then
+    // refuse to start it at login without a word. The player has already
+    // allowed this program: it is the one running.
+    #[cfg(target_os = "macos")]
+    let _ = std::process::Command::new("xattr")
+        .args(["-d", "com.apple.quarantine"])
+        .arg(&dest)
+        .output();
     Ok(dest)
 }
 
