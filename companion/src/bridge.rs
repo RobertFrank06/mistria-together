@@ -217,7 +217,9 @@ pub struct Bridge {
 }
 
 fn write_atomic(dir: &Path, name: &str, bytes: &[u8]) -> std::io::Result<()> {
-    let tmp = dir.join("link.tmp");
+    // One temp file per destination: the report thread writes into the same
+    // folder as the bridge (V6).
+    let tmp = dir.join(format!("{name}.tmp"));
     fs::write(&tmp, bytes)?;
     let dest = dir.join(name);
     match fs::rename(&tmp, &dest) {
@@ -427,7 +429,8 @@ impl Bridge {
                 || name.starts_with("blob_in_")
                 || name.starts_with("blob_out_")
                 || name.starts_with("blob_") && name.ends_with(".tmp")
-                || name == "link.tmp";
+                || name.starts_with("l_") && name.ends_with(".json.tmp")
+                || ["link.tmp", "link.json.tmp", "report.json.tmp"].contains(&name.as_ref());
             if stale {
                 let _ = fs::remove_file(entry.path());
             }
@@ -763,8 +766,16 @@ mod tests {
     #[test]
     fn leftovers_of_an_earlier_run_are_removed() {
         let dir = tempfile::tempdir().unwrap();
-        let left = ["blob_in_2_1.dat", "blob_1.tmp", "link.tmp", "l_x_0.json"];
-        let kept = ["game.json", "control.json", "dev_cmd_1.json"];
+        let left = [
+            "blob_in_2_1.dat",
+            "blob_1.tmp",
+            "link.tmp",
+            "link.json.tmp",
+            "report.json.tmp",
+            "l_x_0.json",
+            "l_x_1.json.tmp",
+        ];
+        let kept = ["game.json", "game.tmp", "control.json", "dev_cmd_1.json"];
         for name in left.iter().chain(&kept) {
             fs::write(dir.path().join(name), "x").unwrap();
         }
@@ -775,6 +786,40 @@ mod tests {
         for name in kept {
             assert!(dir.path().join(name).exists(), "{name} removed");
         }
+    }
+
+    /// The bug report is written from its own thread while the bridge writes
+    /// batches into the same folder: neither may end up with the other's text.
+    #[test]
+    fn concurrent_writes_do_not_mix() {
+        let dir = tempfile::tempdir().unwrap();
+        let other = dir.path().to_path_buf();
+        let done = Arc::new(AtomicBool::new(false));
+        let finished = done.clone();
+        let report = std::thread::spawn(move || {
+            let mut wrong = 0;
+            while !finished.load(Ordering::Relaxed) {
+                let ok = write_atomic(&other, "report.json", b"report").is_ok();
+                if !ok || fs::read(other.join("report.json")).ok().as_deref() != Some(b"report") {
+                    wrong += 1;
+                }
+            }
+            wrong
+        });
+        let mut wrong = 0;
+        for n in 0..3000 {
+            let name = format!("l_x_{n}.json");
+            let ok = write_atomic(dir.path(), &name, name.as_bytes()).is_ok();
+            if !ok || fs::read(dir.path().join(&name)).ok() != Some(name.into_bytes()) {
+                wrong += 1;
+            }
+        }
+        done.store(true, Ordering::Relaxed);
+        assert_eq!(
+            (wrong, report.join().unwrap()),
+            (0, 0),
+            "(batches, reports)"
+        );
     }
 
     /// The messages of a batch that cannot be read are gone. Running on would
