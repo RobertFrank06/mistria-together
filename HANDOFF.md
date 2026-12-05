@@ -414,14 +414,25 @@ saved for.
 All done (see "Status" above). No game message or companion frame changed, so
 `MT_PROTO` and `WIRE_VERSION` stay. What is left for the maintainer:
 
-- Merge `fix/1.6.1`; release it as `1.6.1` with the release checklist in
-  `AGENTS.md` (the version strings are still 1.6.0).
+- Merge `fix/1.6.1`, push, let CI run, and tag `v1.6.1` (the version strings
+  already say 1.6.1; release checklist in `AGENTS.md`).
 - Ask a Mac and a Windows player about V12.
-- Not done, on purpose (the older list under "Still open from before"): T-j
-  steps 6 and 7 (optional; most remaining sleeps are "nothing must happen"
-  windows), T-e (needs a GML interpreter), U12 (the popup cannot change its
-  text). A Windows player's logs (N6), late-game snapshot sizes (N10) and a
-  real internet test need people or data this machine does not have.
+- The older list under "Still open from before":
+  - **U12 done**: the waiting popup says "N of M ready" and updates in place
+    (`night_one_waits`, failed before; looked at in a screenshot).
+  - **T-j step 6 done as far as is safe**: waits for a file or an item are real
+    waits now. The sleeps left are mostly "nothing must happen" windows;
+    shortening them would let a late arrival pass.
+  - **T-j step 7 not needed**: a reused host's new game takes about 2 s, so a
+    farm fixture would save next to nothing.
+  - **N10 measured, synthetically**: with 3184 fences added and 12302 watered
+    soil blocks the world was 1413 KB raw, 99 KB packed (limit 64 MB); the host
+    built it in 0.6 s, the guest applied it in 0.9 s. A real late-game save
+    (many full chests) is still unmeasured.
+  - **T-e not done**: needs a GML interpreter; `unit_pure_logic` covers it in
+    the rig.
+  - A Windows player's logs (N6), V12 on a Mac and Windows, and a real internet
+    test need people or machines this one does not have.
 
 ---
 
