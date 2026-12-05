@@ -349,9 +349,7 @@ function mt_sync_apply_snapshot(_snap, _terrain_buffer) {
         if (_snap[$ "farm_expanded"] != undefined) { FARM_EXPANDED = _snap.farm_expanded; }
         if (_snap[$ "floorings"] != undefined) { DECOR.floorings = deserialize_floorings(_snap.floorings); }
         if (_snap[$ "wallpapers"] != undefined) { DECOR.wallpapers = deserialize_wallpapers(_snap.wallpapers); }
-        if (is_numeric(_snap[$ "max_dungeon"])) {
-            MAXIMUM_REACHED_DUNGEON_LEVEL = max(MAXIMUM_REACHED_DUNGEON_LEVEL, _snap.max_dungeon);
-        }
+        mt_progress_apply_depth(_snap[$ "max_dungeon"]);
         if (is_numeric(_snap[$ "cal"])) { CALENDAR.time = _snap.cal; }
         if (is_numeric(_snap[$ "clk"])) { CLOCK.time = int64(_snap.clk); }
         if (_snap[$ "weather"] != undefined) {
@@ -362,13 +360,16 @@ function mt_sync_apply_snapshot(_snap, _terrain_buffer) {
         mt_warn("snapshot: world header failed: " + string(_e3));
     }
 
+    mt_dev_check_apply_throws();
+
     // Re-enter the room we are standing in so it is rebuilt from the new grid.
     var _was = GRID;
     if (_was != undefined && _was.location_id != LocationId.Dungeon) {
         var _dyn_index = _was.dyn_index;
         var _target = undefined;
         if (_dyn_index != undefined) {
-            _target = DYNAMIC_GRIDS.get(_dyn_index);
+            // try_get: the host's world may have fewer interiors (V7).
+            _target = DYNAMIC_GRIDS.try_get(_dyn_index);
             if (_target == undefined || _target.location_id != _was.location_id) {
                 // The interior we stood in does not exist in the host's world.
                 _dyn_index = undefined;
@@ -393,18 +394,9 @@ function mt_sync_apply_snapshot(_snap, _terrain_buffer) {
     var _s = mt_sync_state();
     if (_applied < array_length(_locations)) {
         // Part of the world did not load: do not treat it as adopted, ask again.
-        _s.apply_failures = (_s[$ "apply_failures"] ?? 0) + 1;
         mt_warn("world snapshot only partly applied (" + string(_applied) + "/" + string(array_length(_locations))
-            + "), failed: " + string(_failed) + ", attempt " + string(_s.apply_failures));
-        if (_s.apply_failures >= 3) {
-            // The same data fails the same way every time (N7): stop asking.
-            _s.want_snapshot = false;
-            _s.gave_up = true;
-            mt_farm_world_unloadable(array_length(_failed) > 0 ? string(_failed[0]) : "unknown place");
-            return;
-        }
-        _s.want_snapshot = true;
-        _s.requested_frame = -100000;
+            + "), failed: " + string(_failed));
+        mt_sync_apply_failed(array_length(_failed) > 0 ? string(_failed[0]) : "unknown place");
         return;
     }
     _s.apply_failures = 0;
@@ -413,6 +405,24 @@ function mt_sync_apply_snapshot(_snap, _terrain_buffer) {
     _s.grid = undefined;    // re-baseline change detection against the new grid
     mt_log("applied world snapshot (" + string(_applied) + "/" + string(array_length(_locations)) + " locations) in "
         + string(round((get_timer() - _started) / 1000)) + " ms");
+}
+
+// A snapshot could not be applied (in part, or it threw half way): the world
+// here is not the host's. Ask again, but the same data fails the same way
+// every time (N7), so only three times.
+function mt_sync_apply_failed(_where) {
+    var _s = mt_sync_state();
+    _s.adopted = false;
+    _s.apply_failures = (_s[$ "apply_failures"] ?? 0) + 1;
+    mt_warn("could not load the host's world (" + _where + "), attempt " + string(_s.apply_failures));
+    if (_s.apply_failures >= 3) {
+        _s.want_snapshot = false;
+        _s.gave_up = true;
+        mt_farm_world_unloadable(_where);
+        return;
+    }
+    _s.want_snapshot = true;
+    _s.requested_frame = -100000;
 }
 
 function mt_sync_after_taxi(_x, _y, _dir) {
@@ -491,8 +501,7 @@ function mt_sync_try_apply_pending() {
         }
     } catch (_e2) {
         mt_warn("applying the world snapshot failed: " + string(_e2));
-        _s.want_snapshot = true;
-        _s.requested_frame = -100000;
+        mt_sync_apply_failed("the room you are in");
     }
     if (_buffer != undefined) { buffer_delete(_buffer); }
 }
@@ -963,6 +972,10 @@ function mt_sync_is_stale(_last, _by, _base) {
 // else got there first, send the guest what the host has.
 function mt_sync_host_receive(_peer, _t, _d) {
     var _s = mt_sync_state();
+    // From the announced night to the host's own new day this world is still
+    // yesterday's: a change made now would be applied to the wrong day (V15).
+    // The morning snapshot puts the sender right.
+    if (mt_night_state().gate_open) { return; }
     var _base = is_numeric(_d[$ "b"]) ? _d.b : 0;
     var _msg = undefined;
     if (_t == "wt") {
@@ -1089,5 +1102,7 @@ function mt_sync_tick() {
         mt_send(MT_TO_HOST, { t: "wreq" });
     }
     mt_sync_try_apply_pending();
-    if (_s.adopted) { mt_sync_scan(); }
+    // Between its own new day and the host's morning snapshot a guest stands in
+    // a morning of its own simulating: nothing done there is the farm's (V15).
+    if (_s.adopted && mt_night_state().morning == undefined) { mt_sync_scan(); }
 }

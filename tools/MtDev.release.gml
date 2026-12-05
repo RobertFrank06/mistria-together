@@ -14,6 +14,9 @@ function mt_dev_holds_apply() {
     return false;
 }
 
+function mt_dev_check_apply_throws() {
+}
+
 function mt_dev_corrupts_batch() {
     return false;
 }

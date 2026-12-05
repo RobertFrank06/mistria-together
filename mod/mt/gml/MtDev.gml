@@ -118,7 +118,7 @@ function mt_dev_reset(_cmd) {
     // registrations, the ipc folder and the title button.
     var _modules = ["farm", "money", "sync", "items", "night", "mines", "progress", "mp",
         "session_password", "host_setup", "join_addr", "ui_page", "ui_input", "report_polls", "menu_opening",
-        "host_error_shown", "flush_fail", "dev_fail_writes", "dev_hold_apply", "dev_corrupt_batch", "dev_ghost_draw_fails", "dev_chest_wait", "game_wake"];
+        "host_error_shown", "flush_fail", "dev_fail_writes", "dev_hold_apply", "dev_corrupt_batch", "dev_apply_throws", "dev_ghost_draw_fails", "dev_chest_wait", "game_wake"];
     for (var _m = 0; _m < array_length(_modules); _m++) {
         if (struct_exists(_rt, _modules[_m])) { struct_remove(_rt, _modules[_m]); }
     }
@@ -173,6 +173,12 @@ function mt_dev_holds_apply() {
 }
 
 // Test rig: the next inbound message batch reads as damaged (R8).
+// Applying a snapshot throws outside the per-location loads (dev command
+// apply_throws).
+function mt_dev_check_apply_throws() {
+    if (__mt_rt()[$ "dev_apply_throws"] == true) { throw "dev: apply_throws"; }
+}
+
 function mt_dev_corrupts_batch() {
     var _rt = __mt_rt();
     if (_rt[$ "dev_corrupt_batch"] != true) { return false; }
@@ -632,6 +638,22 @@ function mt_dev_run(_cmd) {
         case "ghost_draw_fail":
             __mt_rt().dev_ghost_draw_fails = _cmd.on == true;
             break;
+        case "farm_cell":
+            // The farm's soil at (x, y), also while no room is loaded.
+            var _fg = GRIDS[LocationId.Farm];
+            var _fni = _fg.node_index_for_cell(_cmd.x, _cmd.y);
+            _val = { gk: _fg.node_terrain_ground_kind[_fni], wet: _fg.node_terrain_is_watered[_fni] == true };
+            break;
+        case "send_soil":
+            // A farm soil change sent to the host as it stands, bypassing the
+            // scan: "tilled and wet", and claiming to have seen everything.
+            mt_send(MT_TO_HOST, { t: "wt", g: mt_sync_grid_ref(GRIDS[LocationId.Farm]), c: [[_cmd.x, _cmd.y, GroundKind.Soil, 1]], b: 1000000000 });
+            break;
+        case "popup_close":
+            var _pc = ANCHOR.get_menu(Menu.Popup);
+            _val = { closed: _pc != undefined };
+            if (_pc != undefined) { _pc.close(); }
+            break;
         case "send_raw":
             // Send any game message, as a modified or buggy game could (R6).
             mt_send(_cmd[$ "to"] ?? MT_TO_ALL, _cmd.d);
@@ -655,6 +677,9 @@ function mt_dev_run(_cmd) {
             var _rs = mt_sync_state();
             _rs.want_snapshot = true;
             _rs.requested_frame = -100000;
+            break;
+        case "apply_throws":
+            __mt_rt().dev_apply_throws = _cmd.on == true;
             break;
         case "corrupt_snapshot":
             // Host: every outgoing snapshot carries one location no guest can load (N7).
