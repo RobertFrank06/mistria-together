@@ -433,7 +433,8 @@ function mt_dev_run(_cmd) {
             // The farmhand's look (skin tone of the selected preset); `set` changes it.
             var _lp = ARI.presets.get(ARI.preset_index_selected);
             if (_cmd[$ "set"] != undefined) { _lp.skin_tone = _cmd.set; }
-            _val = { tone: _lp.skin_tone };
+            var _lk = mt_players_look();
+            _val = { tone: _lp.skin_tone, parts: is_struct(_lk) && is_array(_lk[$ "assets"]) ? array_length(_lk.assets) : -1 };
             break;
         case "ui_show":
             // Put one of the mod's screens up, for looking at it.
