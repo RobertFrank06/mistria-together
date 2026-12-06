@@ -277,7 +277,8 @@ function mt_night_tick() {
             if (_n.no_popup_frames > 10) { _n.popup = undefined; mt_night_get_up(); }
         } else { _n.no_popup_frames = 0; }
     }
-    mt_night_tick_morning();
+    // On its own: a failure here must not stop the end-of-day hold below.
+    try { mt_night_tick_morning(); } catch (_e) { mt_tick_error("morning", _e); }
     var _eod = ANCHOR.get_menu(Menu.Eod);
     if (_eod == undefined) { return; }
     if (_n.gate_open) { return; }
