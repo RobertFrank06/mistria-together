@@ -136,6 +136,17 @@ function mt_world_follow() {
 }
 
 function mt_world_tick() {
+    // The clock part on its own: if it throws every frame, money, mines,
+    // progress, items and sync below must still run (V14).
+    try { mt_world_tick_clock(); } catch (_e) { mt_tick_error("clock", _e); }
+    try { mt_money_tick(); } catch (_e) { mt_tick_error("money", _e); }
+    try { mt_mines_tick(); } catch (_e) { mt_tick_error("mines", _e); }
+    try { mt_progress_tick(); } catch (_e) { mt_tick_error("progress", _e); }
+    try { mt_items_tick(); } catch (_e) { mt_tick_error("items", _e); }
+    try { mt_sync_tick(); } catch (_e) { mt_tick_error("sync", _e); }
+}
+
+function mt_world_tick_clock() {
     var _rt = __mt_rt();
     var _w = mt_world_state();
     if (CLOCK != undefined) { mt_world_wrap_clock(); }
@@ -160,11 +171,6 @@ function mt_world_tick() {
         }
         mt_world_follow();
     }
-    try { mt_money_tick(); } catch (_e) { mt_tick_error("money", _e); }
-    try { mt_mines_tick(); } catch (_e) { mt_tick_error("mines", _e); }
-    try { mt_progress_tick(); } catch (_e) { mt_tick_error("progress", _e); }
-    try { mt_items_tick(); } catch (_e) { mt_tick_error("items", _e); }
-    try { mt_sync_tick(); } catch (_e) { mt_tick_error("sync", _e); }
 }
 
 // The host waits at its overnight summary: the world tick does not run, but the
