@@ -251,7 +251,8 @@ function mt_ghost_apply_look(_g, _peer) {
         var _assets = [];
         var _names = [];
         var _src = _peer.look.assets;
-        for (var _k = 0; _k < array_length(_src); _k++) {
+        // A look has about fifteen parts: a longer list is not one, whatever it holds.
+        for (var _k = 0; _k < min(array_length(_src), 64); _k++) {
             var _asset = _src[_k];
             // Skip cosmetics this install does not know (e.g. from another mod).
             if (!is_struct(_asset) || PLAYER_ANIMATION_DATABASE.player_assets.get(_asset[$ "name"]) == undefined) { continue; }
