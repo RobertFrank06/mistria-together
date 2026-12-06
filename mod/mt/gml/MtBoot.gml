@@ -172,7 +172,10 @@ function mt_tick() {
     var _in_world = mt_in_world();
     if (_in_world != _rt.in_world) {
         _rt.in_world = _in_world;
-        if (_in_world) { _rt.ever_in_world = true; mt_farm_on_world_entered(); }
+        if (_in_world) {
+            _rt.ever_in_world = true;
+            try { mt_farm_on_world_entered(); } catch (_e) { mt_tick_error("world_entered", _e); }
+        }
         _rt.game_dirty = true;
     }
 
@@ -197,7 +200,7 @@ function mt_tick() {
     }
 
     try { mt_ipc_flush(); } catch (_e) { mt_tick_error("flush", _e); }
-    mt_dev_tick();
+    try { mt_dev_tick(); } catch (_e) { mt_tick_error("dev", _e); }
 }
 
 // Back on the title screen: the session is over.
