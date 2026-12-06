@@ -171,8 +171,9 @@ function mt_players_tick() {
 // ---------------------------------------------------------------------------
 
 function mt_players_on_hello(_peer, _d) {
-    if (is_string(_d[$ "name"])) { _peer.name = _d.name; }
-    if (is_string(_d[$ "farm"])) { _peer.farm = _d.farm; }
+    // As long as the companion lets a name be (32): a peer could send any length.
+    if (is_string(_d[$ "name"])) { _peer.name = string_copy(_d.name, 1, 32); }
+    if (is_string(_d[$ "farm"])) { _peer.farm = string_copy(_d.farm, 1, 64); }
     if (_peer.id == __mt_rt().host_id && is_string(_d[$ "fid"]) && _d.fid != "") { mt_farm_check_host(_d.fid); }
     mt_money_on_hello(_peer, _d);
     var _look = _d[$ "look"];

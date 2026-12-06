@@ -71,6 +71,10 @@ whole program ended at its next log line. The log now ignores console errors.
 cargo test `a_closed_console_does_not_stop_the_companion` (fails without the
 fix; the old binary exits with SIGABRT).
 
+A peer's in-game hello could set its name and farm to any length (the
+companion limits only the first hello): now 32 and 64 characters.
+`peer_name_clamped` (stored 500 characters before).
+
 After the two `tick_isolation` scenarios and the `tick_throws` dev hook were
 added: 93 of 93 scenarios, 406 assertions, 0 failed (`--retries 0`).
 
