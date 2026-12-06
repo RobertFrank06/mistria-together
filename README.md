@@ -93,6 +93,9 @@ Other options: `--data-dir <folder>` if the game's data folder is not found auto
 | `join_passwords` | `{}` | Passwords of locked farms you joined, by address; filled in for you. A host's own password is stored with its farm. |
 | `relay` | `""` | Relay server to host through, set in Host settings (empty = host from this computer). |
 | `friends` | `[]` | Saved friends (`name` and `address`), managed from the Join menu. |
+| `smoothing_frames` | `7` | How far behind real time other players are drawn, in frames (2 to 30). Higher is smoother on a bad connection, lower is more immediate. |
+| `send_interval` | `3` | Frames between position updates (1 to 10); 3 is 20 per second. |
+| `no_focus_pause` | `true` | Keep the game running when its window loses focus while online. |
 
 ### Troubleshooting
 
