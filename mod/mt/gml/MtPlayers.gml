@@ -107,13 +107,16 @@ function mt_players_tick() {
     for (var _i = array_length(_ids) - 1; _i >= 0; _i--) {
         var _peer = _rt.peers[$ string(_ids[_i])];
         if (_peer == undefined) { continue; }
-        var _has = _peer.inst != undefined && instance_exists(_peer.inst);
-        var _want = _peer.loc == _loc && array_length(_peer.buf) > 0;
-        if (_want && !_has) {
-            mt_players_create_ghost(_peer);
-        } else if (!_want && _has) {
-            mt_players_destroy_ghost(_peer);
-        }
+        // One peer's ghost failing must not stop the others, nor our own pose below.
+        try {
+            var _has = _peer.inst != undefined && instance_exists(_peer.inst);
+            var _want = _peer.loc == _loc && array_length(_peer.buf) > 0;
+            if (_want && !_has) {
+                mt_players_create_ghost(_peer);
+            } else if (!_want && _has) {
+                mt_players_destroy_ghost(_peer);
+            }
+        } catch (_e) { mt_tick_error("ghost", _e); }
     }
 
     if (_rt.frame % 60 == 0) {
