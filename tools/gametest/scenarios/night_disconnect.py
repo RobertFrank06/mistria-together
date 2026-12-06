@@ -31,4 +31,5 @@ def run(session):
     until(lambda: (host.state().get("night") or {}).get("bed"), "the host waits in bed", 20)
     guest.cmd({"cmd": "session_off"})
     until(lambda: "everyone else left while waiting in bed" in host.log(), "the host is told why", 20)
-    expect(not (host.state().get("night") or {}).get("bed"), "and is no longer waiting")
+    # The state file is a snapshot taken every so often: wait for one after the reset.
+    until(lambda: not (host.state().get("night") or {}).get("bed"), "and is no longer waiting", 10)
