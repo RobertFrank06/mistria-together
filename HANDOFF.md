@@ -52,6 +52,16 @@ alone runs nothing, so Windows and macOS need a pull request.
 Full suite after both rounds (2026-12-05, one job): 91 of 91 scenarios, 404
 assertions, 0 failed.
 
+A third round (2026-12-06): V14 again. Three tick steps were still outside a
+`try`, so one that threw every frame would have stopped others with it: the
+world clock part (money, mines, progress, items and sync ran after it), the
+world-entered step and the dev tick (the flush ran after them), and one peer's
+ghost (our own pose was sent after it). Each is now isolated. None has a test
+that makes it throw; the clock, movement, peer and look scenarios pass. A test
+race in `night_disconnect` was also fixed (it read the state snapshot once,
+right after the log line). Full suite on that code: 91 of 91 scenarios, 406
+assertions, `night_disconnect` passed on retry before the race was fixed.
+
 ## Third review: 1.6.0 (2026-12-04, commit `1b88fce`, `main`)
 
 A check of the released 1.6.0 on the 8 GB laptop: code reading, the full
