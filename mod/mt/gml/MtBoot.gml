@@ -174,7 +174,7 @@ function mt_tick() {
         _rt.in_world = _in_world;
         if (_in_world) {
             _rt.ever_in_world = true;
-            try { mt_farm_on_world_entered(); } catch (_e) { mt_tick_error("world_entered", _e); }
+            try { mt_dev_check_tick("world_entered"); mt_farm_on_world_entered(); } catch (_e) { mt_tick_error("world_entered", _e); }
         }
         _rt.game_dirty = true;
     }
