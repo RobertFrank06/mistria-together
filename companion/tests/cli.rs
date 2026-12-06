@@ -175,3 +175,40 @@ fn a_new_daemon_takes_over_from_one_that_is_stopping() {
     let running = new.try_wait().unwrap().is_none();
     assert!(running, "the new daemon gave up");
 }
+
+/// Logging to a console that is gone (a closed terminal, a broken pipe) must
+/// not end the program: `println!` panics there, and a panic aborts it.
+#[cfg(unix)]
+#[test]
+fn a_closed_console_does_not_stop_the_companion() {
+    use std::io::Write;
+    use std::net::TcpStream;
+
+    let port = std::net::TcpListener::bind("127.0.0.1:0")
+        .unwrap()
+        .local_addr()
+        .unwrap()
+        .port();
+    let mut child = Command::new(env!("CARGO_BIN_EXE_mistria-together"))
+        .args(["relay", "--port", &port.to_string()])
+        .stdout(std::process::Stdio::piped())
+        .stderr(std::process::Stdio::null())
+        .spawn()
+        .unwrap();
+    // Nobody reads the other end any more.
+    drop(child.stdout.take());
+    let child = std::sync::Mutex::new(Daemon(child));
+    wait_for("the relay to listen", || {
+        TcpStream::connect(("127.0.0.1", port)).is_ok()
+    });
+    // Connections make it log; each line goes to the dead console.
+    for _ in 0..5 {
+        if let Ok(mut s) = TcpStream::connect(("127.0.0.1", port)) {
+            let _ = s.write_all(b"not a frame\n");
+        }
+        std::thread::sleep(std::time::Duration::from_millis(100));
+    }
+    std::thread::sleep(std::time::Duration::from_millis(500));
+    let alive = child.lock().unwrap().0.try_wait().unwrap().is_none();
+    assert!(alive, "the companion ended when its console was gone");
+}

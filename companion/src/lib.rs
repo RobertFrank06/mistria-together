@@ -155,7 +155,13 @@ pub fn log_line(args: std::fmt::Arguments<'_>) {
         .map(|d| d.as_secs())
         .unwrap_or(0);
     let line = format!("[{}] {}", utc_stamp(secs), args);
-    println!("{line}");
+    // Not `println!`: it panics when the console is gone (a closed terminal, a
+    // broken pipe), and a panic aborts the whole program. The log file is the
+    // record that matters.
+    {
+        use std::io::Write;
+        let _ = writeln!(std::io::stdout(), "{line}");
+    }
     if let Some(log) = LOG_FILE.lock().unwrap().as_mut() {
         log.write(&line);
     }

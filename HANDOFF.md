@@ -65,6 +65,12 @@ race in `night_disconnect` was also fixed (it read the state snapshot once,
 right after the log line), the night tick's morning step was isolated the same
 way, and `.gitattributes` makes `Install.bat` CRLF. Full suite on the final
 code (`--retries 0`, 2095 s): 91 of 91 scenarios, 403 assertions, 0 failed.
+The companion logged with `println!`, which panics when the console is gone (a
+closed terminal, a broken pipe); the release profile aborts on a panic, so the
+whole program ended at its next log line. The log now ignores console errors.
+cargo test `a_closed_console_does_not_stop_the_companion` (fails without the
+fix; the old binary exits with SIGABRT).
+
 After the two `tick_isolation` scenarios and the `tick_throws` dev hook were
 added: 93 of 93 scenarios, 406 assertions, 0 failed (`--retries 0`).
 
