@@ -23,10 +23,10 @@ A further read of the companion and the mod after V1-V16. All fixed:
 |---|---|---|
 | After "wrong password", "session is full" or "version mismatch" the companion waits a day; choosing the same thing again (also with a corrected password) was ignored | any choice in the menu tries again at once | cargo test `asking_again_after_a_refusal_is_tried_again` (failed before) |
 | A farm first hosted from inside a solo game had no tag in memory: stopping before a save lost wallet mode, farmhand balances, shared mines and password, and hosting again offered no password | the tag is made when the farm comes online, and kept | `host_first_time_kept` (failed before) |
-| "Cannot host" advised on ports for every error, and was not shown again for the same error after hosting had been stopped | advice per kind of error; shown again | `unit_pure_logic` (advice); the repeat is code only |
+| "Cannot host" advised on ports for every error, and was not shown again for the same error after hosting had been stopped | advice per kind of error; shown again | `unit_pure_logic` (advice); the repeat is traced by hand, not run |
 | The waiting-in-bed popup closed without a word when everyone else left | a notification says why | `night_disconnect` (log line) |
 | Removing a friend kept the password remembered for its address | forgotten, unless another friend uses the address | `unit_pure_logic` |
-| The panel listed four other players and silently dropped the rest | "and N more" | code only (the rig has two players) |
+| The panel listed four other players and silently dropped the rest | "and N more" | traced by hand, not run (the rig has two players) |
 
 A second round the same day:
 
@@ -36,6 +36,7 @@ A second round the same day:
 | A cancelled join's timer could carry on polling the next join and halve its timeout | the poll names its join | `join_tab_refresh` (18 polls against 9 without the fix) |
 | The report ZIP's entries were dated month 0, day 0 | 1 January 1980 | cargo test `zip_is_readable` |
 | README sent players to "Multiplayer > Copy logs"; the button is only in the F9 panel. Uninstall was given as a bare command that is not on PATH | corrected, also in READ-ME-FIRST.txt | read against the code |
+| README did not list `smoothing_frames`, `send_interval` and `no_focus_pause` | added to the Settings table | read against `MtBoot.gml` |
 
 The Join tab also rebuilt, losing the selection, whenever a nearby farm's
 player count changed. Only the row's text changes now; a farm appearing,
