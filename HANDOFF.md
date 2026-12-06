@@ -77,6 +77,8 @@ companion limits only the first hello): now 32 and 64 characters.
 
 After the two `tick_isolation` scenarios and the `tick_throws` dev hook were
 added: 93 of 93 scenarios, 406 assertions, 0 failed (`--retries 0`).
+After the logger, name-limit and look-cap changes: 94 of 94 scenarios, 408
+assertions, 0 failed (`--retries 0`).
 
 ## Third review: 1.6.0 (2026-12-04, commit `1b88fce`, `main`)
 
