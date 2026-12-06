@@ -56,8 +56,10 @@ A third round (2026-12-06): V14 again. Three tick steps were still outside a
 `try`, so one that threw every frame would have stopped others with it: the
 world clock part (money, mines, progress, items and sync ran after it), the
 world-entered step and the dev tick (the flush ran after them), and one peer's
-ghost (our own pose was sent after it). Each is now isolated. None has a test
-that makes it throw; the clock, movement, peer and look scenarios pass. A test
+ghost (our own pose was sent after it). Each is now isolated. `tick_isolation`
+(dev command `tick_throws`) makes the clock and the ghost step throw every
+frame and fails without the fix; the morning and world-entered steps have no
+such test. A test
 race in `night_disconnect` was also fixed (it read the state snapshot once,
 right after the log line), the night tick's morning step was isolated the same
 way, and `.gitattributes` makes `Install.bat` CRLF. Full suite on the final
