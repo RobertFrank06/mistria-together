@@ -135,6 +135,10 @@ actual game folder.
 6. Never set `GRID` yourself. Change rooms with a `TaxiItinerary`.
 7. Wrap every hook handler body that touches game state in `try/catch` and log
    with `mmapi_warn_rate_limited`. A throwing handler must never break play.
+   The same goes for the per-frame steps in `mt_tick`, `mt_world_tick` and
+   `mt_players_tick`: each part has its own `try/catch` (`mt_tick_error`), so
+   one that throws every frame cannot stop the rest, least of all the sending
+   at the end of the tick.
 8. After any change to messages between games bump `MT_PROTO` (`MtBoot.gml`).
    After any change to companion/hub frames bump `WIRE_VERSION`
    (`companion/src/proto.rs`). Keep the three version strings equal.
