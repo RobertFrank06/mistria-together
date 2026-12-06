@@ -58,8 +58,9 @@ world clock part (money, mines, progress, items and sync ran after it), the
 world-entered step and the dev tick (the flush ran after them), and one peer's
 ghost (our own pose was sent after it). Each is now isolated. `tick_isolation`
 (dev command `tick_throws`) makes the clock and the ghost step throw every
-frame and fails without the fix; the morning and world-entered steps have no
-such test. A test
+frame and fails without the fix. `tick_isolation_entry` does the same for the
+world-entered step but only pins that it is guarded (without the guard a guest
+loses one frame). The morning step has no such test. A test
 race in `night_disconnect` was also fixed (it read the state snapshot once,
 right after the log line), the night tick's morning step was isolated the same
 way, and `.gitattributes` makes `Install.bat` CRLF. Full suite on the final
