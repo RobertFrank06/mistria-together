@@ -21,6 +21,9 @@ function mt_dev_holds_apply() {
 function mt_dev_check_apply_throws() {
 }
 
+function mt_dev_check_tick(_part) {
+}
+
 function mt_dev_corrupts_batch() {
     return false;
 }

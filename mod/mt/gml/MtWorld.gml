@@ -147,6 +147,7 @@ function mt_world_tick() {
 }
 
 function mt_world_tick_clock() {
+    mt_dev_check_tick("clock");
     var _rt = __mt_rt();
     var _w = mt_world_state();
     if (CLOCK != undefined) { mt_world_wrap_clock(); }

@@ -122,7 +122,7 @@ function mt_dev_reset(_cmd) {
     // registrations, the ipc folder and the title button.
     var _modules = ["farm", "money", "sync", "items", "night", "mines", "progress", "mp",
         "session_password", "host_setup", "join_addr", "ui_page", "ui_input", "report_polls", "menu_opening",
-        "host_error_shown", "flush_fail", "dev_fail_writes", "dev_hold_apply", "dev_corrupt_batch", "dev_apply_throws", "dev_ghost_draw_fails", "dev_chest_wait", "game_wake"];
+        "host_error_shown", "flush_fail", "dev_fail_writes", "dev_hold_apply", "dev_corrupt_batch", "dev_apply_throws", "dev_tick_throws", "dev_ghost_draw_fails", "dev_chest_wait", "game_wake"];
     for (var _m = 0; _m < array_length(_modules); _m++) {
         if (struct_exists(_rt, _modules[_m])) { struct_remove(_rt, _modules[_m]); }
     }
@@ -181,6 +181,12 @@ function mt_dev_holds_apply() {
 // apply_throws).
 function mt_dev_check_apply_throws() {
     if (__mt_rt()[$ "dev_apply_throws"] == true) { throw "dev: apply_throws"; }
+}
+
+// Test rig: one named per-frame step throws every frame (dev command
+// tick_throws), to show the other steps still run (V14).
+function mt_dev_check_tick(_part) {
+    if (__mt_rt()[$ "dev_tick_throws"] == _part) { throw "dev: tick_throws " + _part; }
 }
 
 function mt_dev_corrupts_batch() {
@@ -702,6 +708,9 @@ function mt_dev_run(_cmd) {
             break;
         case "apply_throws":
             __mt_rt().dev_apply_throws = _cmd.on == true;
+            break;
+        case "tick_throws":
+            __mt_rt().dev_tick_throws = string(_cmd[$ "part"] ?? "");
             break;
         case "corrupt_snapshot":
             // Host: every outgoing snapshot carries one location no guest can load (N7).

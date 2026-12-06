@@ -109,6 +109,7 @@ function mt_players_tick() {
         if (_peer == undefined) { continue; }
         // One peer's ghost failing must not stop the others, nor our own pose below.
         try {
+            mt_dev_check_tick("ghost");
             var _has = _peer.inst != undefined && instance_exists(_peer.inst);
             var _want = _peer.loc == _loc && array_length(_peer.buf) > 0;
             if (_want && !_has) {
