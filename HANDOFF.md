@@ -59,8 +59,9 @@ world-entered step and the dev tick (the flush ran after them), and one peer's
 ghost (our own pose was sent after it). Each is now isolated. None has a test
 that makes it throw; the clock, movement, peer and look scenarios pass. A test
 race in `night_disconnect` was also fixed (it read the state snapshot once,
-right after the log line). Full suite on that code: 91 of 91 scenarios, 406
-assertions, `night_disconnect` passed on retry before the race was fixed.
+right after the log line), the night tick's morning step was isolated the same
+way, and `.gitattributes` makes `Install.bat` CRLF. Full suite on the final
+code (`--retries 0`, 2095 s): 91 of 91 scenarios, 403 assertions, 0 failed.
 
 ## Third review: 1.6.0 (2026-12-04, commit `1b88fce`, `main`)
 
