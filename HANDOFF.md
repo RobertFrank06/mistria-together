@@ -65,6 +65,8 @@ race in `night_disconnect` was also fixed (it read the state snapshot once,
 right after the log line), the night tick's morning step was isolated the same
 way, and `.gitattributes` makes `Install.bat` CRLF. Full suite on the final
 code (`--retries 0`, 2095 s): 91 of 91 scenarios, 403 assertions, 0 failed.
+After the two `tick_isolation` scenarios and the `tick_throws` dev hook were
+added: 93 of 93 scenarios, 406 assertions, 0 failed (`--retries 0`).
 
 ## Third review: 1.6.0 (2026-12-04, commit `1b88fce`, `main`)
 
