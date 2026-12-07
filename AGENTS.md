@@ -58,11 +58,8 @@ the maintainer.
 
 ## Rules
 
-- **One branch only: `main`.** Commit straight to `main`, locally and on
-  GitHub. Do not create feature, fix or release branches, and do not leave
-  any behind; if one exists, merge it into `main` and delete it (local and
-  remote). Releases are tags on `main`, not branches. CI runs on every push
-  to `main`.
+- Work on `main`. Don't create other branches unless the maintainer asks for
+  one.
 - Keep game networking in the Rust companion; GML communicates through the
   file bridge.
 - Treat farm/world state as host-owned and player inventory, skills,
