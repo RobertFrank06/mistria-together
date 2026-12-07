@@ -480,8 +480,9 @@ saved for.
 All done (see "Status" above). No game message or companion frame changed, so
 `MT_PROTO` and `WIRE_VERSION` stay. What is left for the maintainer:
 
-- Merge `fix/1.6.1`, push, let CI run, and tag `v1.6.1` (the version strings
-  already say 1.6.1; release checklist in `AGENTS.md`).
+- `fix/1.6.1` is merged into `main` and pushed (2026-12-07); all other
+  branches were deleted. Left: check CI on `main`, then tag `v1.6.1` (the
+  version strings already say 1.6.1; release checklist in `AGENTS.md`).
 - Ask a Mac and a Windows player about V12.
 - The older list under "Still open from before":
   - **U12 done**: the waiting popup says "N of M ready" and updates in place

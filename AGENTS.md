@@ -23,7 +23,7 @@ the maintainer.
 | `1.4.0` | the HANDOFF N findings, including the gold ledger (wire change: everyone must update; commit `f15ca3d`) |
 | `1.5.0` | the UI rework (`DESIGN.md` section 10). Never tagged on their own: released as part of 1.6.0 |
 | `1.6.0` | the R findings of the 1.5.0 review (wire change: `MT_PROTO` 13, everyone must update); tagged `v1.6.0`, with 1.3.1 to 1.5.0 included; `main` is here |
-| `1.6.1` | the V findings of the 1.6.0 review (no wire change); prepared on `fix/1.6.1`, not merged or tagged yet |
+| `1.6.1` | the V findings of the 1.6.0 review (no wire change); on `main`, not tagged yet |
 
 ## Release checklist
 
@@ -58,6 +58,11 @@ the maintainer.
 
 ## Rules
 
+- **One branch only: `main`.** Commit straight to `main`, locally and on
+  GitHub. Do not create feature, fix or release branches, and do not leave
+  any behind; if one exists, merge it into `main` and delete it (local and
+  remote). Releases are tags on `main`, not branches. CI runs on every push
+  to `main`.
 - Keep game networking in the Rust companion; GML communicates through the
   file bridge.
 - Treat farm/world state as host-owned and player inventory, skills,
