@@ -26,6 +26,9 @@ function mt_mines_host_make() {
     // on (or restored) before any guest is online, and the list must exist by
     // the time one joins (N4).
     if (!mt_is_host() || !mt_world_state().mines) { return; }
+    // A session's first day must not use the default seed: every session would
+    // build the same object layout (X34).
+    if (mt_world_state().mine_seed == 1) { mt_world_state().mine_seed = irandom(1000000000); }
     try {
         var _it = create_dungeon_itinerary(undefined);
         var _arr = [];

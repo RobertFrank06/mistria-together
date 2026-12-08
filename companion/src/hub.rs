@@ -31,6 +31,11 @@ const _: () = assert!(QUEUE_BYTES_LIMIT > crate::blob::MAX_COMPRESSED);
 /// Connections that have not said who they are yet. A public relay must not be
 /// held up by a pile of idle sockets.
 const MAX_PRE_HANDSHAKE: usize = 64;
+/// Strangers not yet identified that one remote address may hold at once (X31).
+/// Loopback is exempt: tests and the rig open many from one machine.
+const MAX_PRE_PER_ADDR: usize = 8;
+
+type AddrCounts = Arc<Mutex<HashMap<std::net::IpAddr, usize>>>;
 /// The first frame (Hello / Query) of a stranger is small.
 const MAX_FIRST_FRAME: usize = 4096;
 const UDP_FRESH: Duration = Duration::from_secs(8);
@@ -108,6 +113,7 @@ impl Hub {
         let stats_task = tokio::spawn(stats_loop(state.clone()));
         let accept_state = state.clone();
         let pre_handshake = Arc::new(AtomicUsize::new(0));
+        let per_addr: AddrCounts = Arc::new(Mutex::new(HashMap::new()));
         let accept_task = tokio::spawn(async move {
             loop {
                 match listener.accept().await {
@@ -115,6 +121,18 @@ impl Hub {
                         if pre_handshake.load(Ordering::Relaxed) >= MAX_PRE_HANDSHAKE {
                             drop(stream);
                             continue;
+                        }
+                        let ip = addr.ip();
+                        let counted = !ip.is_loopback();
+                        if counted {
+                            let mut held = per_addr.lock().unwrap();
+                            let n = held.entry(ip).or_insert(0);
+                            if *n >= MAX_PRE_PER_ADDR {
+                                drop(held);
+                                drop(stream);
+                                continue;
+                            }
+                            *n += 1;
                         }
                         pre_handshake.fetch_add(1, Ordering::Relaxed);
                         let _ = stream.set_nodelay(true);
@@ -124,7 +142,10 @@ impl Hub {
                             accept_state.clone(),
                             udp.clone(),
                             cfg.clone(),
-                            PreGuard(pre_handshake.clone()),
+                            PreGuard(
+                                pre_handshake.clone(),
+                                counted.then(|| (per_addr.clone(), ip)),
+                            ),
                         ));
                     }
                     Err(e) => {
@@ -307,11 +328,20 @@ async fn stats_loop(state: Shared) {
 }
 
 /// Counts a connection as "not yet identified" until it is dropped.
-struct PreGuard(Arc<AtomicUsize>);
+struct PreGuard(Arc<AtomicUsize>, Option<(AddrCounts, std::net::IpAddr)>);
 
 impl Drop for PreGuard {
     fn drop(&mut self) {
         self.0.fetch_sub(1, Ordering::Relaxed);
+        if let Some((held, ip)) = &self.1 {
+            let mut held = held.lock().unwrap();
+            if let Some(n) = held.get_mut(ip) {
+                *n = n.saturating_sub(1);
+                if *n == 0 {
+                    held.remove(ip);
+                }
+            }
+        }
     }
 }
 

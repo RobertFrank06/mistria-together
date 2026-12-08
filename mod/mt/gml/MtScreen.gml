@@ -160,7 +160,9 @@ function mt_mp_lan_key() {
 }
 
 function mt_mp_lan_farm(_g) {
-    return is_string(_g[$ "farm"]) && _g.farm != "" ? _g.farm : string(_g[$ "name"]);
+    if (is_string(_g[$ "farm"]) && _g.farm != "") { return _g.farm; }
+    var _n = string(_g[$ "name"] ?? "");
+    return _n != "" ? _n : "Private farm";
 }
 
 function mt_mp_lan_label(_g) {

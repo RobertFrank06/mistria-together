@@ -493,17 +493,27 @@ async fn session(
     let mut peer_count = welcome.peers.len() + 1;
     let players = std::sync::Arc::new(std::sync::atomic::AtomicU32::new(peer_count as u32));
     let beacon = announce.map(|(id, port)| {
-        let name = if info.name.is_empty() {
+        // A locked session does not tell the network its names (as the hub's
+        // answer to a query does not).
+        let locked = cfg.password.is_some();
+        let name = if locked {
+            String::new()
+        } else if info.name.is_empty() {
             "Player".to_string()
         } else {
             info.name.clone()
+        };
+        let farm_name = if locked {
+            String::new()
+        } else {
+            info.farm_name.clone()
         };
         crate::lan::announce(
             id,
             name,
             port,
-            cfg.password.is_some(),
-            (info.farm_id.clone(), info.farm_name.clone()),
+            locked,
+            (info.farm_id.clone(), farm_name),
             players.clone(),
         )
     });

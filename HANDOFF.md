@@ -60,6 +60,7 @@ tag run, plus the new ones below):
 - **X61 done**: `live_rugs` (the rug layer is scanned and sent as `wo`/`wd` with `r: 1`; the digest lists rugs; both players' paths survive a night).
 - **X28, bounded wait**: a chest left open no longer holds a snapshot back for ever (closed after 1800 frames; code only; the "hold the farmhand until the first snapshot" half is open).
 - **X53 done (code only)**: `tick_isolation` and `tick_isolation_entry` wait for the log line before checking it (not run again yet).
+- **X31 done (code only)**: the hub holds at most 8 unidentified connections per remote address (loopback exempt); README warns about short passwords on an open host port. **X32, X34, X12 done** (the `menu`, `mines` and `smoke` tags passed, 17 of 17): a locked session's LAN beacon carries no names (the Join row says "Private farm"); the host draws the mine seed when it makes the day's itinerary; README says what a host crash costs a farmhand.
 - **X49 done**: README names the host-only Build, the removal gap and the state that is not live yet.
 
 Not touched: X54 (the removal sign is an instance interaction, not an `object.interact` node, so the guest refusal needs another hook), X62, X59, X61, and the rest below.
