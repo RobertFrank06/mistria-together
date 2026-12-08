@@ -8,7 +8,7 @@
 function mt_progress_state() {
     var _rt = __mt_rt();
     if (_rt[$ "progress"] == undefined) {
-        _rt.progress = { depth_sent: 0, animals: {}, scan_frame: 0, unlock_key: "", awarded: {} };
+        _rt.progress = { depth_sent: 0, animals: {}, scan_frame: 0, unlock_key: "", awarded: {}, host_unlocked: [], sent_unlocks: [] };
     }
     return _rt.progress;
 }
@@ -179,6 +179,20 @@ function mt_progress_tick() {
             var _mine = mt_progress_museum_list();
             if (array_length(_mine) > 0) { mt_send(MT_TO_ALL, { t: "mu", l: _mine }); }
         }
+        if (!mt_is_host()) {
+            // X36: a repair or bridge a guest paid for goes to the host, which
+            // takes the union and tells everybody.
+            var _mine = mt_progress_unlocked_list();
+            var _new = [];
+            for (var _q = 0; _q < array_length(_mine); _q++) {
+                var _wi = _mine[_q];
+                if (!array_contains(_p.host_unlocked, _wi) && !array_contains(_p.sent_unlocks, _wi)) { array_push(_new, _wi); }
+            }
+            if (array_length(_new) > 0 && mt_sync_state().adopted) {
+                for (var _q = 0; _q < array_length(_new); _q++) { array_push(_p.sent_unlocks, _new[_q]); }
+                mt_send(MT_TO_HOST, { t: "wg", l: _new });
+            }
+        }
         if (mt_is_host()) {
             var _u = mt_progress_unlocked_list();
             var _key = json_stringify(_u);
@@ -209,7 +223,13 @@ function mt_progress_on_message(_peer, _t, _d) {
         switch (_t) {
             case "mu": mt_progress_apply_museum(_d[$ "l"], _d[$ "r"] == 1); break;
             case "md": mt_progress_apply_depth(_d[$ "l"]); break;
-            case "wu": if (_peer.id == __mt_rt().host_id) { mt_progress_apply_unlocks(_d[$ "l"]); } break;
+            case "wu":
+                if (_peer.id == __mt_rt().host_id) {
+                    mt_progress_state().host_unlocked = is_array(_d[$ "l"]) ? _d.l : [];
+                    mt_progress_apply_unlocks(_d[$ "l"]);
+                }
+                break;
+            case "wg": if (mt_is_host()) { mt_progress_apply_unlocks(_d[$ "l"]); } break;
             case "an": mt_progress_apply_animal(_d); break;
         }
     } catch (_e) {

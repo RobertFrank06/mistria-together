@@ -87,7 +87,7 @@ Rules that follow from the table:
 - A reward for shared progress (for example a museum set) is given to every
   player who was online when it was earned, each in their own inventory or
   mail.
-- World and area unlocks follow the host's story progress. A farmhand starts
+- World and area unlocks follow the farm: the host's are sent to everyone, and one a guest makes goes to the host (X36), which tells the rest. A farmhand starts
   without the prologue and sees the world as the host has opened it.
 - Items change hands by being dropped or put in a chest. There is no trade
   window.
