@@ -8,7 +8,7 @@
 function mt_progress_state() {
     var _rt = __mt_rt();
     if (_rt[$ "progress"] == undefined) {
-        _rt.progress = { depth_sent: 0, animals: {}, hearts: {}, scan_frame: 0, unlock_key: "", awarded: {}, host_unlocked: [], sent_unlocks: [] };
+        _rt.progress = { depth_sent: 0, animals: {}, hearts: {}, scan_frame: 0, unlock_key: "", awarded: {}, host_unlocked: [], sent_unlocks: [], wu_seen: false };
     }
     return _rt.progress;
 }
@@ -261,7 +261,8 @@ function mt_progress_tick() {
                 var _wi = _mine[_q];
                 if (!array_contains(_p.host_unlocked, _wi) && !array_contains(_p.sent_unlocks, _wi)) { array_push(_new, _wi); }
             }
-            if (array_length(_new) > 0 && mt_sync_state().adopted) {
+            // Only once the host's own list is known: before that, everything looks new.
+            if (array_length(_new) > 0 && _p.wu_seen && mt_sync_state().adopted) {
                 for (var _q = 0; _q < array_length(_new); _q++) { array_push(_p.sent_unlocks, _new[_q]); }
                 mt_send(MT_TO_HOST, { t: "wg", l: _new });
             }
@@ -299,6 +300,7 @@ function mt_progress_on_message(_peer, _t, _d) {
             case "wu":
                 if (_peer.id == __mt_rt().host_id) {
                     mt_progress_state().host_unlocked = is_array(_d[$ "l"]) ? _d.l : [];
+                    mt_progress_state().wu_seen = true;
                     mt_progress_apply_unlocks(_d[$ "l"]);
                 }
                 break;
