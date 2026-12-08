@@ -31,3 +31,8 @@ def run(session):
     time.sleep(2)
     after = host.cmd({"cmd": "site_state"})
     expect(after["coops"] == before["coops"] + 1, f"the host has exactly one new building ({after})")
+    # The finished building reaches the guest the same day (a fresh snapshot).
+    until(lambda: guest.cmd({"cmd": "site_state"})["coops"] == after["coops"],
+          "the guest has the new building without waiting for the morning", 30)
+    dyns = guest.cmd({"cmd": "coops"})["dyns"]
+    expect(len(dyns) == after["coops"] and all(d is not None for d in dyns), f"the guest's coop has its interior ({dyns})")

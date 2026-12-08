@@ -926,6 +926,12 @@ function mt_sync_scan_cell(_s, _grid, _ni, _xx, _yy) {
             }
         }
         if (_new_key != undefined && _s.live[$ _new_key] != _oid) {
+            // A building where other objects stood (a finished construction
+            // site): buildings are not sent as changes, so everybody gets a
+            // fresh snapshot with it and its interior, a second later (X55).
+            if (mt_is_host() && _old != undefined && !mt_sync_object_synced(_oid) && mt_sync_object_synced(_old)) {
+                _s.send_all_at = __mt_rt().frame + 60;
+            }
             _s.live[$ _new_key] = _oid;
             var _sig = mt_sync_emit_object(_grid, _grid.node_parent[_ni]);
             if (_sig != undefined) {
@@ -1507,6 +1513,10 @@ function mt_sync_tick() {
             if (mt_peer(_to) != undefined) { mt_sync_note_sent(_to); mt_sync_send_snapshot(_to); }
         }
         _s.send_all = false;
+        if (_s[$ "send_all_at"] != undefined && _rt.frame >= _s.send_all_at) {
+            _s.send_all_at = undefined;
+            _s.send_all = true;
+        }
         mt_sync_scan();
         if (_rt.frame % 60 == 7) { mt_sync_retry_tick(_s); }
         return;
