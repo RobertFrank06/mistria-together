@@ -645,6 +645,15 @@ function mt_dev_run(_cmd) {
                 adopted: _bs.adopted, sent: _bs.sent, received: _bs.received,
             };
             break;
+        case "storage_stale":
+            // Entries of STORAGE_NODES that stand in no grid of the world.
+            var _stale = 0;
+            var _live = 0;
+            for (var _si = 0; _si < STORAGE_NODES.count(); _si++) {
+                if (mt_sync_node_live(STORAGE_NODES.get(_si))) { _live += 1; } else { _stale += 1; }
+            }
+            _val = { stale: _stale, live: _live };
+            break;
         case "bin_value":
             _val = { value: mt_money_bin_total() };
             break;

@@ -286,6 +286,72 @@ function mt_sync_inventories(_arr) {
     return _out;
 }
 
+// Every grid the game holds now: the locations and the interiors.
+function mt_sync_current_grids() {
+    var _out = [];
+    try {
+        if (GRIDS != undefined) {
+            for (var _i = 0; _i < array_length(GRIDS); _i++) {
+                if (GRIDS[_i] != undefined && _i != LocationId.Dungeon) { array_push(_out, GRIDS[_i]); }
+            }
+        }
+        if (DYNAMIC_GRIDS != undefined) {
+            for (var _j = 0; _j < DYNAMIC_GRIDS.count(); _j++) {
+                var _g = DYNAMIC_GRIDS.try_get(_j);
+                if (_g != undefined) { array_push(_out, _g); }
+            }
+        }
+    } catch (_e) {}
+    return _out;
+}
+
+// Is this node the one standing at its own top-left cell in this grid?
+function mt_sync_node_in_grid(_grid, _node) {
+    var _x = _node.top_left_x;
+    var _y = _node.top_left_y;
+    if (!is_numeric(_x) || !is_numeric(_y) || _x < 0 || _y < 0 || _x >= _grid.dims.x || _y >= _grid.dims.y) { return false; }
+    return _grid.node_parent[_grid.node_index_for_cell(_x, _y)] == _node;
+}
+
+// Is this node in a grid of the world now?
+function mt_sync_node_live(_node) {
+    var _grids = mt_sync_current_grids();
+    for (var _i = 0; _i < array_length(_grids); _i++) {
+        if (mt_sync_node_in_grid(_grids[_i], _node)) { return true; }
+    }
+    return false;
+}
+
+// The game takes a node out of STORAGE_NODES and FACTORIES only when it erases
+// it. A snapshot throws whole grids away, so take what stood in them out here;
+// otherwise crafting counts chests that no longer exist (X58).
+function mt_sync_forget_replaced(_old) {
+    try {
+        var _gone = [];
+        for (var _i = 0; _i < array_length(_old); _i++) {
+            var _g = _old[_i];
+            var _kept = (_g.location_id < LocationId.LEN && GRIDS[_g.location_id] == _g);
+            if (!_kept && DYNAMIC_GRIDS != undefined) {
+                for (var _j = 0; _j < DYNAMIC_GRIDS.count(); _j++) { if (DYNAMIC_GRIDS.try_get(_j) == _g) { _kept = true; } }
+            }
+            if (!_kept) { array_push(_gone, _g); }
+        }
+        var _lists = [STORAGE_NODES, FACTORIES];
+        for (var _l = 0; _l < 2; _l++) {
+            var _list = _lists[_l];
+            if (_list == undefined) { continue; }
+            for (var _k = _list.count() - 1; _k >= 0; _k--) {
+                var _node = _list.get(_k);
+                for (var _m = 0; _m < array_length(_gone); _m++) {
+                    if (mt_sync_node_in_grid(_gone[_m], _node)) { _list.remove(_k); break; }
+                }
+            }
+        }
+    } catch (_e) {
+        mmapi_warn_rate_limited("mt_sync_forget", MT_MOD, "could not drop the replaced grids' nodes: " + string(_e));
+    }
+}
+
 function mt_sync_apply_snapshot(_snap, _terrain_buffer) {
     var _started = get_timer();
     mt_sync_backup_save();
@@ -294,6 +360,7 @@ function mt_sync_apply_snapshot(_snap, _terrain_buffer) {
 
     // Farm animals hold references into the grids that are about to go away.
     with (obj_player_animal) { instance_destroy(); }
+    var _old_grids = mt_sync_current_grids();
 
     var _dyn = _snap[$ "dyn"];
     if (is_array(_dyn)) {
@@ -343,6 +410,7 @@ function mt_sync_apply_snapshot(_snap, _terrain_buffer) {
             mt_warn("snapshot: location " + mt_sync_location_name(_loc) + " failed: " + string(_e2));
         }
     }
+    mt_sync_forget_replaced(_old_grids);
     global.__buildings = undefined;
 
     try {
