@@ -49,11 +49,21 @@ function mt_mines_host_make() {
 // who comes to a floor later asks for the list and removes them before play;
 // changes are otherwise applied only to a floor someone stands on.
 function mt_mines_note_removed(_msg) {
-    if (!mt_is_host() || _msg[$ "t"] != "wd" || _msg[$ "r"] == 1) { return; }
+    if (!mt_is_host() || (_msg[$ "t"] != "wd" && _msg[$ "t"] != "wo") || _msg[$ "r"] == 1) { return; }
     var _g = _msg[$ "g"];
     if (!is_array(_g) || array_length(_g) < 3 || _g[0] != LocationId.Dungeon) { return; }
     var _m = mt_mines_state();
     var _k = string(_g[2]);
+    if (_msg.t == "wo") {
+        // Something stands at that root again: a late arrival must not erase it.
+        var _list = _m.removed[$ _k];
+        if (_list != undefined) {
+            for (var _i = array_length(_list) - 1; _i >= 0; _i--) {
+                if (_list[_i][0] == _msg.x && _list[_i][1] == _msg.y) { array_delete(_list, _i, 1); }
+            }
+        }
+        return;
+    }
     if (_m.removed[$ _k] == undefined) { _m.removed[$ _k] = []; }
     var _l = _m.removed[$ _k];
     if (array_length(_l) < 2000) { array_push(_l, [_msg.x, _msg.y]); }
