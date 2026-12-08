@@ -96,7 +96,7 @@ one Medium, a test gap (X16); the rest is Low (X13-X15, X17-X21).
 
 | # | Severity | Problem |
 | --- | --- | --- |
-| X1 | **Medium** | Shared wallet: a guest gets what it buys before the host has checked the balance; a refused spend (`gx`) leaves the guest with the goods for free |
+| X1 | **Half done (X1a: the guest lowers its mirror at once, a refusal resends the true balance; scenario `wallet_shared_refused_spend`; the free-goods half stays open)** | Shared wallet: a guest gets what it buys before the host has checked the balance; a refused spend (`gx`) leaves the guest with the goods for free |
 | X2 | Low (perf) | Dropped items: every frame walks every `obj_item` and builds a fresh array; `mt_items_find` does that again per lookup |
 | X3 | Low (perf) | A snapshot's resend (`wa`) sends one `wt` message per soil cell; the host builds a JSON key per cell for every soil change |
 | X4 | Low (perf) | The signature scan serializes every object within 12 cells to JSON every 40 frames, and a changed one is serialized twice |
@@ -772,6 +772,7 @@ so objects near a player are not re-sent on every signature check.
   `hi`, and a farmhand stores it in its own tag at the first join and refuses
   any other later. Cheaper first step: the relay keeps the host slot for the
   last host's `host_key` for a while (say 10 minutes) after it leaves.
+  *Note (fix pass): the cheaper first step needs more than the relay: a relay host sends `host_key: None` (`client.rs`) and a local hub's key is random per start, so the relay has nothing stable to remember. A persistent per-farm key in the host tag has to exist first.*
 
 - **X45 (tests, relay memory; from reading).** `companion/tests` cover
   refusals (password, protocol, foreign host, oversize first frame, guessing),

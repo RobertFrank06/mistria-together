@@ -97,6 +97,9 @@ function mt_money_filter_gold(_value, _ctx) {
             _m.seq += 1;
             mt_send(MT_TO_HOST, { t: "gd", a: _value, q: _m.seq });
         }
+        // A spend lowers the local mirror at once, so the next check in the
+        // shop already sees it (X1); the host's balance corrects it.
+        if (_value < 0 && ARI.gold > 0) { return max(_value, -ARI.gold); }
         return 0;       // applied when the host's balance comes back
     }
     return undefined;
@@ -362,6 +365,7 @@ function mt_money_on_message(_peer, _t, _d) {
             if (!is_numeric(_d[$ "a"]) || abs(_d.a) > 100000000 || _d.a != floor(_d.a)) { break; }
             if (ARI.gold + _d.a < 0) {
                 mt_send(_peer.id, { t: "gx", q: _d[$ "q"] });
+                _m.balance_sent = -1;     // the guest lowered its mirror: tell it the real balance
             } else {
                 _m.paying = true;
                 ARI.modify_gold(_d.a);
