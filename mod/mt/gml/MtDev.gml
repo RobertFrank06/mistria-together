@@ -669,6 +669,18 @@ function mt_dev_run(_cmd) {
             }
             _val = { stale: _stale, live: _live };
             break;
+        case "forage_lists":
+            // How many positions the game keeps for forage and dig sites (X58).
+            var _fc = 0;
+            var _dc2 = 0;
+            for (var _fi = 0; _fi < LocationId.LEN; _fi++) {
+                var _fl = FORAGEABLES.candidate_positions[_fi];
+                if (_fl != undefined) { _fc += _fl.count(); }
+                var _dl = ARCHAEOLOGY.dig_sites_per_room[_fi];
+                if (_dl != undefined) { _dc2 += _dl.generic.count() + _dl.special.count(); }
+            }
+            _val = { forage: _fc, dig: _dc2 };
+            break;
         case "bin_value":
             _val = { value: mt_money_bin_total() };
             break;

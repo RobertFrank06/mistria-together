@@ -365,6 +365,16 @@ function mt_sync_apply_snapshot(_snap, _terrain_buffer) {
     with (obj_player_animal) { instance_destroy(); }
     var _old_grids = mt_sync_current_grids();
 
+    // initialize_grid appends each room's forage and dig-site positions to
+    // global lists that are never reset: start them empty, so they do not grow
+    // by one copy of the world every time a snapshot is applied (X58).
+    try {
+        FORAGEABLES.candidate_positions = array_create(LocationId.LEN, undefined);
+        ARCHAEOLOGY.dig_sites_per_room = array_create(LocationId.LEN, undefined);
+    } catch (_e0) {
+        mmapi_warn_rate_limited("mt_sync_forage", MT_MOD, "could not reset the forage lists: " + string(_e0));
+    }
+
     var _dyn = _snap[$ "dyn"];
     if (is_array(_dyn)) {
         var _count = array_length(_dyn);

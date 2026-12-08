@@ -40,7 +40,7 @@ Fixed, each with the scenario that fails before and passes after (the full
 tag run, plus the new ones below):
 
 - **X57 done**: `chest_update_no_drop` (a storage node is emptied before the game's erase; the bin both ways).
-- **X58 done**: `storage_not_stale` (a snapshot takes the replaced grids' chests and machines out of `STORAGE_NODES` and `FACTORIES`; the forage-position half of X58 is still open).
+- **X58 done**: `storage_not_stale` (a snapshot takes the replaced grids' chests and machines out of `STORAGE_NODES` and `FACTORIES`; the forage-position half is done too: `forage_lists_not_growing`, the snapshot apply empties `FORAGEABLES.candidate_positions` and `ARCHAEOLOGY.dig_sites_per_room` first; without it the guest's forage list was 358 after joining (double) and 537 after a rejoin, with it 179 both times).
 - **X55 stopgap**: a guest's "Build" on a construction site is refused with a toast (code only; the real fix, sending the finished building, is open).
 - **X22 done**: `night_drop_at_summary` (an announced night stays announced when the last guest leaves; a returning player gets its share back under its new id).
 - **X39 done in code**: the host sends the announcement again to a player that reports held for a night already announced (the three-player probe `night_drop_three_players` is not written).
