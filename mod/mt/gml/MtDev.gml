@@ -445,6 +445,27 @@ function mt_dev_run(_cmd) {
             DAYCARE.remove(DAYCARE.find_lazy(_dbn));
             _val = { daycare: DAYCARE.count(), coops: get_all_animals().count() };
             break;
+        case "animal_move":
+            // X46: the first coop animal moves to another building with room,
+            // as the game's FarmBuildingSelection does (deregister, register).
+            var _mvl = get_all_animals();
+            if (_mvl.count() == 0) { throw "animal_move: no animal"; }
+            var _mva = _mvl.get(0);
+            var _mvb = get_buildings();
+            var _mvs = undefined;
+            for (var _mvi = 0; _mvi < _mvb.count() && _mvs == undefined; _mvi++) {
+                var _mvbb = _mvb.get(_mvi);
+                if (_mvbb[$ "stable"] != undefined && _mvbb.stable != _mva.stable && _mvbb.stable.availability() > 0) { _mvs = _mvbb.stable; }
+            }
+            if (_mvs == undefined) { throw "animal_move: no other building with room"; }
+            _mva.stable.deregister(_mva);
+            _mvs.register(_mva);
+            _val = { idx: _mva.idx, to: _mvs.building.dyn_index };
+            break;
+        case "animal_where":
+            var _wa = find_animal(_cmd.idx, true);
+            _val = { where: _wa == undefined ? undefined : (DAYCARE.find_lazy(_wa) != undefined ? -1 : _wa.stable.building.dyn_index) };
+            break;
         case "daycare_count":
             _val = { daycare: DAYCARE.count(), coops: get_all_animals().count() };
             break;
