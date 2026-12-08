@@ -790,6 +790,13 @@ function mt_dev_run(_cmd) {
             // A farmhand in the world (re)joins its host.
             mt_menu_set("join", string(_cmd.addr));
             break;
+        case "host_key":
+            // X44: read the key, or change it (a stranger hosting the farm id).
+            var _hkf = mt_farm_state();
+            var _hkt = is_struct(_hkf.tag) ? _hkf.tag : _hkf.pending;
+            if (_cmd[$ "set"] != undefined && is_struct(_hkt)) { _hkt.hk = _cmd.set; }
+            _val = { key: is_struct(_hkt) ? string(_hkt[$ "hk"] ?? "") : "" };
+            break;
         case "session_off":
             mt_menu_set("off");
             break;

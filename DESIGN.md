@@ -52,6 +52,11 @@ mines) the rule is restated here in Mistria's terms.
   item put in a machine) but not the change itself: two players on the same
   object within one round trip are rare, and giving the cost back is not worth
   the code (X60, accepted).
+- **Host identity.** The host's save tag holds a secret key made once. The host
+  sends it with its hello; a farmhand keeps the first one it sees in its own
+  tag and leaves a host that shows another (a stranger who hosts the farm's id
+  on a relay cannot take the farmhands over). An older host sends none and is
+  accepted (X44).
 - **Farmhand identity.** Every farmhand gets a permanent random id when it is
   created, kept in its save tag. The host keys everything it stores per
   farmhand (gold, the roster of the farm's farmhands) by that id, never by the

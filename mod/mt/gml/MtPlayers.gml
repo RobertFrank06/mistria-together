@@ -57,6 +57,7 @@ function mt_players_send_hello(_to) {
         name: string(ARI.name),
         farm: string(ARI.farm_name),
         fid: mt_is_host() ? mt_farm_id() : "",
+        hk: mt_farm_host_key(),
         fh: mt_farm_fhid(),
         run: mt_run_id(),
         ver: MT_VERSION,
@@ -174,7 +175,7 @@ function mt_players_on_hello(_peer, _d) {
     // As long as the companion lets a name be (32): a peer could send any length.
     if (is_string(_d[$ "name"])) { _peer.name = string_copy(_d.name, 1, 32); }
     if (is_string(_d[$ "farm"])) { _peer.farm = string_copy(_d.farm, 1, 64); }
-    if (_peer.id == __mt_rt().host_id && is_string(_d[$ "fid"]) && _d.fid != "") { mt_farm_check_host(_d.fid); }
+    if (_peer.id == __mt_rt().host_id && is_string(_d[$ "fid"]) && _d.fid != "") { mt_farm_check_host(_d.fid, _d[$ "hk"]); }
     mt_money_on_hello(_peer, _d);
     var _look = _d[$ "look"];
     if (is_struct(_look) && is_array(_look[$ "assets"])) {

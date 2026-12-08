@@ -619,12 +619,37 @@ function mt_farm_already_playing() {
 }
 
 // The host's hello names its farm; it must be the farm this save belongs to.
-function mt_farm_check_host(_fid) {
+// And since a relay lets anyone host a farm id that is free, it must also be the
+// host that started this farm: its tag has a secret key that a farmhand pins at
+// the first join and expects from then on (X44).
+function mt_farm_check_host(_fid, _hk) {
     var _f = mt_farm_state();
     if (!mt_farm_is_farmhand() || !is_string(_fid)) { return; }
-    if (_fid == mt_farm_tag_id()) { return; }
-    mt_log("this farmhand belongs to another farm; disconnecting");
-    mt_farm_leave("You joined a different farm than this character belongs to. Disconnected.");
+    if (_fid != mt_farm_tag_id()) {
+        mt_log("this farmhand belongs to another farm; disconnecting");
+        mt_farm_leave("You joined a different farm than this character belongs to. Disconnected.");
+        return;
+    }
+    var _t = is_struct(_f.tag) ? _f.tag : _f.pending;
+    if (!is_struct(_t) || !is_string(_hk) || _hk == "") { return; }   // an older host sends no key
+    if (!is_string(_t[$ "hk"]) || _t.hk == "") { _t.hk = _hk; return; }
+    if (_t.hk != _hk) {
+        mt_log("the host's key is not the one this farm was joined with; disconnecting");
+        mt_farm_leave("This is not the player who started this farm. Disconnected.");
+    }
+}
+
+// Host: the farm's secret, made once and kept in the host tag.
+function mt_farm_host_key() {
+    if (!mt_is_host()) { return ""; }
+    var _f = mt_farm_state();
+    mt_farm_ensure_host_tag();
+    if (!is_struct(_f.tag) || _f.tag[$ "role"] != "host") { return ""; }
+    if (!is_string(_f.tag[$ "hk"]) || _f.tag.hk == "") {
+        _f.tag.hk = string(floor(date_current_datetime() * 86400000) % 100000000000) + "-"
+            + string(get_timer() % 1000000) + "-" + string(irandom(999999999)) + "-" + string(irandom(999999999));
+    }
+    return _f.tag.hk;
 }
 
 // True when this machine may be a guest: a farmhand save of the farm being joined.
