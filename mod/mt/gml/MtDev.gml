@@ -1062,6 +1062,10 @@ function mt_sync_dev_command(_cmd) {
             // The tool plays a sound through a "doppel"; a silent stand-in does here.
             _val = { tilled: hoe_node(GRID, _x, _y, { play_good: function(_sfx) {} }) };
             break;
+        case "rain_spell":
+            // Summon Rain, as the spell casts it (X48).
+            cast_spell(Spell.SummonRain);
+            break;
         case "water":
             // The watering can: the game's own water_node.
             _val = { watered: water_node(GRID, (_x div 2) * 2, (_y div 2) * 2) };

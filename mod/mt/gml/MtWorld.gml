@@ -84,6 +84,7 @@ function mt_world_time_message() {
         ms: _w.mine_seed,
         w: WEATHER.weather,
         fc: WEATHER.forecast,
+        us: WEATHER.under_spell == true ? 1 : 0,
     };
 }
 
@@ -222,7 +223,14 @@ function mt_world_on_time(_peer, _d) {
     if (WEATHER != undefined) {
         try {
             if (is_array(_d[$ "fc"])) { WEATHER.forecast = _d.fc; }
-            if (_d[$ "w"] != undefined && _d.w != WEATHER.weather) { WEATHER.set_weather(_d.w); }
+            if (_d[$ "w"] != undefined && _d.w != WEATHER.weather) {
+                if (_d[$ "us"] == 1) {
+                    // The host's Summon Rain waters where the host stands only;
+                    // do not let set_weather water this farm too (X48).
+                    WEATHER.weather = _d.w;
+                    WEATHER.set_atmosphere(weather_to_atmosphere(_d.w, CALENDAR.time));
+                } else { WEATHER.set_weather(_d.w); }
+            }
         } catch (_e2) {
             mmapi_warn_rate_limited("mt_weather", MT_MOD, "weather sync failed: " + string(_e2));
         }
