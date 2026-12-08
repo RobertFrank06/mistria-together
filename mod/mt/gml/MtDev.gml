@@ -413,7 +413,7 @@ function mt_dev_run(_cmd) {
             for (var _ai = 0; _ai < _al.count(); _ai++) {
                 var _an = _al.get(_ai);
                 if (_cmd[$ "pet"] == true && _an.can_pet()) { _an.pet(); }
-                array_push(_val.animals, { idx: _an.idx, pat: _an.has_been_pat, eaten: _an.has_eaten });
+                array_push(_val.animals, { idx: _an.idx, pat: _an.has_been_pat, eaten: _an.has_eaten, hp: _an.heart_points });
             }
             break;
         case "animal_add":

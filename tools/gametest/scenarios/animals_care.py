@@ -22,7 +22,13 @@ def run(session):
         # T-j step 7). Not a pass: nothing was tested (T-a).
         raise Skip("the new farm has no animals, so animal sync was NOT tested")
     time.sleep(3)
+    hp0 = host.cmd({"cmd": "animals"})["animals"][0]["hp"]
     guest.cmd({"cmd": "animals", "pet": True})
     time.sleep(4)
     h = host.cmd({"cmd": "animals"})
     expect(any(a["pat"] for a in h["animals"]), "the host sees a petted animal")
+    # X40: the heart points of the pet count on the host's farm too.
+    gp = guest.cmd({"cmd": "animals"})["animals"][0]["hp"]
+    hp1 = h["animals"][0]["hp"]
+    expect(gp > hp0, f"the guest's animal gained hearts ({hp0} -> {gp})")
+    expect(hp1 == gp, f"the host's animal has the same points ({hp1} vs {gp})")

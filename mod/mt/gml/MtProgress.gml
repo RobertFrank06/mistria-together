@@ -8,7 +8,7 @@
 function mt_progress_state() {
     var _rt = __mt_rt();
     if (_rt[$ "progress"] == undefined) {
-        _rt.progress = { depth_sent: 0, animals: {}, scan_frame: 0, unlock_key: "", awarded: {}, host_unlocked: [], sent_unlocks: [] };
+        _rt.progress = { depth_sent: 0, animals: {}, hearts: {}, scan_frame: 0, unlock_key: "", awarded: {}, host_unlocked: [], sent_unlocks: [] };
     }
     return _rt.progress;
 }
@@ -94,10 +94,17 @@ function mt_progress_animals_scan() {
         var _key = string(_a.idx);
         var _now = (_a.has_been_pat ? 1 : 0) + (_a.has_eaten ? 2 : 0);
         var _was = _p.animals[$ _key];
+        var _hp = _a.heart_points;
+        var _hp_was = _p.hearts[$ _key] ?? _hp;
+        _p.hearts[$ _key] = _hp;
         if (_was == undefined) { _p.animals[$ _key] = _now; continue; }
         if (_now != _was) {
             _p.animals[$ _key] = _now;
-            mt_send(MT_TO_ALL, { t: "an", i: _a.idx, pat: _a.has_been_pat ? 1 : 0, eaten: _a.has_eaten ? 1 : 0 });
+            // X40: the points a pet or a feed earned travel with the flag.
+            // Only a gain: the nightly loss happens on every machine alone.
+            var _msg = { t: "an", i: _a.idx, pat: _a.has_been_pat ? 1 : 0, eaten: _a.has_eaten ? 1 : 0 };
+            if (_now > _was && _hp > _hp_was) { _msg.hp = _hp - _hp_was; }
+            mt_send(MT_TO_ALL, _msg);
         }
     }
 }
@@ -124,6 +131,11 @@ function mt_progress_apply_animal(_d) {
     if (_d[$ "pat"] == 1) { _a.has_been_pat = true; }
     if (_d[$ "eaten"] == 1) { _a.has_eaten = true; }
     var _p = mt_progress_state();
+    var _hp = _d[$ "hp"];
+    if (is_numeric(_hp) && _hp > 0 && _hp <= 1000) {
+        _a.heart_points = clamp(_a.heart_points + _hp, 0, animal_heart_level_to_points(10));
+        _p.hearts[$ string(_d.i)] = _a.heart_points;
+    }
     _p.animals[$ string(_d.i)] = (_a.has_been_pat ? 1 : 0) + (_a.has_eaten ? 2 : 0);
 }
 
