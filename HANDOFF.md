@@ -64,6 +64,7 @@ tag run, plus the new ones below):
 - **X46 done for adoption and sale**: `animal_menu_guest` (the adoption and sell menus close on a guest with a toast; moving an animal is harmless and left).
 - **X62 partly done (code only)**: a change for a twin interior (same location id as the room the player stands in) waits in the retry list (up to 1800 ticks) until the player has left, so no phantom is drawn and the erase cannot throw; no scenario (it needs two small coops).
 - **Full suite after all of the above except X46 and the last X62/retry guard**: `gametest.py run --jobs 1`, **105 of 105 passed**, 444 assertions, no retry needed.
+- **X47, snapshot half done**: `sync_upper_floor` (the snapshot carries `DECOR.upper_floor`). The purchase half (a guest buying house upgrades or the farm expansion at Ryis') is open. Note for later work: `is_bool` does not exist in this runtime and `check-gml` does not catch an unknown function; the snapshot apply failed at run time.
 - **X49 done**: README names the host-only Build, the removal gap and the state that is not live yet.
 
 Not touched: X54 (the removal sign is an instance interaction, not an `object.interact` node, so the guest refusal needs another hook), X62, X59, X61, and the rest below.

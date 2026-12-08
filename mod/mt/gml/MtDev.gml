@@ -731,6 +731,10 @@ function mt_dev_run(_cmd) {
         case "hold_apply":
             __mt_rt().dev_hold_apply = _cmd.on == true;
             break;
+        case "upper_floor":
+            if (_cmd[$ "set"] != undefined) { DECOR.upper_floor = _cmd.set == true; }
+            _val = { upper_floor: DECOR.upper_floor == true };
+            break;
         case "resync":
             // Guest: ask the host for a snapshot again, as the next morning does.
             var _rs = mt_sync_state();

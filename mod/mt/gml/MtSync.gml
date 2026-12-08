@@ -186,6 +186,7 @@ function mt_sync_send_snapshot(_to) {
         weather: WEATHER.serialize(),
         farm_expanded: FARM_EXPANDED,
         home_upgrade: DECOR.size_upgrade,
+        upper_floor: DECOR.upper_floor == true,
         floorings: DECOR.serialize_floorings(),
         wallpapers: DECOR.serialize_wallpapers(),
         max_dungeon: MAXIMUM_REACHED_DUNGEON_LEVEL,
@@ -383,6 +384,8 @@ function mt_sync_apply_snapshot(_snap, _terrain_buffer) {
     }
 
     var _home_upgrade = _snap[$ "home_upgrade"];
+    // The second floor is bought once for the shared house (X47).
+    if (_snap[$ "upper_floor"] != undefined) { DECOR.upper_floor = _snap.upper_floor == true; }
     var _locations = _snap.locations;
     var _applied = 0;
     var _failed = [];
