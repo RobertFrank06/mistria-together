@@ -98,7 +98,7 @@ one Medium, a test gap (X16); the rest is Low (X13-X15, X17-X21).
 
 | # | Severity | Problem |
 | --- | --- | --- |
-| X1 | **Half done (X1a: the guest lowers its mirror at once, a refusal resends the true balance; scenario `wallet_shared_refused_spend`; the free-goods half stays open)** | Shared wallet: a guest gets what it buys before the host has checked the balance; a refused spend (`gx`) leaves the guest with the goods for free |
+| X1 | **Done (X1a: the guest lowers its mirror at once, a refusal resends the true balance; scenario `wallet_shared_refused_spend`; the free-goods half: a refused spend is a debt taken from that player's next earnings)** | Shared wallet: a guest gets what it buys before the host has checked the balance; a refused spend (`gx`) leaves the guest with the goods for free |
 | X2 | Low (perf) | Dropped items: every frame walks every `obj_item` and builds a fresh array; `mt_items_find` does that again per lookup |
 | X3 | Low (perf) | A snapshot's resend (`wa`) sends one `wt` message per soil cell; the host builds a JSON key per cell for every soil change |
 | X4 | Low (perf) | The signature scan serializes every object within 12 cells to JSON every 40 frames, and a changed one is serialized twice |

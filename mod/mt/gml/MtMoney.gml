@@ -26,6 +26,7 @@ function mt_money_state() {
             // wallet mode (host decides): "separate" or "shared"
             mode: "separate",
             pending: "",            // host: mode to apply at the next morning
+            debt: {},                // host: shared-wallet spends that were refused, per peer (X1)
             balance_sent: -1,       // host: last shared balance broadcast
             ledger: {},             // host: { <fhid>: { gold, name } } for every farmhand of the farm
             peer_fhid: {},          // host: player number (this session) -> fhid, from `hi`
@@ -363,17 +364,27 @@ function mt_money_on_message(_peer, _t, _d) {
             if (!mt_is_host() || _m.mode != "shared") { break; }
             // Any player can send this: ignore anything that is not a sane amount.
             if (!is_numeric(_d[$ "a"]) || abs(_d.a) > 100000000 || _d.a != floor(_d.a)) { break; }
-            if (ARI.gold + _d.a < 0) {
+            var _amt = _d.a;
+            // X1: a refused spend left the goods with the buyer. It is a debt,
+            // taken from what that player earns next in the shared wallet.
+            var _debt = _m.debt[$ string(_peer.id)] ?? 0;
+            if (_amt > 0 && _debt > 0) {
+                var _take = min(_amt, _debt);
+                _m.debt[$ string(_peer.id)] = _debt - _take;
+                _amt -= _take;
+            }
+            if (ARI.gold + _amt < 0) {
+                _m.debt[$ string(_peer.id)] = (_m.debt[$ string(_peer.id)] ?? 0) + (-_amt);
                 mt_send(_peer.id, { t: "gx", q: _d[$ "q"] });
                 _m.balance_sent = -1;     // the guest lowered its mirror: tell it the real balance
-            } else {
+            } else if (_amt != 0) {
                 _m.paying = true;
-                ARI.modify_gold(_d.a);
+                ARI.modify_gold(_amt);
                 _m.paying = false;
             }
             break;
         case "gx":
-            if (_peer.id == _rt.host_id) { mt_ui_toast("Not enough gold in the shared wallet"); }
+            if (_peer.id == _rt.host_id) { mt_ui_toast("Not enough gold in the shared wallet: the cost comes out of your next earnings"); }
             break;
         case "gb":      // host -> all: the shared balance
             if (_peer.id != _rt.host_id || _m.mode != "shared" || !is_numeric(_d[$ "b"])) { break; }
