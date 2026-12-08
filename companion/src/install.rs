@@ -237,6 +237,56 @@ fn copy_self(dir: &Path) -> Result<PathBuf> {
     Ok(dest)
 }
 
+/// True for the argv of a plain companion daemon: `mistria-together ... daemon`
+/// without `--instance` or `--data-dir` (either may come before or after
+/// `daemon`). Those daemons are extra instances or the test rig's: left alone.
+#[cfg(any(target_os = "linux", test))]
+fn is_plain_daemon_argv(argv: &[String]) -> bool {
+    let Some(first) = argv.first() else {
+        return false;
+    };
+    let name = first.rsplit(['/', '\\']).next().unwrap_or(first);
+    name.starts_with("mistria-together")
+        && argv[1..].iter().any(|a| a == "daemon")
+        && !argv[1..].iter().any(|a| {
+            ["--instance", "--data-dir"]
+                .iter()
+                .any(|f| a == f || a.starts_with(&format!("{f}=")))
+        })
+}
+
+/// Stops the user's plain daemons (not `--instance` ones, not this process).
+#[cfg(target_os = "linux")]
+fn stop_plain_daemons() {
+    let Ok(dir) = std::fs::read_dir("/proc") else {
+        return;
+    };
+    let me = std::process::id();
+    for entry in dir.flatten() {
+        let Some(pid) = entry
+            .file_name()
+            .to_str()
+            .and_then(|n| n.parse::<u32>().ok())
+        else {
+            continue;
+        };
+        if pid == me {
+            continue;
+        }
+        let Ok(raw) = std::fs::read(entry.path().join("cmdline")) else {
+            continue;
+        };
+        let argv: Vec<String> = raw
+            .split(|b| *b == 0)
+            .filter(|p| !p.is_empty())
+            .map(|p| String::from_utf8_lossy(p).into_owned())
+            .collect();
+        if is_plain_daemon_argv(&argv) {
+            run(Command::new("kill").arg(pid.to_string()));
+        }
+    }
+}
+
 #[cfg(target_os = "linux")]
 fn autostart(exe: &Path, enable: bool, report: &mut Vec<String>) -> Result<()> {
     let config = std::env::var_os("XDG_CONFIG_HOME")
@@ -255,7 +305,7 @@ fn autostart(exe: &Path, enable: bool, report: &mut Vec<String>) -> Result<()> {
         if has_systemd {
             run(Command::new("systemctl").args(["--user", "daemon-reload"]));
         } else {
-            run(Command::new("pkill").args(["-f", "[m]istria-together daemon"]));
+            stop_plain_daemons();
         }
         return Ok(());
     }
@@ -283,7 +333,7 @@ fn autostart(exe: &Path, enable: bool, report: &mut Vec<String>) -> Result<()> {
             &desktop,
             format!("[Desktop Entry]\nType=Application\nName=Mistria Together companion\nExec=\"{}\" daemon\nNoDisplay=true\nX-GNOME-Autostart-enabled=true\n", exec_quote(&exe.display().to_string(), false)),
         )?;
-        run(Command::new("pkill").args(["-f", "[m]istria-together daemon"]));
+        stop_plain_daemons();
         Command::new(exe)
             .arg("daemon")
             .stdin(Stdio::null())
@@ -493,6 +543,34 @@ pub fn uninstall() -> Result<Vec<String>> {
 
 #[cfg(test)]
 mod tests {
+    #[test]
+    fn daemon_argv_filter_skips_instances() {
+        let v = |s: &str| s.split(' ').map(String::from).collect::<Vec<_>>();
+        assert!(super::is_plain_daemon_argv(&v(
+            "/x/mistria-together daemon"
+        )));
+        assert!(super::is_plain_daemon_argv(&v(
+            "mistria-together --lan daemon"
+        )));
+        assert!(!super::is_plain_daemon_argv(&v(
+            "mistria-together daemon --instance a"
+        )));
+        assert!(!super::is_plain_daemon_argv(&v(
+            "mistria-together --instance a daemon"
+        )));
+        assert!(!super::is_plain_daemon_argv(&v(
+            "mistria-together --instance=a daemon"
+        )));
+        assert!(!super::is_plain_daemon_argv(&v(
+            "/x/mistria-together daemon --data-dir /rig/w1p1"
+        )));
+        assert!(!super::is_plain_daemon_argv(&v("mistria-together install")));
+        assert!(!super::is_plain_daemon_argv(&v(
+            "vim mistria-together daemon"
+        )));
+        assert!(!super::is_plain_daemon_argv(&[]));
+    }
+
     use super::*;
 
     #[cfg(target_os = "linux")]
