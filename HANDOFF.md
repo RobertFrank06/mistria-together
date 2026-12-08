@@ -172,7 +172,7 @@ one Medium, a test gap (X16); the rest is Low (X13-X15, X17-X21).
   `mt_sync_remember` and in `mt_sync_host_receive` for every cell of every
   batch. **Fix:** group resent cells per grid into `wt` batches of
   `MT_SYNC_TERRAIN_BATCH`; stringify the grid ref once per message.
-- **X4 (perf; second serialization removed in the fix pass, the 25x25 scan every 40 frames stays; sync tag 23/23).** `mt_sync_scan_signatures` ([MtSync.gml:716](mod/mt/gml/MtSync.gml:716))
+- **X4 (perf; second serialization removed in the fix pass, the 25x25 scan every 40 frames stays; sync tag 23/23; measured 2026-12-08 on the rig: 30 empty chests on a farm with 2508 objects gave `sync.scan_us` of about 720 µs, smoothed over every sync tick, so it is no problem for empty chests; full chests were not measured).** `mt_sync_scan_signatures` ([MtSync.gml:716](mod/mt/gml/MtSync.gml:716))
   runs `json_stringify(mt_sync_object_data(...))` for every object in the
   25×25 area every 40 frames, so a room full of chests (inventories) costs
   real time in one frame. When one differs, `mt_sync_emit_object`
