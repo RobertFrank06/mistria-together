@@ -419,6 +419,79 @@ function mt_dev_run(_cmd) {
         case "animal_add":
             _val = mt_dev_animal_add();
             break;
+        case "coops":
+            // The interiors (dyn_index) of every small coop on the farm (X62).
+            var _cf = GRIDS[LocationId.Farm];
+            var _dyns = [];
+            for (var _ci = 0; _ci < _cf.node_len; _ci++) {
+                var _cn = _cf.node_parent[_ci];
+                if (_cf.node_object_id[_ci] == ObjectId.SmallCoop && _cn.top_left_x + _cn.top_left_y * _cf.dims.x == _ci) { array_push(_dyns, _cn[$ "dyn_index"]); }
+            }
+            _val = { dyns: _dyns, here: GRID == undefined ? undefined : GRID.dyn_index };
+            break;
+        case "building_remove":
+            // The host's "Remove building" without the popup: the first small coop on the
+            // farm, its chests drained as the sign does, then erased (X54).
+            var _bf = GRIDS[LocationId.Farm];
+            var _bnode = undefined;
+            for (var _bi = 0; _bi < _bf.node_len && _bnode == undefined; _bi++) {
+                var _bn2 = _bf.node_parent[_bi];
+                if (_bf.node_object_id[_bi] == ObjectId.SmallCoop && _bn2.top_left_x + _bn2.top_left_y * _bf.dims.x == _bi) { _bnode = _bn2; }
+            }
+            if (_bnode == undefined) { throw "no coop on the farm"; }
+            var _bdg = DYNAMIC_GRIDS.get(_bnode.dyn_index);
+            for (var _bx2 = 0; _bx2 < _bdg.dims.x; _bx2++) {
+                for (var _by2 = 0; _by2 < _bdg.dims.y; _by2++) {
+                    var _bp2 = _bdg.node_parent[_bdg.node_index_for_cell(_bx2, _by2)];
+                    if (_bp2 != undefined && _bp2[$ "inventory"] != undefined && _bp2.top_left_x == _bx2 && _bp2.top_left_y == _by2) {
+                        for (var _bj = 0; _bj < _bp2.inventory.size(); _bj++) {
+                            var _bsl = _bp2.inventory.slot(_bj);
+                            if (_bsl.item != undefined) { drop_item_stack(_bnode.top_left_x * 8 + 16, _bnode.top_left_y * 8 + 16, _bsl.drain()); }
+                        }
+                    }
+                }
+            }
+            erase_object_node_by_parent(_bf, _bnode);
+            global.__buildings = undefined;
+            break;
+        case "goto_dyn":
+            goto_dynamic_location(_cmd.dyn, true);
+            break;
+        case "twin_chest":
+            // A chest on the first free cell of this room, away from the player.
+            var _px = floor(obj_ari.x / OBJECT_CELL_SIZE);
+            var _py = floor(obj_ari.y / OBJECT_CELL_SIZE);
+            var _put = undefined;
+            for (var _ty = 2; _ty < GRID.dims.y - 2 && _put == undefined; _ty++) {
+                for (var _tx = 2; _tx < GRID.dims.x - 2 && _put == undefined; _tx++) {
+                    if (abs(_tx - _px) < 3 && abs(_ty - _py) < 3) { continue; }
+                    if (GRID.node_object_id[GRID.node_index_for_cell(_tx, _ty)] != undefined) { continue; }
+                    GRID.write_node(_tx, _ty, string_to_object_id("basic_wood_chest_light"));
+                    if (GRID.node_object_id[GRID.node_index_for_cell(_tx, _ty)] != undefined) { _put = [_tx, _ty]; }
+                }
+            }
+            if (_put == undefined) { throw "no free cell for a chest"; }
+            _val = { x: _put[0], y: _put[1], dyn: GRID.dyn_index };
+            break;
+        case "twin_add":
+            GRID.node_parent[mt_dev_object_cell(_cmd.x, _cmd.y)].inventory.add(ItemId.Turnip, _cmd[$ "count"] ?? 1);
+            break;
+        case "twin_count":
+            // Turnips in the chest at x, y of interior dyn (any room).
+            var _tg = DYNAMIC_GRIDS.get(_cmd.dyn);
+            var _ti = _tg.node_index_for_cell(_cmd.x, _cmd.y);
+            var _tc = undefined;
+            if (_tg.node_object_id[_ti] != undefined && _tg.node_parent[_ti][$ "inventory"] != undefined) {
+                _tc = 0;
+                var _tsl = _tg.node_parent[_ti].inventory.slots;
+                for (var _tk = 0; _tk < _tsl.count(); _tk++) {
+                    var _tsv = _tsl.get(_tk);
+                    if (_tsv.item != undefined) { _tc += _tsv.count; }
+                }
+            }
+            var _trn = _tg.node_object_id[_ti] == undefined ? undefined : _tg.node_parent[_ti][$ "renderer"];
+            _val = { count: _tc, drawn: _trn != undefined && instance_exists(_trn), here_obj: GRID.node_object_id[GRID.node_index_for_cell(_cmd.x, _cmd.y)] != undefined, here: GRID.dyn_index };
+            break;
         case "drop":
             // A player's drop: one turnip stack a little to the right.
             drop_item([new LiveItem(ItemId.Turnip)], obj_ari.x + 220, obj_ari.y);
@@ -1132,6 +1205,11 @@ function mt_sync_dev_command(_cmd) {
         case "hit":
             var _node = GRID.node_parent[mt_dev_object_cell(_x, _y)];
             _node.hitpoints -= 1;
+            break;
+        case "interact":
+            // X28: would the object.interact override stop the player using the object at x,y?
+            var _inode = GRID.node_parent[mt_dev_object_cell(_x, _y)];
+            _val = { vetoed: mt_night_on_interact(_inode) == true };
             break;
         case "erase_then_remote":
             // V16: in one frame, so the scan cannot run in between: a local
