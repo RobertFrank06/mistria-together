@@ -48,7 +48,10 @@ mines) the rule is restated here in Mistria's terms.
   wallet mode and shared mines. The host decides night start, pause, chest
   locks and item claims. Changes other players make to shared state are
   applied by the host and passed on; when two changes conflict, the host's
-  order wins.
+  order wins. The loser keeps what its game took for the change (a seed, an
+  item put in a machine) but not the change itself: two players on the same
+  object within one round trip are rare, and giving the cost back is not worth
+  the code (X60, accepted).
 - **Farmhand identity.** Every farmhand gets a permanent random id when it is
   created, kept in its save tag. The host keys everything it stores per
   farmhand (gold, the roster of the farm's farmhands) by that id, never by the
