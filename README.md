@@ -66,7 +66,7 @@ To undo the companion setup, run `mistria-together uninstall` from a terminal in
 
 For internet play without a VPN or relay, the host must forward TCP and UDP port 7777 on their router and share their public address. To host through a relay server instead, set it as **Relay** in Host settings; guests then join the relay's address.
 
-The host owns the shared farm, time, weather, upgrades and decor. A guest's game adopts that world snapshot, while the guest keeps their own inventory, skills, relationships and story progress (gold is kept in the host's save, see Money above). A first backup of a farmhand save is kept under `mod_data/mistria_together/backups/` and is never overwritten on reconnect.
+The host owns the shared farm, time, weather, upgrades and decor. A guest's game adopts that world snapshot, while the guest keeps their own inventory, skills, relationships and story progress (gold is kept in the host's save, see Money above). A first backup of a farmhand save is kept under `mod_data/mistria_together/backups/` and is never overwritten on reconnect. A farmhand plays without the main story (no pet arrival, journal tutorial or Mistril trophy scene); the host has them.
 
 ### Command line
 

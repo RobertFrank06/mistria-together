@@ -93,6 +93,10 @@ Rules that follow from the table:
 - World and area unlocks follow the farm: the host's are sent to everyone, and one a guest makes goes to the host (X36), which tells the rest.
   A farmhand starts
   without the prologue and sees the world as the host has opened it.
+  Story mode stays off for a farmhand for good, so the story's own scenes that
+  are gated on it (the pet's arrival, the journal tutorial, the Mistril
+  trophy) never play for a farmhand; the host's save has them (X50, decided:
+  written down, not changed).
 - Items change hands by being dropped or put in a chest. There is no trade
   window.
 
