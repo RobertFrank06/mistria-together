@@ -57,6 +57,7 @@ function mt_mines_note_removed(_msg) {
     if (_m.removed[$ _k] == undefined) { _m.removed[$ _k] = []; }
     var _l = _m.removed[$ _k];
     if (array_length(_l) < 2000) { array_push(_l, [_msg.x, _msg.y]); }
+    else { mmapi_warn_rate_limited("mt_mines_removed_cap", MT_MOD, "floor " + _k + ": more than 2000 removals; late arrivals will miss some"); }
 }
 
 function mt_mines_on_message(_peer, _t, _d) {

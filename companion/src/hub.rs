@@ -500,7 +500,17 @@ async fn serve(
             let Some(bytes) = rx.recv().await else { break };
             progress.store(now_ms(), Ordering::Relaxed);
             queued.fetch_sub(bytes.len(), Ordering::Relaxed);
-            if wr.write_all(&bytes).await.is_err() {
+            // In chunks, so a slow link that is still taking data keeps
+            // showing progress to the stall check.
+            let mut failed = false;
+            for chunk in bytes.chunks(64 * 1024) {
+                if wr.write_all(chunk).await.is_err() {
+                    failed = true;
+                    break;
+                }
+                progress.store(now_ms(), Ordering::Relaxed);
+            }
+            if failed {
                 break;
             }
         }

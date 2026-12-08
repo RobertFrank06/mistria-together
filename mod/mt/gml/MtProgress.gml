@@ -154,16 +154,16 @@ function mt_progress_guard_plate(_inst) {
         var _list = _inst.interactions;
         for (var _i = 0; _i < _list.count(); _i++) {
             var _it = _list.get(_i);
-            var _orig = _it.callback;
-            _it.callback = method(_inst, function() {
+            var _slot = "__mt_orig_plate_" + string(_i);
+            _inst[$ _slot] = _it.callback;
+            _it.callback = method({ inst: _inst, slot: _slot }, function() {
                 if (mt_night_active() && !mt_is_host()) {
                     mt_ui_toast("Only the host can rename or remove buildings");
                     mt_progress_state().plate_refused = (mt_progress_state()[$ "plate_refused"] ?? 0) + 1;
                     return;
                 }
-                self.__mt_orig_plate();
+                self.inst[$ self.slot]();
             });
-            _inst.__mt_orig_plate = _orig;
         }
     } catch (_e) {
         mmapi_warn_rate_limited("mt_plate_guard", MT_MOD, "could not guard a building sign: " + string(_e));
