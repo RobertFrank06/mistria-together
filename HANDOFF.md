@@ -744,6 +744,7 @@ so objects near a player are not re-sent on every signature check.
 - **Flake seen 2026-12-08**: `progress_museum` failed once after 160 s (probably `finish_night` timing out; the host's log shows the morning came) in a `progress` tag run, then passed on retry and 3 of 3 runs alone. It had passed in five earlier full runs. Not investigated.
 - **Full suite on everything (2026-12-08, after X55 and X43)**: 124/124, 530 assertions. `ipc_write_failures` and `tick_isolation` each failed once and passed on retry: both are known warm-start flakes (see X53 and the `ipc_write_failures` notes), not investigated further.
 - **Full suite after the tool hold, live daycare and same-day buildings (2026-12-08)**: 125/125, 536 assertions. `tick_isolation` (known flake) and `peer_guards` passed on retry; `peer_guards` failed because game p2 exited while booting (three players on 8 GB: most likely the kernel's out-of-memory kill), not an assertion.
+- **Shuffled full run (2026-12-08, `--shuffle 4242 --retries 0`)**: 125/125 with no retry, so no scenario leaves state that breaks the next in that order.
 - **X43 (confirmed in the game, 2026-12-08, with a temporary dev command,
   since reverted).** `DAYCARE` is saved in the `gamedata` section (the
   world; `SaveGame.gml:63-98`), but the snapshot builds only the locations,
