@@ -210,7 +210,7 @@ one Medium, a test gap (X16); the rest is Low (X13-X15, X17-X21).
   Both stop every daemon of the user, including `--instance` ones and the
   rig's. Players do not run several, so code only; narrow the match to
   daemons started without `--instance` if it ever matters.
-- **X9.** `ci.yml` runs `cargo test --locked`, `AGENTS.md` says `cargo test
+- **X9** (toolchain half done: `rust-toolchain.toml` pins 1.100.1 with clippy and rustfmt; bump it on purpose). `ci.yml` runs `cargo test --locked`, `AGENTS.md` says `cargo test
   --workspace --all-features --locked`. The release job uses
   `dtolnay/rust-toolchain@stable` and actions by tag, not by SHA: a new
   stable clippy lint (`-D warnings`) can fail a release after the tag is
