@@ -117,7 +117,7 @@ one Medium, a test gap (X16); the rest is Low (X13-X15, X17-X21).
 | X15 | Low (privacy) | The bug report names the data folders (the home folder, often the user name) and keeps nearby hosts' names |
 | X16 | **Medium (tests)** | `live_changes` (quick tier), `away_and_back` and `bad_network` remove objects that their world check never looks at: removals far from the player (the sweep) are not verified anywhere |
 | X17 | Low | A game message over 2 MB is sent as a frame the hub refuses, which ends that connection (the host's: the whole session) |
-| X18 | Low | The companion locks only the exchange folders that exist when it starts; one created later can be served by two companions |
+| X18 | **Done: a folder found after start is locked before it is watched (`lock_dir`; unit test `a_folder_has_one_companion_and_a_missing_one_is_skipped`)** | The companion locks only the exchange folders that exist when it starts; one created later can be served by two companions |
 | X19 | Low (tools) | Small test-side leftovers (see details) |
 | X20 | Low (tools) | `check-gml.sh` takes whichever MOMI checker `find` lists first; `lint-gml.py` counts `t: "x"` in comments as sent |
 | X21 | Low (docs) | `DESIGN.md` section 10 promises a host name on Join rows and "last played" on Host rows; the screens show neither |

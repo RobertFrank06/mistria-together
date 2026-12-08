@@ -207,27 +207,34 @@ pub struct Companion {
     _locks: Vec<std::fs::File>,
 }
 
-/// Take an exclusive lock per existing exchange folder so two companions never
-/// write the same `link.json`.
+/// Take an exclusive lock on one exchange folder, so two companions never write
+/// the same `link.json`. `Ok(None)` when the folder does not exist (yet).
+pub(crate) fn lock_dir(dir: &std::path::Path) -> Result<Option<std::fs::File>> {
+    if !dir.is_dir() {
+        return Ok(None);
+    }
+    let file = std::fs::OpenOptions::new()
+        .create(true)
+        .truncate(false)
+        .write(true)
+        .open(dir.join("companion.lock"))?;
+    match file.try_lock() {
+        Ok(()) => Ok(Some(file)),
+        Err(std::fs::TryLockError::WouldBlock) => anyhow::bail!(
+            "another companion is already running for {} (the background companion?). \
+             Use the game's menu, or stop it first",
+            dir.display()
+        ),
+        Err(std::fs::TryLockError::Error(e)) => Err(e.into()),
+    }
+}
+
+/// A lock per existing exchange folder.
 fn lock_dirs(dirs: &[PathBuf]) -> Result<Vec<std::fs::File>> {
     let mut locks = Vec::new();
     for dir in dirs {
-        if !dir.is_dir() {
-            continue;
-        }
-        let file = std::fs::OpenOptions::new()
-            .create(true)
-            .truncate(false)
-            .write(true)
-            .open(dir.join("companion.lock"))?;
-        match file.try_lock() {
-            Ok(()) => locks.push(file),
-            Err(std::fs::TryLockError::WouldBlock) => anyhow::bail!(
-                "another companion is already running for {} (the background companion?). \
-                 Use the game's menu, or stop it first",
-                dir.display()
-            ),
-            Err(std::fs::TryLockError::Error(e)) => return Err(e.into()),
+        if let Some(f) = lock_dir(dir)? {
+            locks.push(f);
         }
     }
     Ok(locks)
@@ -326,5 +333,26 @@ impl Companion {
 impl Drop for Companion {
     fn drop(&mut self) {
         self.shutdown();
+    }
+}
+
+#[cfg(test)]
+mod lock_tests {
+    use super::*;
+
+    #[test]
+    fn a_folder_has_one_companion_and_a_missing_one_is_skipped() {
+        let dir = std::env::temp_dir().join(format!("mt-lock-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let first = lock_dir(&dir).unwrap();
+        assert!(first.is_some(), "the first companion gets the folder");
+        assert!(lock_dir(&dir).is_err(), "a second one is refused");
+        assert!(lock_dir(&dir.join("missing")).unwrap().is_none());
+        drop(first);
+        assert!(
+            lock_dir(&dir).unwrap().is_some(),
+            "free again once released"
+        );
+        let _ = std::fs::remove_dir_all(&dir);
     }
 }

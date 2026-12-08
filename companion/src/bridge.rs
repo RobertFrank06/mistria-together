@@ -214,6 +214,8 @@ pub struct Bridge {
     /// only); the value is the `--instance` name.
     rescan: Option<Option<String>>,
     last_rescan: Instant,
+    /// Locks on folders found after start (X18); released with the bridge.
+    late_locks: Vec<std::fs::File>,
 }
 
 fn write_atomic(dir: &Path, name: &str, bytes: &[u8]) -> std::io::Result<()> {
@@ -299,6 +301,7 @@ impl Bridge {
             host_addrs_at: None,
             rescan: None,
             last_rescan: Instant::now(),
+            late_locks: Vec::new(),
         }
     }
 
@@ -321,6 +324,15 @@ impl Bridge {
         for dir in crate::paths::ipc_dirs(None, instance.as_deref()) {
             if self.candidates.iter().any(|c| c.dir == dir) {
                 continue;
+            }
+            // Another companion may already serve it: leave that one alone.
+            match crate::lock_dir(&dir) {
+                Ok(Some(f)) => self.late_locks.push(f),
+                Ok(None) => continue,
+                Err(e) => {
+                    log!("not watching {}: {e}", dir.display());
+                    continue;
+                }
             }
             log!("also watching {}", dir.display());
             self.candidates.push(Candidate {
