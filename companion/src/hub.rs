@@ -22,6 +22,20 @@ pub struct HubConfig {
 }
 
 const QUEUE_LIMIT: usize = 8192;
+/// A peer whose writer has made no progress for this long is dropped, whatever
+/// is queued for it: a client that stops reading holds up to the byte limit
+/// until then (X45).
+const STALL_LIMIT: Duration = Duration::from_secs(60);
+
+/// Milliseconds since the first call, for cheap progress stamps.
+fn now_ms() -> u64 {
+    static START: std::sync::OnceLock<Instant> = std::sync::OnceLock::new();
+    START.get_or_init(Instant::now).elapsed().as_millis() as u64
+}
+
+fn is_stalled(stamp_ms: u64, now: u64, limit: Duration) -> bool {
+    now.saturating_sub(stamp_ms) > limit.as_millis() as u64
+}
 /// Bytes one peer may have queued before it is dropped (a blob frame is ~60 KB,
 /// so counting frames alone allowed hundreds of MB). A host feeds a whole
 /// world in faster than a guest's connection drains it, so this has to hold
@@ -47,6 +61,8 @@ struct Peer {
     /// Wakes the connection task when the hub drops this peer, so the others
     /// hear of it and the socket closes at once, not after the idle timeout.
     kick: Arc<tokio::sync::Notify>,
+    /// `now_ms()` when the writer last finished a frame or went idle.
+    progress: Arc<std::sync::atomic::AtomicU64>,
     udp_token: u64,
     udp_addr: Option<SocketAddr>,
     udp_seen: Instant,
@@ -205,7 +221,9 @@ fn push(state: &mut State, id: u8, bytes: &Arc<Vec<u8>>) {
             if p.queued.load(Ordering::Relaxed) + bytes.len() > QUEUE_BYTES_LIMIT {
                 true
             } else {
-                p.queued.fetch_add(bytes.len(), Ordering::Relaxed);
+                if p.queued.fetch_add(bytes.len(), Ordering::Relaxed) == 0 {
+                    p.progress.store(now_ms(), Ordering::Relaxed);
+                }
                 let failed = p.tx.try_send(bytes.clone()).is_err();
                 if failed {
                     p.queued.fetch_sub(bytes.len(), Ordering::Relaxed);
@@ -316,6 +334,23 @@ async fn stats_loop(state: Shared) {
     loop {
         tick.tick().await;
         let mut st = state.lock().unwrap();
+        let now = now_ms();
+        let stalled: Vec<u8> = st
+            .peers
+            .iter()
+            .filter(|(_, p)| {
+                p.queued.load(Ordering::Relaxed) > 0
+                    && is_stalled(p.progress.load(Ordering::Relaxed), now, STALL_LIMIT)
+            })
+            .map(|(&id, _)| id)
+            .collect();
+        for id in stalled {
+            log!("hub: player {id} has not read for a minute, dropping connection");
+            if let Some(p) = st.peers.remove(&id) {
+                p.kick.notify_one();
+            }
+            st.tokens.retain(|_, peer| *peer != id);
+        }
         if st.peers.len() < 2 {
             continue;
         }
@@ -416,7 +451,16 @@ async fn serve(
     let (tx, mut rx) = mpsc::channel::<Arc<Vec<u8>>>(QUEUE_LIMIT);
     let queued = Arc::new(AtomicUsize::new(0));
     let kick = Arc::new(tokio::sync::Notify::new());
-    let admitted = admit(&state, &cfg, &hello, tx, queued.clone(), kick.clone());
+    let progress = Arc::new(std::sync::atomic::AtomicU64::new(now_ms()));
+    let admitted = admit(
+        &state,
+        &cfg,
+        &hello,
+        tx,
+        queued.clone(),
+        kick.clone(),
+        progress.clone(),
+    );
     let (id, welcome) = match admitted {
         Ok(v) => v,
         Err(e) => {
@@ -451,7 +495,10 @@ async fn serve(
 
     let mut writer = tokio::spawn(async move {
         use tokio::io::AsyncWriteExt;
-        while let Some(bytes) = rx.recv().await {
+        loop {
+            progress.store(now_ms(), Ordering::Relaxed);
+            let Some(bytes) = rx.recv().await else { break };
+            progress.store(now_ms(), Ordering::Relaxed);
             queued.fetch_sub(bytes.len(), Ordering::Relaxed);
             if wr.write_all(&bytes).await.is_err() {
                 break;
@@ -538,6 +585,7 @@ fn admit(
     tx: mpsc::Sender<Arc<Vec<u8>>>,
     queued: Arc<AtomicUsize>,
     kick: Arc<tokio::sync::Notify>,
+    progress: Arc<std::sync::atomic::AtomicU64>,
 ) -> Result<(u8, Welcome)> {
     if hello.wire != WIRE_VERSION {
         bail!("companion version mismatch (theirs speaks protocol {}, this session {WIRE_VERSION}) - update Mistria Together on both sides", hello.wire);
@@ -637,6 +685,7 @@ fn admit(
             tx,
             queued,
             kick,
+            progress,
             udp_token,
             udp_addr: None,
             udp_seen: Instant::now(),
@@ -686,5 +735,19 @@ fn remove_peer(state: &Shared, id: u8, why: &str) {
         for other in others {
             push(&mut st, other, &left);
         }
+    }
+}
+
+#[cfg(test)]
+mod stall_tests {
+    use super::*;
+
+    #[test]
+    fn a_stall_is_judged_by_the_last_progress() {
+        let limit = Duration::from_secs(60);
+        assert!(!is_stalled(1_000, 30_000, limit));
+        assert!(!is_stalled(1_000, 61_000, limit));
+        assert!(is_stalled(1_000, 61_001, limit));
+        assert!(!is_stalled(5_000, 1_000, limit));
     }
 }
