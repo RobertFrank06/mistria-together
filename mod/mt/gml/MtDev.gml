@@ -1062,6 +1062,14 @@ function mt_sync_dev_command(_cmd) {
             // The tool plays a sound through a "doppel"; a silent stand-in does here.
             _val = { tilled: hoe_node(GRID, _x, _y, { play_good: function(_sfx) {} }) };
             break;
+        case "wallpaper_guard":
+            // Would the game let this player use a wallpaper item? (X52)
+            var _wpi = undefined;
+            for (var _wi = 0; _wi < array_length(ITEM_PROTOTYPES) && _wpi == undefined; _wi++) {
+                if (ITEM_PROTOTYPES[_wi].wallpaper != undefined) { _wpi = ITEM_PROTOTYPES[_wi].item_id; }
+            }
+            _val = { allowed: mmapi_check_guards("items.use_guard", new LiveItem(_wpi)) != false };
+            break;
         case "rain_spell":
             // Summon Rain, as the spell casts it (X48).
             cast_spell(Spell.SummonRain);

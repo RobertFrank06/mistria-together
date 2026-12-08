@@ -125,6 +125,23 @@ function mt_progress_guard_menus(_ctx) {
     }
 }
 
+// items.use_guard: wallpaper and flooring change the host's house, which a
+// guest's copy cannot pass on: the item would be spent and the room back to
+// the host's the next morning (X52).
+function mt_progress_guard_decor(_item) {
+    if (!mt_night_active() || mt_is_host()) { return true; }
+    try {
+        var _pt = _item.prototype;
+        if (_pt[$ "wallpaper"] != undefined || _pt[$ "flooring"] != undefined) {
+            mt_ui_toast("Only the host can redecorate the house");
+            return false;
+        }
+    } catch (_e) {
+        mmapi_warn_rate_limited("mt_decor_guard", MT_MOD, "could not check the item: " + string(_e));
+    }
+    return true;
+}
+
 function mt_progress_apply_animal(_d) {
     var _a = find_animal(_d.i);
     if (_a == undefined) { return; }

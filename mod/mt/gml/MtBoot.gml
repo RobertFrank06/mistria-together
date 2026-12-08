@@ -228,6 +228,7 @@ function mt_register() {
     mmapi_on("game.title_entered", mt_on_title_entered);
     mmapi_on("ui.menu_opened", mt_settings_on_menu_opened);
     mmapi_on("ui.menu_opened", mt_progress_guard_menus);
+    mmapi_guard("items.use_guard", mt_progress_guard_decor);
     mmapi_on("ui.draw_gui", mt_ui_draw_gui);
     mmapi_on("game.new_day", mt_world_on_new_day);
     mmapi_on("museum.donate_item", mt_progress_on_donate);
