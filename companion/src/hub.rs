@@ -44,6 +44,9 @@ struct Peer {
     name: String,
     tx: mpsc::Sender<Arc<Vec<u8>>>,
     queued: Arc<AtomicUsize>,
+    /// Wakes the connection task when the hub drops this peer, so the others
+    /// hear of it and the socket closes at once, not after the idle timeout.
+    kick: Arc<tokio::sync::Notify>,
     udp_token: u64,
     udp_addr: Option<SocketAddr>,
     udp_seen: Instant,
@@ -214,7 +217,9 @@ fn push(state: &mut State, id: u8, bytes: &Arc<Vec<u8>>) {
     };
     if full {
         log!("hub: player {id} cannot keep up, dropping connection");
-        state.peers.remove(&id);
+        if let Some(p) = state.peers.remove(&id) {
+            p.kick.notify_one();
+        }
         // Its UDP token must not keep routing datagrams to a dropped peer.
         state.tokens.retain(|_, peer| *peer != id);
     }
@@ -410,7 +415,8 @@ async fn serve(
     hello.name = hello.name.chars().take(32).collect();
     let (tx, mut rx) = mpsc::channel::<Arc<Vec<u8>>>(QUEUE_LIMIT);
     let queued = Arc::new(AtomicUsize::new(0));
-    let admitted = admit(&state, &cfg, &hello, tx, queued.clone());
+    let kick = Arc::new(tokio::sync::Notify::new());
+    let admitted = admit(&state, &cfg, &hello, tx, queued.clone(), kick.clone());
     let (id, welcome) = match admitted {
         Ok(v) => v,
         Err(e) => {
@@ -469,6 +475,7 @@ async fn serve(
                 writer_done = true;
                 break;
             }
+            _ = kick.notified() => break,
         };
         let mut st = state.lock().unwrap();
         if !st.peers.contains_key(&id) {
@@ -513,7 +520,14 @@ async fn serve(
     remove_peer(&state, id, "left");
     // Dropping the peer dropped its sender; the writer drains and exits.
     if !writer_done {
-        let _ = tokio::time::timeout(Duration::from_secs(2), writer).await;
+        // A writer stuck on a socket nobody reads would hold its queue for
+        // ever: end it when the grace period is over (X45).
+        if tokio::time::timeout(Duration::from_secs(2), &mut writer)
+            .await
+            .is_err()
+        {
+            writer.abort();
+        }
     }
 }
 
@@ -523,6 +537,7 @@ fn admit(
     hello: &Hello,
     tx: mpsc::Sender<Arc<Vec<u8>>>,
     queued: Arc<AtomicUsize>,
+    kick: Arc<tokio::sync::Notify>,
 ) -> Result<(u8, Welcome)> {
     if hello.wire != WIRE_VERSION {
         bail!("companion version mismatch (theirs speaks protocol {}, this session {WIRE_VERSION}) - update Mistria Together on both sides", hello.wire);
@@ -621,6 +636,7 @@ fn admit(
             name: hello.name.clone(),
             tx,
             queued,
+            kick,
             udp_token,
             udp_addr: None,
             udp_seen: Instant::now(),
