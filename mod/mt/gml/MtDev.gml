@@ -1084,6 +1084,18 @@ function mt_sync_dev_command(_cmd) {
             }
             _val = { allowed: mmapi_check_guards("items.use_guard", new LiveItem(_wpi)) != false };
             break;
+        case "ryis_make":
+            // A ledger of Ryis' (X47): the hook for new instances fires on it.
+            __mt_rt().dev_ryis = instance_create_layer(0, 0, "Instances", obj_ryis_store);
+            _val = { made: instance_exists(__mt_rt().dev_ryis) };
+            break;
+        case "ryis_open":
+            var _ry = __mt_rt().dev_ryis;
+            _ry.spawn_menu();
+            _val = { unlocked: [] };
+            for (var _rb = 0; _rb < _ry.mcp.buttons.count(); _rb++) { array_push(_val.unlocked, _ry.mcp.buttons.get(_rb).unlocked == true); }
+            _ry.mcp.popup.close();
+            break;
         case "plate_press":
             // Interact with the first building sign in the room (X54).
             if (!instance_exists(obj_farm_plate)) { _val = { found: false }; break; }
