@@ -190,7 +190,7 @@ one Medium, a test gap (X16); the rest is Low (X13-X15, X17-X21).
   show up as CPU or hitches. Nobody has measured it (N6 is still open). **Do:**
   ask a Windows player for the companion's CPU use while playing; if it
   matters, back off to 8 ms when the last few reads found nothing.
-- **X6.** The client's writer task takes all TCP frames from one bounded
+- **X6** (looked at in the fix pass, left: a second queue lets game messages overtake the chunks of the snapshot they follow, which the host's `wa` resend would have to repair; only worth it for very large worlds on slow links). The client's writer task takes all TCP frames from one bounded
   queue of 256 ([client.rs:513](companion/src/client.rs:513)), and
   `blob::send` fills it with 60 KB chunks. A reliable message queued after a
   transfer waits for the whole transfer: up to 15 MB, about 90 s at the
