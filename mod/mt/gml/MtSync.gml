@@ -829,6 +829,20 @@ function mt_sync_scan() {
 // Live changes: applying what others did
 // ---------------------------------------------------------------------------
 
+// The game's erase empties a storage node onto the floor. A remote update or
+// removal already carries what the object holds, so empty it first and the
+// erase drops nothing (X57).
+function mt_sync_drain_storage(_node) {
+    if (!is_struct(_node)) { return; }
+    var _inv = _node[$ "inventory"];
+    if (_inv == undefined) { return; }
+    try {
+        for (var _i = 0; _i < _inv.size(); _i++) { _inv.slot(_i).drain(); }
+    } catch (_e) {
+        mmapi_warn_rate_limited("mt_sync_drain", MT_MOD, "could not empty a storage object: " + string(_e));
+    }
+}
+
 function mt_sync_apply_object(_d) {
     var _grid = mt_sync_find_grid(_d[$ "g"]);
     var _obj = _d[$ "o"];
@@ -839,7 +853,10 @@ function mt_sync_apply_object(_d) {
     var _before = mt_sync_capture_rect(_grid, _d.x - 1, _d.y - 1, _d.x + 12, _d.y + 12);
     // An older version of the same object makes way for the incoming one.
     var _existing = mt_sync_find_by_root(_grid, _d.x, _d.y);
-    if (_existing != undefined) { erase_object_node(_grid, _existing); }
+    if (_existing != undefined) {
+        mt_sync_drain_storage(_grid.node_parent[_existing]);
+        erase_object_node(_grid, _existing);
+    }
     _grid.load_objects([_obj], mt_sync_inventories(_d[$ "iv"]));
 
     var _s = mt_sync_state();
@@ -862,6 +879,7 @@ function mt_sync_apply_delete(_d) {
     var _ni = mt_sync_find_by_root(_grid, _d.x, _d.y);
     if (_ni == undefined || !mt_sync_object_synced(_grid.node_object_id[_ni])) { return; }
     var _before = mt_sync_capture_rect(_grid, _d.x - 1, _d.y - 1, _d.x + 12, _d.y + 12);
+    mt_sync_drain_storage(_grid.node_parent[_ni]);
     erase_object_node(_grid, _ni);
     var _s = mt_sync_state();
     if (_s.grid == _grid) {

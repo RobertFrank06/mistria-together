@@ -64,6 +64,14 @@ function mt_night_active() {
 // object.interact override: claim only beds, only while playing together.
 function mt_night_on_interact(_node) {
     if (!mt_night_active()) { return undefined; }
+    // A building a guest finishes would be lost for the whole farm (X55): the
+    // host finishes it.
+    try {
+        if (!mt_is_host() && _node.object_id == ObjectId.StableCraftingTable) {
+            mt_ui_toast("Only the host can finish a building");
+            return true;
+        }
+    } catch (_e) {}
     var _lock = mt_items_on_interact(_node);
     if (_lock != undefined) { return _lock; }
     try {

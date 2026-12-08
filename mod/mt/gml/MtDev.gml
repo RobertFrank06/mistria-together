@@ -240,6 +240,19 @@ function mt_dev_note(_text) {
 }
 
 // Runs one dev command and returns its result (a plain struct or undefined).
+// The shipping bin standing in the current grid (a stale one from a replaced
+// world can come first in the game's list, X58), else the first.
+function mt_dev_bin() {
+    var _bins = shipping_bins();
+    for (var _i = 0; _i < _bins.count(); _i++) {
+        var _b = _bins.get(_i);
+        var _x = _b.top_left_x;
+        var _y = _b.top_left_y;
+        if (_x >= 0 && _y >= 0 && _x < GRID.dims.x && _y < GRID.dims.y && GRID.node_parent[GRID.node_index_for_cell(_x, _y)] == _b) { return _b; }
+    }
+    return _bins.first();
+}
+
 function mt_dev_run(_cmd) {
     var _dev = mt_dev_state();
     var _val = undefined;
@@ -616,10 +629,10 @@ function mt_dev_run(_cmd) {
             ARI.modify_gold(-_cmd.amount);
             break;
         case "bin_put":
-            shipping_bins().first().inventory.add(ItemId.Turnip, _cmd[$ "count"] ?? 1);
+            mt_dev_bin().inventory.add(ItemId.Turnip, _cmd[$ "count"] ?? 1);
             break;
         case "bin_info":
-            var _bn = shipping_bins().first();
+            var _bn = mt_dev_bin();
             var _bx = _bn.top_left_x;
             var _by = _bn.top_left_y;
             var _in_grid = _bx >= 0 && _by >= 0 && _bx < GRID.dims.x && _by < GRID.dims.y && GRID.node_parent[GRID.node_index_for_cell(_bx, _by)] == _bn;
