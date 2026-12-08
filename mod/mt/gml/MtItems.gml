@@ -248,6 +248,7 @@ function mt_items_on_interact(_node) {
             return undefined;
         }
         _it.lock_wait = _key;
+        _it.lock_frame = __mt_rt().frame;
         _it.lock_node = _node;
         _it.lock_grid = GRID;
         mt_send(MT_TO_HOST, { t: "kl", k: _key });
@@ -258,12 +259,21 @@ function mt_items_on_interact(_node) {
     }
 }
 
-function mt_items_on_lock_answer(_granted, _by) {
+function mt_items_on_lock_answer(_granted, _by, _answered = "") {
     var _it = mt_items_state();
     var _key = _it.lock_wait;
     var _node = _it.lock_node;
+    // An answer for a chest this player no longer waits for (it gave up, or
+    // asked for another one): hand a grant back, ignore a refusal (X37).
+    if (_answered != "" && _answered != _key) {
+        if (_granted) { mt_send(MT_TO_HOST, { t: "kr", k: _answered }); }
+        return;
+    }
     _it.lock_wait = "";
-    if (_key == "") { return; }
+    if (_key == "") {
+        if (_granted && _answered != "") { mt_send(MT_TO_HOST, { t: "kr", k: _answered }); }
+        return;
+    }
     if (!_granted) { mt_ui_toast("In use by " + mt_peer_name(_by)); return; }
     // The player left the room while the host was asked: give the chest back
     // instead of opening it from afar (S5).
@@ -395,6 +405,12 @@ function mt_items_tick() {
             else { mt_send(MT_TO_HOST, { t: "il", g: mt_sync_grid_ref(GRID) }); }
         } catch (_e4) { mmapi_warn_rate_limited("mt_items_restore", MT_MOD, "could not restore items: " + string(_e4)); }
     }
+    var _wait = mt_items_state();
+    if (_wait.lock_wait != "" && __mt_rt().frame - (_wait[$ "lock_frame"] ?? __mt_rt().frame) > 600) {
+        // The host never answered: stop waiting, so the chests work again.
+        _wait.lock_wait = "";
+        mt_ui_toast("The host did not answer. Try again.");
+    }
     try { mt_items_check_release(); }
     catch (_e3) { mmapi_warn_rate_limited("mt_items_release", MT_MOD, "chest release failed: " + string(_e3)); }
 }
@@ -428,8 +444,8 @@ function mt_items_on_message(_peer, _t, _d) {
                 }
                 break;
             case "il": if (mt_is_host()) { mt_items_restore(_peer.id, _d[$ "g"]); } break;
-            case "kg": mt_items_on_lock_answer(true, -1); break;
-            case "kd": mt_items_on_lock_answer(false, _d[$ "by"] ?? -1); break;
+            case "kg": mt_items_on_lock_answer(true, -1, is_string(_d[$ "k"]) ? _d.k : ""); break;
+            case "kd": mt_items_on_lock_answer(false, _d[$ "by"] ?? -1, is_string(_d[$ "k"]) ? _d.k : ""); break;
             case "kr":
                 mt_log("chest: release " + string(_d.k) + " from " + string(_peer.id));
                 if (mt_is_host() && _it.locks[$ _d.k] == _peer.id) { struct_remove(_it.locks, _d.k); }

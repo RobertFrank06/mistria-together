@@ -72,6 +72,9 @@ function mt_net_reset(_reason) {
     _rt.look_sent_key = "";
     _rt.state_sent_key = "";
     _rt.pose_sent = undefined;
+    // A player waiting in bed is taken out of it by the reset: say so (X42).
+    var _night = _rt[$ "night"];
+    if (_was_online && _night != undefined && _night.bed) { mt_ui_toast("The connection was lost. Go to bed again to end the day."); }
     mt_money_reset();
     mt_progress_reset();
     mt_items_reset();

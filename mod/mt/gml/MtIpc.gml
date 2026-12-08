@@ -95,6 +95,12 @@ function mt_ipc_write_game(_force) {
         _name = string(ARI.name);
         _farm = string(ARI.farm_name);
         _farm_id = mt_farm_id();
+        _rt.last_game_ident = { name: _name, farm: _farm, farm_id: _farm_id };
+    } else if (_rt.ever_in_world && _rt[$ "last_game_ident"] != undefined) {
+        // Between scenes the player object is gone: keep saying who we are (X29).
+        _name = _rt.last_game_ident.name;
+        _farm = _rt.last_game_ident.farm;
+        _farm_id = _rt.last_game_ident.farm_id;
     }
     mt_ipc_write("game.json", json_stringify({
         proto: MT_PROTO,

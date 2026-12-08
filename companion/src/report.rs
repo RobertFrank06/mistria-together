@@ -183,7 +183,19 @@ fn is_companion_log(name: &str) -> bool {
 
 /// Write the report for the given game data folders (the folders that hold
 /// `mod_data`). Returns the ZIP's path.
+/// A folder as the report names it: the home folder (it often carries the
+/// user's name) is written as `~` (X15).
+fn tilde(path: &str, home: Option<&str>) -> String {
+    match home {
+        Some(h) if !h.is_empty() && path.starts_with(h) => format!("~{}", &path[h.len()..]),
+        _ => path.to_string(),
+    }
+}
+
 pub fn write(data_dirs: &[PathBuf], instance: Option<&str>) -> Result<PathBuf> {
+    let home = std::env::var("HOME")
+        .or_else(|_| std::env::var("USERPROFILE"))
+        .ok();
     let mut zip = Zip::new();
     let mut found = Vec::new();
     let secs = std::time::SystemTime::now()
@@ -201,7 +213,7 @@ pub fn write(data_dirs: &[PathBuf], instance: Option<&str>) -> Result<PathBuf> {
         } else {
             "game/".into()
         };
-        found.push(data.display().to_string());
+        found.push(tilde(&data.display().to_string(), home.as_deref()));
         if let Ok(entries) = std::fs::read_dir(root.join("logs")) {
             for e in entries.flatten() {
                 let p = e.path();
@@ -264,6 +276,16 @@ pub fn write(data_dirs: &[PathBuf], instance: Option<&str>) -> Result<PathBuf> {
 
 #[cfg(test)]
 mod tests {
+    #[test]
+    fn the_home_folder_is_not_named() {
+        assert_eq!(
+            super::tilde("/home/ann/.local/share/x", Some("/home/ann")),
+            "~/.local/share/x"
+        );
+        assert_eq!(super::tilde("/srv/x", Some("/home/ann")), "/srv/x");
+        assert_eq!(super::tilde("/home/ann", None), "/home/ann");
+    }
+
     use super::*;
 
     #[test]

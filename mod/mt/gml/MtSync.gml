@@ -568,10 +568,13 @@ function mt_sync_try_apply_pending() {
     var _first = !_s.adopted;
     var _before = _s.applied;
     var _snapno = _p[$ "snap"];
+    var _day_before = CALENDAR.time;
     try {
         mt_sync_apply_snapshot(_snap, _buffer);
         if (_s.applied != _before) {
-            mt_ui_toast(_first ? "Loaded " + mt_peer_name(__mt_rt().host_id) + "'s world" : "A new day begins");
+            // Only a morning snapshot starts a day; one caught up after a drop does not (X38).
+            mt_ui_toast(_first ? "Loaded " + mt_peer_name(__mt_rt().host_id) + "'s world"
+                : (CALENDAR.time != _day_before ? "A new day begins" : "Caught up with " + mt_peer_name(__mt_rt().host_id) + "'s world"));
             _s.want_snapshot = false;
             if (is_numeric(_snapno)) { _s.last_snap = _snapno; }
             // Ask for what changed while the snapshot was on its way (R2).
