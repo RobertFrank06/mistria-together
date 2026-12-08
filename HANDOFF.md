@@ -48,6 +48,7 @@ tag run, plus the new ones below):
 - **X23 done**: `items_host_away` (the host restores by the grid in the guest's request).
 - **X30 done**: `money_switch_at_night` (the planned shares of the farmhands online join the pool at the switch; a guest in shared mode no longer pays itself again).
 - **X33 done in separate mode**: `money_offline_spend` (the guest keeps gold spent or earned while offline unless a wallet switch changed its ledger balance) and `night_drop_at_summary` (a late ledger answer no longer overwrites a share the guest was paid first). The shared wallet's offline changes are still open.
+- **X33 shared half done (2026-12-08)**: a guest remembers whether its session ended in shared mode and its gold then; on the first `gm` of the next session it sends the difference as an ordinary `gd` once the pool is applied (`mt_money_on_mode`, `mt_money_reset`), so the X60 debt rule covers a spend the pool cannot pay. Scenario `money_offline_spend_shared` passes and shows 1400 instead of 1350 with the send turned off. Limit: the baseline is in memory, so a guest that restarts its game offline still loses the change.
 - **X35 done**: `progress_museum_offline` (a guest sends its whole museum list once the world is adopted).
 - **X27 done for the menu**: `chest_closed_on_drop` (an open chest closes with the session); the unbounded wait for a closed chest before adopting a snapshot is open.
 - **X56 done**: `live_place_refused` (a refused placement is retried every second for 30 s).

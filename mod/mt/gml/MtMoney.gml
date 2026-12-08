@@ -250,6 +250,13 @@ function mt_money_on_mode(_d) {
         _stale = true;
     }
     _m.paid_unsynced = false;
+    // Shared wallet: what this game spent or earned while the session was down
+    // is a change of the pool. Send it as a `gd` once the pool is applied (X33).
+    var _offline = 0;
+    if (_m.mode == "shared" && !_m.synced && _m[$ "drop_shared"] == true && ARI != undefined && is_numeric(_m[$ "drop_gold"])) {
+        _offline = ARI.gold - _m.drop_gold;
+    }
+    _m.drop_shared = false;
     if (_stale) {
         _m.synced = true;
         _m.gold_reported = -1;
@@ -262,6 +269,13 @@ function mt_money_on_mode(_d) {
         _m.paying = false;
     }
     _m.synced = true;
+    if (_offline != 0) {
+        _m.seq += 1;
+        mt_send(MT_TO_HOST, { t: "gd", a: _offline, q: _m.seq });
+        _m.paying = true;
+        ARI.set_gold(max(0, ARI.gold + _offline));
+        _m.paying = false;
+    }
     if (is_numeric(_d[$ "gold"])) {
         _m.gold_reported = ARI != undefined ? ARI.gold : -1;
     } else {
@@ -278,6 +292,7 @@ function mt_money_reset() {
     if (_m.synced && ARI != undefined) {
         if (_m.gold_reported >= 0) { _m.known_ledger = _m.gold_reported; }
         _m.drop_gold = ARI.gold;
+        _m.drop_shared = _m.mode == "shared";
     }
     if (mt_farm_is_farmhand()) {
         // A farmhand's wallet mode comes from the host each session.
