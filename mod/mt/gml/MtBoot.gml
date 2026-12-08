@@ -230,6 +230,7 @@ function mt_register() {
     mmapi_on("ui.menu_opened", mt_progress_guard_menus);
     mmapi_guard("items.use_guard", mt_progress_guard_decor);
     mmapi_on("instance.created", mt_progress_guard_plate, { object: obj_farm_plate });
+    mmapi_on("instance.created", mt_progress_guard_ryis, { object: obj_ryis_store });
     mmapi_on("ui.draw_gui", mt_ui_draw_gui);
     mmapi_on("game.new_day", mt_world_on_new_day);
     mmapi_on("museum.donate_item", mt_progress_on_donate);
