@@ -95,6 +95,7 @@ Rules that follow from the table:
 - A reward for shared progress (for example a museum set) is given to every
   player who was online when it was earned, each in their own inventory or
   mail.
+- Buildings belong to the host's save: only the host finishes ("Build"), removes or renames one, adopts or sells animals, uses the daycare or redecorates the house. A farmhand who tries is told so and loses nothing. A guest can still place a blueprint and fill its box, which sync like other objects; the host finishes it (X43, X46, X47, X52, X54, X55).
 - World and area unlocks follow the farm: the host's are sent to everyone, and one a guest makes goes to the host (X36), which tells the rest. The host trusts a guest's list as it trusts its other changes. The two areas that hang on a romance heart event (the Dragonsworn Glade, Balor's room) are the exception: they open for a farmhand only when it has seen the scene itself (X51).
   A farmhand starts
   without the prologue and sees the world as the host has opened it.
