@@ -726,17 +726,20 @@ function mt_sync_object_data(_node) {
     return { o: _obj, iv: _invs.to_array() };
 }
 
-function mt_sync_emit_object(_grid, _node, _rug = false) {
+// `_data` and `_sig` may be given by a caller that has just serialized the same
+// object (the signature sweep), so it is not done twice (X4).
+function mt_sync_emit_object(_grid, _node, _rug = false, _data = undefined, _sig = undefined) {
     if (!mt_sync_object_synced(_node.object_id)) { return undefined; }
     var _s = mt_sync_state();
-    var _data = undefined;
-    try {
-        _data = mt_sync_object_data(_node);
-    } catch (_e) {
-        mmapi_warn_rate_limited("mt_sync_ser", MT_MOD, "could not serialize an object: " + string(_e));
-        return undefined;
+    if (_data == undefined) {
+        try {
+            _data = mt_sync_object_data(_node);
+        } catch (_e) {
+            mmapi_warn_rate_limited("mt_sync_ser", MT_MOD, "could not serialize an object: " + string(_e));
+            return undefined;
+        }
     }
-    var _sig = json_stringify(_data);
+    if (_sig == undefined) { _sig = json_stringify(_data); }
     var _msg = { t: "wo", g: mt_sync_grid_ref(_grid), x: _node.top_left_x, y: _node.top_left_y, o: _data.o, iv: _data.iv };
     if (_rug) { _msg.r = 1; }
     mt_sync_publish(_msg);
@@ -913,7 +916,8 @@ function mt_sync_scan_signatures(_s, _grid, _cx, _cy) {
 // Compare one object with its last reported state and report a change.
 function mt_sync_check_signature(_s, _grid, _p, _key, _frame) {
     var _sig = undefined;
-    try { _sig = json_stringify(mt_sync_object_data(_p)); } catch (_e) { return; }
+    var _data = undefined;
+    try { _data = mt_sync_object_data(_p); _sig = json_stringify(_data); } catch (_e) { return; }
     var _known = _s.sigs[$ _key];
     if (_known == undefined) {
         _s.sigs[$ _key] = _sig;
@@ -923,7 +927,7 @@ function mt_sync_check_signature(_s, _grid, _p, _key, _frame) {
         var _last = _s.sig_frame[$ _key];
         if (_last != undefined && _frame - _last < 30) { return; }
         _s.sig_frame[$ _key] = _frame;
-        _s.sigs[$ _key] = mt_sync_emit_object(_grid, _p) ?? _sig;
+        _s.sigs[$ _key] = mt_sync_emit_object(_grid, _p, false, _data, _sig) ?? _sig;
     }
 }
 
