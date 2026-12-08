@@ -257,3 +257,51 @@ async fn a_full_session_refuses_the_next_player() {
     let reason = refused(addr, hello(Role::Guest, "Late", None, None)).await;
     assert!(reason.contains("full"), "{reason}");
 }
+
+/// X45: a guest that stops reading is dropped once its queue passes the
+/// limit, and the host is told it left.
+#[tokio::test]
+async fn a_peer_that_stops_reading_is_dropped() {
+    use mistria_together::proto::RelayKind;
+    let (_hub, addr) = start(None).await;
+    let mut host = host_in(addr, None).await;
+    let mut slow = TcpStream::connect(addr).await.unwrap();
+    write_frame(
+        &mut slow,
+        &Frame::Hello(hello(Role::Guest, "Slow", None, None)),
+    )
+    .await
+    .unwrap();
+    let guest_id = match read_frame(&mut slow).await.unwrap() {
+        Frame::Welcome(w) => w.id,
+        other => panic!("expected a welcome, got {other:?}"),
+    };
+    // `slow` never reads again. 1 MB frames pass the 96 MB limit quickly.
+    let payload = vec![7u8; 1024 * 1024];
+    let sender = tokio::spawn(async move {
+        for _ in 0..130 {
+            let f = Frame::Relay {
+                peer: guest_id,
+                kind: RelayKind::Msg,
+                payload: payload.clone(),
+            };
+            if write_frame(&mut host, &f).await.is_err() {
+                break;
+            }
+        }
+        host
+    });
+    let mut host = sender.await.unwrap();
+    let gone = tokio::time::timeout(std::time::Duration::from_secs(20), async {
+        loop {
+            match read_frame(&mut host).await.unwrap() {
+                Frame::PeerLeft { id } if id == guest_id => return,
+                _ => {}
+            }
+        }
+    })
+    .await;
+    assert!(gone.is_ok(), "the host was told the slow guest left");
+    drop(slow);
+    drop(host);
+}
