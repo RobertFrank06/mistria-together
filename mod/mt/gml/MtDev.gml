@@ -429,6 +429,22 @@ function mt_dev_run(_cmd) {
             DAYCARE.push(_dan);
             _val = { daycare: DAYCARE.count(), coops: get_all_animals().count() };
             break;
+        case "daycare_back":
+            // X43: the first daycare animal goes back to the first building with
+            // room, the game's way (DaycareMenu: stable.register, DAYCARE.remove).
+            if (DAYCARE.count() == 0) { throw "daycare_back: the daycare is empty"; }
+            var _dbn = DAYCARE.get(0);
+            var _dbl = get_buildings();
+            var _dbs = undefined;
+            for (var _dbi = 0; _dbi < _dbl.count() && _dbs == undefined; _dbi++) {
+                var _dbb = _dbl.get(_dbi);
+                if (_dbb[$ "stable"] != undefined && _dbb.stable.availability() > 0) { _dbs = _dbb.stable; }
+            }
+            if (_dbs == undefined) { throw "daycare_back: no building with room"; }
+            _dbs.register(_dbn);
+            DAYCARE.remove(DAYCARE.find_lazy(_dbn));
+            _val = { daycare: DAYCARE.count(), coops: get_all_animals().count() };
+            break;
         case "daycare_count":
             _val = { daycare: DAYCARE.count(), coops: get_all_animals().count() };
             break;

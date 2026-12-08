@@ -23,7 +23,7 @@ the maintainer.
 | `1.4.0` | the HANDOFF N findings, including the gold ledger (wire change: everyone must update; commit `f15ca3d`) |
 | `1.5.0` | the UI rework (`DESIGN.md` section 10). Never tagged on their own: released as part of 1.6.0 |
 | `1.6.0` | the R findings of the 1.5.0 review (wire change: `MT_PROTO` 13, everyone must update); tagged `v1.6.0`, with 1.3.1 to 1.5.0 included; `main` is here |
-| `1.6.1` | the V findings of the 1.6.0 review and the X fix pass (wire change: `MT_PROTO` 14, new game messages `wg`, `mq`, `mr`, `bq` and fields `hk`, `us`, `hp`, snapshot `daycare`; everyone must update); on `main`, not tagged yet |
+| `1.6.1` | the V findings of the 1.6.0 review and the X fix pass (wire change: `MT_PROTO` 14, new game messages `wg`, `mq`, `mr`, `bq`, `dc` and fields `hk`, `us`, `hp`, snapshot `daycare`; everyone must update); on `main`, not tagged yet |
 
 ## Release checklist
 
@@ -442,6 +442,7 @@ with the code; `tools/lint-gml.py` checks that every type has a handler.
 | `mq` `mr` | guest -> host, host -> guest | yes | 1.6.1 | a late arrival asks for the removals on its mine floor; the host answers with their roots |
 | `mi` | host -> all | yes | 8 | the day's mine rooms |
 | `bq` | guest -> host | yes | 1.6.1 | a guest pressed Build on a construction site with its materials in (`g` grid ref, `b` blueprint id, `x` `y` site top-left); the host re-checks and finishes the building |
+| `dc` | any -> all | yes | 1.6.1 | an animal moved: `i` animal idx, `w` where (-1 daycare, else the building's `dyn_index`); receivers move it the game's way |
 
 System messages from the companion (`from = -1`): `welcome`, `join`, `leave`,
 `bye`, `stat`, `blob`.

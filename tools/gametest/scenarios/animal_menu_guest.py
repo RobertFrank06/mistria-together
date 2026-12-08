@@ -18,7 +18,7 @@ def run(session):
     host.cmd({"cmd": "menu_spawn", "name": "adoption"})
     time.sleep(2)
     expect(host.cmd({"cmd": "menu_is_open"})["open"], "the host keeps its adoption menu")
-    # X43: the daycare is the host's as well.
+    # X43: the daycare is shared live (dc), so a guest may use it.
     guest.cmd({"cmd": "menu_spawn", "name": "daycare"})
-    until(lambda: not guest.cmd({"cmd": "menu_is_open", "name": "daycare"})["open"], "the daycare menu to close on the guest", 10)
-    expect(not guest.cmd({"cmd": "menu_is_open", "name": "daycare"})["open"], "the guest has no daycare menu")
+    time.sleep(2)
+    expect(guest.cmd({"cmd": "menu_is_open", "name": "daycare"})["open"], "the guest keeps its daycare menu")

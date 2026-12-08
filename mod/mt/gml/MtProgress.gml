@@ -117,13 +117,9 @@ function mt_progress_guard_menus(_ctx) {
     try {
         var _m = ANCHOR.get_menu(Menu.Adoption);
         if (_m == undefined) { _m = ANCHOR.get_menu(Menu.SellAnimals); }
-        var _dc = false;
-        if (_m == undefined) { _m = ANCHOR.get_menu(Menu.Daycare); _dc = _m != undefined; }
         if (_m == undefined) { return; }
         _m.close();
-        // The daycare list is saved with the farm and the animals leave and
-        // join the host's buildings (X43, X46).
-        mt_ui_toast(_dc ? "Only the host can use the daycare" : "Only the host can adopt or sell animals");
+        mt_ui_toast("Only the host can adopt or sell animals");
     } catch (_e) {
         mmapi_warn_rate_limited("mt_animal_guard", MT_MOD, "could not close the animal menu: " + string(_e));
     }
@@ -269,6 +265,75 @@ function mt_progress_apply_animal(_d) {
     _p.animals[$ string(_d.i)] = (_a.has_been_pat ? 1 : 0) + (_a.has_eaten ? 2 : 0);
 }
 
+// --- daycare (X43) ----------------------------------------------------------------------------
+// Where each animal is: -1 in the daycare, else the dyn_index of its building.
+// Every game sends its own moves (dc) and applies the others' the game's way
+// (DaycareMenu.gml), so the daycare works for guests too.
+
+function mt_progress_animal_places() {
+    var _out = {};
+    for (var _i = 0; _i < DAYCARE.count(); _i++) { _out[$ string(DAYCARE.get(_i).idx)] = -1; }
+    var _list = get_all_animals();
+    for (var _j = 0; _j < _list.count(); _j++) {
+        var _a = _list.get(_j);
+        if (_a[$ "stable"] != undefined) { _out[$ string(_a.idx)] = _a.stable.building.dyn_index; }
+    }
+    return _out;
+}
+
+function mt_progress_daycare_scan() {
+    var _p = mt_progress_state();
+    var _s = mt_sync_state();
+    if (!mt_is_host() && !_s.adopted) { return; }
+    var _now = mt_progress_animal_places();
+    // A snapshot moved everything into place: take it as it is, never echo it.
+    if (_p[$ "places"] == undefined || _p[$ "places_applied"] != _s.applied) {
+        _p.places = _now;
+        _p.places_applied = _s.applied;
+        return;
+    }
+    var _keys = struct_get_names(_now);
+    for (var _k = 0; _k < array_length(_keys); _k++) {
+        var _was = _p.places[$ _keys[_k]];
+        if (_was != undefined && _was != _now[$ _keys[_k]]) {
+            mt_send(MT_TO_ALL, { t: "dc", i: real(_keys[_k]), w: _now[$ _keys[_k]] });
+        }
+    }
+    _p.places = _now;
+}
+
+function mt_progress_apply_daycare(_d) {
+    if (!is_numeric(_d[$ "i"]) || !is_numeric(_d[$ "w"])) { return; }
+    var _a = find_animal(_d.i, true);
+    if (_a == undefined || _a[$ "is_pet"] == true) { return; }
+    var _in_dc = DAYCARE.find_lazy(_a) != undefined;
+    var _from = _in_dc ? -1 : (_a[$ "stable"] == undefined ? undefined : _a.stable.building.dyn_index);
+    if (_from == undefined || _from == _d.w) { return; }
+    var _to = undefined;
+    if (_d.w != -1) {
+        var _bl = get_buildings();
+        for (var _b = 0; _b < _bl.count() && _to == undefined; _b++) {
+            var _bb = _bl.get(_b);
+            if (_bb.dyn_index == _d.w && _bb[$ "stable"] != undefined) { _to = _bb.stable; }
+        }
+        if (_to == undefined || _to.availability() <= 0) { return; }
+    } else if (_a.is_incubating) {
+        return;
+    }
+    // The mover's own game drops a breeding treat; this one must not drop another.
+    _a.ate_breeding_treat = false;
+    if (_in_dc) { DAYCARE.remove(DAYCARE.find_lazy(_a)); } else { _a.stable.deregister(_a); }
+    if (_d.w == -1) {
+        DAYCARE.push(_a);
+        if (_a[$ "instance"] != undefined && instance_exists(_a.instance)) { instance_destroy(_a.instance); }
+        if (_a.idx == ARI.held_animal_id) { ARI.held_animal_id = undefined; }
+    } else {
+        _to.register(_a);
+    }
+    var _p = mt_progress_state();
+    if (_p[$ "places"] != undefined) { _p.places[$ string(_d.i)] = _d.w; }
+}
+
 // --- world unlocks ------------------------------------------------------------------------------
 // Bridges, repaired places and opened regions are the world mods whose
 // requirements the host has met. A guest fulfils the same requirements with the
@@ -330,6 +395,7 @@ function mt_progress_tick() {
             mt_send(MT_TO_ALL, { t: "md", l: MAXIMUM_REACHED_DUNGEON_LEVEL });
         }
         mt_progress_animals_scan();
+        mt_progress_daycare_scan();
         // The museum only grows: a guest that donated while it was offline
         // tells everybody once the world is in place (X35).
         if (!mt_is_host() && !(_p[$ "museum_sent"] ?? false) && mt_sync_state().adopted) {
@@ -392,6 +458,7 @@ function mt_progress_on_message(_peer, _t, _d) {
             case "wg": if (mt_is_host()) { mt_progress_apply_unlocks(_d[$ "l"]); } break;
             case "bq": if (mt_is_host()) { mt_progress_host_build(_d); } break;
             case "an": mt_progress_apply_animal(_d); break;
+            case "dc": mt_progress_apply_daycare(_d); break;
         }
     } catch (_e) {
         mmapi_warn_rate_limited("mt_progress_msg", MT_MOD, "could not apply " + string(_t) + ": " + string(_e));
