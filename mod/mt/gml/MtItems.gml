@@ -52,23 +52,15 @@ function mt_items_active() {
 // Every obj_item instance, as references that stay valid.
 function mt_items_all() {
     var _out = [];
-    var _n = instance_number(obj_item);
-    for (var _i = 0; _i < _n; _i++) {
-        try {
-            var _ref = instance_find(obj_item, _i);
-            var _probe = _ref.id;
-            array_push(_out, _ref);
-        } catch (_e) {}
-    }
+    with (obj_item) { array_push(_out, self); }
     return _out;
 }
 
 // The live instance for a tagged drop (looked up fresh: stored references go stale).
 function mt_items_find(_gid) {
     var _by = mt_items_state().by_inst;
-    var _all = mt_items_all();
-    for (var _i = 0; _i < array_length(_all); _i++) {
-        if (_by[$ string(_all[_i].id)] == _gid) { return _all[_i]; }
+    with (obj_item) {
+        if (_by[$ string(id)] == _gid) { return self; }
     }
     return undefined;
 }

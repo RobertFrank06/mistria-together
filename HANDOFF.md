@@ -54,6 +54,7 @@ tag run, plus the new ones below):
 - **X9, X10, X14, X17 done (code only)**: CI and release run `cargo test --workspace --all-features`; `COVERS` lists the missing files and drops the tag `money`; `mt_dev_reset` clears `dev_lan`, `pending_join`, `pending_friend_addr`; the client drops a game message too large for a frame instead of letting the hub end the session.
 - **X59 done**: `chest_change_far_room` (the storage sweep also watches chests that stand in other rooms; their signatures live in `far_sigs`, apart from the current room's).
 - **X11, X19, X20 done (code only)**: `sent_at` is cleared on leave; `spike_title_button` writes into the rig's folder; `check-gml.sh` takes the newest checker and says which.
+- **X2 done (code only, not timed)**: `mt_items_all` and `mt_items_find` use `with (obj_item)`; the `items` tag passed (13 of 13).
 - **X49 done**: README names the host-only Build, the removal gap and the state that is not live yet.
 
 Not touched: X54 (the removal sign is an instance interaction, not an `object.interact` node, so the guest refusal needs another hook), X62, X59, X61, and the rest below.
