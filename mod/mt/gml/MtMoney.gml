@@ -238,6 +238,13 @@ function mt_money_on_mode(_d) {
     // paid its shipping share while the host did not know it yet (the hello
     // came late), that gold is older than ours: report ours instead (X33).
     var _stale = _m.mode == "separate" && !_m.synced && _m[$ "paid_unsynced"] == true;
+    // Gold spent or earned while the session was down is this game's: the
+    // host's answer is the balance it knew before the drop, unless a wallet
+    // switch changed it meanwhile (X33).
+    if (!_stale && _m.mode == "separate" && !_m.synced && ARI != undefined && is_numeric(_d[$ "gold"])
+        && is_numeric(_m[$ "known_ledger"]) && _d.gold == _m.known_ledger && ARI.gold != _m[$ "drop_gold"]) {
+        _stale = true;
+    }
     _m.paid_unsynced = false;
     if (_stale) {
         _m.synced = true;
@@ -264,6 +271,10 @@ function mt_money_on_mode(_d) {
 // The session ended. Leaving never moves gold: nothing is restored.
 function mt_money_reset() {
     var _m = mt_money_state();
+    if (_m.synced && ARI != undefined) {
+        if (_m.gold_reported >= 0) { _m.known_ledger = _m.gold_reported; }
+        _m.drop_gold = ARI.gold;
+    }
     if (mt_farm_is_farmhand()) {
         // A farmhand's wallet mode comes from the host each session.
         _m.mode = "separate";

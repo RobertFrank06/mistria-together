@@ -1,4 +1,4 @@
-"""Changes made on either side show up on the other within 5 s."""
+"""Changes made on either side show up on the other: near the players within 5 s, far away within 20 s."""
 from gametest import expect, expect_same_world
 
 NAME = "live_changes"
@@ -20,3 +20,6 @@ def run(session):
     guest.cmd({"cmd": "erase", "x": b["x"], "y": b["y"]})
     guest.cmd({"cmd": "till", "x": 830 // 8, "y": 830 // 8})
     expect_same_world(session.all, "near", timeout=5)
+    # The two erased objects stand far from both players: only the background
+    # sweep finds them (X16), so compare the whole grid.
+    expect_same_world(session.all, "grid", timeout=20)

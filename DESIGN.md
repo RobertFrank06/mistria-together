@@ -202,17 +202,17 @@ navigable without leaving the screen.
   the bottom.
 - **Join tab:** sections **Nearby** (farms found on the local network, updated
   live, with "Searching for nearby farms..." while empty) and **Friends**
-  (saved name + address entries). Each row shows the farm name, the host,
-  players online out of 8, and a lock mark for a password. The bottom button
+  (saved name + address entries). Each row shows the farm name (the host's name when
+  the farm has none), players online out of 8, and a lock mark for a password. The bottom button
   is **Add friend** (name and address; a hostname or address also works
-  as a one-off join). A **Servers** section (relay) comes later.
+  as a one-off join). The relay is chosen in Host settings.
 - Choosing a farm: a locked farm asks for its password then and there. Then
   the farmhand step: **Continue as <name>** for an existing farmhand of that
   farm, or **Create farmhand** (name, then the game's character creation).
   Unlike Terraria, the player is chosen after the farm, because a farmhand
   belongs to one farm.
 - **Host tab:** the player's own farms (never farmhand saves), shown like the
-  game's Load menu: farm, character, date, last played. Choosing one opens
+  game's Load menu: farm, character, date. Choosing one opens
   **Host settings**: **Password** (none / set), **Wallet** (separate /
   shared), **Shared mines** (off / on), with **Back** and **Play**. Play
   loads the farm and starts hosting. These settings are stored with that

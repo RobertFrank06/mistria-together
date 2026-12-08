@@ -46,7 +46,7 @@ tag run, plus the new ones below):
 - **X39 done in code**: the host sends the announcement again to a player that reports held for a night already announced (the three-player probe `night_drop_three_players` is not written).
 - **X23 done**: `items_host_away` (the host restores by the grid in the guest's request).
 - **X30 done**: `money_switch_at_night` (the planned shares of the farmhands online join the pool at the switch; a guest in shared mode no longer pays itself again).
-- **X33, the race half**: a late ledger answer no longer overwrites a share the guest was paid before the host knew it (found by `night_drop_at_summary`; offline spending, the other half of X33, is open).
+- **X33 done in separate mode**: `money_offline_spend` (the guest keeps gold spent or earned while offline unless a wallet switch changed its ledger balance) and `night_drop_at_summary` (a late ledger answer no longer overwrites a share the guest was paid first). The shared wallet's offline changes are still open.
 - **X35 done**: `progress_museum_offline` (a guest sends its whole museum list once the world is adopted).
 - **X27 done for the menu**: `chest_closed_on_drop` (an open chest closes with the session); the unbounded wait for a closed chest before adopting a snapshot is open.
 - **X56 done**: `live_place_refused` (a refused placement is retried every second for 30 s).
@@ -55,6 +55,8 @@ tag run, plus the new ones below):
 - **X59 done**: `chest_change_far_room` (the storage sweep also watches chests that stand in other rooms; their signatures live in `far_sigs`, apart from the current room's).
 - **X11, X19, X20 done (code only)**: `sent_at` is cleared on leave; `spike_title_button` writes into the rig's folder; `check-gml.sh` takes the newest checker and says which.
 - **X2 done (code only, not timed)**: `mt_items_all` and `mt_items_find` use `with (obj_item)`; the `items` tag passed (13 of 13).
+- **X16 done**: `live_changes` now also compares the whole grid (the sweep finds the far removals; no bug found).
+- **X21 done**: `DESIGN.md` section 10 matches the screens.
 - **X49 done**: README names the host-only Build, the removal gap and the state that is not live yet.
 
 Not touched: X54 (the removal sign is an instance interaction, not an `object.interact` node, so the guest refusal needs another hook), X62, X59, X61, and the rest below.
