@@ -679,6 +679,10 @@ async fn session(
                         } && Some(c.password.clone()).filter(|p| !p.is_empty()) == cfg.password;
                         if !same { break Ended::Control(c); }
                     }
+                    Some(ToNet::Out(OutMsg::Peer { json, .. })) if json.len() + 64 > MAX_FRAME => {
+                        // The hub ends a connection that sends a frame this long: drop the message instead.
+                        log!("dropped a game message of {} bytes: too large to relay", json.len());
+                    }
                     Some(ToNet::Out(OutMsg::Peer { to, unreliable, json })) => {
                         let udp_ok = udp_acked.map(|t| t.elapsed() < UDP_OK_WINDOW).unwrap_or(false);
                         if unreliable && udp_ok && json.len() <= MAX_DATAGRAM_PAYLOAD {

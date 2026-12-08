@@ -156,6 +156,13 @@ function mt_progress_tick() {
             mt_send(MT_TO_ALL, { t: "md", l: MAXIMUM_REACHED_DUNGEON_LEVEL });
         }
         mt_progress_animals_scan();
+        // The museum only grows: a guest that donated while it was offline
+        // tells everybody once the world is in place (X35).
+        if (!mt_is_host() && !(_p[$ "museum_sent"] ?? false) && mt_sync_state().adopted) {
+            _p.museum_sent = true;
+            var _mine = mt_progress_museum_list();
+            if (array_length(_mine) > 0) { mt_send(MT_TO_ALL, { t: "mu", l: _mine }); }
+        }
         if (mt_is_host()) {
             var _u = mt_progress_unlocked_list();
             var _key = json_stringify(_u);

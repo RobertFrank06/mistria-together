@@ -36,6 +36,12 @@ function mt_items_state() {
 }
 
 function mt_items_reset() {
+    // The lock goes with the session: an open chest menu must not outlive it,
+    // or a second player is let into the same chest (X27).
+    try {
+        var _sm = ANCHOR.get_menu(Menu.Storage);
+        if (_sm != undefined) { _sm.close(); }
+    } catch (_e) {}
     __mt_rt().items = undefined;
 }
 
@@ -145,9 +151,11 @@ function mt_items_spawn(_d) {
 }
 
 // After a scene (which clears the room's loose items) the host's list brings them back.
-function mt_items_restore(_to) {
+// `_g` is the grid the receiver stands in: a guest's request names its own
+// (the host may be elsewhere, X23).
+function mt_items_restore(_to, _g = undefined) {
     var _it = mt_items_state();
-    var _here = json_stringify(mt_sync_grid_ref(GRID));
+    var _here = json_stringify(is_array(_g) ? _g : mt_sync_grid_ref(GRID));
     var _names = struct_get_names(_it.meta);
     for (var _i = 0; _i < array_length(_names); _i++) {
         var _gid = _names[_i];
@@ -427,7 +435,7 @@ function mt_items_on_message(_peer, _t, _d) {
                     mt_send(_peer.id, { t: "kd", k: _d.k, by: _holder });
                 }
                 break;
-            case "il": if (mt_is_host()) { mt_items_restore(_peer.id); } break;
+            case "il": if (mt_is_host()) { mt_items_restore(_peer.id, _d[$ "g"]); } break;
             case "kg": mt_items_on_lock_answer(true, -1); break;
             case "kd": mt_items_on_lock_answer(false, _d[$ "by"] ?? -1); break;
             case "kr":

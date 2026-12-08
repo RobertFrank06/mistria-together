@@ -357,6 +357,7 @@ function mt_sync_apply_snapshot(_snap, _terrain_buffer) {
     mt_sync_backup_save();
     var _os = mt_sync_state();
     if (is_numeric(_snap[$ "ws"])) { _os.seen = _snap.ws; }
+    _os.retry = [];
 
     // Farm animals hold references into the grids that are about to go away.
     with (obj_player_animal) { instance_destroy(); }
@@ -928,6 +929,7 @@ function mt_sync_apply_object(_d) {
     _grid.load_objects([_obj], mt_sync_inventories(_d[$ "iv"]));
 
     var _s = mt_sync_state();
+    mt_sync_retry_note(_s, _grid, _d);
     if (_s.grid == _grid) {
         var _key = string(_d.x) + ":" + string(_d.y);
         mt_sync_rebaseline_changed(_grid, _before);
@@ -938,6 +940,49 @@ function mt_sync_apply_object(_d) {
         } else {
             struct_remove(_s.live, _key);
         }
+    }
+}
+
+// An object the game refused to place (a player or an animal stands on the
+// spot in this game) is tried again every second for a while (X56).
+function mt_sync_retry_note(_s, _grid, _d) {
+    var _list = _s[$ "retry"] ?? [];
+    var _key = json_stringify(_d[$ "g"]) + ":" + string(_d.x) + ":" + string(_d.y);
+    for (var _i = array_length(_list) - 1; _i >= 0; _i--) {
+        if (_list[_i].key == _key) { array_delete(_list, _i, 1); }
+    }
+    if (mt_sync_find_by_root(_grid, _d.x, _d.y) == undefined && array_length(_list) < 64) {
+        array_push(_list, { key: _key, d: _d, left: 30 });
+    }
+    _s.retry = _list;
+}
+
+function mt_sync_retry_forget(_d) {
+    var _s = mt_sync_state();
+    var _list = _s[$ "retry"];
+    if (_list == undefined) { return; }
+    var _key = json_stringify(_d[$ "g"]) + ":" + string(_d[$ "x"]) + ":" + string(_d[$ "y"]);
+    for (var _i = array_length(_list) - 1; _i >= 0; _i--) {
+        if (_list[_i].key == _key) { array_delete(_list, _i, 1); }
+    }
+}
+
+function mt_sync_retry_tick(_s) {
+    var _list = _s[$ "retry"];
+    if (_list == undefined || array_length(_list) == 0) { return; }
+    var _now = _list;
+    _s.retry = [];
+    for (var _i = 0; _i < array_length(_now); _i++) {
+        var _e = _now[_i];
+        _e.left -= 1;
+        if (_e.left < 0) { continue; }
+        // A newer change for the same object replaces this one.
+        var _step = mt_sync_state();
+        try { mt_sync_apply_object(_e.d); } catch (_x) {}
+        var _list2 = _step.retry;
+        var _found = false;
+        for (var _j = 0; _j < array_length(_list2); _j++) { if (_list2[_j].key == _e.key) { _list2[_j].left = _e.left; _found = true; } }
+        if (_found) { continue; }
     }
 }
 
@@ -1011,14 +1056,20 @@ function mt_sync_object_key(_msg) {
 }
 
 function mt_sync_cell_key(_ref, _cell) {
-    return "c" + json_stringify(_ref) + ":" + string(_cell[0]) + ":" + string(_cell[1]);
+    return mt_sync_cell_key_s(json_stringify(_ref), _cell);
+}
+
+// The same with the grid reference already stringified (once per message).
+function mt_sync_cell_key_s(_refkey, _cell) {
+    return "c" + _refkey + ":" + string(_cell[0]) + ":" + string(_cell[1]);
 }
 
 function mt_sync_remember(_s, _msg, _by) {
     if (_msg.t == "wt") {
+        var _gk = json_stringify(_msg.g);
         for (var _i = 0; _i < array_length(_msg.c); _i++) {
             var _c = _msg.c[_i];
-            _s.last[$ mt_sync_cell_key(_msg.g, _c)] = { n: _msg.n, by: _by, cell: _c, g: _msg.g };
+            _s.last[$ mt_sync_cell_key_s(_gk, _c)] = { n: _msg.n, by: _by, cell: _c, g: _msg.g };
         }
     } else {
         _s.last[$ mt_sync_object_key(_msg)] = { n: _msg.n, by: _by, msg: _msg };
@@ -1043,8 +1094,19 @@ function mt_sync_resend(_to, _ws) {
         // The dungeon is not part of a snapshot, so nothing there was wiped.
         var _ref = _msg != undefined ? _msg.g : _c.g;
         if (is_array(_ref) && _ref[0] == LocationId.Dungeon) { continue; }
-        if (_msg != undefined) { mt_send(_to, _msg); }
-        else { mt_send(_to, { t: "wt", g: _c.g, c: [_c.cell], n: _c.n }); }
+        if (_msg != undefined) { mt_send(_to, _msg); continue; }
+        // Soil cells of one grid that follow each other go out in batches.
+        var _gk = json_stringify(_c.g);
+        var _cells = [_c.cell];
+        var _top = _c.n;
+        while (_j + 1 < array_length(_newer) && array_length(_cells) < MT_SYNC_TERRAIN_BATCH) {
+            var _nx = _newer[_j + 1];
+            if (_nx[$ "msg"] != undefined || json_stringify(_nx.g) != _gk) { break; }
+            array_push(_cells, _nx.cell);
+            _top = _nx.n;
+            _j += 1;
+        }
+        mt_send(_to, { t: "wt", g: _c.g, c: _cells, n: _top });
     }
     if (array_length(_newer) > 0) { mt_log("sent " + string(array_length(_newer)) + " change(s) made during a snapshot again"); }
 }
@@ -1068,10 +1130,11 @@ function mt_sync_host_receive(_peer, _t, _d) {
         if (!is_array(_d[$ "c"])) { return; }
         var _ok = [];
         var _back = [];
+        var _gk = json_stringify(_d[$ "g"]);
         for (var _i = 0; _i < array_length(_d.c); _i++) {
             var _c = _d.c[_i];
             if (!is_array(_c) || array_length(_c) < 4) { continue; }
-            var _was = _s.last[$ mt_sync_cell_key(_d[$ "g"], _c)];
+            var _was = _s.last[$ mt_sync_cell_key_s(_gk, _c)];
             if (mt_sync_is_stale(_was, _peer.id, _base)) { array_push(_back, _was.cell); }
             else { array_push(_ok, _c); }
         }
@@ -1102,7 +1165,7 @@ function mt_sync_apply_change(_t, _d) {
     mt_sync_state().received += 1;
     try {
         if (_t == "wo") { mt_sync_apply_object(_d); }
-        else if (_t == "wd") { mt_sync_apply_delete(_d); }
+        else if (_t == "wd") { mt_sync_retry_forget(_d); mt_sync_apply_delete(_d); }
         else { mt_sync_apply_terrain(_d); }
     } catch (_e) {
         mmapi_warn_rate_limited("mt_sync_apply", MT_MOD, "could not apply a world change (" + _t + "): " + string(_e));
@@ -1180,6 +1243,7 @@ function mt_sync_tick() {
         }
         _s.send_all = false;
         mt_sync_scan();
+        if (_rt.frame % 60 == 7) { mt_sync_retry_tick(_s); }
         return;
     }
 
@@ -1191,4 +1255,5 @@ function mt_sync_tick() {
     // Between its own new day and the host's morning snapshot a guest stands in
     // a morning of its own simulating: nothing done there is the farm's (V15).
     if (_s.adopted && mt_night_state().morning == undefined) { mt_sync_scan(); }
+    if (_s.adopted && _rt.frame % 60 == 7) { mt_sync_retry_tick(_s); }
 }

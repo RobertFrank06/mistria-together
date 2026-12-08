@@ -179,11 +179,38 @@ function mt_night_report(_ready, _held) {
 
 // --- host: the ready set --------------------------------------------------------
 
+// The shares of an announced night, for a player that came back under a new id:
+// the share of an id that is no longer online becomes its own (X22).
+function mt_night_share_for(_shares, _id) {
+    var _rt = __mt_rt();
+    var _out = {};
+    var _names = struct_get_names(_shares);
+    var _orphan = undefined;
+    for (var _i = 0; _i < array_length(_names); _i++) {
+        var _k = _names[_i];
+        _out[$ _k] = _shares[$ _k];
+        var _known = (_k == string(_rt.self_id) || _k == string(_id));
+        for (var _p = 0; _p < array_length(_rt.peer_ids); _p++) { if (_k == string(_rt.peer_ids[_p])) { _known = true; } }
+        if (!_known && _orphan == undefined) { _orphan = _k; }
+    }
+    if (_out[$ string(_id)] == undefined && _orphan != undefined) {
+        _out[$ string(_id)] = _out[$ _orphan];
+        struct_remove(_out, _orphan);
+    }
+    return _out;
+}
+
 function mt_night_host_set(_id, _on, _held) {
     var _n = mt_night_state();
     var _key = string(_id);
     if (_on) { _n.ready[$ _key] = { held: _held == 1 }; }
     else if (_n.ready[$ _key] != undefined) { struct_remove(_n.ready, _key); }
+    // A player that is held at its summary for a night already announced (it
+    // dropped and came back) is let go with the same announcement (X39).
+    if (_on && _held == 1 && _n.gate_open && _n[$ "ng"] != undefined && _id != __mt_rt().self_id) {
+        mt_log("night: sending the announcement again to " + string(_id));
+        mt_send(_id, { t: "ng", day: _n.ng.day, bin: _n.ng.bin, shares: mt_night_share_for(_n.ng.shares, _id) });
+    }
     mt_night_host_check();
 }
 
@@ -212,6 +239,7 @@ function mt_night_host_check() {
     mt_log("night starts, " + string(array_length(_online)) + " player(s) ready");
     var _bin = mt_money_bin_total();
     var _shares = mt_money_state().mode == "shared" ? mt_money_split(_bin, [_rt.self_id], _rt.self_id) : mt_money_split(_bin, _online, _rt.self_id);
+    _n.ng = { day: _n.day, bin: _bin, shares: _shares };
     mt_send(MT_TO_ALL, { t: "ng", day: _n.day, bin: _bin, shares: _shares });
     mt_money_on_night(_n.day, _bin, _shares);
     mt_night_run();
@@ -232,6 +260,7 @@ function mt_night_on_message(_peer, _t, _d) {
         case "ng":
             if (_peer.id != _rt.host_id) { break; }
             _n.day = _d[$ "day"];
+            mt_log("night: announced for day " + string(_n.day) + ", share " + string(is_struct(_d[$ "shares"]) ? (_d.shares[$ string(_rt.self_id)] ?? -1) : -2));
             mt_money_on_night(_n.day, _d[$ "bin"] ?? 0, _d[$ "shares"]);
             mt_world_state().st_night = true;
             mt_night_run();
@@ -319,6 +348,7 @@ function mt_night_on_new_day(_ctx) {
     _n.bed = false;
     _n.held = false;
     _n.gate_open = false;
+    _n.ng = undefined;
     _n.locked = false;
     _n.ready = {};
     _n.ready_ids = [];
@@ -381,7 +411,19 @@ function mt_night_on_leave(_id) {
             mt_log("everyone else left while waiting in bed");
             mt_ui_toast("Everyone else left. Go to bed again to end the day.");
         }
+        // An announced night stays announced until this game's own new day:
+        // forgetting it would let the same night start twice, the second
+        // time with an empty bin (X22).
+        var _open = _n.gate_open;
+        var _day = _n.day;
+        var _ng = _n[$ "ng"];
         mt_night_reset();
+        if (_open) {
+            var _n2 = mt_night_state();
+            _n2.gate_open = true;
+            _n2.day = _day;
+            _n2.ng = _ng;
+        }
     }
 }
 

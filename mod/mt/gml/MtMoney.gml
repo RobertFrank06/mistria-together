@@ -77,6 +77,7 @@ function mt_money_on_night(_day, _bin, _shares) {
     var _m = mt_money_state();
     var _share = is_struct(_shares) ? (_shares[$ string(_rt.self_id)] ?? 0) : 0;
     _m.plan = { day: _day, bin: _bin, share: _share };
+    _m.night_shares = _shares;   // host: for a wallet switch in the morning (X30)
 }
 
 // player.gold_delta filter: hold back the local bin payout while others are online.
@@ -105,7 +106,26 @@ function mt_money_filter_gold(_value, _ctx) {
 function mt_money_on_new_day(_ctx) {
     var _m = mt_money_state();
     mt_money_pay_share();
-    if (mt_is_host() && _m.pending != "" && mt_night_active()) { mt_money_apply_mode(_m.pending); }
+    if (mt_is_host() && _m.pending != "" && mt_night_active()) {
+        if (_m.pending == "shared") { mt_money_add_planned_shares(_m); }
+        mt_money_apply_mode(_m.pending);
+    }
+    _m.night_shares = undefined;
+}
+
+// Host: a guest pays itself its share in its own morning and reports it later.
+// A switch to the shared wallet made now would pool the gold from before the
+// night and lose that share, so put the planned shares of the farmhands online
+// into the ledger first (X30).
+function mt_money_add_planned_shares(_m) {
+    var _shares = _m[$ "night_shares"];
+    if (!is_struct(_shares)) { return; }
+    var _pids = struct_get_names(_m.peer_fhid);
+    for (var _i = 0; _i < array_length(_pids); _i++) {
+        var _share = _shares[$ _pids[_i]];
+        var _e = _m.ledger[$ _m.peer_fhid[$ _pids[_i]]];
+        if (is_numeric(_share) && _e != undefined && is_numeric(_e[$ "gold"])) { _e.gold += _share; }
+    }
 }
 
 function mt_money_pay_share() {
@@ -115,6 +135,9 @@ function mt_money_pay_share() {
     var _bin = _m.local_bin;
     var _day = -2;
     if (_m.plan != undefined) { _share = _m.plan.share; _bin = _m.plan.bin; _day = _m.plan.day; }
+    // A guest whose wallet became shared this morning already has its share in
+    // the host's balance (X30).
+    if (!mt_is_host() && _m.mode == "shared") { _share = 0; }
     var _cancelled = _m.cancelled;
     _m.plan = undefined;
     _m.cancelled = false;
@@ -124,6 +147,7 @@ function mt_money_pay_share() {
     _m.last_share = _share;
     try {
         _m.paying = true;
+        if (!_m.synced) { _m.paid_unsynced = true; }
         ARI.modify_gold(_share);
     } catch (_e) {
         mmapi_warn_rate_limited("mt_money_pay", MT_MOD, "could not pay the shipping share: " + string(_e));
@@ -210,6 +234,17 @@ function mt_money_switch(_mode) {
 function mt_money_on_mode(_d) {
     var _m = mt_money_state();
     _m.mode = _d[$ "mode"] == "shared" ? "shared" : "separate";
+    // The first answer of a session carries the ledger's gold. If this game was
+    // paid its shipping share while the host did not know it yet (the hello
+    // came late), that gold is older than ours: report ours instead (X33).
+    var _stale = _m.mode == "separate" && !_m.synced && _m[$ "paid_unsynced"] == true;
+    _m.paid_unsynced = false;
+    if (_stale) {
+        _m.synced = true;
+        _m.gold_reported = -1;
+        mt_money_report_now();
+        return;
+    }
     if (is_numeric(_d[$ "gold"]) && _d.gold >= 0 && ARI != undefined) {
         _m.paying = true;
         ARI.set_gold(_d.gold);

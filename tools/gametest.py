@@ -143,7 +143,7 @@ def run_parallel(names, a):
 # Which scenario tags cover a source file (run --changed). Files not listed
 # only get the quick tier.
 COVERS = {
-    "MtMoney.gml": ("wallet", "money"),
+    "MtMoney.gml": ("wallet",),
     "MtFarm.gml": ("farmhand",),
     "MtNight.gml": ("night",),
     "MtWorld.gml": ("clock", "scene", "progress"),
@@ -164,6 +164,12 @@ COVERS = {
     "lan.rs": ("menu",),
     "bridge.rs": ("sync", "menu"),
     "report.rs": ("menu",),
+    "main.rs": ("smoke", "menu"),
+    "lib.rs": ("sync", "smoke"),
+    "proto.rs": ("sync", "farmhand"),
+    "install.rs": ("menu",),
+    "paths.rs": ("menu", "farmhand"),
+    "MtDev.gml": ("smoke", "sync"),
 }
 
 
