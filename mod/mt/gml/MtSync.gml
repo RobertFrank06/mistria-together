@@ -200,6 +200,10 @@ function mt_sync_send_snapshot(_to) {
         }
     }
 
+    // The animal daycare is world state saved in gamedata; the game's own serializer (X43).
+    var _daycare = [];
+    try { _daycare = serialize_daycare(); } catch (_ed) { mt_warn("snapshot: daycare failed: " + string(_ed)); }
+
     var _snapshot = {
         v: 1,
         cal: CALENDAR.time,
@@ -208,6 +212,7 @@ function mt_sync_send_snapshot(_to) {
         farm_expanded: FARM_EXPANDED,
         home_upgrade: DECOR.size_upgrade,
         upper_floor: DECOR.upper_floor == true,
+        daycare: _daycare,
         floorings: DECOR.serialize_floorings(),
         wallpapers: DECOR.serialize_wallpapers(),
         max_dungeon: MAXIMUM_REACHED_DUNGEON_LEVEL,
@@ -417,6 +422,10 @@ function mt_sync_apply_snapshot(_snap, _terrain_buffer) {
     var _home_upgrade = _snap[$ "home_upgrade"];
     // The second floor is bought once for the shared house (X47).
     if (_snap[$ "upper_floor"] != undefined) { DECOR.upper_floor = _snap.upper_floor == true; }
+    // The host's daycare list replaces the guest's (X43); the coops come with the locations.
+    if (is_array(_snap[$ "daycare"])) {
+        try { DAYCARE = deserialize_daycare(_snap.daycare); } catch (_edc) { mt_warn("snapshot: daycare failed: " + string(_edc)); }
+    }
     var _locations = _snap.locations;
     var _applied = 0;
     var _failed = [];

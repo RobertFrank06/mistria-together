@@ -740,6 +740,7 @@ so objects near a player are not re-sent on every signature check.
   "Connection lost, go to bed again".
 
 - **X43 (confirmed in the game, 2026-12-08, with a temporary dev command,
+- **X43 host half (2026-12-08)**: the snapshot carries `DAYCARE` (`serialize_daycare`/`deserialize_daycare`), so a host's daycare changes reach guests. A guest's own daycare choice still does not reach the host; the menu guard on guests stays. Scenario `daycare_in_snapshot`.
   since reverted).** `DAYCARE` is saved in the `gamedata` section (the
   world; `SaveGame.gml:63-98`), but the snapshot builds only the locations,
   interiors and a few world values ([MtSync.gml:181-195](mod/mt/gml/MtSync.gml:181)),

@@ -419,6 +419,19 @@ function mt_dev_run(_cmd) {
         case "animal_add":
             _val = mt_dev_animal_add();
             break;
+        case "daycare_send":
+            // X43: the first animal in a coop goes to the daycare the game's way
+            // (DaycareMenu: stable.deregister, DAYCARE.push).
+            var _dca = get_all_animals();
+            if (_dca.count() == 0) { throw "daycare_send: no animal in a coop"; }
+            var _dan = _dca.get(0);
+            _dan.stable.deregister(_dan);
+            DAYCARE.push(_dan);
+            _val = { daycare: DAYCARE.count(), coops: get_all_animals().count() };
+            break;
+        case "daycare_count":
+            _val = { daycare: DAYCARE.count(), coops: get_all_animals().count() };
+            break;
         case "coops":
             // The interiors (dyn_index) of every small coop on the farm (X62).
             var _cf = GRIDS[LocationId.Farm];
