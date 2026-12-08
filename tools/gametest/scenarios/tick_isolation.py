@@ -23,6 +23,7 @@ def run(session):
     guest.cmd({"cmd": "title_join", "addr": "127.0.0.1", "name": "Mia"})
     guest.wait(lambda s: s.get("in_world") and s.get("online"), "guest in the world", 90)
     until(lambda: (guest.state().get("sync") or {}).get("adopted"), "the guest got the world", 60, step=1)
+    until(lambda: "the clock step failed" in host.log(), "the clock step to throw on the host", 15, step=1)
     expect("the clock step failed" in host.log(), "the clock step did throw on the host")
     host.cmd({"cmd": "tick_throws", "part": ""})
 
@@ -32,5 +33,6 @@ def run(session):
     guest.cmd({"cmd": "move", "dx": 1.0, "dy": 0.0, "frames": 120})
     until(lambda: abs(host.state()["peers"][0]["ghost"]["x"] - before) > 20,
           "the host sees the guest move although its ghost step throws", 20, step=1)
+    until(lambda: "the ghost step failed" in guest.log(), "the ghost step to throw on the guest", 15, step=1)
     expect("the ghost step failed" in guest.log(), "the ghost step did throw on the guest")
     guest.cmd({"cmd": "tick_throws", "part": ""})

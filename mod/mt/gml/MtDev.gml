@@ -1156,6 +1156,14 @@ function mt_sync_digest(_scope = "near", _radius = 14) {
             if ((_xx & 1) == 0 && (_yy & 1) == 0 && (GRID.node_terrain_ground_kind[_ni] == GroundKind.Soil)) {
                 array_push(_out, "soil@" + string(_xx) + "," + string(_yy) + (GRID.node_terrain_is_watered[_ni] ? "#wet" : "#dry"));
             }
+            if (GRID.node_rug_id[_ni] != undefined) {
+                var _rp = GRID.node_rug_parent[_ni];
+                var _rkey = "rug" + string(_rp.top_left_x) + "," + string(_rp.top_left_y);
+                if (_seen[$ _rkey] == undefined) {
+                    _seen[$ _rkey] = true;
+                    array_push(_out, "rug:" + object_id_to_string(_rp.object_id) + "@" + string(_rp.top_left_x) + "," + string(_rp.top_left_y));
+                }
+            }
             if (GRID.node_object_id[_ni] == undefined) { continue; }
             var _p = GRID.node_parent[_ni];
             var _key = string(_p.top_left_x) + "," + string(_p.top_left_y);

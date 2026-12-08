@@ -57,6 +57,9 @@ tag run, plus the new ones below):
 - **X2 done (code only, not timed)**: `mt_items_all` and `mt_items_find` use `with (obj_item)`; the `items` tag passed (13 of 13).
 - **X16 done**: `live_changes` now also compares the whole grid (the sweep finds the far removals; no bug found).
 - **X21 done**: `DESIGN.md` section 10 matches the screens.
+- **X61 done**: `live_rugs` (the rug layer is scanned and sent as `wo`/`wd` with `r: 1`; the digest lists rugs; both players' paths survive a night).
+- **X28, bounded wait**: a chest left open no longer holds a snapshot back for ever (closed after 1800 frames; code only; the "hold the farmhand until the first snapshot" half is open).
+- **X53 done (code only)**: `tick_isolation` and `tick_isolation_entry` wait for the log line before checking it (not run again yet).
 - **X49 done**: README names the host-only Build, the removal gap and the state that is not live yet.
 
 Not touched: X54 (the removal sign is an instance interaction, not an `object.interact` node, so the guest refusal needs another hook), X62, X59, X61, and the rest below.

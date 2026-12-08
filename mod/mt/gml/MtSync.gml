@@ -526,7 +526,16 @@ function mt_sync_try_apply_pending() {
     // Not in the middle of a room change, cutscene or menu-less pause.
     if (!mt_in_world() || TAXI.itinerary != undefined) { return; }
     // Applying rebuilds the room: wait for a scene or an open chest to end.
-    if (has_flag(PAUSE_STATUS, PauseStatus.CUTSCENE) || ANCHOR.get_menu(Menu.Storage) != undefined) { return; }
+    if (has_flag(PAUSE_STATUS, PauseStatus.CUTSCENE)) { return; }
+    var _chest = ANCHOR.get_menu(Menu.Storage);
+    if (_chest != undefined) {
+        // Bounded like the other menus (X28): a chest left open must not keep
+        // the farmhand in an old world for ever.
+        _s.chest_wait = (_s[$ "chest_wait"] ?? 0) + 1;
+        if (_s.chest_wait > 1800) { _s.chest_wait = 0; try { _chest.close(); } catch (_ec) {} }
+        return;
+    }
+    _s.chest_wait = 0;
     // Any other open menu (a shop, a dialogue) also sets PAUSE_STATUS. Wait for
     // it, except when the open menu is one that the apply itself ends or must
     // not wait for: this mod's popups, character creation, the night summary.
@@ -631,6 +640,20 @@ function mt_sync_baseline(_grid) {
         }
     }
     _s.live = _live;
+    // The rug layer (paths, doormats, area rugs) is separate from the objects.
+    _s.rid = array_create(_n, undefined);
+    _s.rrx = array_create(_n, undefined);
+    _s.rry = array_create(_n, undefined);
+    _s.rlive = {};
+    array_copy(_s.rid, 0, _grid.node_rug_id, 0, _n);
+    for (var _r = 0; _r < _n; _r++) {
+        if (_grid.node_rug_id[_r] != undefined) {
+            var _rp = _grid.node_rug_parent[_r];
+            _s.rrx[_r] = _rp.top_left_x;
+            _s.rry[_r] = _rp.top_left_y;
+            _s.rlive[$ (string(_rp.top_left_x) + ":" + string(_rp.top_left_y))] = _grid.node_rug_id[_r];
+        }
+    }
     array_copy(_s.gk, 0, _grid.node_terrain_ground_kind, 0, _n);
     array_copy(_s.wet, 0, _grid.node_terrain_is_watered, 0, _n);
     _s.sigs = {};
@@ -697,7 +720,7 @@ function mt_sync_object_data(_node) {
     return { o: _obj, iv: _invs.to_array() };
 }
 
-function mt_sync_emit_object(_grid, _node) {
+function mt_sync_emit_object(_grid, _node, _rug = false) {
     if (!mt_sync_object_synced(_node.object_id)) { return undefined; }
     var _s = mt_sync_state();
     var _data = undefined;
@@ -708,7 +731,9 @@ function mt_sync_emit_object(_grid, _node) {
         return undefined;
     }
     var _sig = json_stringify(_data);
-    mt_sync_publish({ t: "wo", g: mt_sync_grid_ref(_grid), x: _node.top_left_x, y: _node.top_left_y, o: _data.o, iv: _data.iv });
+    var _msg = { t: "wo", g: mt_sync_grid_ref(_grid), x: _node.top_left_x, y: _node.top_left_y, o: _data.o, iv: _data.iv };
+    if (_rug) { _msg.r = 1; }
+    mt_sync_publish(_msg);
     _s.sent += 1;
     return _sig;
 }
@@ -724,6 +749,78 @@ function mt_sync_find_by_root(_grid, _x, _y) {
             var _ni = _yy * _w + _xx;
             if (_grid.node_object_id[_ni] == undefined) { continue; }
             var _p = _grid.node_parent[_ni];
+            if (_p.top_left_x == _x && _p.top_left_y == _y) { return _ni; }
+        }
+    }
+    return undefined;
+}
+
+// The same for the rug layer: a rug that appears is sent as an object with
+// `r: 1`, one that is gone as a removal with `r: 1` (X61).
+function mt_sync_scan_rug(_s, _grid, _ni) {
+    var _rid = _grid.node_rug_id[_ni];
+    var _rrx = undefined;
+    var _rry = undefined;
+    if (_rid != undefined) {
+        var _rp = _grid.node_rug_parent[_ni];
+        _rrx = _rp.top_left_x;
+        _rry = _rp.top_left_y;
+    }
+    var _old = _s.rid[_ni];
+    if (_rid == _old && _rrx == _s.rrx[_ni] && _rry == _s.rry[_ni]) { return; }
+    var _old_key = _old == undefined ? undefined : string(_s.rrx[_ni]) + ":" + string(_s.rry[_ni]);
+    var _new_key = _rid == undefined ? undefined : string(_rrx) + ":" + string(_rry);
+    var _old_x = _s.rrx[_ni];
+    var _old_y = _s.rry[_ni];
+    _s.rid[_ni] = _rid;
+    _s.rrx[_ni] = _rrx;
+    _s.rry[_ni] = _rry;
+    if (_old_key != undefined && _old_key != _new_key && _s.rlive[$ _old_key] != undefined) {
+        struct_remove(_s.rlive, _old_key);
+        if (mt_sync_object_synced(_old)) {
+            mt_sync_publish({ t: "wd", g: mt_sync_grid_ref(_grid), x: _old_x, y: _old_y, r: 1 });
+            _s.sent += 1;
+        }
+    }
+    if (_new_key != undefined && _s.rlive[$ _new_key] != _rid) {
+        _s.rlive[$ _new_key] = _rid;
+        mt_sync_emit_object(_grid, _grid.node_rug_parent[_ni], true);
+    }
+}
+
+// The cells of the rug layer in a rectangle become the known state.
+function mt_sync_rug_rebaseline(_grid, _x0, _y0, _x1, _y1) {
+    var _s = mt_sync_state();
+    if (_s.grid != _grid) { return; }
+    var _w = _grid.dims.x;
+    for (var _yy = max(0, _y0); _yy <= min(_grid.dims.y - 1, _y1); _yy++) {
+        for (var _xx = max(0, _x0); _xx <= min(_w - 1, _x1); _xx++) {
+            var _ni = _yy * _w + _xx;
+            var _rid = _grid.node_rug_id[_ni];
+            _s.rid[_ni] = _rid;
+            if (_rid == undefined) {
+                _s.rrx[_ni] = undefined;
+                _s.rry[_ni] = undefined;
+            } else {
+                var _rp = _grid.node_rug_parent[_ni];
+                _s.rrx[_ni] = _rp.top_left_x;
+                _s.rry[_ni] = _rp.top_left_y;
+                _s.rlive[$ (string(_rp.top_left_x) + ":" + string(_rp.top_left_y))] = _rid;
+            }
+        }
+    }
+}
+
+// The rug whose footprint starts at (_x, _y), as a cell index.
+function mt_sync_find_rug_by_root(_grid, _x, _y) {
+    var _w = _grid.dims.x;
+    var _x1 = min(_w - 1, _x + 12);
+    var _y1 = min(_grid.dims.y - 1, _y + 12);
+    for (var _yy = max(0, _y); _yy <= _y1; _yy++) {
+        for (var _xx = max(0, _x); _xx <= _x1; _xx++) {
+            var _ni = _yy * _w + _xx;
+            if (_grid.node_rug_id[_ni] == undefined) { continue; }
+            var _p = _grid.node_rug_parent[_ni];
             if (_p.top_left_x == _x && _p.top_left_y == _y) { return _ni; }
         }
     }
@@ -769,6 +866,7 @@ function mt_sync_scan_cell(_s, _grid, _ni, _xx, _yy) {
             }
         }
     }
+    mt_sync_scan_rug(_s, _grid, _ni);
     // Soil lives on a 2x2 lattice; the even cell speaks for its block.
     if ((_xx & 1) == 0 && (_yy & 1) == 0) {
         var _gk = _grid.node_terrain_ground_kind[_ni];
@@ -950,6 +1048,14 @@ function mt_sync_apply_object(_d) {
     if (_grid.try_node_index_for_cell(_d.x, _d.y) == undefined) { return; }
     var _oid = try_string_to_object_id(_obj[$ "object_id"]);
     if (_oid == undefined || !mt_sync_object_synced(_oid)) { return; }
+    if (_d[$ "r"] == 1) {
+        // A rug or path lives in its own layer (X61).
+        var _old_rug = mt_sync_find_rug_by_root(_grid, _d.x, _d.y);
+        if (_old_rug != undefined) { erase_rug_node(_grid, _old_rug); }
+        _grid.load_objects([_obj], mt_sync_inventories(_d[$ "iv"]));
+        mt_sync_rug_rebaseline(_grid, _d.x - 1, _d.y - 1, _d.x + 12, _d.y + 12);
+        return;
+    }
     var _before = mt_sync_capture_rect(_grid, _d.x - 1, _d.y - 1, _d.x + 12, _d.y + 12);
     // An older version of the same object makes way for the incoming one.
     var _existing = mt_sync_find_by_root(_grid, _d.x, _d.y);
@@ -1031,6 +1137,12 @@ function mt_sync_retry_tick(_s) {
 function mt_sync_apply_delete(_d) {
     var _grid = mt_sync_find_grid(_d[$ "g"]);
     if (_grid == undefined || !is_numeric(_d[$ "x"]) || !is_numeric(_d[$ "y"])) { return; }
+    if (_d[$ "r"] == 1) {
+        var _rn = mt_sync_find_rug_by_root(_grid, _d.x, _d.y);
+        if (_rn != undefined) { erase_rug_node(_grid, _rn); }
+        mt_sync_rug_rebaseline(_grid, _d.x - 1, _d.y - 1, _d.x + 12, _d.y + 12);
+        return;
+    }
     var _ni = mt_sync_find_by_root(_grid, _d.x, _d.y);
     if (_ni == undefined || !mt_sync_object_synced(_grid.node_object_id[_ni])) { return; }
     var _before = mt_sync_capture_rect(_grid, _d.x - 1, _d.y - 1, _d.x + 12, _d.y + 12);
@@ -1094,7 +1206,7 @@ function mt_sync_publish(_msg) {
 }
 
 function mt_sync_object_key(_msg) {
-    return "o" + json_stringify(_msg[$ "g"]) + ":" + string(_msg[$ "x"]) + ":" + string(_msg[$ "y"]);
+    return (_msg[$ "r"] == 1 ? "r" : "o") + json_stringify(_msg[$ "g"]) + ":" + string(_msg[$ "x"]) + ":" + string(_msg[$ "y"]);
 }
 
 function mt_sync_cell_key(_ref, _cell) {
@@ -1190,6 +1302,7 @@ function mt_sync_host_receive(_peer, _t, _d) {
             return;
         }
         _msg = { t: _t, g: _d[$ "g"], x: _d[$ "x"], y: _d[$ "y"] };
+        if (_d[$ "r"] == 1) { _msg.r = 1; }
         if (_t == "wo") { _msg.o = _d[$ "o"]; _msg.iv = _d[$ "iv"]; }
     }
     _s.order += 1;
