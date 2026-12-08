@@ -344,7 +344,7 @@ repository). The rig was reinstalled with the clean mod afterwards.
 | X23 | **Medium (confirmed)** | A guest entering a room is sent the loose items of the room **the host** stands in, not its own: with the host elsewhere it sees none of them, and an untagged copy from its own game can then be taken twice |
 | X24 | Medium (perf, measured) | Loose items cost about 12 µs each per frame (2.4 ms for 200), and the host's restore after a room entry or scene is quadratic (200 items: about 0.5 s) |
 | X25 | Low (perf, measured) | Sync costs on a new farm: 0.35-0.5 ms per frame, plus 1.3-1.5 ms every 40 frames (signatures) and 13 ms on each room entry (baseline); the host stalls 0.55 s per snapshot |
-| X26 | Note (tools, unverified) | `lint-gml.py` also flags `mod` used as the modulo operator (`a mod b`); whether this runtime accepts the operator was not checked |
+| X26 | **Done: `a mod b` works in the runtime (`7 mod 3` = 1, checked in the rig); `lint-gml.py` now flags `mod` only as a name** | `lint-gml.py` also flags `mod` used as the modulo operator (`a mod b`); whether this runtime accepts the operator was not checked |
 | X27 | **Medium (confirmed)** | A short reconnect while a guest has a chest open frees the chest's lock on both sides while the menu stays open: a second player can open it too |
 | X28 | Low-Medium (world half confirmed) | World actions a guest takes while its connection is down are undone by the next snapshot, but it keeps what they gave it (chop a tree, keep the wood, the tree comes back) |
 | X29 | Low | A guest that reconnects during its summary is announced as "Player" (the game reports no name without a player object) |

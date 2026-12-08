@@ -88,6 +88,12 @@ def main() -> int:
         for m in re.finditer(r"\bnoone\b", code):
             bad(p, line_of(m.start()), "`noone` does not exist; use undefined")
         for m in re.finditer(r"(?<![\w.$\"])mod(?![\w\"])", code):
+            # `a mod b` is the modulo operator and the runtime takes it (X26,
+            # checked in the rig); `mod` as a name is the reserved-word error.
+            before, after = code[:m.start()].rstrip(), code[m.end():].lstrip()
+            if before[-1:].isalnum() or before[-1:] in ")]_":
+                if after[:1].isalnum() or after[:1] in "(_":
+                    continue
             bad(p, line_of(m.start()), "`mod` is a reserved word; use another name")
         for m in re.finditer(r"(?<![\w.])(mt_\w+)\s*\(", code):
             if m.group(1) not in defined:
