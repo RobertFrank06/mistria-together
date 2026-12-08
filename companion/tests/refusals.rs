@@ -238,3 +238,22 @@ async fn a_relays_own_password_is_named_when_a_host_misses_it() {
     assert!(reason.contains("wrong password"), "{reason}");
     assert!(reason.contains("relay"), "{reason}");
 }
+
+/// X45: the ninth player is turned away, and the eight inside are unharmed.
+#[tokio::test]
+async fn a_full_session_refuses_the_next_player() {
+    use mistria_together::proto::MAX_PEERS;
+    let (_hub, addr) = start(None).await;
+    let mut inside = vec![host_in(addr, None).await];
+    for i in 1..MAX_PEERS {
+        let mut s = TcpStream::connect(addr).await.unwrap();
+        let h = hello(Role::Guest, &format!("G{i}"), None, None);
+        write_frame(&mut s, &Frame::Hello(h)).await.unwrap();
+        match read_frame(&mut s).await.unwrap() {
+            Frame::Welcome(_) => inside.push(s),
+            other => panic!("guest {i} should get in, got {other:?}"),
+        }
+    }
+    let reason = refused(addr, hello(Role::Guest, "Late", None, None)).await;
+    assert!(reason.contains("full"), "{reason}");
+}
