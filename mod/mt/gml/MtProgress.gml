@@ -117,9 +117,13 @@ function mt_progress_guard_menus(_ctx) {
     try {
         var _m = ANCHOR.get_menu(Menu.Adoption);
         if (_m == undefined) { _m = ANCHOR.get_menu(Menu.SellAnimals); }
+        var _dc = false;
+        if (_m == undefined) { _m = ANCHOR.get_menu(Menu.Daycare); _dc = _m != undefined; }
         if (_m == undefined) { return; }
         _m.close();
-        mt_ui_toast("Only the host can adopt or sell animals");
+        // The daycare list is saved with the farm and the animals leave and
+        // join the host's buildings (X43, X46).
+        mt_ui_toast(_dc ? "Only the host can use the daycare" : "Only the host can adopt or sell animals");
     } catch (_e) {
         mmapi_warn_rate_limited("mt_animal_guard", MT_MOD, "could not close the animal menu: " + string(_e));
     }

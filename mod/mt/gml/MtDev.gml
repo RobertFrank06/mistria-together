@@ -576,11 +576,12 @@ function mt_dev_run(_cmd) {
             break;
         case "menu_spawn":
             // Open one of the game's menus the way a shop would.
-            if (_cmd.name == "adoption") { ANCHOR.spawn_menu(Menu.Adoption); }
-            _val = { open: ANCHOR.get_menu(Menu.Adoption) != undefined };
+            var _mid = _cmd.name == "daycare" ? Menu.Daycare : Menu.Adoption;
+            ANCHOR.spawn_menu(_mid);
+            _val = { open: ANCHOR.get_menu(_mid) != undefined };
             break;
         case "menu_is_open":
-            _val = { open: ANCHOR.get_menu(Menu.Adoption) != undefined };
+            _val = { open: ANCHOR.get_menu(_cmd[$ "name"] == "daycare" ? Menu.Daycare : Menu.Adoption) != undefined };
             break;
         case "chest_close":
             var _sm = ANCHOR.get_menu(Menu.Storage);
