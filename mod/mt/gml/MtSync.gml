@@ -751,6 +751,14 @@ function mt_sync_emit_object(_grid, _node, _rug = false, _data = undefined, _sig
     }
     if (_sig == undefined) { _sig = json_stringify(_data); }
     var _msg = { t: "wo", g: mt_sync_grid_ref(_grid), x: _node.top_left_x, y: _node.top_left_y, o: _data.o, iv: _data.iv };
+// A building's removal is sent, though the building itself is not: the host's
+// removal (the sign's "Remove building") would otherwise stay a building on
+// every guest until the next snapshot, with its chests full (X54). Only the
+// host's removal is ever applied (mt_sync_apply_delete).
+function mt_sync_object_removal_synced(_oid) {
+    return mt_sync_object_synced(_oid) || object_id_to_object_category(_oid) == ObjectCategory.Building;
+}
+
     if (_rug) { _msg.r = 1; }
     mt_sync_publish(_msg);
     _s.sent += 1;
@@ -871,7 +879,7 @@ function mt_sync_scan_cell(_s, _grid, _ni, _xx, _yy) {
         if (_old_key != undefined && _old_key != _new_key && _s.live[$ _old_key] != undefined) {
             struct_remove(_s.live, _old_key);
             struct_remove(_s.sigs, _old_key);
-            if (mt_sync_object_synced(_old)) {
+            if (mt_sync_object_removal_synced(_old) && (mt_is_host() || mt_sync_object_synced(_old))) {
                 mt_sync_publish({ t: "wd", g: mt_sync_grid_ref(_grid), x: _old_x, y: _old_y });
                 _s.sent += 1;
             }
@@ -1193,7 +1201,10 @@ function mt_sync_apply_delete(_d) {
         return;
     }
     var _ni = mt_sync_find_by_root(_grid, _d.x, _d.y);
-    if (_ni == undefined || !mt_sync_object_synced(_grid.node_object_id[_ni])) { return; }
+    if (_ni == undefined || !mt_sync_object_removal_synced(_grid.node_object_id[_ni])) { return; }
+    var _building = !mt_sync_object_synced(_grid.node_object_id[_ni]);
+    // Buildings are the host's: a guest's removal is never applied (X54).
+    if (_building && mt_is_host()) { return; }
     var _before = mt_sync_capture_rect(_grid, _d.x - 1, _d.y - 1, _d.x + 12, _d.y + 12);
     mt_sync_drain_storage(_grid.node_parent[_ni]);
     erase_object_node(_grid, _ni);
@@ -1218,6 +1229,7 @@ function mt_sync_apply_terrain(_d) {
         var _x = _c[0];
         var _y = _c[1];
         if (!is_numeric(_x) || !is_numeric(_y) || _x < 0 || _y < 0 || _x > _grid.dims.x - 2 || _y > _grid.dims.y - 2) { continue; }
+    if (_building) { global.__buildings = undefined; }
         var _ni = _y * _w + _x;
         var _before = mt_sync_capture_rect(_grid, _x, _y, _x + 1, _y + 1);
         var _gk = _c[2];
