@@ -1,6 +1,8 @@
 """Spike: the Multiplayer button on the title screen. Manual only."""
 import time
 
+from gametest import RIG
+
 NAME = "spike_title_button"
 TAGS = ("spike",)
 PLAYERS = 1
@@ -23,4 +25,4 @@ def run(session):
     time.sleep(2)
     print("popup now ", g.cmd({"cmd": "title_button"}))
     from gametest import screenshot, RIG
-    screenshot(g, "/tmp/claude-1000/-home-robert-Projects-mistria-together/099c3dea-1bf0-4be3-846a-c8abd3da9e05/scratchpad/title.png")
+    screenshot(g, str(RIG / "screenshots" / "title.png"))

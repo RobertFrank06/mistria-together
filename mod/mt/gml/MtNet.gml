@@ -157,6 +157,7 @@ function mt_net_dispatch_system(_t, _d) {
             mt_night_on_leave(_d.id);
             mt_money_on_leave(_d.id);
             mt_items_on_leave(_d.id);
+            mt_sync_on_leave(_d.id);
             break;
 
         case "bye":

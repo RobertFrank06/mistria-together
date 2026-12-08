@@ -52,6 +52,8 @@ tag run, plus the new ones below):
 - **X56 done**: `live_place_refused` (a refused placement is retried every second for 30 s).
 - **X3 done (code only)**: resent soil cells go in batches and the grid reference is stringified once per message.
 - **X9, X10, X14, X17 done (code only)**: CI and release run `cargo test --workspace --all-features`; `COVERS` lists the missing files and drops the tag `money`; `mt_dev_reset` clears `dev_lan`, `pending_join`, `pending_friend_addr`; the client drops a game message too large for a frame instead of letting the hub end the session.
+- **X59 done**: `chest_change_far_room` (the storage sweep also watches chests that stand in other rooms; their signatures live in `far_sigs`, apart from the current room's).
+- **X11, X19, X20 done (code only)**: `sent_at` is cleared on leave; `spike_title_button` writes into the rig's folder; `check-gml.sh` takes the newest checker and says which.
 - **X49 done**: README names the host-only Build, the removal gap and the state that is not live yet.
 
 Not touched: X54 (the removal sign is an instance interaction, not an `object.interact` node, so the guest refusal needs another hook), X62, X59, X61, and the rest below.

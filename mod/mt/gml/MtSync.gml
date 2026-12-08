@@ -358,6 +358,7 @@ function mt_sync_apply_snapshot(_snap, _terrain_buffer) {
     var _os = mt_sync_state();
     if (is_numeric(_snap[$ "ws"])) { _os.seen = _snap.ws; }
     _os.retry = [];
+    _os.far_sigs = {};
 
     // Farm animals hold references into the grids that are about to go away.
     with (obj_player_animal) { instance_destroy(); }
@@ -830,12 +831,42 @@ function mt_sync_scan_storage(_s, _grid) {
     if (_n == 0) { return; }
     _s.stor_cursor = (_s.stor_cursor + 1) % _n;
     var _node = STORAGE_NODES.get(_s.stor_cursor);
+    if (!mt_sync_object_synced(_node.object_id)) { return; }
     var _x = _node.top_left_x;
     var _y = _node.top_left_y;
-    if (_x < 0 || _y < 0 || _x >= _grid.dims.x || _y >= _grid.dims.y) { return; }
-    var _ni = _grid.node_index_for_cell(_x, _y);
-    if (_grid.node_parent[_ni] != _node || !mt_sync_object_synced(_node.object_id)) { return; }
-    mt_sync_check_signature(_s, _grid, _node, string(_x) + ":" + string(_y), __mt_rt().frame);
+    if (mt_sync_node_in_grid(_grid, _node)) {
+        mt_sync_check_signature(_s, _grid, _node, string(_x) + ":" + string(_y), __mt_rt().frame);
+        return;
+    }
+    // A chest in another room (crafting spends from every chest): watched by
+    // the grid it stands in, with signatures that outlive room changes (X59).
+    var _grids = mt_sync_current_grids();
+    for (var _i = 0; _i < array_length(_grids); _i++) {
+        var _g = _grids[_i];
+        if (_g == _grid || !mt_sync_grid_shared(_g) || !mt_sync_node_in_grid(_g, _node)) { continue; }
+        mt_sync_check_far_signature(_s, _g, _node);
+        return;
+    }
+}
+
+function mt_sync_far_key(_grid, _node) {
+    return json_stringify(mt_sync_grid_ref(_grid)) + "@" + string(_node.top_left_x) + ":" + string(_node.top_left_y);
+}
+
+function mt_sync_check_far_signature(_s, _grid, _node) {
+    var _far = _s[$ "far_sigs"];
+    if (_far == undefined) { _far = {}; _s.far_sigs = _far; }
+    var _sig = undefined;
+    try { _sig = json_stringify(mt_sync_object_data(_node)); } catch (_e) { return; }
+    var _key = mt_sync_far_key(_grid, _node);
+    var _known = _far[$ _key];
+    if (_known == undefined) { _far[$ _key] = _sig; return; }
+    if (_known == _sig) { return; }
+    var _frame = __mt_rt().frame;
+    var _last = _s[$ "far_frame"] ?? -100000;
+    if (_frame - _last < 30) { return; }
+    _s.far_frame = _frame;
+    _far[$ _key] = mt_sync_emit_object(_grid, _node) ?? _sig;
 }
 
 function mt_sync_scan() {
@@ -930,6 +961,7 @@ function mt_sync_apply_object(_d) {
 
     var _s = mt_sync_state();
     mt_sync_retry_note(_s, _grid, _d);
+    if (_s.grid != _grid) { mt_sync_far_note(_s, _grid, _d); }
     if (_s.grid == _grid) {
         var _key = string(_d.x) + ":" + string(_d.y);
         mt_sync_rebaseline_changed(_grid, _before);
@@ -965,6 +997,16 @@ function mt_sync_retry_forget(_d) {
     for (var _i = array_length(_list) - 1; _i >= 0; _i--) {
         if (_list[_i].key == _key) { array_delete(_list, _i, 1); }
     }
+}
+
+// An update for a room we are not in: remember it as the known state of that chest.
+function mt_sync_far_note(_s, _grid, _d) {
+    var _far = _s[$ "far_sigs"];
+    if (_far == undefined) { return; }
+    var _ni = mt_sync_find_by_root(_grid, _d.x, _d.y);
+    if (_ni == undefined) { return; }
+    var _node = _grid.node_parent[_ni];
+    try { _far[$ mt_sync_far_key(_grid, _node)] = json_stringify(mt_sync_object_data(_node)); } catch (_e) {}
 }
 
 function mt_sync_retry_tick(_s) {
@@ -1170,6 +1212,13 @@ function mt_sync_apply_change(_t, _d) {
     } catch (_e) {
         mmapi_warn_rate_limited("mt_sync_apply", MT_MOD, "could not apply a world change (" + _t + "): " + string(_e));
     }
+}
+
+// A player left: forget when it was last sent a snapshot (X11).
+function mt_sync_on_leave(_id) {
+    var _s = mt_sync_state();
+    var _sent = _s[$ "sent_at"];
+    if (_sent != undefined && struct_exists(_sent, string(_id))) { struct_remove(_sent, string(_id)); }
 }
 
 // Host: remember when each peer was last sent a snapshot.

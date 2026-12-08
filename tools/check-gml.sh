@@ -13,7 +13,9 @@ set -euo pipefail
 REPO="$(cd "$(dirname "$0")/.." && pwd)"
 CHECK="${MOMI_GML_CHECK:-}"
 if [ -z "$CHECK" ]; then
-    CHECK="$(find "$HOME/.net" -maxdepth 4 -name momi-gml-check -type f 2>/dev/null | head -n1 || true)"
+    # Several MOMI versions can leave a checker each: take the newest.
+    CHECK="$(find "$HOME/.net" -maxdepth 4 -name momi-gml-check -type f -printf '%T@ %p\n' 2>/dev/null | sort -rn | head -n1 | cut -d' ' -f2- || true)"
+    [ -n "$CHECK" ] && echo "check-gml: using $CHECK"
 fi
 # A freshly extracted checker may not carry the executable bit.
 [ -n "$CHECK" ] && [ -f "$CHECK" ] && chmod +x "$CHECK" 2>/dev/null || true
