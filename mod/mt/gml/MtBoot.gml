@@ -12,7 +12,7 @@
 #macro MT_VERSION "1.6.1"
 // Bumped whenever game-to-game messages change shape. Peers with a different
 // value are refused by the companion before they ever reach the game.
-#macro MT_PROTO 13
+#macro MT_PROTO 14
 #macro MT_CONFIG_VERSION 2
 
 #macro MT_TO_ALL -1

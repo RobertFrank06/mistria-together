@@ -23,7 +23,7 @@ the maintainer.
 | `1.4.0` | the HANDOFF N findings, including the gold ledger (wire change: everyone must update; commit `f15ca3d`) |
 | `1.5.0` | the UI rework (`DESIGN.md` section 10). Never tagged on their own: released as part of 1.6.0 |
 | `1.6.0` | the R findings of the 1.5.0 review (wire change: `MT_PROTO` 13, everyone must update); tagged `v1.6.0`, with 1.3.1 to 1.5.0 included; `main` is here |
-| `1.6.1` | the V findings of the 1.6.0 review (no wire change); on `main`, not tagged yet |
+| `1.6.1` | the V findings of the 1.6.0 review and the X fix pass (wire change: `MT_PROTO` 14, new game messages `wg`, `mq`, `mr` and fields `hk`, `us`, `hp`; everyone must update); on `main`, not tagged yet |
 
 ## Release checklist
 
