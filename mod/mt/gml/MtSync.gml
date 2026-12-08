@@ -28,6 +28,8 @@
 // dropped and the host's version is sent back to it.
 
 #macro MT_SYNC_NEAR_RADIUS 12
+// X28: a farmhand may not use objects until the host's world is in, for at most this many frames.
+#macro MT_SYNC_HOLD_FRAMES 1800
 #macro MT_SYNC_NEAR_INTERVAL 4
 #macro MT_SYNC_SIG_INTERVAL 10
 #macro MT_SYNC_SWEEP_CELLS 600
@@ -89,8 +91,27 @@ function mt_sync_on_online() {
     var _s = mt_sync_state();
     _s.last_snap = 0;   // a new session numbers its snapshots from 1 again
     if (mt_is_guest()) {
+        _s.online_frame = __mt_rt().frame;
         _s.want_snapshot = true;
     }
+}
+
+// X28: true while a farmhand is still in the world it had before the host's
+// first snapshot is in. Using an object (a harvest, a chest) now would give
+// loot the snapshot then undoes. Bounded, so a lost snapshot cannot lock the
+// player: after MT_SYNC_HOLD_FRAMES, or once loading failed for good, it lets go.
+function mt_sync_holds_player() {
+    var _rt = __mt_rt();
+    if (!mt_is_guest()) { return false; }
+    var _s = mt_sync_state();
+    if (_s.adopted || (_s[$ "gave_up"] ?? false)) { return false; }
+    if (_rt.frame - (_s[$ "online_frame"] ?? _rt.frame) > MT_SYNC_HOLD_FRAMES) { return false; }
+    if (_rt.frame - (_s[$ "hold_toast"] ?? -100000) > 180) {
+        _s.hold_toast = _rt.frame;
+        mt_ui_toast("Waiting for the host's farm...");
+    }
+    _s.held_count = (_s[$ "held_count"] ?? 0) + 1;
+    return true;
 }
 
 // The host's calendar moved on (it slept): a fresh snapshot follows.
@@ -730,6 +751,14 @@ function mt_sync_object_synced(_oid) {
     return object_id_to_object_category(_oid) != ObjectCategory.Building;
 }
 
+// A building's removal is sent, though the building itself is not: the host's
+// removal (the sign's "Remove building") would otherwise stay a building on
+// every guest until the next snapshot, with its chests full (X54). Only the
+// host's removal is ever applied (mt_sync_apply_delete).
+function mt_sync_object_removal_synced(_oid) {
+    return mt_sync_object_synced(_oid) || object_id_to_object_category(_oid) == ObjectCategory.Building;
+}
+
 function mt_sync_object_data(_node) {
     var _invs = List();
     var _obj = create_grid_object_serialization_data(_node, _invs);
@@ -751,14 +780,6 @@ function mt_sync_emit_object(_grid, _node, _rug = false, _data = undefined, _sig
     }
     if (_sig == undefined) { _sig = json_stringify(_data); }
     var _msg = { t: "wo", g: mt_sync_grid_ref(_grid), x: _node.top_left_x, y: _node.top_left_y, o: _data.o, iv: _data.iv };
-// A building's removal is sent, though the building itself is not: the host's
-// removal (the sign's "Remove building") would otherwise stay a building on
-// every guest until the next snapshot, with its chests full (X54). Only the
-// host's removal is ever applied (mt_sync_apply_delete).
-function mt_sync_object_removal_synced(_oid) {
-    return mt_sync_object_synced(_oid) || object_id_to_object_category(_oid) == ObjectCategory.Building;
-}
-
     if (_rug) { _msg.r = 1; }
     mt_sync_publish(_msg);
     _s.sent += 1;
@@ -1208,6 +1229,7 @@ function mt_sync_apply_delete(_d) {
     var _before = mt_sync_capture_rect(_grid, _d.x - 1, _d.y - 1, _d.x + 12, _d.y + 12);
     mt_sync_drain_storage(_grid.node_parent[_ni]);
     erase_object_node(_grid, _ni);
+    if (_building) { global.__buildings = undefined; }
     var _s = mt_sync_state();
     if (_s.grid == _grid) {
         var _key = string(_d.x) + ":" + string(_d.y);
@@ -1229,7 +1251,6 @@ function mt_sync_apply_terrain(_d) {
         var _x = _c[0];
         var _y = _c[1];
         if (!is_numeric(_x) || !is_numeric(_y) || _x < 0 || _y < 0 || _x > _grid.dims.x - 2 || _y > _grid.dims.y - 2) { continue; }
-    if (_building) { global.__buildings = undefined; }
         var _ni = _y * _w + _x;
         var _before = mt_sync_capture_rect(_grid, _x, _y, _x + 1, _y + 1);
         var _gk = _c[2];

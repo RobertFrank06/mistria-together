@@ -64,6 +64,8 @@ function mt_night_active() {
 // object.interact override: claim only beds, only while playing together.
 function mt_night_on_interact(_node) {
     if (!mt_night_active()) { return undefined; }
+    // X28: not before the host's world is in.
+    if (mt_sync_holds_player()) { return true; }
     // A building a guest finishes would be lost for the whole farm (X55): the
     // host finishes it.
     try {
