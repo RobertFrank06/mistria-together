@@ -146,6 +146,30 @@ function mt_progress_guard_decor(_item) {
     return true;
 }
 
+// instance.created for the sign in front of a farm building: its popup offers
+// "Remove building", which refunds the materials and the contents on the guest
+// while the host keeps the building (X54). A guest online gets a toast instead.
+function mt_progress_guard_plate(_inst) {
+    try {
+        var _list = _inst.interactions;
+        for (var _i = 0; _i < _list.count(); _i++) {
+            var _it = _list.get(_i);
+            var _orig = _it.callback;
+            _it.callback = method(_inst, function() {
+                if (mt_night_active() && !mt_is_host()) {
+                    mt_ui_toast("Only the host can rename or remove buildings");
+                    mt_progress_state().plate_refused = (mt_progress_state()[$ "plate_refused"] ?? 0) + 1;
+                    return;
+                }
+                self.__mt_orig_plate();
+            });
+            _inst.__mt_orig_plate = _orig;
+        }
+    } catch (_e) {
+        mmapi_warn_rate_limited("mt_plate_guard", MT_MOD, "could not guard a building sign: " + string(_e));
+    }
+}
+
 function mt_progress_apply_animal(_d) {
     var _a = find_animal(_d.i);
     if (_a == undefined) { return; }

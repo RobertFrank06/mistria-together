@@ -1071,6 +1071,13 @@ function mt_sync_dev_command(_cmd) {
             }
             _val = { allowed: mmapi_check_guards("items.use_guard", new LiveItem(_wpi)) != false };
             break;
+        case "plate_press":
+            // Interact with the first building sign in the room (X54).
+            if (!instance_exists(obj_farm_plate)) { _val = { found: false }; break; }
+            var _pl = instance_find(obj_farm_plate, 0);
+            _pl.interactions.get(0).callback();
+            _val = { found: true, refused: mt_progress_state()[$ "plate_refused"] ?? 0 };
+            break;
         case "rain_spell":
             // Summon Rain, as the spell casts it (X48).
             cast_spell(Spell.SummonRain);
