@@ -202,7 +202,7 @@ one Medium, a test gap (X16); the rest is Low (X13-X15, X17-X21).
   snapshots are about 100 KB packed (N10), so this only matters for very
   large worlds on slow links. **Fix if needed:** a second, priority queue for
   game messages that the writer drains first.
-- **X7.** A host stores every `id` it gets in `meta`/`live` and replays it
+- **X7** (part done 2026-12-08: an `id` whose fields or items this game cannot read is dropped before the host stores it, so one broken announcement is no longer replayed to everybody entering the room all day; scenario `items_bad_announce`, which failed with all 3 broken ones stored before. Valid but invented items are still trusted, as below.) A host stores every `id` it gets in `meta`/`live` and replays it
   to anyone entering that room ([MtItems.gml:121](mod/mt/gml/MtItems.gml:121));
   the items inside are deserialized as sent. Players are trusted and the
   lists are cleared every morning, so this is noted only: one modified or

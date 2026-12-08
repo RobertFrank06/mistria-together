@@ -116,6 +116,15 @@ function mt_items_tag_new() {
 
 function mt_items_on_id(_peer, _d) {
     var _it = mt_items_state();
+    // An announcement this game cannot read is dropped here: the host would
+    // otherwise replay it to everybody entering the room all day (X7).
+    if (!is_string(_d[$ "gid"]) || !is_numeric(_d[$ "x"]) || !is_numeric(_d[$ "y"]) || !is_array(_d[$ "items"])) { return; }
+    try {
+        for (var _v = 0; _v < array_length(_d.items); _v++) { deserialize_live_item(_d.items[_v]); }
+    } catch (_e) {
+        mmapi_warn_rate_limited("mt_items_bad_id", MT_MOD, "ignored an item announcement it could not read: " + string(_e));
+        return;
+    }
     if (mt_is_host()) { _it.live[$ _d.gid] = true; _it.meta[$ _d.gid] = _d; }
     if (_it.tracked[$ _d.gid] != undefined && mt_items_find(_d.gid) != undefined) { return; }
     mt_items_spawn(_d);
@@ -458,5 +467,5 @@ function mt_items_on_message(_peer, _t, _d) {
 
 function mt_items_dev_state() {
     var _it = mt_items_state();
-    return { events: _it.dbg_events, tagged: _it.dbg_tagged, active: mt_items_active(), tracked: array_length(struct_get_names(_it.tracked)), held: _it.held, locks: struct_get_names(_it.locks), menu: ANCHOR.get_menu(Menu.Storage) != undefined, pause: PAUSE_STATUS };
+    return { events: _it.dbg_events, tagged: _it.dbg_tagged, active: mt_items_active(), tracked: array_length(struct_get_names(_it.tracked)), meta: array_length(struct_get_names(_it.meta)), g: GRID == undefined ? undefined : mt_sync_grid_ref(GRID), held: _it.held, locks: struct_get_names(_it.locks), menu: ANCHOR.get_menu(Menu.Storage) != undefined, pause: PAUSE_STATUS };
 }
