@@ -42,6 +42,7 @@ tag run, plus the new ones below):
 - **X57 done**: `chest_update_no_drop` (a storage node is emptied before the game's erase; the bin both ways).
 - **X58 done**: `storage_not_stale` (a snapshot takes the replaced grids' chests and machines out of `STORAGE_NODES` and `FACTORIES`; the forage-position half is done too: `forage_lists_not_growing`, the snapshot apply empties `FORAGEABLES.candidate_positions` and `ARCHAEOLOGY.dig_sites_per_room` first; without it the guest's forage list was 358 after joining (double) and 537 after a rejoin, with it 179 both times).
 - **X55 stopgap**: a guest's "Build" on a construction site is refused with a toast (code only; the real fix, sending the finished building, is open).
+- **X55 routed to the host (2026-12-08)**: a guest's Build on a complete site sends `bq`; the host re-checks the site and recipe and runs the game's own steps (drain, `remove_blueprint_from_location`, `write_node` of `building_on_finish`; no effects, default name). The site's `wd` reaches guests at once; the finished building reaches them at the next morning's snapshot (remaining gap). Scenario `building_guest_build`.
 - **X54 host half done (2026-12-08)**: the host's building removal is now sent (`wd`; buildings are removal-synced only: `mt_sync_object_removal_synced`), a guest erases the building at once, and the host ignores a building `wd` from a guest. Before, the guest kept the building and its full chests until the morning while the drained contents lay outside. Scenario `building_host_remove` (dev command `building_remove`) passes, and times out with the send turned off.
 - **X22 done**: `night_drop_at_summary` (an announced night stays announced when the last guest leaves; a returning player gets its share back under its new id).
 - **X39 done in code**: the host sends the announcement again to a player that reports held for a night already announced ; scenario `night_drop_three_players` (3 players, `night`) passes, and fails with the resend turned off (guest 1 stays at its summary).
@@ -739,8 +740,8 @@ so objects near a player are not re-sent on every signature check.
   `nr` again after `welcome` (the same idea as X22/X39), or at least toast
   "Connection lost, go to bed again".
 
-- **X43 (confirmed in the game, 2026-12-08, with a temporary dev command,
 - **X43 host half (2026-12-08)**: the snapshot carries `DAYCARE` (`serialize_daycare`/`deserialize_daycare`), so a host's daycare changes reach guests. A guest's own daycare choice still does not reach the host; the menu guard on guests stays. Scenario `daycare_in_snapshot`.
+- **X43 (confirmed in the game, 2026-12-08, with a temporary dev command,
   since reverted).** `DAYCARE` is saved in the `gamedata` section (the
   world; `SaveGame.gml:63-98`), but the snapshot builds only the locations,
   interiors and a few world values ([MtSync.gml:181-195](mod/mt/gml/MtSync.gml:181)),

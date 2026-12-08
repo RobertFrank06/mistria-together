@@ -170,6 +170,75 @@ function mt_progress_guard_plate(_inst) {
     }
 }
 
+// A guest pressed "Build" on a construction site (X55): only the host finishes
+// a building, so a site whose materials are in is sent to the host. The guest
+// sees the materials in its own copy of the turn-in box; the host checks again.
+// Returns true when the press was dealt with (refused or asked).
+function mt_progress_guest_build(_node) {
+    try {
+        var _box = stable_crafting_table_node_get_turn_in_box(_node);
+        var _bp = BLUEPRINT_PROTOTYPES[_box.blueprint_id];
+        if (CURRENT_LOCATION_ID != LocationId.Farm || !inventory_satisfies_recipe(_bp.turn_in_box_recipe, _box.inventory)) {
+            mt_ui_toast("Only the host can finish a building");
+            return true;
+        }
+        mt_send(MT_TO_HOST, { t: "bq", g: mt_sync_grid_ref(GRID), b: _box.blueprint_id, x: _node.blueprint_top_left_x, y: _node.blueprint_top_left_y });
+        mt_progress_state().build_asked = (mt_progress_state()[$ "build_asked"] ?? 0) + 1;
+        mt_ui_toast("Asked the host to build it");
+    } catch (_e) {
+        mmapi_warn_rate_limited("mt_guest_build", MT_MOD, "could not ask the host to build: " + string(_e));
+        mt_ui_toast("Only the host can finish a building");
+    }
+    return true;
+}
+
+// Host: a guest asks to finish the construction site whose top-left is x, y
+// (message bq: g grid ref, b blueprint id, x, y). The game's "Build" button
+// (GridActions/Interact.gml:356-402) is a closure inside a popup, so its steps
+// are repeated here without the popup and the name prompt: drain the materials,
+// remove the site, write the building. The site's removal then goes out as wd
+// through the ordinary scan; the building itself is sent with the next snapshot.
+// Returns "" when built, else the reason.
+function mt_progress_host_build(_d) {
+    try {
+        var _grid = mt_sync_find_grid(_d[$ "g"]);
+        if (_grid == undefined || _grid.location_id != LocationId.Farm || _grid.dyn_index != undefined) { return "not the farm"; }
+        if (!is_numeric(_d[$ "x"]) || !is_numeric(_d[$ "y"]) || !is_numeric(_d[$ "b"])) { return "bad request"; }
+        if (_d.b < 0 || _d.b >= Blueprint.LEN) { return "bad blueprint"; }
+        var _x = floor(_d.x);
+        var _y = floor(_d.y);
+        var _proto = BLUEPRINT_PROTOTYPES[_d.b];
+        if (_proto == undefined || _proto.building_on_finish == undefined) { return "no building"; }
+        if (_x < 0 || _y < 0 || _x + _proto.size.x > _grid.dims.x || _y + _proto.size.y > _grid.dims.y) { return "out of range"; }
+        // The turn-in box at its place in the blueprint, still part of this site.
+        var _box = undefined;
+        for (var _i = 0; _i < array_length(_proto.objects) && _box == undefined; _i++) {
+            var _o = _proto.objects[_i];
+            if (_o.object_id != ObjectId.TurnInBox) { continue; }
+            var _ni = _grid.node_index_for_cell(_x + _o.pos.x, _y + _o.pos.y);
+            var _n = _grid.node_parent[_ni];
+            if (_grid.node_object_id[_ni] == ObjectId.TurnInBox && _n != undefined && _n[$ "blueprint_id"] == _d.b
+                && _n[$ "blueprint_top_left_x"] == _x && _n[$ "blueprint_top_left_y"] == _y) { _box = _n; }
+        }
+        if (_box == undefined) { return "no site"; }
+        if (!inventory_satisfies_recipe(_proto.turn_in_box_recipe, _box.inventory)) { return "materials missing"; }
+        var _tln = _grid.node_parent[_grid.node_index_for_cell(_x, _y)];
+        var _spawner = _tln == undefined ? undefined : try_string_to_item_id(_tln[$ "blueprint_spawner"]);
+        if (_spawner == undefined) { return "no blueprint item"; }
+        inventory_drain_ingredients(_proto.turn_in_box_recipe, _box.inventory);
+        remove_blueprint_from_location(_grid, _x, _y, _d.b);
+        var _out = _grid.write_node(_x, _y, _proto.building_on_finish, ITEM_PROTOTYPES[_spawner].blueprint.variant);
+        if (_out == undefined) { mt_warn("build request: the building could not be written at " + string(_x) + "," + string(_y)); return "write failed"; }
+        _out.name = local_get(NODE_PROTOTYPES[_proto.building_on_finish].name);
+        global.__buildings = undefined;
+        mt_log("build request: finished a building at " + string(_x) + "," + string(_y));
+        return "";
+    } catch (_e) {
+        mmapi_warn_rate_limited("mt_host_build", MT_MOD, "could not build for a guest: " + string(_e));
+        return "error";
+    }
+}
+
 // instance.created for Ryis' ledger: the house upgrades, the second floor and
 // the farm expansion belong to the host's save; a guest that buys them pays
 // for something the next morning's snapshot undoes (X47). Its shop stays.
@@ -321,6 +390,7 @@ function mt_progress_on_message(_peer, _t, _d) {
                 }
                 break;
             case "wg": if (mt_is_host()) { mt_progress_apply_unlocks(_d[$ "l"]); } break;
+            case "bq": if (mt_is_host()) { mt_progress_host_build(_d); } break;
             case "an": mt_progress_apply_animal(_d); break;
         }
     } catch (_e) {

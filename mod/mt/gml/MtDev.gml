@@ -442,6 +442,26 @@ function mt_dev_run(_cmd) {
             }
             _val = { dyns: _dyns, here: GRID == undefined ? undefined : GRID.dyn_index };
             break;
+        case "site_place":
+            // X55: a small coop's construction site on the farm with its materials in the
+            // box, as a player's blueprint and a full box would leave it (not the building).
+            _val = mt_dev_site_place();
+            break;
+        case "site_state":
+            // The farm's construction sites (turn-in boxes with a blueprint), whether the
+            // box is full, and how many finished buildings of the kind there are.
+            _val = mt_dev_site_state();
+            break;
+        case "build_press":
+            // X55: "Build" on the farm's construction site table, through the interact override.
+            var _bt = undefined;
+            var _bfg = GRIDS[LocationId.Farm];
+            for (var _bti = 0; _bti < _bfg.node_len && _bt == undefined; _bti++) {
+                if (_bfg.node_object_id[_bti] == ObjectId.StableCraftingTable) { _bt = _bfg.node_parent[_bti]; }
+            }
+            if (_bt == undefined) { _val = { found: false }; break; }
+            _val = { found: true, vetoed: mt_night_on_interact(_bt) == true, asked: mt_progress_state()[$ "build_asked"] ?? 0 };
+            break;
         case "building_remove":
             // The host's "Remove building" without the popup: the first small coop on the
             // farm, its chests drained as the sign does, then erased (X54).
@@ -1150,6 +1170,58 @@ function mt_dev_animal_add() {
 
 // A cell of the object whose footprint starts at (_x, _y): the top-left cell
 // itself is not part of every object (trees).
+// X55 dev helpers: the small coop's blueprint and the item that places it.
+function mt_dev_site_proto() {
+    for (var _b = 0; _b < Blueprint.LEN; _b++) {
+        var _p = BLUEPRINT_PROTOTYPES[_b];
+        if (_p.building_on_finish != ObjectId.SmallCoop) { continue; }
+        for (var _i = 0; _i < ItemId.LEN; _i++) {
+            var _bpd = ITEM_PROTOTYPES[_i].blueprint;
+            if (_bpd != undefined && _bpd.blueprint == _b) { return { bp: _b, proto: _p, item: _i }; }
+        }
+    }
+    throw "no small coop blueprint";
+}
+
+function mt_dev_site_place() {
+    var _s = mt_dev_site_proto();
+    var _fg = GRIDS[LocationId.Farm];
+    for (var _y = 16; _y < _fg.dims.y - 16; _y += 2) {
+        for (var _x = 16; _x < _fg.dims.x - 16; _x += 2) {
+            if (!write_blueprint_to_location(_fg, _x, _y, _s.bp, item_id_to_string(_s.item))) { continue; }
+            for (var _o = 0; _o < array_length(_s.proto.objects); _o++) {
+                var _ob = _s.proto.objects[_o];
+                if (_ob.object_id != ObjectId.TurnInBox) { continue; }
+                var _box = _fg.node_parent[_fg.node_index_for_cell(_x + _ob.pos.x, _y + _ob.pos.y)];
+                var _names = struct_get_names(_s.proto.turn_in_box_recipe);
+                for (var _k = 0; _k < array_length(_names); _k++) {
+                    var _left = _box.inventory.add(real(_names[_k]), _s.proto.turn_in_box_recipe[$ _names[_k]]);
+                    if (_left > 0) { throw "the box has no room for the materials"; }
+                }
+                return { x: _x, y: _y, full: inventory_satisfies_recipe(_s.proto.turn_in_box_recipe, _box.inventory) };
+            }
+        }
+    }
+    throw "no room for the site";
+}
+
+function mt_dev_site_state() {
+    var _s = mt_dev_site_proto();
+    var _fg = GRIDS[LocationId.Farm];
+    var _sites = 0;
+    var _full = 0;
+    var _built = 0;
+    for (var _i = 0; _i < _fg.node_len; _i++) {
+        var _n = _fg.node_parent[_i];
+        if (_fg.node_object_id[_i] == ObjectId.TurnInBox && _n != undefined && _n[$ "blueprint_id"] == _s.bp && _n.top_left_x + _n.top_left_y * _fg.dims.x == _i) {
+            _sites += 1;
+            if (inventory_satisfies_recipe(_s.proto.turn_in_box_recipe, _n.inventory)) { _full += 1; }
+        }
+        if (_fg.node_object_id[_i] == ObjectId.SmallCoop && _n.top_left_x + _n.top_left_y * _fg.dims.x == _i) { _built += 1; }
+    }
+    return { sites: _sites, full: _full, coops: _built };
+}
+
 function mt_dev_object_cell(_x, _y) {
     var _ni = mt_sync_find_by_root(GRID, _x, _y) ?? GRID.node_index_for_cell(_x, _y);
     if (GRID.node_object_id[_ni] == undefined) {

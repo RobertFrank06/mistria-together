@@ -67,11 +67,10 @@ function mt_night_on_interact(_node) {
     // X28: not before the host's world is in.
     if (mt_sync_holds_player()) { return true; }
     // A building a guest finishes would be lost for the whole farm (X55): the
-    // host finishes it.
+    // host finishes it, when asked.
     try {
         if (!mt_is_host() && _node.object_id == ObjectId.StableCraftingTable) {
-            mt_ui_toast("Only the host can finish a building");
-            return true;
+            return mt_progress_guest_build(_node);
         }
     } catch (_e) {}
     var _lock = mt_items_on_interact(_node);
