@@ -102,6 +102,22 @@ function mt_progress_animals_scan() {
     }
 }
 
+// ui.menu_opened: adopting and selling animals change the host's buildings, which
+// a guest cannot change for the farm: the gold would be spent or earned for
+// nothing and the animal come back the next morning (X46).
+function mt_progress_guard_menus(_ctx) {
+    if (!mt_night_active() || mt_is_host()) { return; }
+    try {
+        var _m = ANCHOR.get_menu(Menu.Adoption);
+        if (_m == undefined) { _m = ANCHOR.get_menu(Menu.SellAnimals); }
+        if (_m == undefined) { return; }
+        _m.close();
+        mt_ui_toast("Only the host can adopt or sell animals");
+    } catch (_e) {
+        mmapi_warn_rate_limited("mt_animal_guard", MT_MOD, "could not close the animal menu: " + string(_e));
+    }
+}
+
 function mt_progress_apply_animal(_d) {
     var _a = find_animal(_d.i);
     if (_a == undefined) { return; }

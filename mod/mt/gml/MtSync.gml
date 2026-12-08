@@ -1041,10 +1041,30 @@ function mt_sync_drain_storage(_node) {
     }
 }
 
+// Two interiors of one kind (two small coops) share a location id, and the game
+// takes a grid with the current room's id for the current room: writing to the
+// other one draws a phantom in this room and breaks the erase (X62). Such a
+// change waits until the player has left.
+function mt_sync_twin_room(_grid) {
+    return _grid != GRID && GRID != undefined && _grid.location_id == GRID.location_id;
+}
+
+function mt_sync_defer(_t, _d) {
+    var _s = mt_sync_state();
+    var _list = _s[$ "retry"] ?? [];
+    var _key = json_stringify(_d[$ "g"]) + ":" + string(_d[$ "x"]) + ":" + string(_d[$ "y"]);
+    for (var _i = array_length(_list) - 1; _i >= 0; _i--) {
+        if (_list[_i].key == _key) { array_delete(_list, _i, 1); }
+    }
+    if (array_length(_list) < 64) { array_push(_list, { key: _key, t: _t, d: _d, left: 1800, defer: true }); }
+    _s.retry = _list;
+}
+
 function mt_sync_apply_object(_d) {
     var _grid = mt_sync_find_grid(_d[$ "g"]);
     var _obj = _d[$ "o"];
     if (_grid == undefined || !is_struct(_obj) || !is_numeric(_d[$ "x"]) || !is_numeric(_d[$ "y"])) { return; }
+    if (mt_sync_twin_room(_grid)) { mt_sync_defer("wo", _d); return; }
     if (_grid.try_node_index_for_cell(_d.x, _d.y) == undefined) { return; }
     var _oid = try_string_to_object_id(_obj[$ "object_id"]);
     if (_oid == undefined || !mt_sync_object_synced(_oid)) { return; }
@@ -1090,7 +1110,7 @@ function mt_sync_retry_note(_s, _grid, _d) {
         if (_list[_i].key == _key) { array_delete(_list, _i, 1); }
     }
     if (mt_sync_find_by_root(_grid, _d.x, _d.y) == undefined && array_length(_list) < 64) {
-        array_push(_list, { key: _key, d: _d, left: 30 });
+        array_push(_list, { key: _key, t: "wo", d: _d, left: 30 });
     }
     _s.retry = _list;
 }
@@ -1124,9 +1144,17 @@ function mt_sync_retry_tick(_s) {
         var _e = _now[_i];
         _e.left -= 1;
         if (_e.left < 0) { continue; }
+        // Something stands at that root now (the player placed one of its own):
+        // the refused change is not applied over it.
+        if (!(_e[$ "defer"] ?? false) && _e.t == "wo") {
+            var _rg = mt_sync_find_grid(_e.d[$ "g"]);
+            if (_rg != undefined && mt_sync_find_by_root(_rg, _e.d.x, _e.d.y) != undefined) { continue; }
+        }
         // A newer change for the same object replaces this one.
         var _step = mt_sync_state();
-        try { mt_sync_apply_object(_e.d); } catch (_x) {}
+        try {
+            if (_e.t == "wd") { mt_sync_apply_delete(_e.d); } else { mt_sync_apply_object(_e.d); }
+        } catch (_x) {}
         var _list2 = _step.retry;
         var _found = false;
         for (var _j = 0; _j < array_length(_list2); _j++) { if (_list2[_j].key == _e.key) { _list2[_j].left = _e.left; _found = true; } }
@@ -1137,6 +1165,7 @@ function mt_sync_retry_tick(_s) {
 function mt_sync_apply_delete(_d) {
     var _grid = mt_sync_find_grid(_d[$ "g"]);
     if (_grid == undefined || !is_numeric(_d[$ "x"]) || !is_numeric(_d[$ "y"])) { return; }
+    if (mt_sync_twin_room(_grid)) { mt_sync_defer("wd", _d); return; }
     if (_d[$ "r"] == 1) {
         var _rn = mt_sync_find_rug_by_root(_grid, _d.x, _d.y);
         if (_rn != undefined) { erase_rug_node(_grid, _rn); }

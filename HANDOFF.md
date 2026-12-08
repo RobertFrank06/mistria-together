@@ -61,6 +61,9 @@ tag run, plus the new ones below):
 - **X28, bounded wait**: a chest left open no longer holds a snapshot back for ever (closed after 1800 frames; code only; the "hold the farmhand until the first snapshot" half is open).
 - **X53 done (code only)**: `tick_isolation` and `tick_isolation_entry` wait for the log line before checking it (not run again yet).
 - **X31 done (code only)**: the hub holds at most 8 unidentified connections per remote address (loopback exempt); README warns about short passwords on an open host port. **X32, X34, X12 done** (the `menu`, `mines` and `smoke` tags passed, 17 of 17): a locked session's LAN beacon carries no names (the Join row says "Private farm"); the host draws the mine seed when it makes the day's itinerary; README says what a host crash costs a farmhand.
+- **X46 done for adoption and sale**: `animal_menu_guest` (the adoption and sell menus close on a guest with a toast; moving an animal is harmless and left).
+- **X62 partly done (code only)**: a change for a twin interior (same location id as the room the player stands in) waits in the retry list (up to 1800 ticks) until the player has left, so no phantom is drawn and the erase cannot throw; no scenario (it needs two small coops).
+- **Full suite after all of the above except X46 and the last X62/retry guard**: `gametest.py run --jobs 1`, **105 of 105 passed**, 444 assertions, no retry needed.
 - **X49 done**: README names the host-only Build, the removal gap and the state that is not live yet.
 
 Not touched: X54 (the removal sign is an instance interaction, not an `object.interact` node, so the guest refusal needs another hook), X62, X59, X61, and the rest below.

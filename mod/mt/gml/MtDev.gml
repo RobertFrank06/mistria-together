@@ -574,6 +574,14 @@ function mt_dev_run(_cmd) {
             mt_dev_note("chest node: " + string(struct_get_names(_cnode)));
             try { interact(_cnode); } catch (_ci) { mt_dev_note("interact threw after the call: " + string(_ci)); }
             break;
+        case "menu_spawn":
+            // Open one of the game's menus the way a shop would.
+            if (_cmd.name == "adoption") { ANCHOR.spawn_menu(Menu.Adoption); }
+            _val = { open: ANCHOR.get_menu(Menu.Adoption) != undefined };
+            break;
+        case "menu_is_open":
+            _val = { open: ANCHOR.get_menu(Menu.Adoption) != undefined };
+            break;
         case "chest_close":
             var _sm = ANCHOR.get_menu(Menu.Storage);
             if (_sm != undefined) { _sm.close(); }
