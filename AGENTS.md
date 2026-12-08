@@ -420,10 +420,10 @@ with the code; `tools/lint-gml.py` checks that every type has a handler.
 
 | t | From -> to | Reliable | Phase | Meaning |
 | --- | --- | --- | --- | --- |
-| `hi` | any -> all | yes | shipped (+`fh` in 1.4) | name, farm, appearance; `fh` = the farmhand id (empty for the host); `run` = the sending game process (1.6) |
+| `hi` | any -> all | yes | shipped (+`fh` in 1.4) | name, farm, appearance; `fh` = the farmhand id (empty for the host); `run` = the sending game process (1.6); `hk` = the host's farm key, pinned by a farmhand (1.6.1) |
 | `p` | any -> all | no | shipped (+`q` in 7) | pose |
 | `ps` | any -> all | yes | shipped | held item, tool, attachment |
-| `tm` | host -> all | yes | shipped, changed in 1 and 8 | calendar, session time, pause, weather |
+| `tm` | host -> all | yes | shipped, changed in 1 and 8 | calendar, session time, pause, weather; `us` = 1 while the weather comes from a spell, which a guest copies without watering (1.6.1) |
 | `wreq` | guest -> host | yes | shipped | ask for a snapshot |
 | `wa` | guest -> host | yes | 1.6 | a snapshot was applied; `ws` = the newest change it held. The host sends every newer change again |
 | `wo` `wd` `wt` | guest -> host -> others | yes | shipped, changed in 1.5 | object put, object removed, soil cells; the host numbers them (`n`), a guest sends the last number it saw (`b`), and a stale change is answered with the host's version |
@@ -433,11 +433,13 @@ with the code; `tools/lint-gml.py` checks that every type has a handler.
 | `gd` `gx` `gb` | see 4B | yes | 4 | shared wallet: spend/earn (guest -> host), refused, balance (host -> all) |
 | `gm` | host -> guest(s) | yes | 4, changed in 1.4 | wallet `mode` and this farmhand's `gold` from the ledger (on its first `hi`, and on a switch). No `gold`: the host does not know it yet, report with `gr` at once. `dup` (1.6): this farmhand is already playing, leave |
 | `mu` `md` | any -> all | yes | 5 | museum donation, mine depth |
-| `an` | any -> all | yes | 5 | animal care state |
+| `an` | any -> all | yes | 5 | animal care state; `hp` = heart points (1.6.1) |
 | `id` `ic` `cg` `cd` `ix` `il` | see 6 | yes | 6, 7 | dropped items (announce, claim, granted, denied, gone, list) |
 | `kl` `kg` `kd` `kr` | see 6 | yes | 6 | chest lock (request, granted, denied, release) |
 | `gr` | guest -> host | yes | 4, changed in 1.4 | own gold `g` and farmhand id `fh`, into the host's ledger (separate mode; in shared mode only a farmhand's first report counts, and joins the pool) |
 | `wu` | host -> all | yes | 5 | unlocked world mods |
+| `wg` | guest -> host | yes | 1.6.1 | world mods this guest unlocked, sent after its first `wu`; the host fulfills them |
+| `mq` `mr` | guest -> host, host -> guest | yes | 1.6.1 | a late arrival asks for the removals on its mine floor; the host answers with their roots |
 | `mi` | host -> all | yes | 8 | the day's mine rooms |
 
 System messages from the companion (`from = -1`): `welcome`, `join`, `leave`,
