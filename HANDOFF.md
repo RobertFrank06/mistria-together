@@ -73,6 +73,8 @@ Not touched: X62, X59, X61, and the rest below.
 
 - Full suite after X36–X52: 112/112 (one retry). `night_guest_acts_early` failed once on a `near` compare: forage grass and weeds stood in different rows on the two machines, which is the open forage-position half of X58, not a regression.
 
+- `ipc_write_failures` flake: the guest restarts its session after 60 failed batch writes, and a write is only tried while something is queued, so an idle guest (little pose traffic) can need much longer than the scenario's old 20 s. The wait is now 90 s. This is the likely cause, not proven: the runs where it failed were not logged at frame level.
+
 ### Read this time
 
 In full: `MtSync`, `MtPlayers`, `MtIpc`, `MtBoot`, `MtNet`, `MtWorld`,
