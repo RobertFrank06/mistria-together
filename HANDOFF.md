@@ -207,7 +207,7 @@ one Medium, a test gap (X16); the rest is Low (X13-X15, X17-X21).
   the items inside are deserialized as sent. Players are trusted and the
   lists are cleared every morning, so this is noted only: one modified or
   buggy client can create items for others, the same class as R6/V11.
-- **X8** (fixed on Linux, 2026-12-08: without systemd `install` scans `/proc/*/cmdline` and stops only daemons with neither `--instance` nor `--data-dir`, never itself; `install::is_plain_daemon_argv`, unit test `daemon_argv_filter_skips_instances`. Windows still uses `taskkill /IM`: filtering by command line there needs wmic or PowerShell). On Linux without systemd `install` runs
+- **X8** (fixed on Linux, 2026-12-08: without systemd `install` scans `/proc/*/cmdline` and stops only daemons with neither `--instance` nor `--data-dir`, never itself; `install::is_plain_daemon_argv`, unit test `daemon_argv_filter_skips_instances`. Windows still uses `taskkill /IM`, on purpose: `install` must stop whatever runs the installed exe, because Windows locks a running file and the copy would fail; the rig is Linux-only and players run one companion, so a PowerShell command-line filter would only add an untestable failure path. The Windows target compile-checks (`cargo check --target x86_64-pc-windows-gnu`).) On Linux without systemd `install` runs
   `pkill -f "[m]istria-together daemon"`, and on Windows `taskkill /IM
   mistria-together.exe` ([install.rs:258](companion/src/install.rs:258),
   [:286](companion/src/install.rs:286), [:329](companion/src/install.rs:329)).
