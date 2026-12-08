@@ -43,6 +43,10 @@ def run(session):
     vetoes = [guest.cmd({"cmd": "interact", "x": x, "y": y}).get("vetoed") for x, y in objs]
     expect(all(v is True for v in vetoes), f"the guest cannot use objects before the host's world is in ({vetoes})")
 
+    # A tool swing (axe, hoe) hits nothing either.
+    tt = guest.cmd({"cmd": "tool_targets", "x": objs[0][0], "y": objs[0][1]})
+    expect(tt["count"] == 0, f"a tool hits nothing before the host's world is in ({tt})")
+
     # 2. A stale change is not sent.
     sent = sync(guest)["sent"]
     host_received = sync(host)["received"]
@@ -59,3 +63,5 @@ def run(session):
     objs = [(o["x"], o["y"]) for o in guest.cmd({"cmd": "find"})["objects"]]
     vetoes = [guest.cmd({"cmd": "interact", "x": x, "y": y}).get("vetoed") for x, y in objs]
     expect(any(v is False for v in vetoes), f"objects can be used once the world is adopted ({vetoes})")
+    tt = guest.cmd({"cmd": "tool_targets", "x": objs[0][0], "y": objs[0][1]})
+    expect(tt["count"] == 1, f"tools work once the world is adopted ({tt})")

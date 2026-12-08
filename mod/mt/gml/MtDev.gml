@@ -1291,6 +1291,11 @@ function mt_sync_dev_command(_cmd) {
             var _node = GRID.node_parent[mt_dev_object_cell(_x, _y)];
             _node.hitpoints -= 1;
             break;
+        case "tool_targets":
+            // X28: how many cells a tool swing at x, y would hit after the mod's tool.targets filter.
+            var _tt = mmapi_apply_filters("tool.targets", List(Vec2(_x, _y)), { x: _x, y: _y, range_pattern: 0, cardinal: 0, item: undefined });
+            _val = { count: _tt.count() };
+            break;
         case "interact":
             // X28: would the object.interact override stop the player using the object at x,y?
             var _inode = GRID.node_parent[mt_dev_object_cell(_x, _y)];

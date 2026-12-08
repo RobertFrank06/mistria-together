@@ -114,6 +114,17 @@ function mt_sync_holds_player() {
     return true;
 }
 
+// tool.targets filter: a tool swing (axe, hoe, pick) of a held farmhand hits
+// nothing, like an object it may not use yet (X28).
+function mt_sync_filter_tool_targets(_targets, _ctx) {
+    try {
+        if (mt_sync_holds_player()) { return EmptyList(); }
+    } catch (_e) {
+        mmapi_warn_rate_limited("mt_tool_targets", MT_MOD, "tool hold failed: " + string(_e));
+    }
+    return undefined;
+}
+
 // The host's calendar moved on (it slept): a fresh snapshot follows.
 function mt_sync_on_host_day(_cal) {
     var _s = mt_sync_state();

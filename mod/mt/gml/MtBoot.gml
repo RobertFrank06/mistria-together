@@ -241,6 +241,7 @@ function mt_register() {
     mmapi_override("object.interact", mt_night_on_interact);
     mmapi_filter("player.gold_delta", mt_money_filter_gold);
     mmapi_filter("clock.time_advance", mt_world_filter_time_advance);
+    mmapi_filter("tool.targets", mt_sync_filter_tool_targets);
     mmapi_guard("game.save_guard", mt_world_save_guard);
 }
 
