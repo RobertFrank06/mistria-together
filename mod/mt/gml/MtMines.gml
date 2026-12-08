@@ -26,6 +26,7 @@ function mt_mines_host_make() {
     // on (or restored) before any guest is online, and the list must exist by
     // the time one joins (N4).
     if (!mt_is_host() || !mt_world_state().mines) { return; }
+    mt_mines_state().removed = {};
     // A session's first day must not use the default seed: every session would
     // build the same object layout (X34).
     if (mt_world_state().mine_seed == 1) { mt_world_state().mine_seed = irandom(1000000000); }
@@ -44,7 +45,28 @@ function mt_mines_host_make() {
     }
 }
 
+// X41: the host keeps, per floor and day, the objects taken off it. A player
+// who comes to a floor later asks for the list and removes them before play;
+// changes are otherwise applied only to a floor someone stands on.
+function mt_mines_note_removed(_msg) {
+    if (!mt_is_host() || _msg[$ "t"] != "wd" || _msg[$ "r"] == 1) { return; }
+    var _g = _msg[$ "g"];
+    if (!is_array(_g) || array_length(_g) < 3 || _g[0] != LocationId.Dungeon) { return; }
+    var _m = mt_mines_state();
+    var _k = string(_g[2]);
+    if (_m.removed[$ _k] == undefined) { _m.removed[$ _k] = []; }
+    var _l = _m.removed[$ _k];
+    if (array_length(_l) < 2000) { array_push(_l, [_msg.x, _msg.y]); }
+}
+
 function mt_mines_on_message(_peer, _t, _d) {
+    var _m = mt_mines_state();
+    if (_t == "mq" && mt_is_host() && is_numeric(_d[$ "f"])) {
+        mt_send(_peer.id, { t: "mr", f: _d.f, l: _m.removed[$ string(_d.f)] ?? [] });
+    }
+    if (_t == "mr" && _peer.id == __mt_rt().host_id && is_numeric(_d[$ "f"]) && is_array(_d[$ "l"])) {
+        array_push(_m.pending, { f: _d.f, l: _d.l, until: __mt_rt().frame + 600 });
+    }
     if (_t == "mi" && _peer.id == __mt_rt().host_id && is_array(_d[$ "l"])) { mt_world_state().mine_itin = _d.l; }
 }
 
@@ -78,6 +100,7 @@ function mt_mines_on_build_begin(_ctx) {
 // game's random numbers seeded: go back to real randomness after a while.
 function mt_mines_tick() {
     var _m = mt_mines_state();
+    if (array_length(_m.pending) > 0) { mt_mines_apply_pending(); }
     if (_m.seeded && __mt_rt().frame - (_m[$ "seeded_frame"] ?? 0) > 60 * 20) {
         _m.seeded = false;
         randomize();
@@ -87,14 +110,36 @@ function mt_mines_tick() {
 
 function mt_mines_on_floor_built(_ctx) {
     var _m = mt_mines_state();
+    if (mt_mines_enabled()) {
+        var _f = mt_mines_floor();
+        if (mt_is_host()) { array_push(_m.pending, { f: _f, l: _m.removed[$ string(_f)] ?? [], until: __mt_rt().frame + 600 }); }
+        else { mt_send(MT_TO_HOST, { t: "mq", f: _f }); }
+    }
     if (!_m.seeded) { return; }
     _m.seeded = false;
     randomize();
 }
 
+// Remove what the host says is gone, once the floor is the current grid.
+function mt_mines_apply_pending() {
+    var _m = mt_mines_state();
+    for (var _i = array_length(_m.pending) - 1; _i >= 0; _i--) {
+        var _e = _m.pending[_i];
+        var _ready = GRID != undefined && GRID.location_id == LocationId.Dungeon && GRID.is_setup && mt_mines_floor() == _e.f;
+        if (_ready) {
+            for (var _j = 0; _j < array_length(_e.l); _j++) {
+                var _c = _e.l[_j];
+                if (is_array(_c) && array_length(_c) == 2) { mt_sync_apply_delete({ g: [LocationId.Dungeon, -1, _e.f], x: _c[0], y: _c[1] }); }
+            }
+            mt_log("mines: removed " + string(array_length(_e.l)) + " objects already gone on floor " + string(_e.f));
+        }
+        if (_ready || __mt_rt().frame > _e.until) { array_delete(_m.pending, _i, 1); }
+    }
+}
+
 function mt_mines_state() {
     var _rt = __mt_rt();
-    if (_rt[$ "mines"] == undefined) { _rt.mines = { seeded: false }; }
+    if (_rt[$ "mines"] == undefined) { _rt.mines = { seeded: false, removed: {}, pending: [] }; }
     return _rt.mines;
 }
 

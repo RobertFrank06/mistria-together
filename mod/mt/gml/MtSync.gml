@@ -1254,6 +1254,7 @@ function mt_sync_cell_key_s(_refkey, _cell) {
 }
 
 function mt_sync_remember(_s, _msg, _by) {
+    mt_mines_note_removed(_msg);
     if (_msg.t == "wt") {
         var _gk = json_stringify(_msg.g);
         for (var _i = 0; _i < array_length(_msg.c); _i++) {

@@ -234,7 +234,7 @@ function mt_world_on_message(_peer, _t, _d) {
         mt_world_on_time(_peer, _d);
         return;
     }
-    if (_t == "mi") {
+    if (_t == "mi" || _t == "mq" || _t == "mr") {
         mt_mines_on_message(_peer, _t, _d);
         return;
     }
