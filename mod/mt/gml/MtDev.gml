@@ -613,6 +613,12 @@ function mt_dev_run(_cmd) {
         case "wm_state":
             _val = { on: world_mod_enabled(_cmd.i), count: array_length(mt_progress_unlocked_list()) };
             break;
+        case "scene_mark":
+            MIST.mark_scene_has_played(_cmd.id);
+            break;
+        case "scene_seen":
+            _val = { seen: MIST.scene_history.contains(_cmd.id), mods: array_length(mt_progress_unlocked_list()) };
+            break;
         case "wm_probe":
             // What do the world mods' requirements look like? (spike)
             _val = { mods: [] };

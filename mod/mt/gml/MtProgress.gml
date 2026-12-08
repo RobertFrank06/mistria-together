@@ -213,15 +213,31 @@ function mt_progress_unlocked_list() {
     return _out;
 }
 
+// Heart events the world mods hang on (fiddle/world_mod.toml). They are the
+// player's own (DESIGN section 3): a farmhand must still be able to see them (X51).
+function mt_progress_heart_scenes() {
+    return ["eiland_eight_hearts", "balor_eight_hearts"];
+}
+
 function mt_progress_fulfill_mod(_i) {
     var _req = WORLD_MODS[_i].requirements;
     if (!is_array(_req)) { return; }
+    var _hearts = mt_progress_heart_scenes();
+    var _had = [];
+    for (var _h = 0; _h < array_length(_hearts); _h++) { array_push(_had, MIST.scene_history.contains(_hearts[_h])); }
     for (var _r = 0; _r < array_length(_req); _r++) {
         if (_req[_r] == undefined || (is_array(_req[_r]) && array_length(_req[_r]) == 0)) { continue; }
         if (_r == Requirement.HasGold || _r == Requirement.HasItem || _r == Requirement.SuppliedItems
             || _r == Requirement.ShippedItem || _r == Requirement.ShippedTag) { continue; }
         try { fulfill_requirement(_r, _req[_r]); }
         catch (_e) { mmapi_warn_rate_limited("mt_unlock", MT_MOD, "could not unlock world mod " + string(_i) + ": " + string(_e)); }
+    }
+    // A scene the unlock marked as seen is taken back out (the area it opens
+    // stays shut for this player until it sees the scene itself).
+    if (!mt_is_host()) {
+        for (var _h2 = 0; _h2 < array_length(_hearts); _h2++) {
+            if (!_had[_h2] && MIST.scene_history.contains(_hearts[_h2])) { MIST.scene_history.remove(_hearts[_h2]); }
+        }
     }
 }
 
