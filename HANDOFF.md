@@ -742,6 +742,7 @@ so objects near a player are not re-sent on every signature check.
 
 - **X43 host half (2026-12-08)**: the snapshot carries `DAYCARE` (`serialize_daycare`/`deserialize_daycare`), so a host's daycare changes reach guests. A guest's own daycare choice still does not reach the host; the menu guard on guests stays. Scenario `daycare_in_snapshot`.
 - **Flake seen 2026-12-08**: `progress_museum` failed once after 160 s (probably `finish_night` timing out; the host's log shows the morning came) in a `progress` tag run, then passed on retry and 3 of 3 runs alone. It had passed in five earlier full runs. Not investigated.
+- **Full suite on everything (2026-12-08, after X55 and X43)**: 124/124, 530 assertions. `ipc_write_failures` and `tick_isolation` each failed once and passed on retry: both are known warm-start flakes (see X53 and the `ipc_write_failures` notes), not investigated further.
 - **X43 (confirmed in the game, 2026-12-08, with a temporary dev command,
   since reverted).** `DAYCARE` is saved in the `gamedata` section (the
   world; `SaveGame.gml:63-98`), but the snapshot builds only the locations,
