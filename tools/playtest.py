@@ -80,8 +80,15 @@ def game(name):
     g.companion = _Pid(entry["cpid"])
     if g.proc.poll() is not None:
         raise PlayError(f"{name} is not running any more (crashed or killed); stop and start again")
-    # Commands are numbered; the game says which one it reads next.
-    g.seq = g.state().get("cmd_seq", 0)
+    # Commands are numbered. The game says which one it reads next, but only
+    # every 15 frames: a call right after another would reuse a number, so
+    # also count the command files already written (start wipes them).
+    seq = g.state().get("cmd_seq", 0)
+    for f in g.ipc.glob("dev_*_*.json"):
+        n = f.stem.rsplit("_", 1)[-1]
+        if n.isdigit():
+            seq = max(seq, int(n) + 1)
+    g.seq = seq
     return g
 
 
