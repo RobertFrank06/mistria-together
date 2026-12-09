@@ -101,6 +101,8 @@ Not touched: X62, X59, X61, and the rest below.
     building to another, so this only follows such a race. **Fix:** let the
     host decide moves (a guest's `dc` goes to the host, which applies and
     sends it on, or answers with where the animal is).
+- Full suite after Y1 and Y2 (1.6.2, `MT_PROTO` 15): **129 of 129**, 549
+  assertions, no retry needed.
 
 ### Read this time
 
