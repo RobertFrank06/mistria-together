@@ -101,6 +101,7 @@ Not touched: X62, X59, X61, and the rest below.
     building to another, so this only follows such a race. **Fix:** let the
     host decide moves (a guest's `dc` goes to the host, which applies and
     sends it on, or answers with where the animal is).
+- **Y3 (Low, from the pre-release read). Done (1.6.2, no wire change): nothing on screen said how to reach the Multiplayer panel. The first time a game is online and free to play, a toast names the key (`mt_ui_tick_key_hint`); toasts are now logged (`toast: ...`). Scenario `menu_key_hint` (failed before, timing out on the notice).**
 - Shuffled full run after Y1, Y2 (`--shuffle 4242`, no retries): 128 of 130.
   `bug_report` had no mod log after a warm reset: the reset deletes
   `mod_data`, and the game keeps writing its log to the deleted file. Waiting

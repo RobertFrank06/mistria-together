@@ -40,11 +40,25 @@ function mt_ui_on_menu_key() {
     mt_menu_open();
 }
 
-// A toast in the game's own notification stack.
+// A toast in the game's own notification stack. Logged too, so a bug report
+// (and the test rig) shows what the player was told.
 function mt_ui_toast(_text) {
     try {
-        if (instance_exists(obj_ari)) { create_notification(ANCHOR.wrap_for_local(string(_text))); }
+        if (instance_exists(obj_ari)) {
+            create_notification(ANCHOR.wrap_for_local(string(_text)));
+            mt_log("toast: " + string(_text));
+        }
     } catch (_e) {}
+}
+
+// Nothing on screen says how to reach the Multiplayer panel: the first time
+// this game is online and free to play, a notice names the key. Once per game
+// process, not at every reconnect.
+function mt_ui_tick_key_hint() {
+    var _rt = __mt_rt();
+    if (_rt[$ "key_hint"] == true || game_paused()) { return; }
+    _rt.key_hint = true;
+    mt_ui_toast(string(mt_config().menu_key) + " opens the Multiplayer panel");
 }
 
 // The game's fonts are palette-indexed: text has to be drawn through a colour

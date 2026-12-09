@@ -191,6 +191,7 @@ function mt_tick() {
     if (_rt.online) {
         if (_in_world) {
             try { mt_players_tick(); } catch (_e) { mt_tick_error("players", _e); }
+            try { mt_ui_tick_key_hint(); } catch (_e) { mt_tick_error("key_hint", _e); }
             try { mt_world_tick(); } catch (_e) { mt_tick_error("world", _e); }
         } else if (mt_is_host() && array_length(_rt.peer_ids) > 0) {
             try { mt_world_tick_summary(); } catch (_e) { mt_tick_error("summary", _e); }
