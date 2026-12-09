@@ -71,9 +71,10 @@ In the order a normal week of play reaches them:
 
 ## 4. Playtest by hand
 
-`tools/playtest.py` is there (`docs/PLAYTEST.md`). Use it for section 1 and 3
-before writing each scenario: look at what the farmhand sees first. Still to
-check: how tools aim without a mouse.
+`tools/playtest.py` and its MCP server `tools/playtest_mcp.py` are there
+(`docs/PLAYTEST.md`). Use them for section 1 and 3 before writing each
+scenario: look at what the farmhand sees first. The mouse works (a real
+pointer in each game's own display), so tools can aim at a tile.
 
 ## 5. Small, open on purpose
 

@@ -54,8 +54,9 @@ Finished review notes (N, R, V, X, Y findings) are in git history:
 - `AGENTS.md` (this file): how to work on the code: rules, checks, the test
   rig, verified game facts and the message reference. Keep the message table
   in step with the code.
-- `tools/playtest.py`: play the rig game step by step (inputs, screenshots,
-  state); see `docs/PLAYTEST.md`.
+- `tools/playtest.py`: play the rig game step by step (inputs, mouse,
+  walking, screenshots, state); `tools/playtest_mcp.py` serves it as MCP
+  tools (registered in `.mcp.json`); see `docs/PLAYTEST.md`.
 - `docs/MECHANICS.md`: every game system in multiplayer (shared or personal, what the mod does, the
   proof or "untested"). Update its row when a fix or scenario changes one.
 - `TODO.md`: the open work: findings, tests to add, decisions, and their

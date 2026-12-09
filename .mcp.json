@@ -1,0 +1,8 @@
+{
+  "mcpServers": {
+    "mistria-playtest": {
+      "command": "python3",
+      "args": ["tools/playtest_mcp.py"]
+    }
+  }
+}

@@ -109,6 +109,14 @@ def screenshot(game, path):
 def game_display(game):
     """The gamescope display a rig game draws on, read from the environment of
     a process under its `rig.sh run` (gamescope gives it to the game)."""
+    return game_env(game, "GAMESCOPE_WAYLAND_DISPLAY")
+
+
+def game_env(game, name, game_only=False):
+    """An environment variable of a process under this rig game's gamescope
+    (`DISPLAY` is its own X server, `GAMESCOPE_WAYLAND_DISPLAY` its screen).
+    `game_only`: read it only from the game binary itself, never from the
+    launcher above gamescope (whose `DISPLAY` is the desktop's)."""
     if game.proc is None:
         return None
     todo = [game.proc.pid]
@@ -120,10 +128,14 @@ def game_display(game):
         seen.add(pid)
         try:
             env = Path(f"/proc/{pid}/environ").read_bytes().split(b"\0")
+            exe = Path(f"/proc/{pid}/cmdline").read_bytes().split(b"\0")[0]
         except OSError:
             continue
+        key = name.encode() + b"="
+        if game_only and not exe.endswith(b"FieldsOfMistria"):
+            env = []
         for kv in env:
-            if kv.startswith(b"GAMESCOPE_WAYLAND_DISPLAY="):
+            if kv.startswith(key):
                 return kv.split(b"=", 1)[1].decode()
         # gamescope starts its children from other threads: every task's list.
         for task in Path(f"/proc/{pid}/task").glob("*"):

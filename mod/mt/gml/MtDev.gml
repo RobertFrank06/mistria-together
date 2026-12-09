@@ -272,11 +272,19 @@ function mt_dev_run(_cmd) {
         case "key":
             // Hold a game input (playtest bridge) for `frames` frames, through
             // the game's own input code: the bound key reads as held.
-            var _kid = mt_dev_input_id(_cmd.key);
-            if (_kid == undefined) { throw "unknown input " + string(_cmd.key); }
+            // `keys` (a list) holds several at once, e.g. Up and Right.
+            var _names = _cmd[$ "keys"] ?? [_cmd.key];
+            var _kids = [];
+            for (var _ki = 0; _ki < array_length(_names); _ki++) {
+                var _kid = mt_dev_input_id(_names[_ki]);
+                if (_kid == undefined) { throw "unknown input " + string(_names[_ki]); }
+                array_push(_kids, _kid);
+            }
             mt_dev_input_hook();
             var _kq = __mt_rt()[$ "dev_keys"] ?? [];
-            array_push(_kq, { id: _kid, left: max(1, _cmd[$ "frames"] ?? 1), first: true });
+            for (var _ki = 0; _ki < array_length(_kids); _ki++) {
+                array_push(_kq, { id: _kids[_ki], left: max(1, _cmd[$ "frames"] ?? 1), first: true });
+            }
             __mt_rt().dev_keys = _kq;
             break;
         case "move":
@@ -1212,6 +1220,15 @@ function mt_dev_tick() {
             _state.paused = game_paused();
             _state.traveling = TAXI.is_traveling();
             _state.sync = mt_sync_dev_state();
+            // Playtest bridge: where the cursor points, and the camera, to
+            // turn room positions into screen positions.
+            try {
+                _state.mouse = [mouse_x(), mouse_y()];
+                _state.mouse_gui = [MOUSE_GUI_X, MOUSE_GUI_Y];
+                _state.using_mouse = obj_ari.using_mouse;
+                _state.cam = [CAMERA.left(), CAMERA.top(), CAMERA.right(), CAMERA.bottom()];
+            } catch (_e) { _state.view_error = string(_e); }
+            try { _state.room_name = location_id_to_string(GRID.location_id); } catch (_e) { _state.room_name = ""; }
         }
         _state.night = mt_night_dev_state();
         _state.money = mt_money_dev_state();
@@ -1561,6 +1578,20 @@ function mt_dev_input_id(_name) {
         case "Ride": return InputId.Ride;
         case "Spell": return InputId.CastPinnedSpell;
         case "Click": return InputId.LeftMouse;
+        case "PickUpOne": return InputId.PickUpOne;
+        case "Throw": return InputId.Throw;
+        case "RotateLeft": return InputId.RotateLeft;
+        case "RotateRight": return InputId.RotateRight;
+        case "Slot1": return InputId.SelectToolbarOne;
+        case "Slot2": return InputId.SelectToolbarTwo;
+        case "Slot3": return InputId.SelectToolbarThree;
+        case "Slot4": return InputId.SelectToolbarFour;
+        case "Slot5": return InputId.SelectToolbarFive;
+        case "Slot6": return InputId.SelectToolbarSix;
+        case "Slot7": return InputId.SelectToolbarSeven;
+        case "Slot8": return InputId.SelectToolbarEight;
+        case "Slot9": return InputId.SelectToolbarNine;
+        case "Slot0": return InputId.SelectToolbarZero;
     }
     return undefined;
 }
