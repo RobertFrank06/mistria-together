@@ -52,6 +52,8 @@ the maintainer.
 - `AGENTS.md` (this file): how to work on the code: rules, checks, the test
   rig, verified game facts and the message reference. Keep the message table
   in step with the code.
+- `docs/MECHANICS.md`: every game system in multiplayer (shared or personal, what the mod does, the
+  proof or "untested"). Update its row when a fix or scenario changes one.
 - `HANDOFF.md`: the hand-off plan for the next working session: open findings,
   how to fix them, and their order. Write the
   scenario first, see it fail, then fix; record what was verified there.

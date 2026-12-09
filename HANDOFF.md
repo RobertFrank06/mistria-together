@@ -3,6 +3,10 @@
 Latest review: 2026-12-07 to 2026-12-08 on `main` (1.6.1, tagged `v1.6.1` on 2026-12-09): "Fourth review"
 below, findings X1-X62 (X22, X39, X55 and X57 are High; X30, X33, X54, X58, X59 and X62 Medium-High). Older sections follow, newest first.
 
+**Next (2026-12-09): the mechanics audit.** [docs/MECHANICS.md](docs/MECHANICS.md) goes through every
+system of the game and marks what is tested, untested or a gap. Its "What to do next" list is the work
+order; start with the Saturday Market and the dragon shrine for a farmhand (scenes the farmhand never saw).
+
 The first review (1.2.2, commit `15173ba`) and the fix pass that followed are
 summarised in "Status of the 1.2.2 review" below. That review's long status log has been
 replaced by this document. Everything here is either **new** or **still open**.
