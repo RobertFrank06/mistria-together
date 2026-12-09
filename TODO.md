@@ -156,14 +156,15 @@ stock (`shop_stock_same`), apiaries (`apiary_shared`), the mines door
 town/forage/dig spots after nights (`town_after_night`), Friday night at the
 Inn (`friday_inn`), dates (`date_farmhand`), legendary fish
 (`legendary_fish_personal`), secret caves (`secret_caves_shared`), mist
-sight (`mist_sight_personal`), a farmhand's child (`child_farmhand`); with the
+sight (`mist_sight_personal`), festival rankings (`festival_ranking`), a farmhand's wedding and child
+(`child_farmhand`); with the
 playtest tool: a farmhand's wedding.
 Gaps found: 1b to 1g. Still to add:
 
-1. The festival ranking scenes (Spring 17, Fall 10, Winter 10) played
-   through with two players (each reads the player's own score).
-2. Children after a real wedding (`child_farmhand` uses a dev spouse; the
-   stork scene then never ends, on the host too), and a proposal.
+1. The Animal Festival scene played through (its scoring is tested by
+   `animal_festival_entry`), and a proposal.
+2. Why the stork delivery scene stops after the birth in the rig (also solo,
+   mod off): look before blaming co-op.
 
 ## 4. Playtest by hand
 

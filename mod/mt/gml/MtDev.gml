@@ -515,6 +515,13 @@ function mt_dev_run(_cmd) {
             if (_cmd[$ "perk"] == true) { ARI.perks[Perk.MistSight] = true; ARI.perks_active[Perk.MistSight] = true; }
             _val = { index: MIST_SIGHT_ACTIVE_INDEX, perk: ARI.perk_active(Perk.MistSight) };
             break;
+        case "festival_score":
+            // This player's festival challenge result (what gathering
+            // Breath of Spring or Queen Berries leaves in quest_artifacts).
+            var _fa2 = ARI.ensure_quest_artifact(_cmd.key);
+            _fa2.last_tier = _cmd.tier;
+            _val = { tier: _fa2.last_tier };
+            break;
         case "req":
             // Does a requirement from requirements.toml pass in this game?
             _val = { pass: requirements_pass(string_to_requirement(_cmd.id)) };
@@ -539,7 +546,21 @@ function mt_dev_run(_cmd) {
             report_children_facts();
             break;
         case "children":
-            _val = { count: array_length(ARI.children), pending: ARI.pending_child != undefined, scene: MIST.is_running(), popup: ANCHOR.get_menu(Menu.Popup) != undefined };
+            var _sp = ARI.spouse();
+            _val = { count: array_length(ARI.children), pending: ARI.pending_child != undefined, scene: MIST.is_running(), popup: ANCHOR.get_menu(Menu.Popup) != undefined,
+                outfit: ANCHOR.get_menu(Menu.Customization) != undefined, spouse: _sp == undefined ? "" : npc_id_to_string(_sp) };
+            break;
+        case "outfit_ok":
+            // The wedding's outfit screen: Continue, then Yes (Std.gml
+            // "customization": close the menu and free its button).
+            var _om = ANCHOR.get_menu(Menu.Customization);
+            _val = { open: _om != undefined };
+            if (_om != undefined) {
+                var _op = ANCHOR.get_menu(Menu.Popup);
+                if (_op != undefined) { _op.close(); }
+                _om.close();
+                ANCHOR.free_node(_om.continue_button);
+            }
             break;
         case "popup_close":
             // Press the open game popup's OK / Close (as a player would).
