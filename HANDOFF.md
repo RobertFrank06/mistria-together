@@ -94,7 +94,7 @@ Not touched: X62, X59, X61, and the rest below.
     tells nobody, and the guest's toast already said "Asked the host to build
     it". **Fix:** the host answers a refusal with a short message the guest
     shows as a toast.
-  - **Y2 (Low).** Two players moving the same animal out of the daycare at the
+  - **Y2 (Low). Done (1.6.2): a guest's `dc` goes to the host with `f` (where the animal was); the host applies it only from there and if it fits, passes it on, or answers the mover with where the animal is; scenario `animal_move_race` (holds the host's progress messages with `hold_progress` so the moves cross; failed before with host 1, guest -1).** Two players moving the same animal out of the daycare at the
     same moment into different buildings end up with it in each other's
     building, until the next morning's snapshot. A `dc` into a full building
     is dropped the same way. The game itself never moves an animal from one

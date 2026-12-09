@@ -11,7 +11,8 @@ SETUP = "farm"
 
 
 def count(g):
-    return g.cmd({"cmd": "daycare_count"})
+    c = g.cmd({"cmd": "daycare_count"})
+    return {"daycare": c["daycare"], "coops": c["coops"]}
 
 
 def run(session):
@@ -20,9 +21,11 @@ def run(session):
     session.connect()
     until(lambda: count(guest) == {"daycare": 0, "coops": 1}, "the guest has the host's chicken in the coop", 30)
     sent = guest.cmd({"cmd": "daycare_send"})
+    sent = {"daycare": sent["daycare"], "coops": sent["coops"]}
     expect(sent == {"daycare": 1, "coops": 0}, f"the guest sent it to the daycare ({sent})")
     until(lambda: count(host) == {"daycare": 1, "coops": 0}, "the host's chicken is in the daycare too", 15)
     back = guest.cmd({"cmd": "daycare_back"})
+    back = {"daycare": back["daycare"], "coops": back["coops"]}
     expect(back == {"daycare": 0, "coops": 1}, f"the guest took it back ({back})")
     until(lambda: count(host) == {"daycare": 0, "coops": 1}, "the host's chicken is back in the coop", 15)
     guest.cmd({"cmd": "menu_spawn", "name": "daycare"})

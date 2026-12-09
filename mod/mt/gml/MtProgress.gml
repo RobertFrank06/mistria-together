@@ -296,42 +296,78 @@ function mt_progress_daycare_scan() {
     for (var _k = 0; _k < array_length(_keys); _k++) {
         var _was = _p.places[$ _keys[_k]];
         if (_was != undefined && _was != _now[$ _keys[_k]]) {
-            mt_send(MT_TO_ALL, { t: "dc", i: real(_keys[_k]), w: _now[$ _keys[_k]] });
+            // The host decides (Y2): a guest's move goes to the host with where the
+            // animal was, and the host passes it on or answers with where it is.
+            if (mt_is_host()) { mt_send(MT_TO_ALL, { t: "dc", i: real(_keys[_k]), w: _now[$ _keys[_k]] }); }
+            else { mt_send(MT_TO_HOST, { t: "dc", i: real(_keys[_k]), w: _now[$ _keys[_k]], f: _was }); }
         }
     }
     _p.places = _now;
 }
 
-function mt_progress_apply_daycare(_d) {
+// Where an animal is: -1 in the daycare, else its building's dyn_index; undefined
+// when this game does not have it.
+function mt_progress_animal_place(_a) {
+    if (DAYCARE.find_lazy(_a) != undefined) { return -1; }
+    return _a[$ "stable"] == undefined ? undefined : _a.stable.building.dyn_index;
+}
+
+function mt_progress_apply_daycare(_peer, _d) {
     if (!is_numeric(_d[$ "i"]) || !is_numeric(_d[$ "w"])) { return; }
+    var _rt = __mt_rt();
     var _a = find_animal(_d.i, true);
-    if (_a == undefined || _a[$ "is_pet"] == true) { return; }
-    var _in_dc = DAYCARE.find_lazy(_a) != undefined;
-    var _from = _in_dc ? -1 : (_a[$ "stable"] == undefined ? undefined : _a.stable.building.dyn_index);
-    if (_from == undefined || _from == _d.w) { return; }
+    if (_a != undefined && _a[$ "is_pet"] == true) { return; }
+    if (!mt_is_host()) {
+        if (_peer.id != _rt.host_id || _a == undefined) { return; }
+        mt_progress_move_animal(_a, _d.w);
+        return;
+    }
+    if (_a == undefined) { return; }
+    // Host: a guest's move counts only from where the host has the animal, and
+    // only if it fits; otherwise the guest is told where the animal is.
+    var _cur = mt_progress_animal_place(_a);
+    var _ok = (!is_numeric(_d[$ "f"]) || _d.f == _cur) && mt_progress_move_animal(_a, _d.w);
+    if (!_ok) {
+        if (_cur != undefined) { mt_send(_peer.id, { t: "dc", i: _d.i, w: mt_progress_animal_place(_a) ?? _cur }); }
+        return;
+    }
+    for (var _p = 0; _p < array_length(_rt.peer_ids); _p++) {
+        if (_rt.peer_ids[_p] != _peer.id) { mt_send(_rt.peer_ids[_p], { t: "dc", i: _d.i, w: _d.w }); }
+    }
+}
+
+// Move an animal to w (-1 the daycare, else a building's dyn_index) the game's
+// way (DaycareMenu.gml). True when it is there afterwards.
+function mt_progress_move_animal(_a, _w) {
+    var _from = mt_progress_animal_place(_a);
+    if (_from == undefined) { return false; }
+    if (_from == _w) { return true; }
     var _to = undefined;
-    if (_d.w != -1) {
+    if (_w != -1) {
         var _bl = get_buildings();
         for (var _b = 0; _b < _bl.count() && _to == undefined; _b++) {
             var _bb = _bl.get(_b);
-            if (_bb.dyn_index == _d.w && _bb[$ "stable"] != undefined) { _to = _bb.stable; }
+            if (_bb.dyn_index == _w && _bb[$ "stable"] != undefined) { _to = _bb.stable; }
         }
-        if (_to == undefined || _to.availability() <= 0) { return; }
+        if (_to == undefined || _to.availability() <= 0) { return false; }
     } else if (_a.is_incubating) {
-        return;
+        return false;
     }
     // The mover's own game drops a breeding treat; this one must not drop another.
     _a.ate_breeding_treat = false;
-    if (_in_dc) { DAYCARE.remove(DAYCARE.find_lazy(_a)); } else { _a.stable.deregister(_a); }
-    if (_d.w == -1) {
-        DAYCARE.push(_a);
+    if (_from == -1) { DAYCARE.remove(DAYCARE.find_lazy(_a)); } else {
         if (_a[$ "instance"] != undefined && instance_exists(_a.instance)) { instance_destroy(_a.instance); }
+        _a.stable.deregister(_a);
+    }
+    if (_w == -1) {
+        DAYCARE.push(_a);
         if (_a.idx == ARI.held_animal_id) { ARI.held_animal_id = undefined; }
     } else {
         _to.register(_a);
     }
     var _p = mt_progress_state();
-    if (_p[$ "places"] != undefined) { _p.places[$ string(_d.i)] = _d.w; }
+    if (_p[$ "places"] != undefined) { _p.places[$ string(_a.idx)] = _w; }
+    return true;
 }
 
 // --- world unlocks ------------------------------------------------------------------------------
@@ -445,6 +481,8 @@ function mt_progress_send_all(_to) {
 
 function mt_progress_on_message(_peer, _t, _d) {
     try {
+        var _hold = mt_progress_state()[$ "dev_held"];
+        if (is_array(_hold)) { array_push(_hold, [_peer, _t, _d]); return; }
         switch (_t) {
             case "mu": mt_progress_apply_museum(_d[$ "l"], _d[$ "r"] == 1); break;
             case "md": mt_progress_apply_depth(_d[$ "l"]); break;
@@ -472,7 +510,7 @@ function mt_progress_on_message(_peer, _t, _d) {
                 }
                 break;
             case "an": mt_progress_apply_animal(_d); break;
-            case "dc": mt_progress_apply_daycare(_d); break;
+            case "dc": mt_progress_apply_daycare(_peer, _d); break;
         }
     } catch (_e) {
         mmapi_warn_rate_limited("mt_progress_msg", MT_MOD, "could not apply " + string(_t) + ": " + string(_e));

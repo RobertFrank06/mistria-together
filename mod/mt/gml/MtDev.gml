@@ -424,9 +424,10 @@ function mt_dev_run(_cmd) {
             // (DaycareMenu: stable.deregister, DAYCARE.push).
             var _dca = get_all_animals();
             if (_dca.count() == 0) { throw "daycare_send: no animal in a coop"; }
-            var _dan = _dca.get(0);
+            var _dan = is_numeric(_cmd[$ "idx"]) ? find_animal(_cmd.idx, true) : _dca.get(0);
             _dan.stable.deregister(_dan);
             DAYCARE.push(_dan);
+            if (_cmd[$ "announce"] == true) { mt_progress_daycare_scan(); }
             _val = { daycare: DAYCARE.count(), coops: get_all_animals().count() };
             break;
         case "daycare_back":
@@ -450,7 +451,7 @@ function mt_dev_run(_cmd) {
             // as the game's FarmBuildingSelection does (deregister, register).
             var _mvl = get_all_animals();
             if (_mvl.count() == 0) { throw "animal_move: no animal"; }
-            var _mva = _mvl.get(0);
+            var _mva = is_numeric(_cmd[$ "idx"]) ? find_animal(_cmd.idx, true) : _mvl.get(0);
             var _mvb = get_buildings();
             var _mvs = undefined;
             for (var _mvi = 0; _mvi < _mvb.count() && _mvs == undefined; _mvi++) {
@@ -460,6 +461,7 @@ function mt_dev_run(_cmd) {
             if (_mvs == undefined) { throw "animal_move: no other building with room"; }
             _mva.stable.deregister(_mva);
             _mvs.register(_mva);
+            if (_cmd[$ "announce"] == true) { mt_progress_daycare_scan(); }
             _val = { idx: _mva.idx, to: _mvs.building.dyn_index };
             break;
         case "animal_where":
@@ -467,7 +469,8 @@ function mt_dev_run(_cmd) {
             _val = { where: _wa == undefined ? undefined : (DAYCARE.find_lazy(_wa) != undefined ? -1 : _wa.stable.building.dyn_index) };
             break;
         case "daycare_count":
-            _val = { daycare: DAYCARE.count(), coops: get_all_animals().count() };
+            var _dcl = get_all_animals();
+            _val = { daycare: DAYCARE.count(), coops: _dcl.count(), first: _dcl.count() > 0 ? _dcl.get(0).idx : undefined };
             break;
         case "coops":
             // The interiors (dyn_index) of every small coop on the farm (X62).
@@ -1367,6 +1370,18 @@ function mt_sync_dev_command(_cmd) {
                 + " frame=" + string(_ss.sig_frame[$ (string(_x) + ":" + string(_y))])
                 + " tracking=" + string(_ss.grid == GRID));
             mt_dev_note("sig " + string_copy(json_stringify(mt_sync_object_data(GRID.node_parent[_sni])), 1, 300));
+            break;
+        case "hold_progress":
+            // Y2: hold this game's incoming progress messages, then apply them in order.
+            var _hp = mt_progress_state();
+            if (_cmd.on) {
+                _hp.dev_held = [];
+            } else {
+                var _hpl = _hp[$ "dev_held"] ?? [];
+                _hp.dev_held = undefined;
+                for (var _hpi = 0; _hpi < array_length(_hpl); _hpi++) { mt_progress_on_message(_hpl[_hpi][0], _hpl[_hpi][1], _hpl[_hpi][2]); }
+                _val = { released: array_length(_hpl) };
+            }
             break;
         case "hold_world":
             var _hs = mt_sync_state();
