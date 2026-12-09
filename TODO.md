@@ -70,6 +70,32 @@ the scenes that are no world mod.
   asks the host's live list as it does after a scene (`mt_items_restore`).
   Then `animal_products` must pass and `items_no_duplicate` stay green.
 
+## 1c. Fish trap: one trap, two hauls
+
+- **Failing scenario:** `fish_trap_once` (manual until fixed). The beach fish
+  trap's state is two globals (`FISH_TRAP_TIMESTAMP`, `FISH_TRAP_RARITY`,
+  saved in `gamedata`); the snapshot does not carry them. The host baits the
+  trap; the farmhand's trap is still empty, so each player baits and opens
+  their own: two hauls a day from one trap.
+- **Fix idea:** the trap is world state: put both globals in the snapshot,
+  and send a change when either player baits or opens it (a small message,
+  host decides who opened first). Decide first whether one shared trap is
+  wanted (DESIGN.md section 3).
+
+## 1d. Farm expansion entry is open for a farmhand
+
+- **Failing scenario:** `farm_expansion` (manual until fixed). Each game puts
+  collision on the expansion's entry cells while loading the farm
+  (`Game.gml:339`, `setup_expansion_blockers`), only if `FARM_EXPANDED` is
+  `false`. A farmhand's game loads before the snapshot sets it, so the
+  check sees `undefined` and never blocks: seen with the playtest tool, the
+  host stops at the entry, the farmhand walks into the unbought field. After
+  the host buys it, the farmhand's farm is expanded the next morning (OK).
+- **Fix idea:** after applying the snapshot, a farmhand with
+  `farm_expanded == false` calls `setup_expansion_blockers(GRIDS[LocationId.Farm])`;
+  when the host buys it the same day, send it (`expand_farm()` on arrival)
+  instead of waiting for the morning.
+
 ## 2. Decisions for the maintainer
 
 - **Where a farmhand lives.** Today every farmhand shares the host's house
@@ -85,19 +111,18 @@ the scenes that are no world mod.
 
 Done 2026-12-09: a season change (`season_change`), a festival morning
 (`festival_morning`), the Shooting Star night (`night_festival_scene`), shop
-stock (`shop_stock_same`). Still to add, in the order a normal week reaches
-them:
+stock (`shop_stock_same`), apiary and terrarium contents (`apiary_shared`),
+the mines door (`mines_door_shared`); gaps found: animal products (1b), the
+fish trap (1c), the farm expansion (1d). Still to add; each needs a long
+setup (a festival scene, a mine floor with a treasure room, a pregnancy, a
+proposal) that has no dev shortcut yet:
 
-1. A farmhand collects from a machine (animal products: see 1b;
-   `animal_ready` makes an animal lay overnight).
-2. A farmhand walks into the mines through the door (the door is a world
-   object removed by the host's story scene).
-3. The festival events themselves: Spring and Harvest rankings, the Animal
+1. The festival events themselves: Spring and Harvest rankings, the Animal
    Festival entry with the host's animals (can both enter the same one?).
-4. The fish trap haul (`fish_trap_rarity` is world data the mod does not send).
-5. Mine treasure and ritual rooms with two players on a shared floor.
-6. Breeding with treats given by a farmhand.
-7. Before anyone gets that far: a farmhand's wedding and children; a new year.
+2. Mine treasure and ritual rooms with two players on a shared floor (can
+   both open the chest?).
+3. Breeding with treats given by a farmhand.
+4. A farmhand's wedding and children; a new year.
 
 ## 4. Playtest by hand
 

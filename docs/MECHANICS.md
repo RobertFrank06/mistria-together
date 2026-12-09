@@ -69,11 +69,11 @@ history. Several of the gaps below come from that.
 | Placing objects, fences, machines | grid objects | shared | yes, retried when someone stands on the spot | OK `live_place_refused` |
 | Chests | storage | shared, one player at a time | chest lock | OK `chest_lock`, `chest_change_far_room` |
 | Shipping bin | sold overnight | shared bin, value split or pooled | yes | OK `money_bin_split`, `money_empty_bin` |
-| Machines / processors (keg-like, furnace) | put in, wait, collect | shared, whoever collects gets it | synced as farm objects | Untested |
+| Machines / processors (keg-like, furnace, apiary, terrarium) | put in, wait, collect | shared, whoever collects gets it | contents synced as farm objects | OK `apiary_shared` (contents both ways) |
 | Dropped items | on the ground | one player picks up | host decides | OK `items_pickup_once`, `items_no_duplicate` |
 | Items the game leaves in an empty room (`lost_items`: animal products, pet gifts, quest rewards at home, things that break with nobody there) | kept per room, appear when you enter | shared | the host's game keeps them; not in the snapshot | **Gap**, see Animals products |
 | Rugs, paths | own layer | shared | yes | OK `live_rugs` |
-| Farm expansion | Carpenter, 40,000t | host's | in the world | Untested |
+| Farm expansion | Carpenter, 40,000t | host's | `farm_expanded` in the snapshot; each game blocks the entry at load | **Gap**, `farm_expansion`: the farmhand is never blocked, so they walk into the field before anyone buys it; after the purchase they get it the next morning (TODO 1d) |
 
 ## Buildings and the house
 
@@ -102,7 +102,7 @@ history. Several of the gaps below come from that.
 | --- | --- | --- | --- | --- |
 | Main story (seals, Caldarus, summit, ruins) | story scenes | Stardew: shared community center | host only; farmhands play without the story | Personal by decision (X50) |
 | World unlocks (bridge, refinery, stairs, plaza, bell tower) | world mods | shared | the host's are sent to all, a farmhand's go to the host | OK `progress_unlock`, `progress_unlock_by_guest` |
-| Mines door | story scene removes the door object | shared | the removal is a world change | Untested for a farmhand walking in |
+| Mines door | story scene removes the door object | shared | the removal reaches the farmhand with the next morning's snapshot | OK `mines_door_shared` (the same day the farmhand's door is still there) |
 | Saturday Market | opens after `repair_the_bridge_pt_2`; each game picks its stalls in its new day | shared, everyone shops | the bridge is a world unlock, so the farmhand's market check passes too | OK `farmhand_unlocks` (same 4 stalls on both) |
 | Deep Woods, Summit stairs | `destroy_vines_eastern_road`, `repair_the_summit_stairs` | shared | world unlocks | OK `farmhand_unlocks` |
 | **Unlocks that are only the player's own scenes**: essence (`the_unusual_tree_pt_2`), Caldarus' statue and perks (same scene), "mines opened" (`unlocking_the_mines_pt_2`: request board entries, a letter), Lost and Found (`lost_and_found`), the tablets | `seen_cutscene` | Stardew: unlocks are world-wide | not shared: they are no world mod | **Gap**, `farmhand_unlocks` fails on essence, statue, mines, lost_found: a farmhand gets no essence, cannot use the statue, sees fewer requests |
@@ -208,8 +208,8 @@ stays the farmhand's own.
 | Secret areas: Narrows cave, beach, tower (`secret_*`) | player flag + world unlock | the opening is shared as a world unlock | Untested |
 | Seals (offerings in `SEAL_INVENTORIES`) | world | not sent; tied to story quests | Host only (story) |
 | Summit, shooting stars | world unlock (`unlocked_summit`) + scene | the stairs are a world unlock; shooting stars are only drawn | Untested: a farmhand at the Shooting Star festival |
-| Fish trap haul (`fish_trap_rarity`, `fish_trap_timestamp`) | world | not sent; the trap is a farm object | Untested: who gets the haul, and is it rolled twice |
-| Apiaries, terrariums, trellis crops | farm objects | shared like machines | Untested |
+| Fish trap haul (`fish_trap_rarity`, `fish_trap_timestamp`) | world | not sent: each game has its own trap | **Gap**, `fish_trap_once`: the host's baited trap is empty for the farmhand, so both can bait and collect (two hauls a day) (TODO 1c) |
+| Apiaries, terrariums, trellis crops | farm objects | shared like machines | OK `apiary_shared` (apiary, terrarium); trellis crops untested |
 | Things growing back (grass, debris) | the host's new day | shared | Untested (part of `host_new_day`) |
 | Mist sight (`active_mist_sight`), props | world | not sent | Untested; probably cosmetic |
 | Pet (`pet` in the world part) | world | the host's pet; farmhands have none | Gap (known) |
