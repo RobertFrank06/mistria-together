@@ -149,17 +149,21 @@ the scenes that are no world mod.
 ## 3. Tests to add (untested in `docs/MECHANICS.md`)
 
 Done 2026-12-09: season change and new year (`season_change`,
-`new_year`), a festival morning (`festival_morning`), the Shooting Star night
-(`night_festival_scene`), shop stock (`shop_stock_same`), apiary and
-terrarium contents (`apiary_shared`), the mines door (`mines_door_shared`),
-the Animal Festival entry (`animal_festival_entry`); with the playtest tool:
-the Spring Festival announcement and quest for both, a farmhand's wedding.
+`new_year`), festival mornings and announcements (`festival_morning`,
+`festival_quests`), the Shooting Star night (`night_festival_scene`), shop
+stock (`shop_stock_same`), apiaries (`apiary_shared`), the mines door
+(`mines_door_shared`), the Animal Festival entry (`animal_festival_entry`),
+town/forage/dig spots after nights (`town_after_night`), Friday night at the
+Inn (`friday_inn`), dates (`date_farmhand`), legendary fish
+(`legendary_fish_personal`), secret caves (`secret_caves_shared`), mist
+sight (`mist_sight_personal`), a farmhand's child (`child_farmhand`); with the
+playtest tool: a farmhand's wedding.
 Gaps found: 1b to 1g. Still to add:
 
-1. The festival ranking scenes (Spring 17, Fall 10) with two players: they
-   need the scenes' answer prompts (`textbox_next` answers a textbox; menus
-   need the playtest mouse).
-2. Children (a birth scene in the morning, see 1g) and a proposal.
+1. The festival ranking scenes (Spring 17, Fall 10, Winter 10) played
+   through with two players (each reads the player's own score).
+2. Children after a real wedding (`child_farmhand` uses a dev spouse; the
+   stork scene then never ends, on the host too), and a proposal.
 
 ## 4. Playtest by hand
 

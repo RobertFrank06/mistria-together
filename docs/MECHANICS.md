@@ -111,7 +111,7 @@ history. Several of the gaps below come from that.
 | Story and heart quests | letters | personal | personal | Personal |
 | Museum | donate, sets give rewards | shared collection | shared; set reward to everyone online | OK `progress_museum`, `progress_museum_reward`, `progress_museum_offline` |
 | Deepest mine floor, elevator | | shared | shared | OK `progress_mine_depth` |
-| Legendary fish (once per save) | | | not looked at | Untested |
+| Legendary fish (once per save) | | | not looked at | OK `legendary_fish_personal`: each player's own (`ARI.legendary_fish_caught`); the farmhand's catch is kept and does not use up the host's |
 
 ## Mines
 
@@ -121,7 +121,7 @@ history. Several of the gaps below come from that.
 | Rocks | break for ore | shared on a shared floor | yes | OK `mine_rock_shared` |
 | Monsters, their drops | | Stardew: shared | each player's own | Gap (known, README) |
 | Treasure rooms, chests, ritual chamber (one a day) | a player's own perk (Treasure Hunter, Lost to History) swaps one floor of their run for the room, under the same floor number | each player's own | shared mines sync by floor number only | **Gap**, `mine_treasure_room`: what the farmhand breaks in their treasure room disappears from the host's real floor of that number (TODO 1e) |
-| Elevator, teleport chalice | | | personal | Untested |
+| Elevator, teleport chalice | | | personal | OK for the elevator: it lists floors from the deepest floor reached, which is shared (`progress_mine_depth`); the chalice is an item in the player's own inventory |
 
 ## People
 
@@ -129,9 +129,9 @@ history. Several of the gaps below come from that.
 | --- | --- | --- | --- | --- |
 | Friendship, gifts (one a day each) | hearts | personal | personal | Personal |
 | Heart events | at 2/4/6/8/10 hearts | personal | play for the player who triggers them | OK `progress_heart_event_personal` |
-| Dating (weekend dates) | scenes | personal | scenes freeze only that player | Untested |
+| Dating (weekend dates) | scenes | personal | scenes freeze only that player | OK `date_farmhand`: the farmhand's date plays, raises their hearts and history only; the host plays on |
 | Marriage, wedding day | spouse moves into the farmhouse; townsfolk care for the farm that day | Stardew: each player can marry, spouse in their cabin | **not looked at**: the spouse would move into the host's house; the wedding day's farm care runs in the marrying player's game | **OK with a gap**, checked with the playtest tool: the farmhand's wedding plays (outfit, ceremony, photo), ends their day, and both wake together; but the mod's "Waiting for the host's morning" popup sits on top of the wedding and must be dismissed several times (TODO 1g) |
-| Children | two weeks after the wedding | personal | not looked at | Untested; the birth scenes start in the morning like the wedding (`wake_up_sequence`), so TODO 1g applies |
+| Children | two weeks after the wedding | personal | not looked at | OK `child_farmhand` (manual): the farmhand's child is theirs only and both games stay on the same day; the morning popup of TODO 1g had to be pressed 6 times. The stork scene's own end is unchecked: with a spouse set by a dev shortcut it freezes on the host too, so it needs a real wedding first |
 | NPC movement | schedules | each game simulates its own | each game its own | Known (README): NPCs can stand in different places |
 | Festivals | see the next section | | | |
 | Mail | letters each morning | personal | personal | Personal |
@@ -143,14 +143,14 @@ in its own copy of town; the clock stays the session's.
 
 | Mechanic | Solo | Multiplayer rule | Mod | Status, proof |
 | --- | --- | --- | --- | --- |
-| Spring Festival (Spring 17; intro Spring 14) | collect Breath of Spring before the day, Celine ranks the amount; stalls (Nora and Holt, Adeline and Elsie, Maple) | Stardew: one shared event, each player's own score | the collecting quest and the ranking are each player's; stalls are the game's own in each game | Morning OK `festival_morning`; the announcement on Spring 14 plays in both games and both get the gathering quest (checked with the playtest tool: Celine's scene, answers by mouse); the ranking scene untested |
+| Spring Festival (Spring 17; intro Spring 14) | collect Breath of Spring before the day, Celine ranks the amount; stalls (Nora and Holt, Adeline and Elsie, Maple) | Stardew: one shared event, each player's own score | the collecting quest and the ranking are each player's; stalls are the game's own in each game | Morning OK `festival_morning`; announcement OK `festival_quests` (both get the Breath of Spring quest); the ranking reads each player's own score, not played |
 | Shooting Star Festival (Summer 28) | brooch in the morning; invite a datable person (4 hearts); at night a scene on the summit, then **the day ends** | everyone's day ends together | the scene ends the day in that player's game only; the night code holds the summary until all are ready | OK `night_festival_scene` (farmhand watches the stars and waits, host plays on, one night for both) |
-| Harvest Festival (Fall 10; announced Fall 7) | gather Queen Berries, Reina ranks them; stalls; dance with a partner (4 hearts) | each player's own score and partner | personal | Untested in play; same design as the Spring Festival (personal `quest_artifacts` score, `festivals.toml` challenges) |
+| Harvest Festival (Fall 10; announced Fall 7) | gather Queen Berries, Reina ranks them; stalls; dance with a partner (4 hearts) | each player's own score and partner | personal | Announcement OK `festival_quests` (both get the Queen Berry quest); the ranking reads each player's own score (`quest_artifacts`), not played |
 | Animal Festival (Winter 10; announced Winter 7) | enter one small and one large animal, prizes are cosmetics and decor | the host's animals, each player may enter | not looked at; the prize and the entry are personal | OK `animal_festival_entry` (entry and judging); the festival scene itself not played |
 | Festival setup days, no wedding on them (1.0.3) | | | | Personal (follows the calendar) |
 | Saturday Market | Saturdays after `repair_the_bridge_pt_2`; stalls chosen in `SATURDAY_MARKET.on_new_day` | shared | each game decides from its own player's requirement, which the shared bridge unlock passes | OK `farmhand_unlocks` |
-| Friday night at the Inn | townsfolk gather at the Inn | shared | each game its own | Untested |
-| Dates (Saturday and Sunday; inn meal, Deep Woods picnic, beach, park, gem cutting, bathhouse) | scenes with the partner | personal | the scene freezes only that player | Untested |
+| Friday night at the Inn | townsfolk gather at the Inn | shared | each game its own | OK `friday_inn`: the same townsfolk at the Inn in both games (every townsperson in the same place) |
+| Dates (Saturday and Sunday; inn meal, Deep Woods picnic, beach, park, gem cutting, bathhouse) | scenes with the partner | personal | the scene freezes only that player | OK `date_farmhand` (park date) |
 | Birthdays | gifts count double | personal | personal | Personal |
 
 ## Shops and money
@@ -170,11 +170,11 @@ in its own copy of town; the clock stays the session's.
 | Inventory, tools, tool upgrades | | personal | personal | Personal |
 | Crafting, cooking | from the bag and every chest | personal recipes, shared chests | yes | OK `craft_from_chest` |
 | Spells, mana | | personal | personal; rain shared | OK `rain_spell_local` |
-| Fishing, bug catching, foraging | | personal catches, shared forage | catches personal; forage is grid objects | Untested |
-| Archaeology: dig spots, artifacts | dig spots appear in the new day; artifacts go to the museum | shared spots, shared museum | spots are grid objects (the host's new day), donations shared | Untested (spots part of `host_new_day`) |
+| Fishing, bug catching, foraging | | personal catches, shared forage | catches personal; forage is grid objects | Forage OK `town_after_night` (same forage in town, beach and roads) and `live_changes` (picked forage is gone for all); catches go to the player's own inventory |
+| Archaeology: dig spots, artifacts | dig spots appear in the new day; artifacts go to the museum | shared spots, shared museum | spots are grid objects (the host's new day), donations shared | Dig spots OK `town_after_night`; donations OK `progress_museum` |
 | Bathhouse | restores stamina | personal | personal | Personal |
 | Achievements, almanac | Steam / the player's | personal | personal | Personal |
-| Town farm plots (`NpcFarming.gml`) | townsfolk crops grow each new day | shared | the host's new day; farmhands get town grids in the snapshot | Untested |
+| Town farm plots (`NpcFarming.gml`) | townsfolk crops grow each new day | shared | the host's new day; farmhands get town grids in the snapshot | OK `town_after_night` (the town grid is the same after two nights) |
 | Pet | arrives in the story | Stardew: the host's pet | the host's pet; farmhands have none, others' pets are not drawn | Gap (known, README) |
 | Horse / mount (horse statue; Mistmare, giant chicken) | personal | personal | not drawn for the others | Gap (known, README) |
 | Gold | | separate or shared wallet | host's ledger | OK `wallet_*` scenarios (13) |
@@ -204,17 +204,17 @@ stays the farmhand's own.
 | Crown requests (`crown_cooldown`, rank 40) | player | personal; needs the player's own rank | Gap (follows town rank, see above) |
 | Tali's and Stillwell's challenges | quests | personal | Personal |
 | Mine treasure, ritual and arena rooms seen today | player | personal: each player with the perk gets their own room | OK as designed (perk-based, per player); see the treasure room gap above |
-| Legendary fish caught (`legendary_fish_caught`) | player | personal: each player can catch each legendary fish once | Personal (differs from "once per save") |
-| Secret areas: Narrows cave, beach, tower (`secret_*`) | player flag + world unlock | the opening is shared as a world unlock | Untested |
+| Legendary fish caught (`legendary_fish_caught`) | player | personal: each player can catch each legendary fish once | Personal (differs from "once per save"); OK `legendary_fish_personal` |
+| Secret areas: Narrows cave, beach, tower (`secret_*`) | player flag + world unlock | the opening is shared as a world unlock | OK `secret_caves_shared` (Narrows and beach caves open for the farmhand) |
 | Seals (offerings in `SEAL_INVENTORIES`) | world | not sent; tied to story quests | Host only (story) |
-| Summit, shooting stars | world unlock (`unlocked_summit`) + scene | the stairs are a world unlock; shooting stars are only drawn | Untested: a farmhand at the Shooting Star festival |
+| Summit, shooting stars | world unlock (`unlocked_summit`) + scene | the stairs are a world unlock; shooting stars are only drawn | OK `night_festival_scene` (a farmhand at the Shooting Star festival) |
 | Fish trap haul (`fish_trap_rarity`, `fish_trap_timestamp`) | world | not sent: each game has its own trap | **Gap**, `fish_trap_once`: the host's baited trap is empty for the farmhand, so both can bait and collect (two hauls a day) (TODO 1c) |
 | Apiaries, terrariums, trellis crops | farm objects | shared like machines | OK `apiary_shared` (apiary, terrarium); trellis crops untested |
-| Things growing back (grass, debris) | the host's new day | shared | Untested (part of `host_new_day`) |
-| Mist sight (`active_mist_sight`), props | world | not sent | Untested; probably cosmetic |
+| Things growing back (grass, debris) | the host's new day | shared | OK `town_after_night`, `host_new_day` |
+| Mist sight (`active_mist_sight`), props | world | not sent | OK `mist_sight_personal`: a perk; each player with it gets their own spot |
 | Pet (`pet` in the world part) | world | the host's pet; farmhands have none | Gap (known) |
 | Mount | player | personal, not drawn for others | Gap (known) |
-| Dates, date history, festival date partner | player | personal | Untested |
+| Dates, date history, festival date partner | player | personal | OK `date_farmhand` (history personal); festival dance partner not played |
 | Wedding, proposal, children (`wedding_date`, `children`) | player | personal, but the spouse and children live in the host's house | Wedding plays for a farmhand (see People, TODO 1g); children and proposal untested |
 | Daily "used today" flags (`used_object_today`, `has_left_house_today`) | player | personal | Personal |
 
