@@ -135,6 +135,20 @@ the scenes that are no world mod.
 - **Fix idea:** no popup while a scene runs (`MIST.is_running()`), or hold
   the morning scene until the snapshot is in.
 
+## 1h. A proposal takes everyone's engagement rings
+
+- **Failing scenario:** `proposal_ring` (manual until fixed). Proposing runs
+  `process_proposal` -> `remove_item_from_world(ItemId.EngagementRing)`
+  (`Ari.gml:1269`): it drains every ring from all item slots (chests
+  included) and floors. On a shared farm the farmhand's proposal took the
+  host's ring out of a shared chest (seen 2026-12-10), and the chest sync
+  sent the empty chest to the host. The host's proposal would take the
+  farmhand's spare rings the same way.
+- **Fix idea:** while online, limit the removal to the proposer's own
+  inventory: wrap `remove_item_from_world` for the engagement ring (or
+  restore the shared chests' rings right after `process_proposal`, before
+  the chest scan sends them).
+
 ## 2. Decisions for the maintainer
 
 - **Where a farmhand lives.** Today every farmhand shares the host's house
@@ -156,15 +170,14 @@ stock (`shop_stock_same`), apiaries (`apiary_shared`), the mines door
 town/forage/dig spots after nights (`town_after_night`), Friday night at the
 Inn (`friday_inn`), dates (`date_farmhand`), legendary fish
 (`legendary_fish_personal`), secret caves (`secret_caves_shared`), mist
-sight (`mist_sight_personal`), festival rankings (`festival_ranking`), a farmhand's wedding and child
+sight (`mist_sight_personal`), festival rankings (`festival_ranking`), the Animal Festival judging
+(`animal_festival_scene`), a proposal (`proposal_ring`, gap 1h), a farmhand's wedding and child
 (`child_farmhand`); with the
 playtest tool: a farmhand's wedding.
 Gaps found: 1b to 1g. Still to add:
 
-1. The Animal Festival scene played through (its scoring is tested by
-   `animal_festival_entry`), and a proposal.
-2. Why the stork delivery scene stops after the birth in the rig (also solo,
-   mod off): look before blaming co-op.
+Nothing left from `docs/MECHANICS.md`; add a row and a scenario for any
+new system found.
 
 ## 4. Playtest by hand
 
