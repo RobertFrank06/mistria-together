@@ -102,9 +102,10 @@ Not touched: X62, X59, X61, and the rest below.
     host decide moves (a guest's `dc` goes to the host, which applies and
     sends it on, or answers with where the animal is).
 - Shuffled full run after Y1, Y2 (`--shuffle 4242`, no retries): 128 of 130.
-  `bug_report` asked for the report right after a warm reset, before the mod
-  had written its log again (the reset deletes `mod_data/.../logs`): the
-  scenario now waits for the log file. `progress_museum` again (the guest's
+  `bug_report` had no mod log after a warm reset: the reset deletes
+  `mod_data`, and the game keeps writing its log to the deleted file. Waiting
+  for the file did not help (the next shuffled run, 130 of 131, timed out on
+  it); the scenario now has `FRESH = True`. `progress_museum` again (the guest's
   night did not finish). **Found and fixed (rig only):** a donation that
   happens to bring a renown level-up shows the game's reward popup in the
   middle of the summary's sequence, which waits for the player to tap it
