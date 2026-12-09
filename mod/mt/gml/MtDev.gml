@@ -616,6 +616,44 @@ function mt_dev_run(_cmd) {
             }
             _val = { count: _ccn };
             break;
+        case "expand_farm":
+            // As buying the expansion from Ryis does (obj_ryis_store).
+            expand_farm();
+            break;
+        case "expansion":
+            // Is the farm expanded here, and how many of the expansion's
+            // entry cells still block walking?
+            var _eg = GRIDS[LocationId.Farm];
+            var _ecells = fiddle_get("misc/farm_expansion_collision_points");
+            var _eblocked = 0;
+            for (var _ei = 0; _ei < array_length(_ecells); _ei++) {
+                if (_eg.node_collideable[_eg.node_index_for_cell(_ecells[_ei][0], _ecells[_ei][1])] == true) { _eblocked += 1; }
+            }
+            _val = { expanded: FARM_EXPANDED == true, blocked: _eblocked, cells: array_length(_ecells) };
+            break;
+        case "place_free":
+            // Any object on the first free spot of this room away from the
+            // player, as placing it would (apiaries, terrariums, machines).
+            var _fpx = floor(obj_ari.x / OBJECT_CELL_SIZE);
+            var _fpy = floor(obj_ari.y / OBJECT_CELL_SIZE);
+            var _foid = string_to_object_id(_cmd.object);
+            var _fput = undefined;
+            for (var _fy = _fpy - 20; _fy < _fpy + 20 && _fput == undefined; _fy += 2) {
+                for (var _fx = _fpx - 20; _fx < _fpx + 20 && _fput == undefined; _fx += 2) {
+                    if (_fx < 4 || _fy < 4 || _fx > GRID.dims.x - 8 || _fy > GRID.dims.y - 8) { continue; }
+                    if (abs(_fx - _fpx) < 4 && abs(_fy - _fpy) < 4) { continue; }
+                    var _free = true;
+                    for (var _ox = 0; _ox < 6 && _free; _ox++) { for (var _oy = 0; _oy < 4 && _free; _oy++) {
+                        if (GRID.node_object_id[GRID.node_index_for_cell(_fx + _ox, _fy + _oy)] != undefined) { _free = false; }
+                    } }
+                    if (!_free) { continue; }
+                    GRID.write_node(_fx, _fy, _foid);
+                    if (GRID.node_object_id[GRID.node_index_for_cell(_fx, _fy)] == _foid) { _fput = [_fx, _fy]; }
+                }
+            }
+            if (_fput == undefined) { throw "no free spot for " + string(_cmd.object); }
+            _val = { x: _fput[0], y: _fput[1] };
+            break;
         case "twin_add":
             GRID.node_parent[mt_dev_object_cell(_cmd.x, _cmd.y)].inventory.add(ItemId.Turnip, _cmd[$ "count"] ?? 1);
             break;
@@ -876,6 +914,23 @@ function mt_dev_run(_cmd) {
             var _stalls = 0;
             for (var _si = 0; _si < array_length(SATURDAY_MARKET.stalls); _si++) { if (SATURDAY_MARKET.stalls[_si]) { _stalls += 1; } }
             _val.market_stalls = _stalls;
+            break;
+        case "fish_trap":
+            // Bait the beach fish trap as the game does (rarity 0), or read it.
+            if (_cmd[$ "bait"] == true) { FISH_TRAP_TIMESTAMP = CALENDAR.time; FISH_TRAP_RARITY = 0; }
+            _val = { baited: FISH_TRAP_TIMESTAMP != undefined, at: FISH_TRAP_TIMESTAMP };
+            break;
+        case "scene_removals":
+            // The objects a scene takes away as it ends (the mines door).
+            trigger_scene_object_removals(_cmd.id);
+            break;
+        case "object_in":
+            // How many nodes of an object a location holds.
+            var _og = GRIDS[string_to_location_id(_cmd.location)];
+            var _oid = string_to_object_id(_cmd.object);
+            var _on = 0;
+            for (var _oi = 0; _oi < _og.node_len; _oi++) { if (_og.node_object_id[_oi] == _oid) { _on += 1; } }
+            _val = { count: _on };
             break;
         case "scene_seen":
             _val = { seen: MIST.scene_history.contains(_cmd.id), mods: array_length(mt_progress_unlocked_list()) };
