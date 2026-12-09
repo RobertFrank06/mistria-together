@@ -11,7 +11,7 @@ NAME = "child_farmhand"
 TAGS = ("night", "scene")
 PLAYERS = 2
 SETUP = "farm"
-MANUAL = True   # two long scripted mornings; run it by name
+MANUAL = True   # two long scripted mornings (~9 min); run it by name
 C = {"cmd": "children"}
 
 
@@ -68,10 +68,8 @@ def run(session):
     expect(host.cmd(C)["spouse"] == "", "the host is not married")
     c1 = cal(host)
     guest.cmd({"cmd": "child_tomorrow"})
-    # The stork scene stops after the birth in the rig even in a solo game
-    # with the mod offline (2026-12-10), so its end is not waited for.
-    born = night_into(session, c1, lambda: guest.cmd(C)["count"] == 1
+    born = night_into(session, c1, lambda: guest.cmd(C)["count"] == 1 and not guest.cmd(C)["scene"]
                       and cal(host) == cal(guest) == c1 + 86400)
     print(f"    after the birth: farmhand {guest.cmd(C)}, host {host.cmd(C)}, days {cal(host)} {cal(guest)}")
-    expect(born, "the farmhand's child arrived, both on the same day")
+    expect(born, "the farmhand's child arrived, the scene ended, both on the same day")
     expect(host.cmd(C)["count"] == 0, "the host has no child")

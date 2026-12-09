@@ -501,6 +501,8 @@ function mt_dev_run(_cmd) {
             // score it as the festival scene does (Std get_*_animal_tier).
             var _fa = get_all_animals().get(0);
             ARI.quest_artifacts.insert(format("festival_selected_{AnimalSize}_animal", _fa.prototype.core.size), _fa.idx);
+            T2R.write(format("{AnimalSize}_animal_festival_name", _fa.prototype.core.size), _fa.name);
+            T2R.write(format("{AnimalSize}_animal_festival_type", _fa.prototype.core.size), _fa.prototype.core.name);
             var _fsel = find_animal(_fa.idx, true);
             var _fsc = animal_festival_score(_fsel.tier(), points_to_animal_heart_level(_fsel.heart_points));
             _val = { idx: _fa.idx, hearts: _fsel.heart_points, score: _fsc,
@@ -550,6 +552,26 @@ function mt_dev_run(_cmd) {
             _val = { count: array_length(ARI.children), pending: ARI.pending_child != undefined, scene: MIST.is_running(), popup: ANCHOR.get_menu(Menu.Popup) != undefined,
                 outfit: ANCHOR.get_menu(Menu.Customization) != undefined, spouse: _sp == undefined ? "" : npc_id_to_string(_sp) };
             break;
+        case "quest_start":
+            if (!QUEST_LOG.active.contains_key(_cmd.id)) { QUEST_LOG.start(_cmd.id); }
+            break;
+        case "ring_in_chest":
+            // An engagement ring into the chest rooted at x, y of this room.
+            GRID.node_parent[mt_dev_object_cell(_cmd.x, _cmd.y)].inventory.add(ItemId.EngagementRing, 1);
+            break;
+        case "ring_count":
+            // Engagement rings in the chest rooted at x, y of this room.
+            var _rci = mt_sync_find_by_root(GRID, _cmd.x, _cmd.y);
+            _val = { count: _rci == undefined ? undefined : GRID.node_parent[_rci].inventory.item_id_quantity(ItemId.EngagementRing) };
+            break;
+        case "propose":
+            // Juniper accepts the ring (process_proposal), then the wedding
+            // day picked in the calendar is the first one offered.
+            process_proposal(NpcId.Juniper);
+            var _cal = ANCHOR.get_menu(Menu.Calendar);
+            if (_cal != undefined) { _cal.close(); }
+            _val = { wedding: ARI.wedding_date, proposal: ARI.proposal_date };
+            break;
         case "outfit_ok":
             // The wedding's outfit screen: Continue, then Yes (Std.gml
             // "customization": close the menu and free its button).
@@ -566,7 +588,12 @@ function mt_dev_run(_cmd) {
             // Press the open game popup's OK / Close (as a player would).
             var _pc = ANCHOR.get_menu(Menu.Popup);
             _val = { closed: _pc != undefined };
-            if (_pc != undefined) { _pc.close(); }
+            // Tap its last button (OK, Confirm, Next; a plain close
+            // would skip the button's callback, which a scene may wait for).
+            if (_pc != undefined) {
+                var _pb = _pc[$ "buttons"];
+                if (_pb != undefined && _pb.count() > 0) { ANCHOR.tap_node(_pb.get(_pb.count() - 1)); } else { _pc.close(); }
+            }
             break;
         case "date_start":
             // A park date with Celine, as accepting one does (Dates.gml
