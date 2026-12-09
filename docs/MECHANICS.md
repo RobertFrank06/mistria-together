@@ -1,17 +1,22 @@
 # Fields of Mistria mechanics in multiplayer
 
 Every system of the game, what should happen when two or more people play one
-farm, what the mod does, and the proof. Written 2026-12-09 for 1.6.2.
+farm, what the mod does, and the proof. Written 2026-12-09 for 1.6.2; festivals, shops and visitors added the same day.
 
 How this was made, so you know how far to trust it:
 
 - **The game's own scripts** (game v1.0.8, `assets.bak.zip`): the 47 menus
   the game opens (`Menu.*`), every step of `new_day()`, the save sections,
   `fiddle/requirements.toml`, `world_mod.toml`, `cutscenes.toml`,
-  `letters.toml`, `quests/request_board.toml`.
+  `letters.toml`, `quests/request_board.toml`, `stores.toml`,
+  `festivals.toml`, `dates.toml`, `children.toml`, `spouse.toml`, and the
+  systems in `scripts/GameplaySystems/` (`SaturdayMarket.gml`, `Stores.gml`,
+  `NpcFarming.gml`, `Archaeology.gml`).
 - **The wiki** (fieldsofmistria.wiki.gg, pages Day Cycle, Seasons, Mines,
   Ranching, Town Rank, Marriage, Friendship, Calendar Events, Saturday Market,
-  Weather, Magic Spells, Quests, Carpenter, Museum, Fishing). Fields of
+  Weather, Magic Spells, Quests, Carpenter, Museum, Fishing, Spring
+  Festival, Shooting Star Festival, Harvest Festival, Animal Festival,
+  Version History, Category:Store). Fields of
   Mistria has no official multiplayer, so the multiplayer rule below is
   Stardew Valley's co-op unless `DESIGN.md` says otherwise.
 - **The test rig**: scenario names in the Proof column run real games against
@@ -52,7 +57,7 @@ history. Several of the gaps below come from that.
 | Renown level-up at night | reward popup in the summary | each player's own | yes | OK `night_renown_level_up` |
 | New day: crops grow, wither at season end, forage, dig sites, weather | `new_day()` | the host's world for all | host runs it, farmhands adopt the snapshot | OK `host_new_day`, `join_snapshot` |
 | Weather and forecast | daily, rain waters crops | shared | yes; a rain spell is copied without watering twice | OK `rain_spell_local` |
-| Seasons, new year | day 28 ends a season | shared | follows the calendar | Untested (no scenario crosses a season) |
+| Seasons, new year | day 28 ends a season | shared | follows the calendar | OK `season_change` (spring to summer; new year untested) |
 
 ## Farm
 
@@ -66,6 +71,7 @@ history. Several of the gaps below come from that.
 | Shipping bin | sold overnight | shared bin, value split or pooled | yes | OK `money_bin_split`, `money_empty_bin` |
 | Machines / processors (keg-like, furnace) | put in, wait, collect | shared, whoever collects gets it | synced as farm objects | Untested |
 | Dropped items | on the ground | one player picks up | host decides | OK `items_pickup_once`, `items_no_duplicate` |
+| Items the game leaves in an empty room (`lost_items`: animal products, pet gifts, quest rewards at home, things that break with nobody there) | kept per room, appear when you enter | shared | the host's game keeps them; not in the snapshot | **Gap**, see Animals products |
 | Rugs, paths | own layer | shared | yes | OK `live_rugs` |
 | Farm expansion | Carpenter, 40,000t | host's | in the world | Untested |
 
@@ -73,7 +79,7 @@ history. Several of the gaps below come from that.
 
 | Mechanic | Solo | Multiplayer rule | Mod | Status, proof |
 | --- | --- | --- | --- | --- |
-| Coops, barns, greenhouse | blueprint, fill the box, Build | shared; Stardew lets anyone build | only the host finishes; a farmhand's Build asks the host | OK `building_guest_build`, `building_guest_build_refused` |
+| Coops, barns, greenhouses, large chests | blueprint, fill the box, Build | shared; Stardew lets anyone build | only the host finishes; a farmhand's Build asks the host | OK `building_guest_build`, `building_guest_build_refused` |
 | Removing, renaming a building | | host | host only, the farmhand is told | OK `building_host_remove`, `building_sign_guest` |
 | House upgrades (4 tiers) | Carpenter | Stardew: each farmhand has a cabin | the host's house only; farmhands have no house of their own | Gap (decision): where does the farmhand sleep and keep things? |
 | Wallpaper, flooring, decor | | host's house | host only | OK `decor_guest_refused` |
@@ -84,11 +90,11 @@ history. Several of the gaps below come from that.
 | Mechanic | Solo | Multiplayer rule | Mod | Status, proof |
 | --- | --- | --- | --- | --- |
 | Petting, feeding, hearts | daily care | shared | care state and heart points shared | OK `animals_care` |
-| Products (eggs, milk, wool) | grow with hearts | whoever collects | farm objects | Untested |
+| Products (eggs, milk, wool) | laid overnight onto the floor of the coop or barn (`grid.lost_items`) | whoever collects | the floor list lives only in the host's game; it becomes shared items when the host walks in | **Gap**, `animal_products` fails: a farmhand alone in the coop finds nothing, the host picks the egg up on entering. No duplicates |
 | Adopting, selling | Hayden | Stardew: anyone | host only, the farmhand is told | OK `animal_menu_guest` |
 | Daycare | move animals | shared | host decides | OK `daycare_guest_send`, `animal_move_race` |
 | Breeding (treats, 4 days) | | shared | treat state is not in `an` | Gap (probably): a farmhand's treat may not count |
-| Animal festival (Winter 10) | | | | Not implemented in the game itself |
+| Animal Festival (Winter 10) | enter one small and one large animal; judged on hearts and coat | the animals are the host's, so both players enter from the same barn | not looked at | Untested, see Festivals |
 
 ## Town, progress and story
 
@@ -97,8 +103,9 @@ history. Several of the gaps below come from that.
 | Main story (seals, Caldarus, summit, ruins) | story scenes | Stardew: shared community center | host only; farmhands play without the story | Personal by decision (X50) |
 | World unlocks (bridge, refinery, stairs, plaza, bell tower) | world mods | shared | the host's are sent to all, a farmhand's go to the host | OK `progress_unlock`, `progress_unlock_by_guest` |
 | Mines door | story scene removes the door object | shared | the removal is a world change | Untested for a farmhand walking in |
-| **Saturday Market** | opens after `repair_the_bridge_pt_2`, a scene **the player** saw | shared, everyone shops | the stalls are not sent; the farmhand never saw the scene | **Gap (likely)**: a farmhand finds no market on Saturdays |
-| **Requirements on your own scenes**: essence collecting, dragon shrine, refining, water tablet | `seen_cutscene` | Stardew: unlocks are world-wide | only world mods are re-fulfilled | **Gap (likely)**: a farmhand may not use the dragon shrine or collect essence |
+| Saturday Market | opens after `repair_the_bridge_pt_2`; each game picks its stalls in its new day | shared, everyone shops | the bridge is a world unlock, so the farmhand's market check passes too | OK `farmhand_unlocks` (same 4 stalls on both) |
+| Deep Woods, Summit stairs | `destroy_vines_eastern_road`, `repair_the_summit_stairs` | shared | world unlocks | OK `farmhand_unlocks` |
+| **Unlocks that are only the player's own scenes**: essence (`the_unusual_tree_pt_2`), Caldarus' statue and perks (same scene), "mines opened" (`unlocking_the_mines_pt_2`: request board entries, a letter), Lost and Found (`lost_and_found`), the tablets | `seen_cutscene` | Stardew: unlocks are world-wide | not shared: they are no world mod | **Gap**, `farmhand_unlocks` fails on essence, statue, mines, lost_found: a farmhand gets no essence, cannot use the statue, sees fewer requests |
 | Town rank (renown) | museum, shipping, quests raise it; gates Crown requests and rewards | Mistria has no Stardew equivalent | personal: a farmhand starts at rank 0 | Gap (decision): her rank-gated things (Crown requests, rank rewards) start from zero |
 | Request board | daily requests | Stardew: shared board, first to accept | each player's own board; many entries need `opened_mines` | Personal; untested for a farmhand |
 | Story and heart quests | letters | personal | personal | Personal |
@@ -126,9 +133,34 @@ history. Several of the gaps below come from that.
 | Marriage, wedding day | spouse moves into the farmhouse; townsfolk care for the farm that day | Stardew: each player can marry, spouse in their cabin | **not looked at**: the spouse would move into the host's house; the wedding day's farm care runs in the marrying player's game | **Gap (likely)** for a farmhand marrying |
 | Children | two weeks after the wedding | personal | not looked at | Untested |
 | NPC movement | schedules | each game simulates its own | each game its own | Known (README): NPCs can stand in different places |
-| Festivals (Spring 17, Summer 28, Fall 10) | quest, then an event in town | Stardew: everyone joins one event | each player sees the festival in their own game; its quest is personal | Untested |
-| Friday night at the Inn | | | own game | Untested |
+| Festivals | see the next section | | | |
 | Mail | letters each morning | personal | personal | Personal |
+
+## Festivals and weekly events
+
+Dates from `fiddle/festivals.toml` and the wiki. Each game runs the festival
+in its own copy of town; the clock stays the session's.
+
+| Mechanic | Solo | Multiplayer rule | Mod | Status, proof |
+| --- | --- | --- | --- | --- |
+| Spring Festival (Spring 17; intro Spring 14) | collect Breath of Spring before the day, Celine ranks the amount; stalls (Nora and Holt, Adeline and Elsie, Maple) | Stardew: one shared event, each player's own score | the collecting quest and the ranking are each player's; stalls are the game's own in each game | Morning OK `festival_morning` (both wake free on Spring 17 and reach town); the event itself untested |
+| Shooting Star Festival (Summer 28) | brooch in the morning; invite a datable person (4 hearts); at night a scene on the summit, then **the day ends** | everyone's day ends together | the scene ends the day in that player's game only; the night code holds the summary until all are ready | OK `night_festival_scene` (farmhand watches the stars and waits, host plays on, one night for both) |
+| Harvest Festival (Fall 10; announced Fall 7) | gather Queen Berries, Reina ranks them; stalls; dance with a partner (4 hearts) | each player's own score and partner | personal | Untested |
+| Animal Festival (Winter 10; announced Winter 7) | enter one small and one large animal, prizes are cosmetics and decor | the host's animals, each player may enter | not looked at; the prize and the entry are personal | Untested: can a farmhand enter the host's animal, and can both enter the same one |
+| Festival setup days, no wedding on them (1.0.3) | | | | Personal (follows the calendar) |
+| Saturday Market | Saturdays after `repair_the_bridge_pt_2`; stalls chosen in `SATURDAY_MARKET.on_new_day` | shared | each game decides from its own player's requirement, which the shared bridge unlock passes | OK `farmhand_unlocks` |
+| Friday night at the Inn | townsfolk gather at the Inn | shared | each game its own | Untested |
+| Dates (Saturday and Sunday; inn meal, Deep Woods picnic, beach, park, gem cutting, bathhouse) | scenes with the partner | personal | the scene freezes only that player | Untested |
+| Birthdays | gifts count double | personal | personal | Personal |
+
+## Shops and money
+
+| Mechanic | Solo | Multiplayer rule | Mod | Status, proof |
+| --- | --- | --- | --- | --- |
+| Buying (General Store, Blacksmith, Carpenter, Hayden, Clinic, Inn, Tackle shop, Balor's Wagon, market and festival stalls; 17 stores in `stores.toml`) | gold for items | Stardew: shared stock | gold goes through the wallet; the daily random stock is seeded by the farm's id + day (`Stores.gml:132`), which a farmhand shares; entries with requirements (rank, story) are checked per player | OK `shop_stock_same` (6 stores, same items on day 1); with different progress the farmhand sees only what their own requirements allow |
+| "One a day" items (recipes, rare stock) | `item_was_purchased_today` reads the player's own purchase list | Stardew: one for the farm | each player can buy one | Personal (differs from Stardew) |
+| Tool upgrades at the Blacksmith | tool away for days | personal | personal | Personal |
+| Selling to shops, shipping bin | | | wallet | OK `money_bin_split` |
 
 ## Skills and the player
 
@@ -139,8 +171,12 @@ history. Several of the gaps below come from that.
 | Crafting, cooking | from the bag and every chest | personal recipes, shared chests | yes | OK `craft_from_chest` |
 | Spells, mana | | personal | personal; rain shared | OK `rain_spell_local` |
 | Fishing, bug catching, foraging | | personal catches, shared forage | catches personal; forage is grid objects | Untested |
+| Archaeology: dig spots, artifacts | dig spots appear in the new day; artifacts go to the museum | shared spots, shared museum | spots are grid objects (the host's new day), donations shared | Untested (spots part of `host_new_day`) |
+| Bathhouse | restores stamina | personal | personal | Personal |
+| Achievements, almanac | Steam / the player's | personal | personal | Personal |
+| Town farm plots (`NpcFarming.gml`) | townsfolk crops grow each new day | shared | the host's new day; farmhands get town grids in the snapshot | Untested |
 | Pet | arrives in the story | Stardew: the host's pet | the host's pet; farmhands have none, others' pets are not drawn | Gap (known, README) |
-| Horse / mount | horse statue | personal | not drawn for the others | Gap (known, README) |
+| Horse / mount (horse statue; Mistmare, giant chicken) | personal | personal | not drawn for the others | Gap (known, README) |
 | Gold | | separate or shared wallet | host's ledger | OK `wallet_*` scenarios (13) |
 | Character look | creation screen | personal | yes | OK `farmhand_customize`, `farmhand_look_kept` |
 
@@ -156,8 +192,9 @@ stays the farmhand's own.
 | --- | --- | --- | --- |
 | Wishing well (one wish, `used_wishing_well`) | player | personal | Personal: each player gets their own wish |
 | World fountains, Ate the soup | player | personal | Personal |
+| Story guests (Wiscar, Wynne, Darren, Linnet, the great bird: `fiddle/cameos`) | only in story scenes | follows the story | Host only (story) |
 | Chicken statue rolls (gold animal statue scrolls) | rolled when used | the item goes to whoever uses it | Personal |
-| Lost and found (items left behind) | player | personal; the host's list of dropped items covers items on the ground | Personal |
+| Lost and found (items left behind) | player | personal; the box only opens after the player's own `lost_and_found` scene | Gap: a farmhand's box never opens (`farmhand_unlocks`) |
 | Gossip (once a day) | player | personal | Personal |
 | Bell sound, ocarina songs (`song_unlocks`) | player | personal | Personal |
 | Almanac, achievements, tutorials seen | player / the platform | personal | Personal |
@@ -190,23 +227,25 @@ The work items live in [TODO.md](../TODO.md); this is the reasoning.
 
 Things a normal week of playing together will hit first:
 
-1. **Saturday Market for a farmhand.** Test: host who repaired the bridge,
-   farmhand joins on a Saturday, walks to the plaza. If the stalls are empty
-   (expected), fix by giving farmhands the host's `seen_cutscene` entries for
-   requirements that only open things (market, shrine, essence, refining),
-   the way world mods are shared now.
-2. **Dragon shrine and essence for a farmhand.** Same cause, same fix.
-3. **Where the farmhand sleeps.** Decide (Stardew: cabins). Today the
+1. **A farmhand's own-scene unlocks** (essence, Caldarus' statue and perks,
+   "mines opened" requests, Lost and Found, the tablets). `farmhand_unlocks`
+   shows them missing. Fix by giving farmhands the host's `seen_cutscene`
+   entries for requirements that only open things, the way world unlocks are
+   shared now (the market, Deep Woods and Summit already work that way).
+2. **Where the farmhand sleeps.** Decide (Stardew: cabins). Today the
    farmhand uses the host's house.
-4. **Town rank.** Decide: keep it personal (her rank starts at 0), or share
+3. **Town rank.** Decide: keep it personal (her rank starts at 0), or share
    it like the museum.
-5. **Machines and animal products** collected by the farmhand: add a scenario.
-6. **A season change** with two players: add a scenario.
-7. **Festival day** with two players: check that both can attend and that the
-   day ends together.
-8. **Marriage of a farmhand**: look at it before anyone gets that far (needs
+4. **Items left in empty rooms** (`lost_items`): eggs and milk, pet gifts,
+   quest rewards. Only the host's game has them (`animal_products`).
+   Machines collected by the farmhand: add a scenario.
+5. **Festival events themselves** (the Spring and Harvest rankings, the
+   Animal Festival entry with the host's animals): mornings and the
+   Shooting Star night work (`festival_morning`, `night_festival_scene`).
+6. **Marriage of a farmhand**: look at it before anyone gets that far (needs
    10 hearts and mine floor 100, so it is weeks of play away).
-9. Then: breeding treats, legendary fish, mine treasure chests, dating.
+7. Then: breeding treats, legendary fish, mine treasure chests, dating, a
+   new year.
 
 The best proof is still a real evening of play: one week of in-game days on
 two computers, with the bug report (F9) after anything odd.

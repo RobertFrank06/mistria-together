@@ -27,21 +27,48 @@ in git history: the reviews N, R, V, X and Y and their fix passes are in
 
 A farmhand plays without the main story (X50), and the game unlocks some
 things by scenes the player has seen (`seen_cutscene` in
-`fiddle/requirements.toml`). The mod shares world mods but not those scenes.
+`fiddle/requirements.toml`). The mod shares world mods, which already covers
+the Saturday Market, the Deep Woods and the Summit stairs (verified), but not
+the scenes that are no world mod.
 
-- **Saturday Market.** `saturday_market_unlocked` = seen
-  `repair_the_bridge_pt_2`; `SATURDAY_MARKET.on_new_day` checks it in the
-  farmhand's own game, and the snapshot does not carry
-  `saturday_market_vendors`. Expected: a farmhand finds no stalls on
-  Saturdays. **Scenario first** (`market_farmhand`: host with the scene in its
-  history, farmhand joins, a Saturday, compare `SATURDAY_MARKET.stalls`).
-- **Dragon shrine, essence, refining, water tablet** (`repaired_dragon_shrine`,
-  `collect_essence`, `unlocked_refining`, `use_water_tablet`): the same cause.
+- **Failing scenario:** `farmhand_unlocks` (manual until fixed: run it by
+  name). Host has the scenes, farmhand joins, a night into a Saturday; the
+  farmhand's own requirement checks fail for:
+  - `collect_essence` (`the_unusual_tree_pt_2`): no essence from morsels, no
+    essence counter (`Morsel.gml`, `InfoHudMenu.gml`).
+  - `speak_to_statue` (same scene): Caldarus' statue and its perks
+    (`obj_dragonshrine.gml`); `use_dragon_shrine` needs `met_npc` caldarus.
+  - `opened_mines` (`unlocking_the_mines_pt_2`): ten request board entries and
+    a letter.
+  - `unlocked_lost_and_found` (`lost_and_found`): the box never opens.
+  - Not in the scenario yet, the same cause: `use_water_tablet`,
+    `use_earth_tablet`, `use_fire_tablet`, `repaired_dragon_shrine`.
 - **Fix idea:** the host sends the scene ids that only open things (a list kept
   in the mod, not the whole history), and the farmhand adds them to
   `MIST.scene_history` without playing them, the way `progress_unlock` shares
-  world mods. Write the rule into `DESIGN.md` section 3 first. Check that no
-  added scene starts a story quest or a letter on the farmhand.
+  world mods; for the shrine also mark Caldarus met. Write the rule into
+  `DESIGN.md` section 3 first. Check that no added scene starts a story quest
+  or a letter on the farmhand. When it passes, drop `MANUAL` from the
+  scenario and update `docs/MECHANICS.md`.
+
+## 1b. Items the game leaves in empty rooms (found with the playtest tool)
+
+- **Failing scenario:** `animal_products` (manual until fixed). A grown, fed
+  chicken lays overnight; the game puts the egg in the coop's
+  `grid.lost_items` (`Stable.gml:463`), a list of items waiting for somebody
+  to enter the room. That list exists only in the host's game: the snapshot
+  does not carry it, and the mod's item sharing only sees real `obj_item`
+  instances. A farmhand alone in the coop finds nothing; the host picks the
+  egg up when walking in. Seen on screen 2026-12-09 (no duplicates).
+- Same path, same gap: pet gifts (`obj_pet.gml:62`), animals' drops
+  (`obj_player_animal.gml:137`, `AnimalFsm.gml:271`), quest rewards
+  (`QuestUtils.gml:183`), objects broken or harvested with nobody in the room
+  (`Grid.gml:880`, `GridUtils.gml:313`), scene items (`Mist.gml:734`).
+- **Fix idea:** the host turns its grids' `lost_items` into tracked items
+  (a `gid` each, in its live list, removed from `lost_items`) when they are
+  made, or at the latest when anyone enters that room; a farmhand entering
+  asks the host's live list as it does after a scene (`mt_items_restore`).
+  Then `animal_products` must pass and `items_no_duplicate` stay green.
 
 ## 2. Decisions for the maintainer
 
@@ -56,18 +83,21 @@ things by scenes the player has seen (`seen_cutscene` in
 
 ## 3. Tests to add (untested in `docs/MECHANICS.md`)
 
-In the order a normal week of play reaches them:
+Done 2026-12-09: a season change (`season_change`), a festival morning
+(`festival_morning`), the Shooting Star night (`night_festival_scene`), shop
+stock (`shop_stock_same`). Still to add, in the order a normal week reaches
+them:
 
-1. A farmhand collects from a machine and an animal product (eggs, milk).
-2. A season change with two players (crops wither, the calendar, the
-   snapshot of day 1).
-3. A festival day with two players: both can attend, the day ends together.
-4. A farmhand walks into the mines through the door (the door is a world
+1. A farmhand collects from a machine (animal products: see 1b;
+   `animal_ready` makes an animal lay overnight).
+2. A farmhand walks into the mines through the door (the door is a world
    object removed by the host's story scene).
-5. The fish trap haul (`fish_trap_rarity` is world data the mod does not send).
-6. Mine treasure and ritual rooms with two players on a shared floor.
-7. Breeding with treats given by a farmhand.
-8. Before anyone gets that far: a farmhand's wedding and children.
+3. The festival events themselves: Spring and Harvest rankings, the Animal
+   Festival entry with the host's animals (can both enter the same one?).
+4. The fish trap haul (`fish_trap_rarity` is world data the mod does not send).
+5. Mine treasure and ritual rooms with two players on a shared floor.
+6. Breeding with treats given by a farmhand.
+7. Before anyone gets that far: a farmhand's wedding and children; a new year.
 
 ## 4. Playtest by hand
 
