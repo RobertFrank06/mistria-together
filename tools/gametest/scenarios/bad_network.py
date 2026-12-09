@@ -92,6 +92,7 @@ def run(session):
         teleport(session.all, "farm", 800, 800)
         expect_same_world(session.all, "near", timeout=60)
         expect(guest.state().get("online"), "the guest is still online")
+        time.sleep(2)   # the log is the game's redirected output and can lag (X53)
         expect("session ended" not in guest.log(), "the connection never dropped")
     finally:
         listener.close()
