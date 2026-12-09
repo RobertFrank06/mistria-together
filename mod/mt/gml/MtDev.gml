@@ -449,6 +449,84 @@ function mt_dev_run(_cmd) {
         case "animal_add":
             _val = mt_dev_animal_add();
             break;
+        case "animal_rooster":
+            // A rooster in the first coop, beside the dev hen.
+            var _rb = get_buildings().find_value(function(_b) { return _b.prototype.player_building_kind == PlayerBuildingKind.Stable; });
+            if (_rb == undefined) { throw "no coop"; }
+            var _rv = ANIMAL_PROTOTYPES[AnimalKind.Chicken].variants.keys();
+            var _rk = new PlayerAnimal(AnimalKind.Chicken, _rv[0], Sex.Male);
+            _rk.name = "Rocco";
+            initialize_new_animal_for_ari(_rk);
+            _rb.stable.register(_rk);
+            _val = { count: get_all_animals().count() };
+            break;
+        case "animal_pair":
+            // Both breeding treats given, as the treat conversation does
+            // (obj_player_animal): the first hen and the first rooster.
+            var _pa = get_all_animals();
+            var _ph = undefined;
+            var _pr = undefined;
+            for (var _pi = 0; _pi < _pa.count(); _pi++) {
+                var _pv = _pa.get(_pi);
+                if (_pv.sex == Sex.Female && _ph == undefined) { _ph = _pv; }
+                if (_pv.sex == Sex.Male && _pr == undefined) { _pr = _pv; }
+            }
+            if (_ph == undefined || _pr == undefined) { throw "need a hen and a rooster"; }
+            _ph.ate_breeding_treat = true;
+            _pr.ate_breeding_treat = true;
+            _ph.breeding_with = _pr.idx;
+            _pr.breeding_with = _ph.idx;
+            break;
+        case "breeding":
+            // Fetuses in every stable and animals paired for tonight.
+            var _bf = 0;
+            var _bp = 0;
+            var _bbs = get_buildings();
+            for (var _bi = 0; _bi < _bbs.count(); _bi++) {
+                var _bb = _bbs.get(_bi);
+                if (_bb.prototype.player_building_kind == PlayerBuildingKind.Stable) { _bf += _bb.stable.incubating_fetuses.count(); }
+            }
+            var _ba = get_all_animals();
+            for (var _bj = 0; _bj < _ba.count(); _bj++) { if (_ba.get(_bj).breeding_with != undefined) { _bp += 1; } }
+            _val = { fetuses: _bf, paired: _bp };
+            break;
+        case "animal_hearts":
+            // Heart points of the first animal (weeks of petting).
+            var _ah = get_all_animals().get(0);
+            _ah.heart_points = _cmd.points;
+            break;
+        case "festival_enter":
+            // Enter the first animal at the Animal Festival as the booth's
+            // "yes" does (AnimalUtils animal_festival_selection_popup), and
+            // score it as the festival scene does (Std get_*_animal_tier).
+            var _fa = get_all_animals().get(0);
+            ARI.quest_artifacts.insert(format("festival_selected_{AnimalSize}_animal", _fa.prototype.core.size), _fa.idx);
+            var _fsel = find_animal(_fa.idx, true);
+            var _fsc = animal_festival_score(_fsel.tier(), points_to_animal_heart_level(_fsel.heart_points));
+            _val = { idx: _fa.idx, hearts: _fsel.heart_points, score: _fsc,
+                reward: score_to_tier_reward_index(QUESTS.get("the_animal_festival").reward_list.first(), _fsc) };
+            break;
+        case "quest":
+            // Is a quest active or done in this player's log, and is a scene playing?
+            _val = { active: QUEST_LOG.active.contains_key(_cmd.id), done: QUEST_LOG.completed.contains(_cmd.id), scene: MIST.is_running() };
+            break;
+        case "textbox_next":
+            // Advance the open textbox, answering a prompt with its first
+            // option, as the game's own story tests do (StoryExecutor
+            // play_out_textbox).
+            var _tb = ANCHOR.get_menu(Menu.Textbox);
+            _val = { open: _tb != undefined };
+            if (_tb != undefined && (_tb.state == TextboxState.Say || _tb.state == TextboxState.Ask || _tb.state == TextboxState.Info)) {
+                _tb.driver.prompt_index_selected = _cmd[$ "option"] ?? 0;
+                _tb.interact();
+            }
+            break;
+        case "wedding_tomorrow":
+            // Engaged, with the wedding tomorrow morning (wake_up_sequence
+            // plays it when CALENDAR.time == ARI.wedding_date).
+            ARI.wedding_date = days(get_days(CALENDAR.time) + 1);
+            _val = { date: ARI.wedding_date };
+            break;
         case "animal_ready":
             // Every animal grown, fed, petted and due to produce tonight (as
             // weeks of care would leave it).
@@ -684,6 +762,38 @@ function mt_dev_run(_cmd) {
         case "mine":
             enter_dungeon(_cmd.floor);
             break;
+        case "mine_side":
+            // Enter the mines at `floor` as a player whose Treasure Hunter
+            // perk put the treasure room on exactly that floor (the game's
+            // own side-room path, DungeonRunner).
+            var _sit = create_dungeon_itinerary(undefined);
+            var _srun = new DungeonRunner(_sit, _cmd.floor);
+            var _slv = try_create_side_room(DungeonImpl.Treasure, _cmd.floor, 0);
+            if (_slv == undefined) { throw "no treasure room for floor " + string(_cmd.floor); }
+            _srun.side_levels[_cmd.floor] = _slv;
+            var _stx = goto_gm_room(_srun.current_level().gm_room, false);
+            _stx.new_dungeon_runner = _srun;
+            _val = { room: string(_slv.gm_room) };
+            break;
+        case "room_here":
+            // The GameMaker room and how many grid nodes hold an object.
+            var _rn = 0;
+            for (var _ri2 = 0; _ri2 < GRID.node_len; _ri2++) { if (GRID.node_object_id[_ri2] != undefined) { _rn += 1; } }
+            _val = { room: string(room()), objects: _rn, side: DUNGEON_RUNNER == undefined ? undefined : (DUNGEON_RUNNER.current_level()[$ "is_side_room"] == true) };
+            break;
+        case "roots_here":
+            // The roots of every object in this room.
+            _val = { roots: [] };
+            for (var _rh = 0; _rh < GRID.node_len; _rh++) {
+                if (GRID.node_object_id[_rh] != undefined && GRID.node_parent[_rh].top_left_x == _rh % GRID.dims.x && GRID.node_parent[_rh].top_left_y == _rh div GRID.dims.x) {
+                    array_push(_val.roots, [_rh % GRID.dims.x, _rh div GRID.dims.x]);
+                }
+            }
+            break;
+        case "root_here":
+            // Is an object rooted at x, y in this room?
+            _val = { object: mt_sync_find_by_root(GRID, _cmd.x, _cmd.y) != undefined };
+            break;
         case "mine_break":
             // Break the first breakable object next to the player on this floor.
             var _mb = 0;
@@ -893,7 +1003,7 @@ function mt_dev_run(_cmd) {
             // Set the day (0 = Spring 1, Monday) on this game; without `day`
             // only read it.
             if (_cmd[$ "day"] != undefined) { CALENDAR.time = days(_cmd.day); }
-            _val = { cal: CALENDAR.time, day_type: CALENDAR.day_type(), season: CALENDAR.season() };
+            _val = { cal: CALENDAR.time, day_type: CALENDAR.day_type(), season: CALENDAR.season(), year: CALENDAR.year() };
             break;
         case "unlocks":
             // What this player may do, by the game's own requirement checks
