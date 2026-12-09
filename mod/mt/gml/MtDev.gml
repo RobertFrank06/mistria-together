@@ -510,16 +510,72 @@ function mt_dev_run(_cmd) {
             // Is a quest active or done in this player's log, and is a scene playing?
             _val = { active: QUEST_LOG.active.contains_key(_cmd.id), done: QUEST_LOG.completed.contains(_cmd.id), scene: MIST.is_running() };
             break;
+        case "mist_sight":
+            // `perk`: learn and turn on Mist Sight. Returns today's spot.
+            if (_cmd[$ "perk"] == true) { ARI.perks[Perk.MistSight] = true; ARI.perks_active[Perk.MistSight] = true; }
+            _val = { index: MIST_SIGHT_ACTIVE_INDEX, perk: ARI.perk_active(Perk.MistSight) };
+            break;
+        case "req":
+            // Does a requirement from requirements.toml pass in this game?
+            _val = { pass: requirements_pass(string_to_requirement(_cmd.id)) };
+            break;
+        case "npc_where":
+            // Where every townsperson is in this game (location id).
+            _val = { at: {} };
+            for (var _ni2 = 0; _ni2 < NpcId.LEN; _ni2++) {
+                var _lp = NPCS[_ni2].location_position;
+                _val.at[$ npc_id_to_string(_ni2)] = _lp == undefined ? "" : location_id_to_string(_lp.location_id);
+            }
+            break;
+        case "child_tomorrow":
+            // A child due tomorrow morning by stork (as the adoption choice
+            // sets ARI.pending_child).
+            if (_cmd[$ "spouse"] == true && ARI.spouse() == undefined) {
+                // Married to Juniper as the wedding's end does (Mist.gml "wedding").
+                T2R.write("juniper_status", "spouse");
+                NPCS[NpcId.Juniper].report_relationship();
+            }
+            ARI.pending_child = { due_date: days(get_days(CALENDAR.time) + 1), utero: Utero.Stork };
+            report_children_facts();
+            break;
+        case "children":
+            _val = { count: array_length(ARI.children), pending: ARI.pending_child != undefined, scene: MIST.is_running(), popup: ANCHOR.get_menu(Menu.Popup) != undefined };
+            break;
+        case "popup_close":
+            // Press the open game popup's OK / Close (as a player would).
+            var _pc = ANCHOR.get_menu(Menu.Popup);
+            _val = { closed: _pc != undefined };
+            if (_pc != undefined) { _pc.close(); }
+            break;
+        case "date_start":
+            // A park date with Celine, as accepting one does (Dates.gml
+            // run_date -> start_date_cutscene).
+            start_date_cutscene(NpcId.Celine, Date.Park);
+            break;
+        case "date_info":
+            // Celine's heart points and this player's date history.
+            _val = { hearts: NPCS[NpcId.Celine].heart_points, dates: array_length(ARI.date_history), scene: MIST.is_running() };
+            break;
+        case "legendary":
+            // This player's legendary fish of a season: caught yet? `catch`
+            // marks it as landing it does (Fish.gml LegendaryNotCaught).
+            if (_cmd[$ "catch"] == true) { ARI.legendary_fish_caught[_cmd.season] = true; }
+            _val = { caught: ARI.legendary_fish_caught[_cmd.season] == true };
+            break;
         case "textbox_next":
             // Advance the open textbox, answering a prompt with its first
             // option, as the game's own story tests do (StoryExecutor
             // play_out_textbox).
             var _tb = ANCHOR.get_menu(Menu.Textbox);
             _val = { open: _tb != undefined };
-            if (_tb != undefined && (_tb.state == TextboxState.Say || _tb.state == TextboxState.Ask || _tb.state == TextboxState.Info)) {
+            if (_tb != undefined && _tb.state == TextboxState.Ask) {
+                // A prompt: pick an answer as clicking it does.
+                _tb.select_prompt_option(_cmd[$ "option"] ?? 0);
+            } else if (_tb != undefined && (_tb.state == TextboxState.Say || _tb.state == TextboxState.Info)) {
                 _tb.driver.prompt_index_selected = _cmd[$ "option"] ?? 0;
                 _tb.interact();
             }
+            if (_tb != undefined) { _val.state = _tb.state; }
             break;
         case "wedding_tomorrow":
             // Engaged, with the wedding tomorrow morning (wake_up_sequence
