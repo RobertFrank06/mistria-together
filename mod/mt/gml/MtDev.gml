@@ -449,6 +449,19 @@ function mt_dev_run(_cmd) {
         case "animal_add":
             _val = mt_dev_animal_add();
             break;
+        case "animal_ready":
+            // Every animal grown, fed, petted and due to produce tonight (as
+            // weeks of care would leave it).
+            var _ar = get_all_animals();
+            for (var _ri = 0; _ri < _ar.count(); _ri++) {
+                var _ra = _ar.get(_ri);
+                _ra.days_old = max(_ra.days_old, _ra.prototype.breeding.days_until_adult);
+                _ra.has_eaten = true;
+                _ra.has_been_pat = true;
+                _ra.production_days = 99;
+            }
+            _val = { count: _ar.count() };
+            break;
         case "daycare_send":
             // X43: the first animal in a coop goes to the daycare the game's way
             // (DaycareMenu: stable.deregister, DAYCARE.push).
@@ -730,6 +743,25 @@ function mt_dev_run(_cmd) {
             _fc.join_passwords = _pw_were;
             mt_menu_save_config();
             break;
+        case "store_stock":
+            // Today's stock of a few stores, as this player's game builds it.
+            var _stores = [["general", Store.General], ["blacksmith", Store.Blacksmith], ["carpenter", Store.Carpenter],
+                ["hayden", Store.Hayden], ["balor", Store.Balor], ["clinic", Store.ValensClinic]];
+            _val = {};
+            for (var _sti = 0; _sti < array_length(_stores); _sti++) {
+                var _cats = create_store_stock(_stores[_sti][1]);
+                var _names = [];
+                for (var _ci = 0; _ci < _cats.count(); _ci++) {
+                    var _its = _cats.get(_ci).items;
+                    for (var _ii = 0; _ii < _its.count(); _ii++) { array_push(_names, _its.get(_ii).pretty_print()); }
+                }
+                _val[$ _stores[_sti][0]] = _names;
+            }
+            break;
+        case "scene_play":
+            // Start one of the game's scenes as its trigger would.
+            MIST.request_scene(_cmd.id);
+            break;
         case "scene_flag":
             // As a story scene does: the cutscene pause flag.
             if (_cmd.on == true) { PAUSE_STATUS = PAUSE_STATUS | PauseStatus.CUTSCENE; }
@@ -818,6 +850,32 @@ function mt_dev_run(_cmd) {
             break;
         case "scene_mark":
             MIST.mark_scene_has_played(_cmd.id);
+            break;
+        case "calendar":
+            // Set the day (0 = Spring 1, Monday) on this game; without `day`
+            // only read it.
+            if (_cmd[$ "day"] != undefined) { CALENDAR.time = days(_cmd.day); }
+            _val = { cal: CALENDAR.time, day_type: CALENDAR.day_type(), season: CALENDAR.season() };
+            break;
+        case "unlocks":
+            // What this player may do, by the game's own requirement checks
+            // (several are the player's own scene history), and the market.
+            _val = {
+                market_req: requirements_pass(Requirement.SaturdayMarketUnlocked),
+                market_active: SATURDAY_MARKET.active,
+                essence: requirements_pass(Requirement.CollectEssence),
+                statue: requirements_pass(Requirement.SpeakToStatue),
+                shrine: requirements_pass(Requirement.UseDragonShrine),
+                mines: requirements_pass(Requirement.OpenedMines),
+                lost_found: requirements_pass(Requirement.UnlockedLostAndFound),
+                summit: requirements_pass(Requirement.UnlockedSummit),
+                deep_woods: requirements_pass(Requirement.UnlockedDeepWoods),
+                day_type: CALENDAR.day_type(),
+                cal: CALENDAR.time,
+            };
+            var _stalls = 0;
+            for (var _si = 0; _si < array_length(SATURDAY_MARKET.stalls); _si++) { if (SATURDAY_MARKET.stalls[_si]) { _stalls += 1; } }
+            _val.market_stalls = _stalls;
             break;
         case "scene_seen":
             _val = { seen: MIST.scene_history.contains(_cmd.id), mods: array_length(mt_progress_unlocked_list()) };
