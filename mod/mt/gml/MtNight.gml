@@ -438,5 +438,10 @@ function mt_night_dev_state() {
         eod: _eod != undefined,
         eod_button: _btn != undefined,
         eod_locked: _btn != undefined ? !_btn.is_unlocked() : false,
+        // Why a summary does not move on after its button was pressed (the game
+        // locks it and plays the renown, naming and calendar sequences).
+        eod_renown: ANCHOR.get_menu(Menu.RenownSequence) != undefined,
+        eod_popup: ANCHOR.get_menu(Menu.Popup) != undefined,
+        eod_scene: MIST.is_running(),
     };
 }

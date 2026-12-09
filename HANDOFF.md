@@ -105,7 +105,13 @@ Not touched: X62, X59, X61, and the rest below.
   `bug_report` asked for the report right after a warm reset, before the mod
   had written its log again (the reset deletes `mod_data/.../logs`): the
   scenario now waits for the log file. `progress_museum` again (the guest's
-  night did not finish); passed on rerun, the known flake.
+  night did not finish); passed on rerun, the known flake. Its failure
+  state: the guest at its summary with `gate_open` true and the button locked,
+  so the button was pressed (the game locks it itself) and the summary's
+  sequence never ended; this scenario is the only night with renown earned
+  (the donation), which adds the renown sequence. The night dev state now
+  reports `eod_renown`, `eod_popup` and `eod_scene` so the next failure shows
+  what the sequence waits on.
 - **N10, full chests measured** (throwaway probe, removed): 150 full chests
   (36 stacks each, 5400 stacks) on a new farm raise the world snapshot from
   755 KB raw / 73 KB packed to 1798 KB / 116 KB; the host builds it in 0.6 s
