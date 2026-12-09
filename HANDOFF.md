@@ -79,6 +79,29 @@ Not touched: X62, X59, X61, and the rest below.
 
 - `ipc_write_failures` flake: the guest restarts its session after 60 failed batch writes, and a write is only tried while something is queued, so an idle guest (little pose traffic) can need much longer than the scenario's old 20 s. The wait is now 90 s. This is the likely cause, not proven: the runs where it failed were not logged at frame level.
 
+### After the release (2026-12-09, `v1.6.1` tagged)
+
+- The Windows CI job failed on the tag's `main` push: `refusals` tests could
+  not bind UDP (os error 10013). Windows hands out TCP ports in order and
+  reserves whole UDP ranges, so the hub's 20 TCP-first retries for port 0 all
+  landed in one reserved range. Fixed after the tag: with port 0 the hub binds
+  UDP first and puts TCP on the same number (`hub.rs`); CI passes on all three
+  systems. A fixed port was never affected, so the published 1.6.1 is fine.
+- Read again: the shared daycare (X43) and the guest's Build (X55). Two Low
+  findings, not fixed (each needs a new message, so a wire change):
+  - **Y1 (Low).** A refused `bq` is silent: the host returns a reason from
+    `mt_progress_host_build` (materials missing, no site, out of range) but
+    tells nobody, and the guest's toast already said "Asked the host to build
+    it". **Fix:** the host answers a refusal with a short message the guest
+    shows as a toast.
+  - **Y2 (Low).** Two players moving the same animal out of the daycare at the
+    same moment into different buildings end up with it in each other's
+    building, until the next morning's snapshot. A `dc` into a full building
+    is dropped the same way. The game itself never moves an animal from one
+    building to another, so this only follows such a race. **Fix:** let the
+    host decide moves (a guest's `dc` goes to the host, which applies and
+    sends it on, or answers with where the animal is).
+
 ### Read this time
 
 In full: `MtSync`, `MtPlayers`, `MtIpc`, `MtBoot`, `MtNet`, `MtWorld`,
