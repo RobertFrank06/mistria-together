@@ -308,11 +308,23 @@ function mt_dev_run(_cmd) {
         case "faint":
             pass_out(true);
             break;
+        case "renown_gold":
+            // Renown for the next summary, as gold earned gives it (EodMenu.gml): enough
+            // for a level-up, whose reward popup waits for the player.
+            ARI.pending_renown_entries.push(RenownEntry.Gold(_cmd[$ "gold"] ?? 9999));
+            break;
         case "summary_next":
             // Tap the overnight summary's next-day button if it can be used.
             var _eod = ANCHOR.get_menu(Menu.Eod);
             if (_eod == undefined || _eod[$ "next_day_button"] == undefined) { _val = { tapped: false, why: "no button" }; break; }
-            if (!_eod.next_day_button.is_unlocked()) { _val = { tapped: false, why: "locked" }; break; }
+            if (!_eod.next_day_button.is_unlocked()) {
+                // Pressed already: a renown level-up shows a reward popup that waits
+                // for the player (RenownSequenceMenu.gml); dismiss it as a player would.
+                var _rp = ANCHOR.get_menu(Menu.Popup);
+                if (ANCHOR.get_menu(Menu.RenownSequence) != undefined && _rp != undefined) { _rp.close(); _val = { tapped: false, why: "closed the level-up popup" }; break; }
+                _val = { tapped: false, why: "locked" };
+                break;
+            }
             ANCHOR.tap_node(_eod.next_day_button);
             _val = { tapped: true };
             break;

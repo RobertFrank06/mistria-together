@@ -105,13 +105,15 @@ Not touched: X62, X59, X61, and the rest below.
   `bug_report` asked for the report right after a warm reset, before the mod
   had written its log again (the reset deletes `mod_data/.../logs`): the
   scenario now waits for the log file. `progress_museum` again (the guest's
-  night did not finish); passed on rerun, the known flake. Its failure
-  state: the guest at its summary with `gate_open` true and the button locked,
-  so the button was pressed (the game locks it itself) and the summary's
-  sequence never ended; this scenario is the only night with renown earned
-  (the donation), which adds the renown sequence. The night dev state now
-  reports `eod_renown`, `eod_popup` and `eod_scene` so the next failure shows
-  what the sequence waits on.
+  night did not finish). **Found and fixed (rig only):** a donation that
+  happens to bring a renown level-up shows the game's reward popup in the
+  middle of the summary's sequence, which waits for the player to tap it
+  (`RenownSequenceMenu.gml` `level_up_continue_check`); nobody did. Reproduced
+  once in three after `chest_closed_on_drop`; `summary_next` now closes that
+  popup, and scenario `night_renown_level_up` (dev command `renown_gold`)
+  forces a level-up: it failed the same way without the change and passes with
+  it. The night dev state reports `eod_renown`, `eod_popup`, `eod_popup_text`
+  and `eod_scene`.
 - **N10, full chests measured** (throwaway probe, removed): 150 full chests
   (36 stacks each, 5400 stacks) on a new farm raise the world snapshot from
   755 KB raw / 73 KB packed to 1798 KB / 116 KB; the host builds it in 0.6 s

@@ -442,6 +442,17 @@ function mt_night_dev_state() {
         // locks it and plays the renown, naming and calendar sequences).
         eod_renown: ANCHOR.get_menu(Menu.RenownSequence) != undefined,
         eod_popup: ANCHOR.get_menu(Menu.Popup) != undefined,
+        eod_popup_text: mt_night_dev_popup_text(),
         eod_scene: MIST.is_running(),
     };
+}
+
+function mt_night_dev_popup_text() {
+    try {
+        var _p = ANCHOR.get_menu(Menu.Popup);
+        if (_p == undefined) { return ""; }
+        var _t = _p[$ "title_text"] != undefined ? _p.title_text.get_text() : "";
+        var _b = _p[$ "body_text"] != undefined ? _p.body_text.get_text() : "";
+        return string(_t) + " | " + string(_b);
+    } catch (_e) { return "?" + string(_e); }
 }
