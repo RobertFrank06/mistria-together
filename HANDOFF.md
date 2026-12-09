@@ -1,6 +1,6 @@
 # Mistria Together: hand-off for the next session (after the 1.6.1 review)
 
-Latest review: 2026-12-07 to 2026-12-08 on `main` (1.6.1, not tagged yet): "Fourth review"
+Latest review: 2026-12-07 to 2026-12-08 on `main` (1.6.1, tagged `v1.6.1` on 2026-12-09): "Fourth review"
 below, findings X1-X62 (X22, X39, X55 and X57 are High; X30, X33, X54, X58, X59 and X62 Medium-High). Older sections follow, newest first.
 
 The first review (1.2.2, commit `15173ba`) and the fix pass that followed are
