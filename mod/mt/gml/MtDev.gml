@@ -565,6 +565,26 @@ function mt_dev_run(_cmd) {
             if (_put == undefined) { throw "no free cell for a chest"; }
             _val = { x: _put[0], y: _put[1], dyn: GRID.dyn_index };
             break;
+        case "craft_turnips":
+            // Pay a recipe of `count` turnips the way the crafting menu does:
+            // the bag first, then every chest used in crafting.
+            var _crc = { type: RecipeComponentType.Item, item_id: ItemId.Turnip, count: _cmd[$ "count"] ?? 1 };
+            var _crl = List();
+            _crl.push(_crc);
+            var _cra = maximum_fulfillment_for_component(_crc, true);
+            var _crok = can_fulfill_costs(_crl, ItemId.Turnip, 1, undefined, true);
+            if (_crok) { pay_component_costs(_crl, ItemId.Turnip, 1, undefined); }
+            _val = { ok: _crok, available: _cra };
+            break;
+        case "chest_count":
+            // Turnips in the chest rooted at x, y of the current room.
+            var _cci = mt_sync_find_by_root(GRID, _cmd.x, _cmd.y);
+            var _ccn = undefined;
+            if (_cci != undefined && GRID.node_parent[_cci][$ "inventory"] != undefined) {
+                _ccn = GRID.node_parent[_cci].inventory.item_id_quantity(ItemId.Turnip);
+            }
+            _val = { count: _ccn };
+            break;
         case "twin_add":
             GRID.node_parent[mt_dev_object_cell(_cmd.x, _cmd.y)].inventory.add(ItemId.Turnip, _cmd[$ "count"] ?? 1);
             break;
