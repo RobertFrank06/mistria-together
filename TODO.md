@@ -124,8 +124,9 @@ the scenes that are no world mod.
 
 ## 1g. Morning scenes under the "Waiting for the host's morning" popup
 
-- **Found with the playtest tool** (no scenario: the wedding needs mouse
-  clicks on the outfit screen). Scenes that start on waking
+- **Failing scenario:** `morning_scene_popup` (manual until fixed): the
+  popup covers the farmhand's wedding every second it was checked. Found
+  first with the playtest tool. Scenes that start on waking
   (`wake_up_sequence`: the wedding, births, `manually_triggered_in_morning`)
   run in a farmhand's game at once, while `mt_night_wait_morning` opens its
   popup and waits for the snapshot. The snapshot is not applied during a
