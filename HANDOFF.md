@@ -153,7 +153,7 @@ one Medium, a test gap (X16); the rest is Low (X13-X15, X17-X21).
 | X3 | Low (perf) | A snapshot's resend (`wa`) sends one `wt` message per soil cell; the host builds a JSON key per cell for every soil change |
 | X4 | Low (perf) | The signature scan serializes every object within 12 cells to JSON every 40 frames, and a changed one is serialized twice |
 | X5 | Low (perf) | The IPC: while paired the bridge tries to open the next batch file every 3 ms, and the game writes a new batch file about 20 times a second |
-| X6 | Low | Reliable messages wait behind a whole file transfer in the client's single write queue (up to 256 × 60 KB) |
+| X6 | **Closed, measured (2026-12-09): a snapshot is 73 KB packed on a new farm and 116 KB with 150 full chests, two 60 KB chunks; the wait is one or two frames' worth of data, not 256 chunks** | Reliable messages wait behind a whole file transfer in the client's single write queue (up to 256 × 60 KB) |
 | X7 | Low | Items announced by any player are stored by the host and replayed to others without checks |
 | X8 | Low | `install` and `uninstall` stop every running companion daemon of the user, `--instance` ones too |
 | X9 | Low | CI: `cargo test` without `--workspace --all-features`; actions and toolchain unpinned, so a new clippy lint can fail the release job at tag time |
@@ -238,7 +238,7 @@ one Medium, a test gap (X16); the rest is Low (X13-X15, X17-X21).
   show up as CPU or hitches. Nobody has measured it (N6 is still open). **Do:**
   ask a Windows player for the companion's CPU use while playing; if it
   matters, back off to 8 ms when the last few reads found nothing.
-- **X6** (looked at in the fix pass, left: a second queue lets game messages overtake the chunks of the snapshot they follow, which the host's `wa` resend would have to repair; only worth it for very large worlds on slow links). The client's writer task takes all TCP frames from one bounded
+- **X6** (closed 2026-12-09 with the N10 chest measurement: real snapshots are about two chunks, so the queue never holds more than that ahead of a game message on a normal link; looked at in the fix pass, left: a second queue lets game messages overtake the chunks of the snapshot they follow, which the host's `wa` resend would have to repair; only worth it for very large worlds on slow links). The client's writer task takes all TCP frames from one bounded
   queue of 256 ([client.rs:513](companion/src/client.rs:513)), and
   `blob::send` fills it with 60 KB chunks. A reliable message queued after a
   transfer waits for the whole transfer: up to 15 MB, about 90 s at the
