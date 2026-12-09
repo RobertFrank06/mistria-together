@@ -101,6 +101,11 @@ Not touched: X62, X59, X61, and the rest below.
     building to another, so this only follows such a race. **Fix:** let the
     host decide moves (a guest's `dc` goes to the host, which applies and
     sends it on, or answers with where the animal is).
+- **N10, full chests measured** (throwaway probe, removed): 150 full chests
+  (36 stacks each, 5400 stacks) on a new farm raise the world snapshot from
+  755 KB raw / 73 KB packed to 1798 KB / 116 KB; the host builds it in 0.6 s
+  either way, the guest applies it in 0.7 to 1.6 s instead of 0.6 s. Far
+  under the 64 MB limit; nothing to do.
 - Full suite after Y1 and Y2 (1.6.2, `MT_PROTO` 15): **129 of 129**, 549
   assertions, no retry needed.
 
