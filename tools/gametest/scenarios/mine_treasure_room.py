@@ -1,0 +1,54 @@
+"""Treasure rooms come from a player's own perk (Treasure Hunter): the game
+swaps one floor of that player's run for the treasure room, under the same
+floor number. With shared mines, the farmhand in their treasure room and the
+host on the real floor of that number must not change each other's room."""
+import time
+
+from gametest import expect
+
+NAME = "mine_treasure_room"
+TAGS = ("mines",)
+PLAYERS = 2
+SETUP = "farm"
+FLOOR = 3
+MANUAL = True   # a known gap (TODO.md 1e); run it by name
+
+
+def run(session):
+    session.connect()
+    host, guest = session.host, session.guests[0]
+    host.cmd({"cmd": "mines", "on": True})
+    for g in session.all:
+        g.wait(lambda s: (s.get("progress") or {}).get("mines"), "mines setting known", 20)
+    time.sleep(1)
+    host.cmd({"cmd": "mine", "floor": FLOOR})
+    host.wait(lambda s: s.get("loc") == f"dng:{FLOOR}", "host on the floor", 90)
+    time.sleep(3)
+    h0 = host.cmd({"cmd": "room_here"})
+    print(f"    host alone: {h0}")
+    side = guest.cmd({"cmd": "mine_side", "floor": FLOOR})
+    guest.wait(lambda s: str(s.get("loc", "")).startswith("dng:"), "farmhand in the mines", 90)
+    time.sleep(10)
+    g1, h1 = guest.cmd({"cmd": "room_here"}), host.cmd({"cmd": "room_here"})
+    print(f"    farmhand {guest.state().get('loc')} {g1} ({side}); host {h1}")
+    expect(g1["side"] and g1["room"] != h1["room"], "the farmhand is in a treasure room, the host on the floor")
+    expect(h1["objects"] == h0["objects"], f"the host's floor keeps its objects ({h0['objects']} -> {h1['objects']})")
+    g2 = guest.cmd({"cmd": "room_here"})
+    expect(g2["objects"] == g1["objects"], f"the treasure room keeps its objects ({g1['objects']} -> {g2['objects']})")
+    # The farmhand breaks something in the treasure room: the host's floor of
+    # the same number must not lose an object at that spot.
+    # Where both rooms have an object rooted at the same cell, the farmhand
+    # takes theirs away: the host's must stay.
+    hr = {tuple(r) for r in host.cmd({"cmd": "roots_here"})["roots"]}
+    gr = {tuple(r) for r in guest.cmd({"cmd": "roots_here"})["roots"]}
+    both = sorted(hr & gr)
+    print(f"    roots in both rooms: {len(both)} {both[:5]}")
+    expect(both, "the two rooms share a cell to test")
+    x, y = both[0]
+    guest.cmd({"cmd": "erase", "x": x, "y": y})
+    time.sleep(6)
+    gone_g = not guest.cmd({"cmd": "root_here", "x": x, "y": y})["object"]
+    kept_h = host.cmd({"cmd": "root_here", "x": x, "y": y})["object"]
+    print(f"    erased at {x},{y}: gone for the farmhand {gone_g}, kept on the host's floor {kept_h}")
+    expect(gone_g, "the farmhand's object is gone")
+    expect(kept_h, "the host's object on the real floor stays")

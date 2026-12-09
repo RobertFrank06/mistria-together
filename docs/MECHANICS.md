@@ -57,7 +57,7 @@ history. Several of the gaps below come from that.
 | Renown level-up at night | reward popup in the summary | each player's own | yes | OK `night_renown_level_up` |
 | New day: crops grow, wither at season end, forage, dig sites, weather | `new_day()` | the host's world for all | host runs it, farmhands adopt the snapshot | OK `host_new_day`, `join_snapshot` |
 | Weather and forecast | daily, rain waters crops | shared | yes; a rain spell is copied without watering twice | OK `rain_spell_local` |
-| Seasons, new year | day 28 ends a season | shared | follows the calendar | OK `season_change` (spring to summer; new year untested) |
+| Seasons, new year | day 28 ends a season | shared | follows the calendar | OK `season_change` (spring to summer), `new_year` (Winter 28 to Spring 1 of year two, same world) |
 
 ## Farm
 
@@ -93,8 +93,8 @@ history. Several of the gaps below come from that.
 | Products (eggs, milk, wool) | laid overnight onto the floor of the coop or barn (`grid.lost_items`) | whoever collects | the floor list lives only in the host's game; it becomes shared items when the host walks in | **Gap**, `animal_products` fails: a farmhand alone in the coop finds nothing, the host picks the egg up on entering. No duplicates |
 | Adopting, selling | Hayden | Stardew: anyone | host only, the farmhand is told | OK `animal_menu_guest` |
 | Daycare | move animals | shared | host decides | OK `daycare_guest_send`, `animal_move_race` |
-| Breeding (treats, 4 days) | | shared | treat state is not in `an` | Gap (probably): a farmhand's treat may not count |
-| Animal Festival (Winter 10) | enter one small and one large animal; judged on hearts and coat | the animals are the host's, so both players enter from the same barn | not looked at | Untested, see Festivals |
+| Breeding (treats, 4 days) | | shared | treat state is not in `an` | **Gap**, `breeding_farmhand`: the farmhand's treats are lost (`breeding_with` stays in their game); the same steps by the host start the egg on both (TODO 1f) |
+| Animal Festival (Winter 10) | enter one small and one large animal; judged on hearts and coat | the animals are the host's, so both players enter from the same barn | not looked at | OK `animal_festival_entry`: both can enter the same animal of the host's and get the same prize tier (hearts reach the farmhand with the morning snapshot or each pet) |
 
 ## Town, progress and story
 
@@ -120,7 +120,7 @@ history. Several of the gaps below come from that.
 | Floors, ladders | random layout | Stardew: shared floors | off by default: each player their own floor; with Shared mines the same layout | OK `mine_same_floor`, `mine_different_floors` |
 | Rocks | break for ore | shared on a shared floor | yes | OK `mine_rock_shared` |
 | Monsters, their drops | | Stardew: shared | each player's own | Gap (known, README) |
-| Treasure rooms, chests, ritual chamber (one a day) | | | each player's own | Untested; a chest may be opened by both |
+| Treasure rooms, chests, ritual chamber (one a day) | a player's own perk (Treasure Hunter, Lost to History) swaps one floor of their run for the room, under the same floor number | each player's own | shared mines sync by floor number only | **Gap**, `mine_treasure_room`: what the farmhand breaks in their treasure room disappears from the host's real floor of that number (TODO 1e) |
 | Elevator, teleport chalice | | | personal | Untested |
 
 ## People
@@ -130,8 +130,8 @@ history. Several of the gaps below come from that.
 | Friendship, gifts (one a day each) | hearts | personal | personal | Personal |
 | Heart events | at 2/4/6/8/10 hearts | personal | play for the player who triggers them | OK `progress_heart_event_personal` |
 | Dating (weekend dates) | scenes | personal | scenes freeze only that player | Untested |
-| Marriage, wedding day | spouse moves into the farmhouse; townsfolk care for the farm that day | Stardew: each player can marry, spouse in their cabin | **not looked at**: the spouse would move into the host's house; the wedding day's farm care runs in the marrying player's game | **Gap (likely)** for a farmhand marrying |
-| Children | two weeks after the wedding | personal | not looked at | Untested |
+| Marriage, wedding day | spouse moves into the farmhouse; townsfolk care for the farm that day | Stardew: each player can marry, spouse in their cabin | **not looked at**: the spouse would move into the host's house; the wedding day's farm care runs in the marrying player's game | **OK with a gap**, checked with the playtest tool: the farmhand's wedding plays (outfit, ceremony, photo), ends their day, and both wake together; but the mod's "Waiting for the host's morning" popup sits on top of the wedding and must be dismissed several times (TODO 1g) |
+| Children | two weeks after the wedding | personal | not looked at | Untested; the birth scenes start in the morning like the wedding (`wake_up_sequence`), so TODO 1g applies |
 | NPC movement | schedules | each game simulates its own | each game its own | Known (README): NPCs can stand in different places |
 | Festivals | see the next section | | | |
 | Mail | letters each morning | personal | personal | Personal |
@@ -143,10 +143,10 @@ in its own copy of town; the clock stays the session's.
 
 | Mechanic | Solo | Multiplayer rule | Mod | Status, proof |
 | --- | --- | --- | --- | --- |
-| Spring Festival (Spring 17; intro Spring 14) | collect Breath of Spring before the day, Celine ranks the amount; stalls (Nora and Holt, Adeline and Elsie, Maple) | Stardew: one shared event, each player's own score | the collecting quest and the ranking are each player's; stalls are the game's own in each game | Morning OK `festival_morning` (both wake free on Spring 17 and reach town); the event itself untested |
+| Spring Festival (Spring 17; intro Spring 14) | collect Breath of Spring before the day, Celine ranks the amount; stalls (Nora and Holt, Adeline and Elsie, Maple) | Stardew: one shared event, each player's own score | the collecting quest and the ranking are each player's; stalls are the game's own in each game | Morning OK `festival_morning`; the announcement on Spring 14 plays in both games and both get the gathering quest (checked with the playtest tool: Celine's scene, answers by mouse); the ranking scene untested |
 | Shooting Star Festival (Summer 28) | brooch in the morning; invite a datable person (4 hearts); at night a scene on the summit, then **the day ends** | everyone's day ends together | the scene ends the day in that player's game only; the night code holds the summary until all are ready | OK `night_festival_scene` (farmhand watches the stars and waits, host plays on, one night for both) |
-| Harvest Festival (Fall 10; announced Fall 7) | gather Queen Berries, Reina ranks them; stalls; dance with a partner (4 hearts) | each player's own score and partner | personal | Untested |
-| Animal Festival (Winter 10; announced Winter 7) | enter one small and one large animal, prizes are cosmetics and decor | the host's animals, each player may enter | not looked at; the prize and the entry are personal | Untested: can a farmhand enter the host's animal, and can both enter the same one |
+| Harvest Festival (Fall 10; announced Fall 7) | gather Queen Berries, Reina ranks them; stalls; dance with a partner (4 hearts) | each player's own score and partner | personal | Untested in play; same design as the Spring Festival (personal `quest_artifacts` score, `festivals.toml` challenges) |
+| Animal Festival (Winter 10; announced Winter 7) | enter one small and one large animal, prizes are cosmetics and decor | the host's animals, each player may enter | not looked at; the prize and the entry are personal | OK `animal_festival_entry` (entry and judging); the festival scene itself not played |
 | Festival setup days, no wedding on them (1.0.3) | | | | Personal (follows the calendar) |
 | Saturday Market | Saturdays after `repair_the_bridge_pt_2`; stalls chosen in `SATURDAY_MARKET.on_new_day` | shared | each game decides from its own player's requirement, which the shared bridge unlock passes | OK `farmhand_unlocks` |
 | Friday night at the Inn | townsfolk gather at the Inn | shared | each game its own | Untested |
@@ -203,7 +203,7 @@ stays the farmhand's own.
 | Essence stones, teleport chalice | items | personal | Personal |
 | Crown requests (`crown_cooldown`, rank 40) | player | personal; needs the player's own rank | Gap (follows town rank, see above) |
 | Tali's and Stillwell's challenges | quests | personal | Personal |
-| Mine treasure, ritual and arena rooms seen today | player | personal: each player can get each room's reward | Untested; Stardew would share it |
+| Mine treasure, ritual and arena rooms seen today | player | personal: each player with the perk gets their own room | OK as designed (perk-based, per player); see the treasure room gap above |
 | Legendary fish caught (`legendary_fish_caught`) | player | personal: each player can catch each legendary fish once | Personal (differs from "once per save") |
 | Secret areas: Narrows cave, beach, tower (`secret_*`) | player flag + world unlock | the opening is shared as a world unlock | Untested |
 | Seals (offerings in `SEAL_INVENTORIES`) | world | not sent; tied to story quests | Host only (story) |
@@ -215,7 +215,7 @@ stays the farmhand's own.
 | Pet (`pet` in the world part) | world | the host's pet; farmhands have none | Gap (known) |
 | Mount | player | personal, not drawn for others | Gap (known) |
 | Dates, date history, festival date partner | player | personal | Untested |
-| Wedding, proposal, children (`wedding_date`, `children`) | player | personal, but the spouse and children live in the host's house | Gap (likely), see People |
+| Wedding, proposal, children (`wedding_date`, `children`) | player | personal, but the spouse and children live in the host's house | Wedding plays for a farmhand (see People, TODO 1g); children and proposal untested |
 | Daily "used today" flags (`used_object_today`, `has_left_house_today`) | player | personal | Personal |
 
 Not mechanics, left out: the "hound" file (a map helper for the game's own

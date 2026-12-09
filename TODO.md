@@ -96,6 +96,45 @@ the scenes that are no world mod.
   when the host buys it the same day, send it (`expand_farm()` on arrival)
   instead of waiting for the morning.
 
+## 1e. A treasure room and the real floor share changes
+
+- **Failing scenario:** `mine_treasure_room` (manual until fixed). The
+  Treasure Hunter and Lost to History perks swap one floor of that player's
+  run for a treasure or ritual room (`DungeonRunner.side_levels`), under the
+  same floor number. Shared mines name a floor by its number only
+  (`mt_sync_grid_ref`, `g[2]`), so the farmhand erasing an object in their
+  treasure room erased the object rooted at the same cell on the host's
+  real floor 3 (seen 2026-12-09). Puts and breaks travel both ways.
+- **Fix idea:** add the room to the dungeon grid ref (side room or not, or
+  the `gm_room`), and ignore changes from a different room; the mines
+  removal list (`mt_mines_note_removed`) must key on it too.
+
+## 1f. A farmhand's breeding treats are lost
+
+- **Failing scenario:** `breeding_farmhand` (manual until fixed). Giving the
+  treats sets `ate_breeding_treat` and `breeding_with` on both animals
+  (`obj_player_animal.gml:231`); the host's new day pairs them
+  (`Stable.gml gather_breeding_pairs`). The `an` message does not carry
+  those fields, so a farmhand's treats stay in their own game and the next
+  morning's snapshot drops them. The same steps by the host start the egg
+  on both (checked 2026-12-09).
+- **Fix idea:** send `ate_breeding_treat` and `breeding_with` in `an` (or a
+  small message), applied by the host; mind the treat item, already spent
+  in the farmhand's inventory.
+
+## 1g. Morning scenes under the "Waiting for the host's morning" popup
+
+- **Found with the playtest tool** (no scenario: the wedding needs mouse
+  clicks on the outfit screen). Scenes that start on waking
+  (`wake_up_sequence`: the wedding, births, `manually_triggered_in_morning`)
+  run in a farmhand's game at once, while `mt_night_wait_morning` opens its
+  popup and waits for the snapshot. The snapshot is not applied during a
+  scene (`mt_sync_try_apply_pending`), so the popup stays over the scene and
+  reopens twice after OK. The player gets through by pressing OK three times;
+  then the wedding, the photo and the night are fine.
+- **Fix idea:** no popup while a scene runs (`MIST.is_running()`), or hold
+  the morning scene until the snapshot is in.
+
 ## 2. Decisions for the maintainer
 
 - **Where a farmhand lives.** Today every farmhand shares the host's house
@@ -109,20 +148,18 @@ the scenes that are no world mod.
 
 ## 3. Tests to add (untested in `docs/MECHANICS.md`)
 
-Done 2026-12-09: a season change (`season_change`), a festival morning
-(`festival_morning`), the Shooting Star night (`night_festival_scene`), shop
-stock (`shop_stock_same`), apiary and terrarium contents (`apiary_shared`),
-the mines door (`mines_door_shared`); gaps found: animal products (1b), the
-fish trap (1c), the farm expansion (1d). Still to add; each needs a long
-setup (a festival scene, a mine floor with a treasure room, a pregnancy, a
-proposal) that has no dev shortcut yet:
+Done 2026-12-09: season change and new year (`season_change`,
+`new_year`), a festival morning (`festival_morning`), the Shooting Star night
+(`night_festival_scene`), shop stock (`shop_stock_same`), apiary and
+terrarium contents (`apiary_shared`), the mines door (`mines_door_shared`),
+the Animal Festival entry (`animal_festival_entry`); with the playtest tool:
+the Spring Festival announcement and quest for both, a farmhand's wedding.
+Gaps found: 1b to 1g. Still to add:
 
-1. The festival events themselves: Spring and Harvest rankings, the Animal
-   Festival entry with the host's animals (can both enter the same one?).
-2. Mine treasure and ritual rooms with two players on a shared floor (can
-   both open the chest?).
-3. Breeding with treats given by a farmhand.
-4. A farmhand's wedding and children; a new year.
+1. The festival ranking scenes (Spring 17, Fall 10) with two players: they
+   need the scenes' answer prompts (`textbox_next` answers a textbox; menus
+   need the playtest mouse).
+2. Children (a birth scene in the morning, see 1g) and a proposal.
 
 ## 4. Playtest by hand
 
