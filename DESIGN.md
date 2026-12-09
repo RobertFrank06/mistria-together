@@ -3,7 +3,8 @@
 This document holds the stable decisions: what Mistria Together is, why, and the
 constraints every change must respect. It does not track progress. Technical notes (GML rules,
 verified game facts, the message reference) are in [AGENTS.md](AGENTS.md); open
-work is in [HANDOFF.md](HANDOFF.md). What players can use today is in
+work is in [TODO.md](TODO.md), the state of each game system in
+[docs/MECHANICS.md](docs/MECHANICS.md). What players can use today is in
 [README.md](README.md).
 
 ## 1. Purpose

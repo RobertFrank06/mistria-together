@@ -144,7 +144,49 @@ history. Several of the gaps below come from that.
 | Gold | | separate or shared wallet | host's ledger | OK `wallet_*` scenarios (13) |
 | Character look | creation screen | personal | yes | OK `farmhand_customize`, `farmhand_look_kept` |
 
+## Smaller systems
+
+Sorted by where the game saves them (`SaveGame.gml`): the `gamedata` part is
+the world, the `player` part is the character. A farmhand keeps its own
+`gamedata` values except what the mod sends (grids, calendar, weather, museum,
+mine depth, daycare, world unlocks), so a world value the mod does not send
+stays the farmhand's own.
+
+| Mechanic | Saved in | Mod | Status |
+| --- | --- | --- | --- |
+| Wishing well (one wish, `used_wishing_well`) | player | personal | Personal: each player gets their own wish |
+| World fountains, Ate the soup | player | personal | Personal |
+| Chicken statue rolls (gold animal statue scrolls) | rolled when used | the item goes to whoever uses it | Personal |
+| Lost and found (items left behind) | player | personal; the host's list of dropped items covers items on the ground | Personal |
+| Gossip (once a day) | player | personal | Personal |
+| Bell sound, ocarina songs (`song_unlocks`) | player | personal | Personal |
+| Almanac, achievements, tutorials seen | player / the platform | personal | Personal |
+| Cosmetics, presets, animal and pet skins | player | personal | Personal |
+| Infusions (item upgrades) | on the item | travels with the item | Personal |
+| Essence stones, teleport chalice | items | personal | Personal |
+| Crown requests (`crown_cooldown`, rank 40) | player | personal; needs the player's own rank | Gap (follows town rank, see above) |
+| Tali's and Stillwell's challenges | quests | personal | Personal |
+| Mine treasure, ritual and arena rooms seen today | player | personal: each player can get each room's reward | Untested; Stardew would share it |
+| Legendary fish caught (`legendary_fish_caught`) | player | personal: each player can catch each legendary fish once | Personal (differs from "once per save") |
+| Secret areas: Narrows cave, beach, tower (`secret_*`) | player flag + world unlock | the opening is shared as a world unlock | Untested |
+| Seals (offerings in `SEAL_INVENTORIES`) | world | not sent; tied to story quests | Host only (story) |
+| Summit, shooting stars | world unlock (`unlocked_summit`) + scene | the stairs are a world unlock; shooting stars are only drawn | Untested: a farmhand at the Shooting Star festival |
+| Fish trap haul (`fish_trap_rarity`, `fish_trap_timestamp`) | world | not sent; the trap is a farm object | Untested: who gets the haul, and is it rolled twice |
+| Apiaries, terrariums, trellis crops | farm objects | shared like machines | Untested |
+| Things growing back (grass, debris) | the host's new day | shared | Untested (part of `host_new_day`) |
+| Mist sight (`active_mist_sight`), props | world | not sent | Untested; probably cosmetic |
+| Pet (`pet` in the world part) | world | the host's pet; farmhands have none | Gap (known) |
+| Mount | player | personal, not drawn for others | Gap (known) |
+| Dates, date history, festival date partner | player | personal | Untested |
+| Wedding, proposal, children (`wedding_date`, `children`) | player | personal, but the spouse and children live in the host's house | Gap (likely), see People |
+| Daily "used today" flags (`used_object_today`, `has_left_house_today`) | player | personal | Personal |
+
+Not mechanics, left out: the "hound" file (a map helper for the game's own
+code), lights, shadows, camera, fonts, footsteps.
+
 ## What to do next, in order
+
+The work items live in [TODO.md](../TODO.md); this is the reasoning.
 
 Things a normal week of playing together will hit first:
 

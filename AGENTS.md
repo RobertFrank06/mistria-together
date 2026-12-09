@@ -1,10 +1,12 @@
 # Contributor and Agent Notes
 
-**Starting a new session?** Read [HANDOFF.md](HANDOFF.md) first: it is the
-current task list (what is wrong, how to fix it, in which order, and how to
-mark work done). Then [DESIGN.md](DESIGN.md) for the rules the fixes must
-follow. If `HANDOFF.md` is missing or empty, there is no planned work: ask
-the maintainer.
+**Starting a new session?** Read [TODO.md](TODO.md) first: it is the
+current task list (what is open, in which order, and how to mark work done).
+Then [DESIGN.md](DESIGN.md) for the rules the fixes must follow, and
+[docs/MECHANICS.md](docs/MECHANICS.md) for the state of each game system. If
+`TODO.md` is missing or empty, there is no planned work: ask the maintainer.
+Finished review notes (N, R, V, X, Y findings) are in git history:
+`git show 2628117:HANDOFF.md`.
 
 ## Ownership and attribution
 
@@ -20,7 +22,7 @@ the maintainer.
 | Version | Content |
 | --- | --- |
 | `1.3.1` | N2 only: the release ZIP no longer ships the developer hooks (commit `3fda856`) |
-| `1.4.0` | the HANDOFF N findings, including the gold ledger (wire change: everyone must update; commit `f15ca3d`) |
+| `1.4.0` | the N findings, including the gold ledger (wire change: everyone must update; commit `f15ca3d`) |
 | `1.5.0` | the UI rework (`DESIGN.md` section 10). Never tagged on their own: released as part of 1.6.0 |
 | `1.6.0` | the R findings of the 1.5.0 review (wire change: `MT_PROTO` 13, everyone must update); tagged `v1.6.0`, with 1.3.1 to 1.5.0 included |
 | `1.6.1` | the V findings of the 1.6.0 review and the X fix pass (wire change: `MT_PROTO` 14, new game messages `wg`, `mq`, `mr`, `bq`, `dc` and fields `hk`, `us`, `hp`, snapshot `daycare`; everyone must update); tagged `v1.6.1` |
@@ -54,8 +56,8 @@ the maintainer.
   in step with the code.
 - `docs/MECHANICS.md`: every game system in multiplayer (shared or personal, what the mod does, the
   proof or "untested"). Update its row when a fix or scenario changes one.
-- `HANDOFF.md`: the hand-off plan for the next working session: open findings,
-  how to fix them, and their order. Write the
+- `TODO.md`: the open work: findings, tests to add, decisions, and their
+  order. Write the
   scenario first, see it fail, then fix; record what was verified there.
   Change `DESIGN.md` first if a fix needs a rule to change.
 
@@ -112,8 +114,7 @@ actual game folder.
 
 1. Read `DESIGN.md` first. Never install into the real game or touch real
    saves; use `tools/rig.sh` only.
-2. The plan for the next session is `HANDOFF.md`. One finding = one commit (or
-   a few), in its suggested order.
+2. The plan is `TODO.md`. One item = one commit (or a few), in its order.
 3. Test first. For each finding: add the scenario named in it, run it, see
    it fail for the expected reason, then implement until it passes, then run
    the affected scenarios (the full suite before a release).
