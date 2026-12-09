@@ -456,7 +456,21 @@ function mt_progress_on_message(_peer, _t, _d) {
                 }
                 break;
             case "wg": if (mt_is_host()) { mt_progress_apply_unlocks(_d[$ "l"]); } break;
-            case "bq": if (mt_is_host()) { mt_progress_host_build(_d); } break;
+            case "bq":
+                if (mt_is_host()) {
+                    var _why = mt_progress_host_build(_d);
+                    if (_why != "") { mt_send(_peer.id, { t: "bn", r: _why }); }
+                }
+                break;
+            case "bn":
+                // Y1: the host could not finish the building this guest asked for.
+                if (_peer.id == __mt_rt().host_id && is_string(_d[$ "r"])) {
+                    var _ps = mt_progress_state();
+                    _ps.build_refused = (_ps[$ "build_refused"] ?? 0) + 1;
+                    _ps.build_reason = _d.r;
+                    mt_ui_toast(_d.r == "materials missing" ? "The host could not build it: the materials are not all in" : "The host could not build it");
+                }
+                break;
             case "an": mt_progress_apply_animal(_d); break;
             case "dc": mt_progress_apply_daycare(_d); break;
         }

@@ -30,9 +30,9 @@ It has two parts:
 
 - Each player keeps their own inventory, skills, relationships and story progress.
 - Mounts and pets of other players are not drawn. NPCs, wild animals and monsters are simulated by each game on its own.
-- Buildings placed during a day reach the other players with the next morning's snapshot. Only the host can finish a building (the guest's "Build" is refused) and only the host can adopt or sell animals, and a guest should not use "Remove building" (known gap, the host keeps the building).
+- Buildings placed during a day reach the other players with the next morning's snapshot. A guest should not use "Remove building" (known gap, the host keeps the building).
 - Not everything is shared live yet: some host-owned state (animals' details, house upgrades, decor) and placed objects in a room the other player is not in can still differ until the next morning's snapshot.
-- Only the host can adopt or sell animals, or put up wallpaper and flooring; a farmhand who tries is told so and loses nothing. Everyone can use the daycare. A farmhand who presses Build on a finished construction site asks the host, who builds it; everyone gets the new building a moment later.
+- Only the host can adopt or sell animals, or put up wallpaper and flooring; a farmhand who tries is told so and loses nothing. Everyone can use the daycare. A farmhand who presses Build on a finished construction site asks the host, who builds it; everyone gets the new building a moment later. If the host cannot (the materials are not all in on the host's farm), the farmhand is told.
 - Items dropped in a place nobody else is in appear when someone enters, taken from the host's list of items still on the ground. An item that the game itself moves aside when you leave a room is not tagged and can still be picked up twice (known gap).
 - Changes to the farm during the day (placing, breaking, harvesting) go through the host. If two players act on the same thing at the same moment, the change that reaches the host first wins and the other is undone on the farm. What the other player already got in hand stays: two players harvesting the same crop can both get the item.
 - In a shared wallet, a purchase the host's balance cannot cover is refused with a message, but the item is already in the buyer's inventory.

@@ -499,6 +499,13 @@ function mt_dev_run(_cmd) {
             if (_bt == undefined) { _val = { found: false }; break; }
             _val = { found: true, vetoed: mt_night_on_interact(_bt) == true, asked: mt_progress_state()[$ "build_asked"] ?? 0 };
             break;
+        case "build_ask":
+            // Y1: a Build request for the farm's small coop blueprint at x, y, as a guest sends it.
+            mt_send(MT_TO_HOST, { t: "bq", g: mt_sync_grid_ref(GRIDS[LocationId.Farm]), b: mt_dev_site_proto().bp, x: _cmd.x, y: _cmd.y });
+            break;
+        case "build_status":
+            _val = { asked: mt_progress_state()[$ "build_asked"] ?? 0, refused: mt_progress_state()[$ "build_refused"] ?? 0, reason: mt_progress_state()[$ "build_reason"] };
+            break;
         case "building_remove":
             // The host's "Remove building" without the popup: the first small coop on the
             // farm, its chests drained as the sign does, then erased (X54).

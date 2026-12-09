@@ -89,7 +89,7 @@ Not touched: X62, X59, X61, and the rest below.
   systems. A fixed port was never affected, so the published 1.6.1 is fine.
 - Read again: the shared daycare (X43) and the guest's Build (X55). Two Low
   findings, not fixed (each needs a new message, so a wire change):
-  - **Y1 (Low).** A refused `bq` is silent: the host returns a reason from
+  - **Y1 (Low). Done (1.6.2, `MT_PROTO` 15): the host answers a refusal with `bn` and the guest shows a toast; scenario `building_guest_build_refused` (failed before, timing out on the answer).** A refused `bq` was silent: the host returns a reason from
     `mt_progress_host_build` (materials missing, no site, out of range) but
     tells nobody, and the guest's toast already said "Asked the host to build
     it". **Fix:** the host answers a refusal with a short message the guest
