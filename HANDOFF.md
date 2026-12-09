@@ -101,6 +101,11 @@ Not touched: X62, X59, X61, and the rest below.
     building to another, so this only follows such a race. **Fix:** let the
     host decide moves (a guest's `dc` goes to the host, which applies and
     sends it on, or answers with where the animal is).
+- Shuffled full run after Y1, Y2 (`--shuffle 4242`, no retries): 128 of 130.
+  `bug_report` asked for the report right after a warm reset, before the mod
+  had written its log again (the reset deletes `mod_data/.../logs`): the
+  scenario now waits for the log file. `progress_museum` again (the guest's
+  night did not finish); passed on rerun, the known flake.
 - **N10, full chests measured** (throwaway probe, removed): 150 full chests
   (36 stacks each, 5400 stacks) on a new farm raise the world snapshot from
   755 KB raw / 73 KB packed to 1798 KB / 116 KB; the host builds it in 0.6 s

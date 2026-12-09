@@ -25,6 +25,9 @@ def run(session):
     game.wait(lambda s: s.get("link_alive"), "paired with its companion", 30)
     expect((RIG / game.name / "mistria-together" / "companion.log").exists(),
            "the test companion logs inside the rig, not in the real home")
+    # A warm reset deletes mod_data/…/logs; the mod writes it again with its next line.
+    logs = game.data / "mod_data" / "mistria_together" / "logs"
+    until(lambda: logs.exists() and any(logs.glob("*.log")), "the mod has written its log", 20)
     game.cmd({"cmd": "copy_logs"})
     until(lambda: out.exists() and any(out.glob("*.zip")), "the report ZIP", 20)
     time.sleep(1)
@@ -51,7 +54,13 @@ def run(session):
         return game.log().count("bug report written: ")
 
     before = written()
+    # A warm reset deletes mod_data/…/logs; the mod writes it again with its next line.
+    logs = game.data / "mod_data" / "mistria_together" / "logs"
+    until(lambda: logs.exists() and any(logs.glob("*.log")), "the mod has written its log", 20)
     game.cmd({"cmd": "copy_logs"})
+    # A warm reset deletes mod_data/…/logs; the mod writes it again with its next line.
+    logs = game.data / "mod_data" / "mistria_together" / "logs"
+    until(lambda: logs.exists() and any(logs.glob("*.log")), "the mod has written its log", 20)
     game.cmd({"cmd": "copy_logs"})
     until(lambda: written() > before, "the report is announced", 20)
     time.sleep(8)   # longer than the game waits before asking again
