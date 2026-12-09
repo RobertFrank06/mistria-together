@@ -89,7 +89,9 @@ Finished review notes (N, R, V, X, Y findings) are in git history:
   function and reporting them as file:line.
 - Never run `tools/rig.sh` or `tools/gametest.py` while another agent is
   running the rig, and never call `rig.sh stop` during a run: it kills every
-  rig game.
+  rig game. The playtest tools (`tools/playtest.py`, the `mistria-playtest`
+  MCP server) use the same rig: one of them or the test runner at a time, and
+  `stop` the playtest when done (each game holds about 2 GB).
 - Subagents never touch the real game folder or real saves.
 
 ## Useful checks
@@ -121,6 +123,14 @@ actual game folder.
 3. Test first. For each finding: add the scenario named in it, run it, see
    it fail for the expected reason, then implement until it passes, then run
    the affected scenarios (the full suite before a release).
+   Before writing a scenario for something players see (a farmhand's unlocks,
+   a menu, a building), look at it in the game first with the playtest tools:
+   the `mistria-playtest` MCP tools in an AI session (`start`, `walk_to`,
+   `mouse`, `look`, ...), or `tools/playtest.py` from the shell
+   (`docs/PLAYTEST.md`). Skip ahead with dev commands (`clock`, `tp`, scene
+   history, items) instead of playing up to it; use the game's own unlock
+   functions so the shortcut matches real progress. `stop` the playtest
+   before running `tools/gametest.py`.
 4. GML dialect rules that have already cost time (all verified in this game):
    - `mod` is a reserved word. `noone` does not exist: use `undefined`.
    - Reading a missing struct field with `.` throws: use `s[$ "field"]`.
