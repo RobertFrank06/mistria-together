@@ -122,7 +122,7 @@ function mt_dev_reset(_cmd) {
     // registrations, the ipc folder and the title button.
     var _modules = ["farm", "money", "sync", "items", "night", "mines", "progress", "mp",
         "session_password", "host_setup", "join_addr", "ui_page", "ui_input", "report_polls", "menu_opening",
-        "host_error_shown", "flush_fail", "dev_fail_writes", "dev_hold_apply", "dev_corrupt_batch", "dev_apply_throws", "dev_tick_throws", "dev_ghost_draw_fails", "dev_chest_wait", "game_wake", "dev_lan", "pending_join", "pending_friend_addr", "key_hint"];
+        "host_error_shown", "flush_fail", "dev_fail_writes", "dev_hold_apply", "dev_corrupt_batch", "dev_apply_throws", "dev_tick_throws", "dev_ghost_draw_fails", "dev_chest_wait", "game_wake", "dev_lan", "pending_join", "pending_friend_addr", "key_hint", "dev_keys"];
     for (var _m = 0; _m < array_length(_modules); _m++) {
         if (struct_exists(_rt, _modules[_m])) { struct_remove(_rt, _modules[_m]); }
     }
@@ -268,6 +268,16 @@ function mt_dev_run(_cmd) {
         case "pos":
             obj_ari.x = _cmd.x;
             obj_ari.y = _cmd.y;
+            break;
+        case "key":
+            // Hold a game input (playtest bridge) for `frames` frames, through
+            // the game's own input code: the bound key reads as held.
+            var _kid = mt_dev_input_id(_cmd.key);
+            if (_kid == undefined) { throw "unknown input " + string(_cmd.key); }
+            mt_dev_input_hook();
+            var _kq = __mt_rt()[$ "dev_keys"] ?? [];
+            array_push(_kq, { id: _kid, left: max(1, _cmd[$ "frames"] ?? 1), first: true });
+            __mt_rt().dev_keys = _kq;
             break;
         case "move":
             // Glide the player by (dx, dy) pixels per frame for `frames` frames.
@@ -1526,4 +1536,72 @@ function mt_sync_dev_state() {
         objects: _objects,
         dims: GRID == undefined ? [0, 0] : [GRID.dims.x, GRID.dims.y],
     };
+}
+
+// Playtest bridge: game inputs by name.
+function mt_dev_input_id(_name) {
+    switch (string(_name)) {
+        case "Up": return InputId.Up;
+        case "Down": return InputId.Down;
+        case "Left": return InputId.Left;
+        case "Right": return InputId.Right;
+        case "Interact": return InputId.Interact;
+        case "SecondaryInteract": return InputId.SecondaryInteract;
+        case "UseTool": return InputId.UseToolRepeated;
+        case "UseToolCharged": return InputId.UseToolCharged;
+        case "Journal": return InputId.OpenJournal;
+        case "Map": return InputId.OpenMapMenu;
+        case "Back": return InputId.MenuBack;
+        case "ToolbarNext": return InputId.ToolbarIncUp;
+        case "ToolbarPrev": return InputId.ToolbarIncDown;
+        case "TabRight": return InputId.MenuTabRight;
+        case "TabLeft": return InputId.MenuTabLeft;
+        case "Jump": return InputId.Jump;
+        case "Walk": return InputId.Walk;
+        case "Ride": return InputId.Ride;
+        case "Spell": return InputId.CastPinnedSpell;
+        case "Click": return InputId.LeftMouse;
+    }
+    return undefined;
+}
+
+// Wrap INPUT.begin_frame once: after the game reads the real devices, the
+// queued inputs are written into the same raw arrays, so every check the game
+// makes (pressed, held, released) sees them.
+function mt_dev_input_hook() {
+    if (INPUT[$ "__mt_begin"] != undefined) { return; }
+    INPUT.__mt_begin = INPUT.begin_frame;
+    INPUT.begin_frame = method(INPUT, function() {
+        self.__mt_begin();
+        try { mt_dev_input_apply(); } catch (_e) { mt_dev_note("key: " + string(_e)); }
+    });
+}
+
+function mt_dev_input_apply() {
+    var _q = __mt_rt()[$ "dev_keys"];
+    if (_q == undefined || array_length(_q) == 0) { return; }
+    for (var _i = array_length(_q) - 1; _i >= 0; _i--) {
+        var _k = _q[_i];
+        var _group = BINDINGS.bindings[_k.id];
+        for (var _b = 0; _b < array_length(_group); _b++) {
+            var _bd = _group[_b];
+            if (_bd == undefined) { continue; }
+            var _arr = undefined;
+            var _raw = undefined;
+            if (_bd.type == BindingType.Keyboard) { _arr = KEYBOARD_INPUTS; _raw = INPUT.raw_keyboard; }
+            else if (_bd.type == BindingType.Mouse) { _arr = MOUSE_BUTTONS; _raw = INPUT.raw_mouse; }
+            if (_arr == undefined) { continue; }
+            var _idx = array_index(_arr, _bd.keycode);
+            if (_idx == undefined || _idx < 0) { continue; }
+            if (_k.left > 0) {
+                _raw[_idx] = _k.first ? (DigitalStatus.On | DigitalStatus.Pressed) : DigitalStatus.On;
+            } else {
+                _raw[_idx] = DigitalStatus.Released;
+            }
+            break;
+        }
+        _k.first = false;
+        _k.left -= 1;
+        if (_k.left < 0) { array_delete(_q, _i, 1); }
+    }
 }

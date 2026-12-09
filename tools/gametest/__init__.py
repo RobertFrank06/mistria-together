@@ -106,6 +106,51 @@ def screenshot(game, path):
     return out
 
 
+def game_display(game):
+    """The gamescope display a rig game draws on, read from the environment of
+    a process under its `rig.sh run` (gamescope gives it to the game)."""
+    if game.proc is None:
+        return None
+    todo = [game.proc.pid]
+    seen = set()
+    while todo:
+        pid = todo.pop()
+        if pid in seen:
+            continue
+        seen.add(pid)
+        try:
+            env = Path(f"/proc/{pid}/environ").read_bytes().split(b"\0")
+        except OSError:
+            continue
+        for kv in env:
+            if kv.startswith(b"GAMESCOPE_WAYLAND_DISPLAY="):
+                return kv.split(b"=", 1)[1].decode()
+        # gamescope starts its children from other threads: every task's list.
+        for task in Path(f"/proc/{pid}/task").glob("*"):
+            try:
+                todo.extend(int(k) for k in (task / "children").read_text().split())
+            except OSError:
+                pass
+    return None
+
+
+def game_screenshot(game, path):
+    """A picture of this one game's screen, or None."""
+    disp = game_display(game)
+    if disp is None:
+        return None
+    path = Path(path)
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.unlink(missing_ok=True)
+    subprocess.run(["gamescopectl", "screenshot", str(path)], timeout=5, capture_output=True,
+                   env=dict(os.environ, GAMESCOPE_WAYLAND_DISPLAY=disp))
+    for _ in range(30):
+        if path.exists() and path.stat().st_size > 0:
+            return path
+        time.sleep(0.1)
+    return None
+
+
 class Game:
     def __init__(self, name):
         self.name = name

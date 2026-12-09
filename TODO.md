@@ -69,11 +69,11 @@ In the order a normal week of play reaches them:
 7. Breeding with treats given by a farmhand.
 8. Before anyone gets that far: a farmhand's wedding and children.
 
-## 4. A playtest bridge
+## 4. Playtest by hand
 
-Let an AI session play the rig game, not only run scenarios: look at the
-screen, walk, use tools, open menus, step through a day. See
-`docs/PLAYTEST.md` once it exists.
+`tools/playtest.py` is there (`docs/PLAYTEST.md`). Use it for section 1 and 3
+before writing each scenario: look at what the farmhand sees first. Still to
+check: how tools aim without a mouse.
 
 ## 5. Small, open on purpose
 
