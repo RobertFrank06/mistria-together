@@ -68,8 +68,10 @@ new system found.
   too, so it is not one of those. The scenario starts the scene with
   `MIST.request_scene`, not by turning the quest in to Josephine: first
   find out whether the real way crashes as well (with the playtest tools, or
-  a scenario that talks to Josephine), and in solo play, before blaming the
-  mod.
+  a scenario that talks to Josephine) before blaming the mod. A solo game
+  with no session, started the same way (without the night first), froze in
+  5 of 5 runs, once with the same error: the dev-command start looks like
+  the cause, not the multiplayer.
 
 ## 3b. Known limits (README), not planned
 
