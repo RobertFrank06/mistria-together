@@ -105,7 +105,10 @@ function mt_progress_animals_scan() {
         if (_p[$ "breed"] == undefined) { _p.breed = {}; }
         var _br_was = _p.breed[$ _key];
         _p.breed[$ _key] = _br;
-        if (_br_was != undefined && _br != _br_was && _a[$ "ate_breeding_treat"] == true) {
+        // The first look counts too: a treat given before it (the scan only
+        // runs in the world, once a second) would never travel otherwise.
+        // Receivers only set the same pairing again.
+        if (_br != _br_was && _a[$ "ate_breeding_treat"] == true) {
             mt_send(MT_TO_ALL, { t: "an", i: _a.idx, bt: 1, bw: is_numeric(_bw) ? _bw : -1 });
         }
         // Let out or brought in (the door, the Big Bell): the host's night
