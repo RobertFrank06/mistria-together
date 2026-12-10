@@ -220,8 +220,8 @@ stays the farmhand's own.
 | Apiaries, terrariums | farm objects | shared like machines | OK `apiary_shared`, `factory_collect_farmhand`. (There are no trellis crops in v1.0.8: "trellis" is only a wallpaper.) |
 | Things growing back (grass, debris) | the host's new day | shared | OK `town_after_night`, `host_new_day` |
 | Mist sight (`active_mist_sight`), props | world | not sent | OK `mist_sight_personal`: a perk; each player with it gets their own spot |
-| Pet (`pet` in the world part) | world | the host's pet; farmhands have none | Gap (known) |
-| Mount | player | personal, not drawn for others | Gap (known) |
+| Pet (`pet` in the world part) | world | the host's pet; farmhands have none | Gap (known; `pet_host_only`) |
+| Mount | player | personal, not drawn for others | Gap (known; `mount_not_shared`) |
 | Dates, date history, festival date partner | player | personal | OK `date_farmhand` (history personal); festival dance partner not played |
 | Wedding, proposal, children (`wedding_date`, `children`) | player | personal, but the spouse and children live in the host's house | OK `child_farmhand` (wedding, then a child), `proposal_ring`, `morning_scene_popup` |
 | Daily "used today" flags (`used_object_today`, `has_left_house_today`) | player | personal | Personal |
