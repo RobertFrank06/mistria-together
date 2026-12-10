@@ -539,6 +539,18 @@ function mt_progress_apply_fish_trap(_d) {
 // rings as in a solo game. Runs before the chest scan (`mt_sync_tick`), so
 // the drained chests are never sent.
 
+// The chests holding rings now. Also called when a remote change replaced a
+// chest: until the next record, the guard would know only the old one.
+function mt_progress_ring_record() {
+    var _out = [];
+    for (var _i = 0; _i < STORAGE_NODES.count(); _i++) {
+        var _node = STORAGE_NODES.get(_i);
+        var _n = _node.inventory.item_id_quantity(ItemId.EngagementRing);
+        if (_n > 0) { array_push(_out, { node: _node, n: _n }); }
+    }
+    mt_progress_state().rings = _out;
+}
+
 function mt_progress_ring_tick() {
     var _p = mt_progress_state();
     var _pd = ARI.proposal_date;
@@ -546,15 +558,7 @@ function mt_progress_ring_tick() {
     _p.ring_pd = _pd;
     var _saved = _p[$ "rings"];
     if (_was == _pd || _saved == undefined) {
-        if (__mt_rt().frame % 30 == 11) {
-            var _out = [];
-            for (var _i = 0; _i < STORAGE_NODES.count(); _i++) {
-                var _node = STORAGE_NODES.get(_i);
-                var _n = _node.inventory.item_id_quantity(ItemId.EngagementRing);
-                if (_n > 0) { array_push(_out, { node: _node, n: _n }); }
-            }
-            _p.rings = _out;
-        }
+        if (__mt_rt().frame % 30 == 11) { mt_progress_ring_record(); }
         return;
     }
     // The player just proposed: give the chests their rings back.

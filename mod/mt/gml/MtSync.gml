@@ -1165,6 +1165,10 @@ function mt_sync_apply_object(_d) {
         erase_object_node(_grid, _existing);
     }
     _grid.load_objects([_obj], mt_sync_inventories(_d[$ "iv"]));
+    // A chest just replaced: the proposal guard must know its rings (1h).
+    if (is_array(_d[$ "iv"]) && array_length(_d.iv) > 0) {
+        try { mt_progress_ring_record(); } catch (_er) { mmapi_warn_rate_limited("mt_rings", MT_MOD, "ring record failed: " + string(_er)); }
+    }
 
     var _s = mt_sync_state();
     mt_sync_retry_note(_s, _grid, _d);
