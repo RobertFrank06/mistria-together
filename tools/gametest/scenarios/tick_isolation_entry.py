@@ -18,5 +18,5 @@ def run(session):
     guest.cmd({"cmd": "title_join", "addr": "127.0.0.1", "name": "Mia"})
     guest.wait(lambda s: s.get("in_world") and s.get("online"), "guest in the world", 90)
     until(lambda: (guest.state().get("sync") or {}).get("adopted"), "the guest got the world", 60, step=1)
-    until(lambda: "the world_entered step failed" in guest.log(), "the world-entered step to throw", 15, step=1)
-    expect("the world_entered step failed" in guest.log(), "the world-entered step did throw")
+    until(lambda: (guest.state().get("tick_errors") or {}).get("world_entered", 0) > 0, "the world-entered step to throw", 15, step=1)
+    expect((guest.state().get("tick_errors") or {}).get("world_entered", 0) > 0, "the world-entered step did throw")

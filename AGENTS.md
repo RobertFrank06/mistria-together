@@ -242,6 +242,9 @@ files are read-only until you `chmod -R u+rwX` them.
 - Prefer waiting on real state (`until`, `Game.wait`, `settle`, `teleport`)
   over `time.sleep`; keep
   fixed windows only for "nothing must happen" checks and pace measurements.
+- `Game.log()` reads the game's output, which can reach the file late and
+  whose warnings are rate limited: check state instead where you can (a
+  failed tick step is counted in the state's `tick_errors`).
 - Dev commands are implemented in `mod/mt/gml/MtDev.gml` and only work with
   `MISTRIA_TOGETHER_DEV` set. Two kinds:
   - *Shortcuts* that set a session up directly, for scenarios not about the

@@ -153,6 +153,11 @@ function mt_in_world() {
 
 function mt_tick_error(_part, _e) {
     mmapi_warn_rate_limited("mt_tick_" + _part, MT_MOD, "the " + _part + " step failed: " + string(_e));
+    // Counted per step, for the rig: the warning above is rate limited and
+    // the game's output reaches its log late.
+    var _rt = __mt_rt();
+    if (_rt[$ "tick_errors"] == undefined) { _rt.tick_errors = {}; }
+    _rt.tick_errors[$ _part] = (_rt.tick_errors[$ _part] ?? 0) + 1;
 }
 
 // The per-frame tick, queued with mmapi_register. Runs from the Game object's
