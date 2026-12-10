@@ -465,12 +465,16 @@ function mt_items_park_untaken() {
             var _list = List();
             for (var _j = 0; _j < array_length(_d.items); _j++) { _list.push(deserialize_live_item(_d.items[_j])); }
             var _e = { x: _d.fx, y: _d.fy, items: _list };
-            // The game already parked its own copy of it (its player left the room).
+            // The game already parked its own copy of it (its player left the
+            // room less than a second ago, before mt_items_adopt_lost): that
+            // copy lies exactly where the item was. Not "near": tonight's new
+            // egg from the same hen lands within 16 px of yesterday's, and
+            // must not stand in for it (it did one night in three).
             var _dup = false;
             for (var _k = 0; _k < _grid.lost_items.count(); _k++) {
                 var _o = _grid.lost_items.get(_k);
                 if (_o.items.count() > 0 && _o.items.first().item_id == _list.first().item_id
-                    && point_distance(_o.x, _o.y, _e.x, _e.y) < 8) { _dup = true; break; }
+                    && point_distance(_o.x, _o.y, _e.x, _e.y) < 1) { _dup = true; break; }
             }
             if (!_dup) { _grid.lost_items.push(_e); }
         } catch (_e2) {

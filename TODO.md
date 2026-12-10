@@ -76,14 +76,6 @@ Change one only after the maintainer asks for it.
 scenario: look at what the farmhand sees first. The mouse works (a real
 pointer in each game's own display), so tools can aim at a tile.
 
-## 4b. Flaky scenario
-
-- **`parked_items_overnight`** fails about one first try in three or four
-  inside a longer run (the farmhand finds fewer than 2 eggs), and passes
-  alone (3 of 3) and on retry. Find whether the warm games carry state
-  into it or the coop's eggs are sometimes not parked; run it after
-  `animal_products` with `--retries 0` until it fails, then read its logs.
-
 ## 5. Small, open on purpose
 
 - **X5 (perf).** The file bridge polls every 3 ms and the game writes about 20
