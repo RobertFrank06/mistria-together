@@ -20,6 +20,7 @@ function mt_farm_state() {
             notice: "",            // shown once the title screen is back
             registered: false,
             notices_shown: 0,
+            notice_last: "",       // the last notice shown (for the rig)
             // N5 / N7: a farmhand that cannot play with its host
             was_joined: false,     // this world was adopted from the host at least once
             offline_since: -1,     // frame the session was lost while in the world
@@ -522,6 +523,7 @@ function mt_farm_show_notice() {
     mt_log("showing notice: " + string(_f.notice));
     if (_f.notice == "") { return; }
     mt_menu_notice("Multiplayer", _f.notice);
+    _f.notice_last = _f.notice;
     _f.notice = "";
     _f.notices_shown += 1;
 }

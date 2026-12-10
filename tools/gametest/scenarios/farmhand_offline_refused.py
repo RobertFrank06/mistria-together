@@ -19,8 +19,10 @@ def run(session):
     guest.wait(lambda s: s.get("title"), "back at the title", 60)
     guest.cmd({"cmd": "title_load"})
     # It enters the world for a moment, then is sent back with a notice.
+    # Read the state, not the log: game output can reach its file late.
     deadline = time.time() + 60
-    while time.time() < deadline and "showing notice: This save belongs" not in guest.log():
+    while time.time() < deadline and not guest.state().get("notice_last", "").startswith("This save belongs"):
         time.sleep(1)
-    expect("showing notice: This save belongs" in guest.log(), "farmhand save refused outside a join, notice shown")
+    expect(guest.state().get("notice_last", "").startswith("This save belongs"),
+           "farmhand save refused outside a join, notice shown")
     expect(guest.state().get("title"), "guest is back at the title")

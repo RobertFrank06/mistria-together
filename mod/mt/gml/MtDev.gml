@@ -1688,7 +1688,7 @@ function mt_dev_title_loop() {
             mt_ipc_write("dev_state.json", json_stringify({
                 waking: _dev[$ "waking"] == true,
                 title: true, in_world: false, online: false, cmd_seq: _dev.cmd_seq,
-                log: _dev.log, saves: _idents, notice: mt_farm_state().notice, notice_shown: mt_farm_state().notices_shown,
+                log: _dev.log, saves: _idents, notice: mt_farm_state().notice, notice_shown: mt_farm_state().notices_shown, notice_last: mt_farm_state()[$ "notice_last"] ?? "",
                 join: mt_farm_state().join != undefined,
                 menu_keys: _rt[$ "bound_keys"] ?? [],
             }));
