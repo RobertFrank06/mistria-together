@@ -428,6 +428,13 @@ class Session:
         expect(True, f"connected: {[g.name for g in self.all]}")
 
 
+def animals_ready(games, timeout=10):
+    """Wait until every game knows where its animals are: a move made before
+    its first look after the snapshot is taken as the snapshot's and not sent."""
+    for g in games:
+        g.wait(lambda s: (s.get("progress") or {}).get("places_ready"), "animal places known", timeout)
+
+
 def wait_arrived(game, timeout=30, x=FARM_X, y=FARM_Y):
     """Wait until `game` stands at (x, y) and its room change has finished."""
     game.wait(lambda s: abs((s.get("x") or 0) - x) < 4 and abs((s.get("y") or 0) - y) < 4

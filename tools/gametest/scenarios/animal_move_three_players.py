@@ -1,6 +1,6 @@
 """Y2: a guest's animal move goes to the host, which passes it on: a second guest
 sees it too."""
-from gametest import expect, until
+from gametest import animals_ready, expect, until
 
 NAME = "animal_move_three_players"
 TAGS = ("progress",)
@@ -15,6 +15,7 @@ def run(session):
     session.connect()
     for g in (g1, g2):
         until(lambda g=g: g.cmd({"cmd": "daycare_count"})["coops"] == 2, f"{g.name} has both chickens", 30)
+    animals_ready(session.all)
     moved = g1.cmd({"cmd": "animal_move"})
     expect(moved["to"] is not None, f"the first guest moved a chicken ({moved})")
     until(lambda: host.cmd({"cmd": "animal_where", "idx": moved["idx"]})["where"] == moved["to"],

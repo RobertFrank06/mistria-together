@@ -4,7 +4,7 @@ games have it in the same place: the host decides, and the losing move is undone
 the mover. The host's incoming progress messages are held to make the moves cross."""
 import time
 
-from gametest import expect, until
+from gametest import animals_ready, expect, until
 
 NAME = "animal_move_race"
 TAGS = ("progress",)
@@ -18,6 +18,7 @@ def run(session):
     host.cmd({"cmd": "animal_add"})
     session.connect()
     until(lambda: guest.cmd({"cmd": "daycare_count"})["coops"] == 2, "the guest has both chickens", 30)
+    animals_ready(session.all)
     idx = host.cmd({"cmd": "daycare_count"})["first"]
     expect(idx is not None, "the host has a chicken to move")
     host.cmd({"cmd": "hold_progress", "on": True})

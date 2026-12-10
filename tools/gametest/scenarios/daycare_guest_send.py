@@ -2,7 +2,7 @@
 it on the host too (and the menu is open to guests)."""
 import time
 
-from gametest import expect, until
+from gametest import animals_ready, expect, until
 
 NAME = "daycare_guest_send"
 TAGS = ("progress",)
@@ -20,6 +20,7 @@ def run(session):
     host.cmd({"cmd": "animal_add"})
     session.connect()
     until(lambda: count(guest) == {"daycare": 0, "coops": 1}, "the guest has the host's chicken in the coop", 30)
+    animals_ready(session.all)
     sent = guest.cmd({"cmd": "daycare_send"})
     sent = {"daycare": sent["daycare"], "coops": sent["coops"]}
     expect(sent == {"daycare": 1, "coops": 0}, f"the guest sent it to the daycare ({sent})")

@@ -1,5 +1,5 @@
 """X46: an animal a guest moves to another building moves on the host too (dc)."""
-from gametest import expect, until
+from gametest import animals_ready, expect, until
 
 NAME = "animal_move_guest"
 TAGS = ("progress",)
@@ -13,6 +13,7 @@ def run(session):
     host.cmd({"cmd": "animal_add"})
     session.connect()
     until(lambda: guest.cmd({"cmd": "daycare_count"})["coops"] == 2, "the guest has both chickens", 30)
+    animals_ready(session.all)
     moved = guest.cmd({"cmd": "animal_move"})
     expect(moved["to"] is not None, f"the guest moved a chicken ({moved})")
     until(lambda: host.cmd({"cmd": "animal_where", "idx": moved["idx"]})["where"] == moved["to"],
