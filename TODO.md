@@ -24,7 +24,8 @@ in git history: the reviews N, R, V, X and Y and their fix passes are in
   `bt` `bw`), animals let out or brought in (`an` field `o`), 1g (no morning popup over a scene) and 1h (a proposal keeps
   shared chests' rings).
   Tagging needs the maintainer's go-ahead.
-  Before tagging: the full suite (`tools/gametest.py run`), then the release
+  Full suite passed on `614586a` (164/164, 718 assertions, no retries;
+  `animal_festival_scene` is manual). Before tagging: the rest of the release
   checklist in `AGENTS.md`.
 
 ## 2. Decisions for the maintainer
