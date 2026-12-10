@@ -369,7 +369,9 @@ function mt_night_morning_popup() {
 
 function mt_night_wait_morning() {
     var _n = mt_night_state();
-    _n.morning = { applied: mt_sync_state().applied, frames: 0, popup: mt_night_morning_popup(), reopens: 0, gone: 0 };
+    // The popup opens after three seconds without a scene: a scene that starts on
+    // waking (a wedding, a birth) must not have it on top (TODO 1g).
+    _n.morning = { applied: mt_sync_state().applied, frames: 0, popup: undefined, opened: false, had_scene: false, reopens: 0, gone: 0 };
 }
 
 function mt_night_tick_morning() {
@@ -380,6 +382,29 @@ function mt_night_tick_morning() {
     if (mt_sync_state().applied > _m.applied || !__mt_rt().online) {
         try { if (_m.popup != undefined) { _m.popup.close(); } } catch (_e) {}
         _n.morning = undefined;
+    } else if (MIST.is_running() || has_flag(PAUSE_STATUS, PauseStatus.CUTSCENE)) {
+        // A scene that starts on waking (a wedding, a birth) plays first: no
+        // popup over it. The snapshot waits for its end (TODO 1g).
+        try {
+            if (_m.popup != undefined && ANCHOR.get_menu(Menu.Popup) == _m.popup) { _m.popup.close(); }
+        } catch (_e2) {}
+        _m.popup = undefined;
+        _m.had_scene = true;
+        _m.gone = 0;
+        _m.frames = 0;
+    } else if (!_m.opened) {
+        // After a morning scene the player is already in their day: no popup.
+        if (_m.had_scene) { _m.opened = true; }
+        else if (_m.frames > 180) { _m.opened = true; _m.popup = mt_night_morning_popup(); }
+    } else if (_m.had_scene) {
+        // Waiting quietly for the snapshot (it applies once the scene is
+        // over); ask again if it does not come.
+        if (_m.frames > 900) {
+            _m.frames = 0;
+            var _s2 = mt_sync_state();
+            _s2.want_snapshot = true;
+            _s2.requested_frame = -100000;
+        }
     } else if (_m.reopens < 3 && ANCHOR.get_menu(Menu.Popup) == undefined) {
         // The player dismissed the popup before the host's morning arrived: the
         // guest must not act in its own simulated morning, so show it again (at

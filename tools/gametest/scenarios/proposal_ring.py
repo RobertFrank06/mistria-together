@@ -11,7 +11,6 @@ NAME = "proposal_ring"
 TAGS = ("progress", "items")
 PLAYERS = 2
 SETUP = "farm"
-MANUAL = True   # a known gap (TODO.md 1h); run it by name
 
 
 def run(session):

@@ -10,7 +10,6 @@ NAME = "farm_expansion"
 TAGS = ("sync", "progress")
 PLAYERS = 2
 SETUP = "farm"
-MANUAL = True   # a known gap (TODO.md 1d); run it by name
 
 
 def run(session):

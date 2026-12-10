@@ -470,7 +470,13 @@ function mt_sync_apply_snapshot(_snap, _terrain_buffer) {
     global.__buildings = undefined;
 
     try {
-        if (_snap[$ "farm_expanded"] != undefined) { FARM_EXPANDED = _snap.farm_expanded; }
+        if (_snap[$ "farm_expanded"] != undefined) {
+            FARM_EXPANDED = _snap.farm_expanded;
+            // The game blocks the entry to the unbought field while loading
+            // the farm (`setup_expansion_blockers`); the snapshot's farm grid
+            // is new, so block it again here (TODO 1d).
+            if (FARM_EXPANDED == false && GRIDS[LocationId.Farm] != undefined) { setup_expansion_blockers(GRIDS[LocationId.Farm]); }
+        }
         if (_snap[$ "floorings"] != undefined) { DECOR.floorings = deserialize_floorings(_snap.floorings); }
         if (_snap[$ "wallpapers"] != undefined) { DECOR.wallpapers = deserialize_wallpapers(_snap.wallpapers); }
         mt_progress_apply_depth(_snap[$ "max_dungeon"]);
@@ -647,7 +653,7 @@ function mt_sync_try_apply_pending() {
 // ---------------------------------------------------------------------------
 
 function mt_sync_grid_ref(_grid) {
-    if (_grid.location_id == LocationId.Dungeon) { return [_grid.location_id, -1, mt_mines_floor()]; }
+    if (_grid.location_id == LocationId.Dungeon) { return [_grid.location_id, -1, mt_mines_room()]; }
     return [_grid.location_id, _grid.dyn_index == undefined ? -1 : _grid.dyn_index];
 }
 
@@ -663,7 +669,7 @@ function mt_sync_find_grid(_ref) {
     }
     if (_loc == LocationId.Dungeon) {
         var _fl = array_length(_ref) > 2 ? _ref[2] : undefined;
-        return (mt_mines_enabled() && GRID != undefined && GRID.location_id == LocationId.Dungeon && mt_mines_floor() == _fl) ? GRID : undefined;
+        return (mt_mines_enabled() && GRID != undefined && GRID.location_id == LocationId.Dungeon && mt_mines_room() == _fl) ? GRID : undefined;
     }
     if (_loc < 0 || _loc >= LocationId.LEN || GRIDS == undefined) { return undefined; }
     return GRIDS[_loc];

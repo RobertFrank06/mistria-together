@@ -1,7 +1,7 @@
 """A farmhand marries (the wedding plays on waking, ends their day) and then
 has a child (the stork's delivery scene on waking). Spouse and child are the
-farmhand's own; the host plays on; both games keep one calendar. The
-morning wait popup (TODO 1g) is pressed away as a player would."""
+farmhand's own; the host plays on; both games keep one calendar. Any
+popup is pressed away as a player would."""
 import time
 
 from gametest import expect, settle

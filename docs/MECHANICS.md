@@ -71,9 +71,9 @@ history. Several of the gaps below come from that.
 | Shipping bin | sold overnight | shared bin, value split or pooled | yes | OK `money_bin_split`, `money_empty_bin` |
 | Machines / processors (keg-like, furnace, apiary, terrarium) | put in, wait, collect | shared, whoever collects gets it | contents synced as farm objects | OK `apiary_shared` (contents both ways) |
 | Dropped items | on the ground | one player picks up | host decides | OK `items_pickup_once`, `items_no_duplicate` |
-| Items the game leaves in an empty room (`lost_items`: animal products, pet gifts, quest rewards at home, things that break with nobody there) | kept per room, appear when you enter | shared | the host's game keeps them; not in the snapshot | **Gap**, see Animals products |
+| Items the game leaves in an empty room (`lost_items`: animal products, pet gifts, quest rewards at home, things that break with nobody there) | kept per room, appear when you enter | shared | the host turns its shared rooms' `lost_items` into tracked items (`id`), so whoever enters first finds them; untaken ones go back at day end | OK `animal_products`, `parked_items_overnight` |
 | Rugs, paths | own layer | shared | yes | OK `live_rugs` |
-| Farm expansion | Carpenter, 40,000t | host's | `farm_expanded` in the snapshot; each game blocks the entry at load | **Gap**, `farm_expansion`: the farmhand is never blocked, so they walk into the field before anyone buys it; after the purchase they get it the next morning (TODO 1d) |
+| Farm expansion | Carpenter, 40,000t | host's | `farm_expanded` in the snapshot; a farmhand blocks the entry again on the snapshot's farm while it is not bought | OK `farm_expansion` (blocked like the host before; open the morning after the host buys it) |
 
 ## Buildings and the house
 
@@ -90,10 +90,10 @@ history. Several of the gaps below come from that.
 | Mechanic | Solo | Multiplayer rule | Mod | Status, proof |
 | --- | --- | --- | --- | --- |
 | Petting, feeding, hearts | daily care | shared | care state and heart points shared | OK `animals_care` |
-| Products (eggs, milk, wool) | laid overnight onto the floor of the coop or barn (`grid.lost_items`) | whoever collects | the floor list lives only in the host's game; it becomes shared items when the host walks in | **Gap**, `animal_products` fails: a farmhand alone in the coop finds nothing, the host picks the egg up on entering. No duplicates |
+| Products (eggs, milk, wool) | laid overnight onto the floor of the coop or barn (`grid.lost_items`) | whoever collects | the host tracks the floor list as shared items; the farmhand finds them on entering, one pickup each, kept overnight | OK `animal_products` (the farmhand alone in the coop takes the egg, the host finds it gone), `parked_items_overnight` |
 | Adopting, selling | Hayden | Stardew: anyone | host only, the farmhand is told | OK `animal_menu_guest` |
 | Daycare | move animals | shared | host decides | OK `daycare_guest_send`, `animal_move_race` |
-| Breeding (treats, 4 days) | | shared | treat state is not in `an` | **Gap**, `breeding_farmhand`: the farmhand's treats are lost (`breeding_with` stays in their game); the same steps by the host start the egg on both (TODO 1f) |
+| Breeding (treats, 4 days) | | shared | a treat given in any game is sent in `an` (`bt`, `bw`); the host's new day pairs the animals | OK `breeding_farmhand` (the farmhand's treats start the egg in both coops) |
 | Animal Festival (Winter 10) | enter one small and one large animal; judged on hearts and coat | the animals are the host's, so both players enter from the same barn | not looked at | OK `animal_festival_entry`: both can enter the same animal of the host's and get the same prize tier (hearts reach the farmhand with the morning snapshot or each pet) |
 
 ## Town, progress and story
@@ -120,7 +120,7 @@ history. Several of the gaps below come from that.
 | Floors, ladders | random layout | Stardew: shared floors | off by default: each player their own floor; with Shared mines the same layout | OK `mine_same_floor`, `mine_different_floors` |
 | Rocks | break for ore | shared on a shared floor | yes | OK `mine_rock_shared` |
 | Monsters, their drops | | Stardew: shared | each player's own | Gap (known, README) |
-| Treasure rooms, chests, ritual chamber (one a day) | a player's own perk (Treasure Hunter, Lost to History) swaps one floor of their run for the room, under the same floor number | each player's own | shared mines sync by floor number only | **Gap**, `mine_treasure_room`: what the farmhand breaks in their treasure room disappears from the host's real floor of that number (TODO 1e) |
+| Treasure rooms, chests, ritual chamber (one a day) | a player's own perk (Treasure Hunter, Lost to History) swaps one floor of their run for the room, under the same floor number | each player's own | shared mines sync by floor number only | OK `mine_treasure_room`: a side room is its own room in shared mines (floor number negated), so the farmhand's treasure room and the host's real floor do not change each other |
 | Elevator, teleport chalice | | | personal | OK for the elevator: it lists floors from the deepest floor reached, which is shared (`progress_mine_depth`); the chalice is an item in the player's own inventory |
 
 ## People
@@ -130,8 +130,8 @@ history. Several of the gaps below come from that.
 | Friendship, gifts (one a day each) | hearts | personal | personal | Personal |
 | Heart events | at 2/4/6/8/10 hearts | personal | play for the player who triggers them | OK `progress_heart_event_personal` |
 | Dating (weekend dates) | scenes | personal | scenes freeze only that player | OK `date_farmhand`: the farmhand's date plays, raises their hearts and history only; the host plays on |
-| Marriage, wedding day | spouse moves into the farmhouse; townsfolk care for the farm that day | Stardew: each player can marry, spouse in their cabin | **not looked at**: the spouse would move into the host's house; the wedding day's farm care runs in the marrying player's game | OK `child_farmhand` (the wedding plays from code to its end: married to Juniper, the farmhand's day ends, one night for both) and the playtest tool; the "Waiting for the host's morning" popup sits on top of it (TODO 1g). Proposing takes everyone's engagement rings (`proposal_ring`, TODO 1h) |
-| Children | two weeks after the wedding | personal | not looked at | OK `child_farmhand` (manual, ~9 min): a real wedding, then the stork scene to its end (naming, the baby tutorial); spouse and child are the farmhand's only, both games keep one calendar; the morning popup of TODO 1g shows at both |
+| Marriage, wedding day | spouse moves into the farmhouse; townsfolk care for the farm that day | Stardew: each player can marry, spouse in their cabin | **not looked at**: the spouse would move into the host's house; the wedding day's farm care runs in the marrying player's game | OK `child_farmhand` (the wedding plays from code to its end: married to Juniper, the farmhand's day ends, one night for both) and the playtest tool; the farmhand's "Waiting for the host's morning" popup stays away from a morning scene (`morning_scene_popup`). Proposing takes only the proposer's own rings: rings in shared chests are put back (`proposal_ring`) |
+| Children | two weeks after the wedding | personal | not looked at | OK `child_farmhand` (manual, ~9 min): a real wedding, then the stork scene to its end (naming, the baby tutorial); spouse and child are the farmhand's only, both games keep one calendar; no morning popup over the scene (`morning_scene_popup`) |
 | NPC movement | schedules | each game simulates its own | each game its own | Known (README): NPCs can stand in different places |
 | Festivals | see the next section | | | |
 | Mail | letters each morning | personal | personal | Personal |
@@ -208,14 +208,14 @@ stays the farmhand's own.
 | Secret areas: Narrows cave, beach, tower (`secret_*`) | player flag + world unlock | the opening is shared as a world unlock | OK `secret_caves_shared` (Narrows and beach caves open for the farmhand) |
 | Seals (offerings in `SEAL_INVENTORIES`) | world | not sent; tied to story quests | Host only (story) |
 | Summit, shooting stars | world unlock (`unlocked_summit`) + scene | the stairs are a world unlock; shooting stars are only drawn | OK `night_festival_scene` (a farmhand at the Shooting Star festival) |
-| Fish trap haul (`fish_trap_rarity`, `fish_trap_timestamp`) | world | not sent: each game has its own trap | **Gap**, `fish_trap_once`: the host's baited trap is empty for the farmhand, so both can bait and collect (two hauls a day) (TODO 1c) |
+| Fish trap haul (`fish_trap_rarity`, `fish_trap_timestamp`) | world | shared: one trap; a bait or an emptying is sent at once (`ft`), and the host sends it to newcomers and every morning | OK `fish_trap_once` (the host's bait shows for the farmhand; the farmhand's haul empties it for the host) |
 | Apiaries, terrariums, trellis crops | farm objects | shared like machines | OK `apiary_shared` (apiary, terrarium); trellis crops untested |
 | Things growing back (grass, debris) | the host's new day | shared | OK `town_after_night`, `host_new_day` |
 | Mist sight (`active_mist_sight`), props | world | not sent | OK `mist_sight_personal`: a perk; each player with it gets their own spot |
 | Pet (`pet` in the world part) | world | the host's pet; farmhands have none | Gap (known) |
 | Mount | player | personal, not drawn for others | Gap (known) |
 | Dates, date history, festival date partner | player | personal | OK `date_farmhand` (history personal); festival dance partner not played |
-| Wedding, proposal, children (`wedding_date`, `children`) | player | personal, but the spouse and children live in the host's house | Wedding plays for a farmhand (see People, TODO 1g); children and proposal untested |
+| Wedding, proposal, children (`wedding_date`, `children`) | player | personal, but the spouse and children live in the host's house | OK `child_farmhand` (wedding, then a child), `proposal_ring`, `morning_scene_popup` |
 | Daily "used today" flags (`used_object_today`, `has_left_house_today`) | player | personal | Personal |
 
 Not mechanics, left out: the "hound" file (a map helper for the game's own
@@ -232,9 +232,8 @@ Things a normal week of playing together will hit first:
    farmhand uses the host's house.
 3. **Town rank.** Decide: keep it personal (her rank starts at 0), or share
    it like the museum.
-4. **Items left in empty rooms** (`lost_items`): eggs and milk, pet gifts,
-   quest rewards. Only the host's game has them (`animal_products`).
-   Machines collected by the farmhand: add a scenario.
+4. ~~Items left in empty rooms~~: fixed (`animal_products`,
+   `parked_items_overnight`). Machines collected by the farmhand: add a scenario.
 5. **Festival events themselves** (the Spring and Harvest rankings, the
    Animal Festival entry with the host's animals): mornings and the
    Shooting Star night work (`festival_morning`, `night_festival_scene`).

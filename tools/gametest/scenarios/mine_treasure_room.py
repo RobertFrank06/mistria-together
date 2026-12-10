@@ -11,7 +11,6 @@ TAGS = ("mines",)
 PLAYERS = 2
 SETUP = "farm"
 FLOOR = 3
-MANUAL = True   # a known gap (TODO.md 1e); run it by name
 
 
 def run(session):
@@ -42,6 +41,18 @@ def run(session):
     hr = {tuple(r) for r in host.cmd({"cmd": "roots_here"})["roots"]}
     gr = {tuple(r) for r in guest.cmd({"cmd": "roots_here"})["roots"]}
     both = sorted(hr & gr)
+    if not both:
+        # The layouts are random: give the host's floor an object rooted where
+        # one of the treasure room's is (sent as floor 3, not to the farmhand).
+        for cell in sorted(gr):
+            if not host.cmd({"cmd": "root_here", "x": cell[0], "y": cell[1]})["object"]:
+                host.cmd({"cmd": "put", "x": cell[0], "y": cell[1], "object": "color_paving_stone_v01"})
+                time.sleep(3)
+                if host.cmd({"cmd": "root_here", "x": cell[0], "y": cell[1]})["object"]:
+                    both = [cell]
+                    break
+        expect(guest.cmd({"cmd": "room_here"})["objects"] == g1["objects"],
+               "the host's new object did not reach the treasure room")
     print(f"    roots in both rooms: {len(both)} {both[:5]}")
     expect(both, "the two rooms share a cell to test")
     x, y = both[0]

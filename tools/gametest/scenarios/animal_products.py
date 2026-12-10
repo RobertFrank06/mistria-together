@@ -3,9 +3,8 @@ overnight; the game drops the egg on the coop floor (`grid.lost_items`) in
 the new day. A farmhand who goes into the coop first must find the egg and be
 able to take it; then the host finds it gone.
 
-Fails until TODO.md item 1b is fixed (found 2026-12-09 with the playtest
-tool): the egg exists only in the host's game. A farmhand alone in the coop
-finds nothing; the host picks it up on walking in."""
+The host tracks the floor list (`lost_items`) as shared items (TODO 1b,
+found 2026-12-09 with the playtest tool)."""
 import time
 
 from gametest import expect, settle
@@ -15,11 +14,14 @@ NAME = "animal_products"
 TAGS = ("animals", "items")
 PLAYERS = 2
 SETUP = "farm"
-MANUAL = True   # a known gap (TODO.md 1b); run it by name
 
 
 def eggs(g):
     return [i for i in g.cmd({"cmd": "items_near"})["items"] if "egg" in i["item"].lower()]
+
+
+def bag(g):
+    return g.cmd({"cmd": "inv_count", "item": "egg"})["count"]
 
 
 def night(session):
@@ -46,17 +48,29 @@ def run(session):
     night(session)
     dyn = host.cmd({"cmd": "coops"})["dyns"][0]
     guest.cmd({"cmd": "goto_dyn", "dyn": dyn})
-    time.sleep(4)
-    settle(guest, 30)
-    deadline = time.time() + 10
-    while time.time() < deadline and not eggs(guest):
+    # Walking in may pick the egg up at once; the game then shows its "new
+    # item" card, which pauses the farmhand's game.
+    deadline = time.time() + 15
+    while time.time() < deadline:
+        guest.cmd({"cmd": "popup_close"})
+        if eggs(guest) or bag(guest) > 0:
+            break
         time.sleep(0.5)
     f = eggs(guest)
-    print(f"    the farmhand, alone in the coop, sees {f}")
-    expect(len(f) >= 1, "the farmhand finds the egg")
-    guest.cmd({"cmd": "pickup_nearest"})
-    time.sleep(2)
+    print(f"    the farmhand, alone in the coop, sees {f}, carries {bag(guest)}")
+    expect(len(f) >= 1 or bag(guest) >= 1, "the farmhand finds the egg")
+    if f:
+        guest.cmd({"cmd": "pickup_nearest"})
+    deadline = time.time() + 10
+    while time.time() < deadline and bag(guest) < 1:
+        guest.cmd({"cmd": "popup_close"})
+        time.sleep(0.5)
+    taken = bag(guest)
+    expect(taken >= 1, f"the farmhand took the egg ({taken})")
+    left = len(eggs(guest))
     host.cmd({"cmd": "goto_dyn", "dyn": dyn})
     time.sleep(4)
     settle(host, 30)
-    expect(len(eggs(host)) == len(f) - 1, "the egg the farmhand took is gone for the host")
+    h = len(eggs(host))
+    print(f"    the host then sees {h} egg(s) on the floor, carries {bag(host)}")
+    expect(h == left and bag(host) == 0, "the egg the farmhand took is gone for the host")

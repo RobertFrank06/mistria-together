@@ -1050,7 +1050,10 @@ function mt_dev_run(_cmd) {
             var _cnt = 0;
             for (var _is = 0; _is < ARI.inventory.slots.count(); _is++) {
                 var _sl = ARI.inventory.slots.get(_is);
-                if (_sl.item != undefined && _sl.item.item_id == ItemId.Turnip) { _cnt += _sl.count; }
+                // `item`: a part of the item's name (`egg`); default the turnip.
+                if (_sl.item == undefined) { continue; }
+                var _want = _cmd[$ "item"];
+                if (is_string(_want) ? string_pos(_want, item_id_to_string(_sl.item.item_id)) > 0 : _sl.item.item_id == ItemId.Turnip) { _cnt += _sl.count; }
             }
             _val = { count: _cnt };
             break;
@@ -1130,8 +1133,10 @@ function mt_dev_run(_cmd) {
             _val.market_stalls = _stalls;
             break;
         case "fish_trap":
-            // Bait the beach fish trap as the game does (rarity 0), or read it.
-            if (_cmd[$ "bait"] == true) { FISH_TRAP_TIMESTAMP = CALENDAR.time; FISH_TRAP_RARITY = 0; }
+            // Bait the beach fish trap as the game does, or read it.
+            // `open`: empty it as collecting the haul does.
+            if (_cmd[$ "bait"] == true) { FISH_TRAP_TIMESTAMP = CALENDAR.time; FISH_TRAP_RARITY = "common"; }
+            if (_cmd[$ "open"] == true) { FISH_TRAP_TIMESTAMP = undefined; FISH_TRAP_RARITY = undefined; }
             _val = { baited: FISH_TRAP_TIMESTAMP != undefined, at: FISH_TRAP_TIMESTAMP };
             break;
         case "scene_removals":

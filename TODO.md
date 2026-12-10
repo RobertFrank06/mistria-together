@@ -18,109 +18,14 @@ in git history: the reviews N, R, V, X and Y and their fix passes are in
 ## Release
 
 - **1.6.2** is on `main`, not tagged (Y1 build refusals, Y2 daycare races,
-  Y3 the key notice, the Windows CI fix, `MT_PROTO` 15). Held until the
-  farmhand unlocks below are fixed; tagging needs the maintainer's go-ahead.
+  Y3 the key notice, the Windows CI fix, `MT_PROTO` 15), and the fixes of
+  items 1 (farmhand unlocks, `wu` field `sc`), 1b (items in empty rooms), 1c (one shared fish trap, message `ft`), 1d
+  (expansion entry), 1e (treasure rooms) and 1f (breeding treats, `an` fields
+  `bt` `bw`), 1g (no morning popup over a scene) and 1h (a proposal keeps
+  shared chests' rings).
+  Tagging needs the maintainer's go-ahead.
   Before tagging: the full suite (`tools/gametest.py run`), then the release
   checklist in `AGENTS.md`.
-
-## 1b. Items the game leaves in empty rooms (found with the playtest tool)
-
-- **Failing scenario:** `animal_products` (manual until fixed). A grown, fed
-  chicken lays overnight; the game puts the egg in the coop's
-  `grid.lost_items` (`Stable.gml:463`), a list of items waiting for somebody
-  to enter the room. That list exists only in the host's game: the snapshot
-  does not carry it, and the mod's item sharing only sees real `obj_item`
-  instances. A farmhand alone in the coop finds nothing; the host picks the
-  egg up when walking in. Seen on screen 2026-12-09 (no duplicates).
-- Same path, same gap: pet gifts (`obj_pet.gml:62`), animals' drops
-  (`obj_player_animal.gml:137`, `AnimalFsm.gml:271`), quest rewards
-  (`QuestUtils.gml:183`), objects broken or harvested with nobody in the room
-  (`Grid.gml:880`, `GridUtils.gml:313`), scene items (`Mist.gml:734`).
-- **Fix idea:** the host turns its grids' `lost_items` into tracked items
-  (a `gid` each, in its live list, removed from `lost_items`) when they are
-  made, or at the latest when anyone enters that room; a farmhand entering
-  asks the host's live list as it does after a scene (`mt_items_restore`).
-  Then `animal_products` must pass and `items_no_duplicate` stay green.
-
-## 1c. Fish trap: one trap, two hauls
-
-- **Failing scenario:** `fish_trap_once` (manual until fixed). The beach fish
-  trap's state is two globals (`FISH_TRAP_TIMESTAMP`, `FISH_TRAP_RARITY`,
-  saved in `gamedata`); the snapshot does not carry them. The host baits the
-  trap; the farmhand's trap is still empty, so each player baits and opens
-  their own: two hauls a day from one trap.
-- **Fix idea:** the trap is world state: put both globals in the snapshot,
-  and send a change when either player baits or opens it (a small message,
-  host decides who opened first). Decide first whether one shared trap is
-  wanted (DESIGN.md section 3).
-
-## 1d. Farm expansion entry is open for a farmhand
-
-- **Failing scenario:** `farm_expansion` (manual until fixed). Each game puts
-  collision on the expansion's entry cells while loading the farm
-  (`Game.gml:339`, `setup_expansion_blockers`), only if `FARM_EXPANDED` is
-  `false`. A farmhand's game loads before the snapshot sets it, so the
-  check sees `undefined` and never blocks: seen with the playtest tool, the
-  host stops at the entry, the farmhand walks into the unbought field. After
-  the host buys it, the farmhand's farm is expanded the next morning (OK).
-- **Fix idea:** after applying the snapshot, a farmhand with
-  `farm_expanded == false` calls `setup_expansion_blockers(GRIDS[LocationId.Farm])`;
-  when the host buys it the same day, send it (`expand_farm()` on arrival)
-  instead of waiting for the morning.
-
-## 1e. A treasure room and the real floor share changes
-
-- **Failing scenario:** `mine_treasure_room` (manual until fixed). The
-  Treasure Hunter and Lost to History perks swap one floor of that player's
-  run for a treasure or ritual room (`DungeonRunner.side_levels`), under the
-  same floor number. Shared mines name a floor by its number only
-  (`mt_sync_grid_ref`, `g[2]`), so the farmhand erasing an object in their
-  treasure room erased the object rooted at the same cell on the host's
-  real floor 3 (seen 2026-12-09). Puts and breaks travel both ways.
-- **Fix idea:** add the room to the dungeon grid ref (side room or not, or
-  the `gm_room`), and ignore changes from a different room; the mines
-  removal list (`mt_mines_note_removed`) must key on it too.
-
-## 1f. A farmhand's breeding treats are lost
-
-- **Failing scenario:** `breeding_farmhand` (manual until fixed). Giving the
-  treats sets `ate_breeding_treat` and `breeding_with` on both animals
-  (`obj_player_animal.gml:231`); the host's new day pairs them
-  (`Stable.gml gather_breeding_pairs`). The `an` message does not carry
-  those fields, so a farmhand's treats stay in their own game and the next
-  morning's snapshot drops them. The same steps by the host start the egg
-  on both (checked 2026-12-09).
-- **Fix idea:** send `ate_breeding_treat` and `breeding_with` in `an` (or a
-  small message), applied by the host; mind the treat item, already spent
-  in the farmhand's inventory.
-
-## 1g. Morning scenes under the "Waiting for the host's morning" popup
-
-- **Failing scenario:** `morning_scene_popup` (manual until fixed): the
-  popup covers the farmhand's wedding every second it was checked. Found
-  first with the playtest tool. Scenes that start on waking
-  (`wake_up_sequence`: the wedding, births, `manually_triggered_in_morning`)
-  run in a farmhand's game at once, while `mt_night_wait_morning` opens its
-  popup and waits for the snapshot. The snapshot is not applied during a
-  scene (`mt_sync_try_apply_pending`), so the popup stays over the scene and
-  reopens twice after OK. The player gets through by pressing OK three times;
-  then the wedding, the photo and the night are fine.
-- **Fix idea:** no popup while a scene runs (`MIST.is_running()`), or hold
-  the morning scene until the snapshot is in.
-
-## 1h. A proposal takes everyone's engagement rings
-
-- **Failing scenario:** `proposal_ring` (manual until fixed). Proposing runs
-  `process_proposal` -> `remove_item_from_world(ItemId.EngagementRing)`
-  (`Ari.gml:1269`): it drains every ring from all item slots (chests
-  included) and floors. On a shared farm the farmhand's proposal took the
-  host's ring out of a shared chest (seen 2026-12-10), and the chest sync
-  sent the empty chest to the host. The host's proposal would take the
-  farmhand's spare rings the same way.
-- **Fix idea:** while online, limit the removal to the proposer's own
-  inventory: wrap `remove_item_from_world` for the engagement ring (or
-  restore the shared chests' rings right after `process_proposal`, before
-  the chest scan sends them).
 
 ## 2. Decisions for the maintainer
 
@@ -144,10 +49,10 @@ town/forage/dig spots after nights (`town_after_night`), Friday night at the
 Inn (`friday_inn`), dates (`date_farmhand`), legendary fish
 (`legendary_fish_personal`), secret caves (`secret_caves_shared`), mist
 sight (`mist_sight_personal`), festival rankings (`festival_ranking`), the Animal Festival judging
-(`animal_festival_scene`), a proposal (`proposal_ring`, gap 1h), a farmhand's wedding and child
+(`animal_festival_scene`), a proposal (`proposal_ring`), a farmhand's wedding and child
 (`child_farmhand`); with the
 playtest tool: a farmhand's wedding.
-Gaps found: 1b to 1g. Still to add:
+Gaps found: 1 to 1h, all fixed (2026-12-10). Still to add:
 
 Nothing left from `docs/MECHANICS.md`; add a row and a scenario for any
 new system found.

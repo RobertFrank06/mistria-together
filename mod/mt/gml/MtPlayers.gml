@@ -32,7 +32,7 @@ function mt_location_key() {
     if (is_dungeon_room(room())) {
         // Shared floors (host setting) are one place per floor number; otherwise
         // each player's floor is their own.
-        if (mt_mines_enabled()) { _key = "dng:" + string(mt_mines_floor()); }
+        if (mt_mines_enabled()) { _key = "dng:" + string(mt_mines_room()); }
         else { _key += ":p" + string(__mt_rt().self_id); }
     }
     return _key;

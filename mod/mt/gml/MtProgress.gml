@@ -97,6 +97,17 @@ function mt_progress_animals_scan() {
         var _hp = _a.heart_points;
         var _hp_was = _p.hearts[$ _key] ?? _hp;
         _p.hearts[$ _key] = _hp;
+        // TODO 1f: a breeding treat given here must reach the host, whose
+        // new day pairs the animals. Only the setting travels: every game
+        // clears it alone overnight.
+        var _bw = _a[$ "breeding_with"];
+        var _br = (_a[$ "ate_breeding_treat"] == true ? "1" : "0") + ":" + string(_bw);
+        if (_p[$ "breed"] == undefined) { _p.breed = {}; }
+        var _br_was = _p.breed[$ _key];
+        _p.breed[$ _key] = _br;
+        if (_br_was != undefined && _br != _br_was && _a[$ "ate_breeding_treat"] == true) {
+            mt_send(MT_TO_ALL, { t: "an", i: _a.idx, bt: 1, bw: is_numeric(_bw) ? _bw : -1 });
+        }
         if (_was == undefined) { _p.animals[$ _key] = _now; continue; }
         if (_now != _was) {
             _p.animals[$ _key] = _now;
@@ -257,6 +268,21 @@ function mt_progress_apply_animal(_d) {
     if (_d[$ "pat"] == 1) { _a.has_been_pat = true; }
     if (_d[$ "eaten"] == 1) { _a.has_eaten = true; }
     var _p = mt_progress_state();
+    if (_d[$ "bt"] == 1) {
+        _a.ate_breeding_treat = true;
+        var _bw = _d[$ "bw"];
+        if (is_numeric(_bw) && _bw >= 0) {
+            _a.breeding_with = _bw;
+            var _mate = find_animal(_bw);
+            if (_mate != undefined) { _mate.breeding_with = _a.idx; }
+        }
+        if (_p[$ "breed"] == undefined) { _p.breed = {}; }
+        var _all = get_all_animals();
+        for (var _k = 0; _k < _all.count(); _k++) {
+            var _x = _all.get(_k);
+            _p.breed[$ string(_x.idx)] = (_x[$ "ate_breeding_treat"] == true ? "1" : "0") + ":" + string(_x[$ "breeding_with"]);
+        }
+    }
     var _hp = _d[$ "hp"];
     if (is_numeric(_hp) && _hp > 0 && _hp <= 1000) {
         _a.heart_points = clamp(_a.heart_points + _hp, 0, animal_heart_level_to_points(10));
@@ -451,11 +477,82 @@ function mt_progress_apply_unlocks(_list) {
     }
 }
 
+// --- the beach fish trap ------------------------------------------------------------------------
+// One trap for everybody (DESIGN section 3): its state is two globals, saved
+// with the world. Whoever baits or empties it tells the others at once.
+
+function mt_progress_fish_trap_key() {
+    return string(FISH_TRAP_TIMESTAMP) + "|" + string(FISH_TRAP_RARITY);
+}
+
+function mt_progress_fish_trap_msg() {
+    return { t: "ft", ts: FISH_TRAP_TIMESTAMP ?? -1, r: is_string(FISH_TRAP_RARITY) ? FISH_TRAP_RARITY : "" };
+}
+
+function mt_progress_fish_trap_tick() {
+    var _p = mt_progress_state();
+    var _key = mt_progress_fish_trap_key();
+    var _last = _p[$ "ft_key"];
+    _p.ft_key = _key;
+    if (_last != undefined && _last != _key) { mt_send(MT_TO_ALL, mt_progress_fish_trap_msg()); }
+}
+
+function mt_progress_apply_fish_trap(_d) {
+    var _ts = _d[$ "ts"];
+    var _r = _d[$ "r"];
+    if (!is_numeric(_ts) || !is_string(_r)) { return; }
+    FISH_TRAP_TIMESTAMP = _ts < 0 ? undefined : _ts;
+    FISH_TRAP_RARITY = _r == "" ? undefined : _r;
+    mt_progress_state().ft_key = mt_progress_fish_trap_key();
+}
+
+// --- proposals (TODO 1h) -----------------------------------------------------------------------
+// Proposing removes every engagement ring in the world
+// (`remove_item_from_world`), chests included. A shared chest's rings may be
+// the other player's: they are put back. The proposer's own bag loses its
+// rings as in a solo game. Runs before the chest scan (`mt_sync_tick`), so
+// the drained chests are never sent.
+
+function mt_progress_ring_tick() {
+    var _p = mt_progress_state();
+    var _pd = ARI.proposal_date;
+    var _was = _p[$ "ring_pd"];
+    _p.ring_pd = _pd;
+    var _saved = _p[$ "rings"];
+    if (_was == _pd || _saved == undefined) {
+        if (__mt_rt().frame % 30 == 11) {
+            var _out = [];
+            for (var _i = 0; _i < STORAGE_NODES.count(); _i++) {
+                var _node = STORAGE_NODES.get(_i);
+                var _n = _node.inventory.item_id_quantity(ItemId.EngagementRing);
+                if (_n > 0) { array_push(_out, { node: _node, n: _n }); }
+            }
+            _p.rings = _out;
+        }
+        return;
+    }
+    // The player just proposed: give the chests their rings back.
+    _p.rings = undefined;
+    var _back = 0;
+    for (var _k = 0; _k < array_length(_saved); _k++) {
+        var _e = _saved[_k];
+        var _miss = _e.n - _e.node.inventory.item_id_quantity(ItemId.EngagementRing);
+        if (_miss > 0) { _e.node.inventory.add(ItemId.EngagementRing, _miss); _back += _miss; }
+    }
+    if (_back > 0) { mt_log("proposal: put " + string(_back) + " engagement ring(s) back into shared chests"); }
+}
+
 // --- plumbing ---------------------------------------------------------------------------------
 
 function mt_progress_tick() {
     var _rt = __mt_rt();
     var _p = mt_progress_state();
+    if (mt_night_active() && mt_in_world()) {
+        try { mt_progress_ring_tick(); }
+        catch (_er) { mmapi_warn_rate_limited("mt_rings", MT_MOD, "ring guard failed: " + string(_er)); }
+        try { mt_progress_fish_trap_tick(); }
+        catch (_ef) { mmapi_warn_rate_limited("mt_fish_trap", MT_MOD, "fish trap scan failed: " + string(_ef)); }
+    }
     if (!mt_night_active() || _rt.frame % 60 != 7) { return; }
     try {
         if (MAXIMUM_REACHED_DUNGEON_LEVEL > _p.depth_sent) {
@@ -507,6 +604,7 @@ function mt_progress_send_all(_to) {
         mt_send(_to, { t: "mu", l: mt_progress_museum_list() });
         mt_send(_to, { t: "md", l: MAXIMUM_REACHED_DUNGEON_LEVEL });
         mt_send(_to, { t: "wu", l: mt_progress_unlocked_list(), sc: mt_progress_seen_unlock_scenes() });
+        mt_send(_to, mt_progress_fish_trap_msg());
     } catch (_e) {
         mmapi_warn_rate_limited("mt_progress_all", MT_MOD, "progress snapshot failed: " + string(_e));
     }
@@ -528,6 +626,7 @@ function mt_progress_on_message(_peer, _t, _d) {
                 }
                 break;
             case "wg": if (mt_is_host()) { mt_progress_apply_unlocks(_d[$ "l"]); } break;
+            case "ft": mt_progress_apply_fish_trap(_d); break;
             case "bq":
                 if (mt_is_host()) {
                     var _why = mt_progress_host_build(_d);

@@ -373,9 +373,118 @@ function mt_items_drop_untagged_twins() {
     }
 }
 
+// --- items parked in empty rooms (TODO 1b) ---------------------------------------------------
+// The game parks items made in a room nobody stands in (eggs in the coop, pet
+// gifts, scene items, broken objects' drops) in that grid's `lost_items` and
+// creates them when its own player walks in. Those lists exist only in the
+// game that made them, so the host turns its shared rooms' entries into
+// tracked items: whoever enters first finds them, and the host decides who
+// gets one. The game also parks the room's loose items there when its player
+// leaves; an entry lying where a live tracked item of the same kind lies is
+// that copy and is dropped, not tracked twice.
+
+function mt_items_meta_item_id(_d) {
+    try { return deserialize_live_item(_d.items[0]).item_id; } catch (_e) { return undefined; }
+}
+
+function mt_items_seg_dist(_px, _py, _ax, _ay, _bx, _by) {
+    var _dx = _bx - _ax;
+    var _dy = _by - _ay;
+    var _len = _dx * _dx + _dy * _dy;
+    var _u = _len <= 0 ? 0 : clamp(((_px - _ax) * _dx + (_py - _ay) * _dy) / _len, 0, 1);
+    return point_distance(_px, _py, _ax + _u * _dx, _ay + _u * _dy);
+}
+
+// The live tracked item in grid `_ref` that entry `_e` is the game's copy of.
+function mt_items_live_match(_ref, _e, _used) {
+    var _it = mt_items_state();
+    var _key = json_stringify(_ref);
+    var _iid = _e.items.first().item_id;
+    var _names = struct_get_names(_it.meta);
+    for (var _i = 0; _i < array_length(_names); _i++) {
+        var _gid = _names[_i];
+        if (_used[$ _gid] != undefined || _it.live[$ _gid] != true) { continue; }
+        var _d = _it.meta[$ _gid];
+        if (json_stringify(_d.g) != _key) { continue; }
+        // Anywhere on its flight from where it was dropped to where it lands
+        // (the game parks it where it is, even mid-air).
+        var _near = mt_items_seg_dist(_e.x, _e.y, _d.x, _d.y, _d.fx, _d.fy) < 8;
+        if (_near && mt_items_meta_item_id(_d) == _iid) { return _gid; }
+    }
+    return undefined;
+}
+
+function mt_items_adopt_grid(_grid) {
+    if (_grid == undefined || _grid == GRID || _grid.location_id == LocationId.Dungeon || !mt_sync_grid_shared(_grid)) { return; }
+    var _lost = _grid[$ "lost_items"];
+    if (_lost == undefined || _lost.count() == 0) { return; }
+    var _it = mt_items_state();
+    var _ref = mt_sync_grid_ref(_grid);
+    var _used = {};
+    for (var _k = 0; _k < _lost.count(); _k++) {
+        var _e = _lost.get(_k);
+        if (_e.items.count() == 0) { continue; }
+        var _twin = mt_items_live_match(_ref, _e, _used);
+        if (_twin != undefined) { _used[$ _twin] = true; continue; }
+        var _items = [];
+        for (var _j = 0; _j < _e.items.count(); _j++) { array_push(_items, _e.items.get(_j).serialize()); }
+        _it.counter += 1;
+        var _gid = string(__mt_rt().self_id) + "-" + string(_it.sess) + "-" + string(_it.counter);
+        var _msg = { t: "id", gid: _gid, g: _ref, x: _e.x, y: _e.y, fx: _e.x, fy: _e.y, items: _items };
+        _it.live[$ _gid] = true;
+        _it.meta[$ _gid] = _msg;
+        _used[$ _gid] = true;   // a neighbour made with it is no copy of it
+        _it.dbg_adopted = (_it[$ "dbg_adopted"] ?? 0) + 1;
+        mt_send(MT_TO_ALL, _msg);
+    }
+    _lost.clear();
+}
+
+function mt_items_adopt_lost() {
+    if (!mt_is_host() || GRIDS == undefined) { return; }
+    for (var _i = 0; _i < LocationId.LEN; _i++) { mt_items_adopt_grid(GRIDS[_i]); }
+    if (DYNAMIC_GRIDS != undefined) {
+        for (var _d = 0; _d < DYNAMIC_GRIDS.count(); _d++) { mt_items_adopt_grid(DYNAMIC_GRIDS.get(_d)); }
+    }
+}
+
+// Host, at day end: tracked items nobody took that have no instance here go
+// back into their room's `lost_items`, where the game keeps (and saves) them
+// overnight. The next day they are tracked again.
+function mt_items_park_untaken() {
+    if (!mt_is_host()) { return; }
+    var _it = mt_items_state();
+    var _names = struct_get_names(_it.meta);
+    for (var _i = 0; _i < array_length(_names); _i++) {
+        var _gid = _names[_i];
+        if (_it.live[$ _gid] != true || mt_items_find(_gid) != undefined) { continue; }
+        try {
+            var _d = _it.meta[$ _gid];
+            var _grid = mt_sync_find_grid(_d.g);
+            if (_grid == undefined || _grid.location_id == LocationId.Dungeon) { continue; }
+            var _list = List();
+            for (var _j = 0; _j < array_length(_d.items); _j++) { _list.push(deserialize_live_item(_d.items[_j])); }
+            var _e = { x: _d.fx, y: _d.fy, items: _list };
+            // The game already parked its own copy of it (its player left the room).
+            var _dup = false;
+            for (var _k = 0; _k < _grid.lost_items.count(); _k++) {
+                var _o = _grid.lost_items.get(_k);
+                if (_o.items.count() > 0 && _o.items.first().item_id == _list.first().item_id
+                    && point_distance(_o.x, _o.y, _e.x, _e.y) < 8) { _dup = true; break; }
+            }
+            if (!_dup) { _grid.lost_items.push(_e); }
+        } catch (_e2) {
+            mmapi_warn_rate_limited("mt_items_park", MT_MOD, "could not keep an item overnight: " + string(_e2));
+        }
+    }
+}
+
 // The game clears loose items at day end: forget them too, or the next room
-// entry would restore yesterday's items from the host's list.
+// entry would restore yesterday's items from the host's list. Items still
+// lying in rooms nobody stands in are parked first, so the night keeps them.
 function mt_items_on_new_day() {
+    try { mt_items_park_untaken(); }
+    catch (_e) { mmapi_warn_rate_limited("mt_items_park_all", MT_MOD, "could not keep items overnight: " + string(_e)); }
     var _it = mt_items_state();
     _it.live = {};
     _it.meta = {};
@@ -401,6 +510,10 @@ function mt_items_tick() {
     // or a scene ends, so twins are only looked for for a few seconds after
     // that (N13): an untagged drop the game makes later is never mistaken for one.
     var _frame = __mt_rt().frame;
+    if (_frame % 60 == 23) {
+        try { mt_items_adopt_lost(); }
+        catch (_e6) { mmapi_warn_rate_limited("mt_items_adopt", MT_MOD, "could not track parked items: " + string(_e6)); }
+    }
     if (_frame <= (mt_items_state()[$ "twin_until"] ?? -1) && _frame % 20 == 0) {
         try { mt_items_drop_untagged_twins(); }
         catch (_e5) { mmapi_warn_rate_limited("mt_items_twins", MT_MOD, "item twin check failed: " + string(_e5)); }
@@ -467,5 +580,5 @@ function mt_items_on_message(_peer, _t, _d) {
 
 function mt_items_dev_state() {
     var _it = mt_items_state();
-    return { events: _it.dbg_events, tagged: _it.dbg_tagged, active: mt_items_active(), tracked: array_length(struct_get_names(_it.tracked)), meta: array_length(struct_get_names(_it.meta)), g: GRID == undefined ? undefined : mt_sync_grid_ref(GRID), held: _it.held, locks: struct_get_names(_it.locks), menu: ANCHOR.get_menu(Menu.Storage) != undefined, pause: PAUSE_STATUS };
+    return { events: _it.dbg_events, tagged: _it.dbg_tagged, adopted: _it[$ "dbg_adopted"] ?? 0, active: mt_items_active(), tracked: array_length(struct_get_names(_it.tracked)), meta: array_length(struct_get_names(_it.meta)), g: GRID == undefined ? undefined : mt_sync_grid_ref(GRID), held: _it.held, locks: struct_get_names(_it.locks), menu: ANCHOR.get_menu(Menu.Storage) != undefined, pause: PAUSE_STATUS };
 }

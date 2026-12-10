@@ -11,6 +11,18 @@ function mt_mines_floor() {
     try { return DUNGEON_RUNNER.current_floor; } catch (_e) { return -1; }
 }
 
+// The room this player is in, as shared mines name it: the floor number, or
+// the number negated for a treasure or ritual room that a player's perk put in
+// place of that floor (`DungeonRunner.side_levels`). Two players on "floor 3"
+// may stand in different rooms; changes only travel between the same one (TODO 1e).
+function mt_mines_room() {
+    var _f = mt_mines_floor();
+    try {
+        if (DUNGEON_RUNNER.current_level()[$ "is_side_room"] == true) { return -_f; }
+    } catch (_e) {}
+    return _f;
+}
+
 // The host's setting, as known on this machine.
 function mt_mines_enabled() {
     var _rt = __mt_rt();
@@ -122,7 +134,7 @@ function mt_mines_tick() {
 function mt_mines_on_floor_built(_ctx) {
     var _m = mt_mines_state();
     if (mt_mines_enabled()) {
-        var _f = mt_mines_floor();
+        var _f = mt_mines_room();
         if (mt_is_host()) { array_push(_m.pending, { f: _f, l: _m.removed[$ string(_f)] ?? [], until: __mt_rt().frame + 600 }); }
         else { mt_send(MT_TO_HOST, { t: "mq", f: _f }); }
     }
@@ -136,7 +148,7 @@ function mt_mines_apply_pending() {
     var _m = mt_mines_state();
     for (var _i = array_length(_m.pending) - 1; _i >= 0; _i--) {
         var _e = _m.pending[_i];
-        var _ready = GRID != undefined && GRID.location_id == LocationId.Dungeon && GRID.is_setup && mt_mines_floor() == _e.f;
+        var _ready = GRID != undefined && GRID.location_id == LocationId.Dungeon && GRID.is_setup && mt_mines_room() == _e.f;
         if (_ready) {
             for (var _j = 0; _j < array_length(_e.l); _j++) {
                 var _c = _e.l[_j];

@@ -83,7 +83,7 @@ game touches it.
 | Farm animals and their care state (fed, petted, produce) | Essence, renown, mana |
 | Chest contents and the shipping bin | Skills, experience, perks, spells, recipes |
 | Calendar, clock, weather and forecast | Relationships with townspeople, marriage, children |
-| Farm expansion and the host's house upgrades | Quests and request-board progress |
+| Farm expansion and the host's house upgrades, the beach fish trap | Quests and request-board progress |
 | Museum collection | Mail, cosmetics, mount, pet |
 | Deepest mine floor reached | Story scenes and heart events seen |
 | World and area unlocks (bridges, repaired places, opened regions) | Health and stamina |
@@ -117,6 +117,9 @@ Rules that follow from the table:
   (`mt_progress_unlock_scenes`); a scene outside it is never sent.
 - Items change hands by being dropped or put in a chest. There is no trade
   window.
+- A proposal removes the proposer's own engagement rings only (the game
+  removes every ring in the world); rings in shared chests stay, since they
+  may be another player's.
 
 ## 4. Time
 
@@ -194,7 +197,10 @@ all of it is recorded in the host's save.
 - A player in a story scene is hidden from the others until it ends.
 - An item dropped on the ground is visible to everyone in that location. The
   first player to pick it up gets it; the host decides ties, so an item can
-  never be picked up twice.
+  never be picked up twice. Items the game leaves in a shared room nobody
+  stands in (eggs and milk, pet gifts, drops of things that break there)
+  are the same: the host tracks them, whoever enters first finds them, and
+  the ones nobody took stay in their room overnight.
 - A chest, and the shipping bin, can be open for one player at a time. Others
   are told who is using it.
 - Machines, crops and farm animals are shared: whoever collects a product

@@ -9,7 +9,6 @@ NAME = "breeding_farmhand"
 TAGS = ("animals",)
 PLAYERS = 2
 SETUP = "farm"
-MANUAL = True   # a known gap (TODO.md 1f); run it by name
 
 
 def night(session):
