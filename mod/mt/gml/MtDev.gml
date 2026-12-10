@@ -965,6 +965,9 @@ function mt_dev_run(_cmd) {
         case "place_free":
             // Any object on the first free spot of this room away from the
             // player, as placing it would (apiaries, terrariums, machines).
+            // At least 10 cells (80 px) away: the game pulls loose items
+            // toward the player from 50 px, and a reward dropped closer was
+            // sometimes picked up before a scenario could count it.
             var _fpx = floor(obj_ari.x / OBJECT_CELL_SIZE);
             var _fpy = floor(obj_ari.y / OBJECT_CELL_SIZE);
             var _foid = string_to_object_id(_cmd.object);
@@ -972,7 +975,7 @@ function mt_dev_run(_cmd) {
             for (var _fy = _fpy - 20; _fy < _fpy + 20 && _fput == undefined; _fy += 2) {
                 for (var _fx = _fpx - 20; _fx < _fpx + 20 && _fput == undefined; _fx += 2) {
                     if (_fx < 4 || _fy < 4 || _fx > GRID.dims.x - 8 || _fy > GRID.dims.y - 8) { continue; }
-                    if (abs(_fx - _fpx) < 4 && abs(_fy - _fpy) < 4) { continue; }
+                    if (abs(_fx - _fpx) < 10 && abs(_fy - _fpy) < 10) { continue; }
                     var _free = true;
                     for (var _ox = 0; _ox < 6 && _free; _ox++) { for (var _oy = 0; _oy < 4 && _free; _oy++) {
                         if (GRID.node_object_id[GRID.node_index_for_cell(_fx + _ox, _fy + _oy)] != undefined) { _free = false; }

@@ -24,9 +24,11 @@ in git history: the reviews N, R, V, X and Y and their fix passes are in
   `bt` `bw`), animals let out or brought in (`an` field `o`), 1g (no morning popup over a scene) and 1h (a proposal keeps
   shared chests' rings).
   Tagging needs the maintainer's go-ahead.
-  Full suite on `f63c8e4`: 167/168 (728 assertions, no retries;
-  `animal_festival_scene` is manual); the one failure, `farmhand_offline_refused`,
-  read a late log line and now reads the state (`3468406`, farmhand tag 23/23). Before tagging: the rest of the release
+  Full suite on `72f54d2` (with the shared town rank): 169/170 (738 assertions,
+  no retries, 67 min); the one failure, `factory_collect_farmhand`, was the
+  honey reward landing within the game's 50 px pickup range of a player:
+  `place_free` now keeps 10 cells away (it and `apiary_shared`,
+  `sprinkler_shared` pass). Before tagging: the rest of the release
   checklist in `AGENTS.md`.
 
 ## 2. Decisions for the maintainer
