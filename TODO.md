@@ -28,7 +28,15 @@ in git history: the reviews N, R, V, X and Y and their fix passes are in
   no retries, 67 min); the one failure, `factory_collect_farmhand`, was the
   honey reward landing within the game's 50 px pickup range of a player:
   `place_free` now keeps 10 cells away (it and `apiary_shared`,
-  `sprinkler_shared` pass). Before tagging: the rest of the release
+  `sprinkler_shared` pass).
+  MECHANICS.md checked row by row against that run (2026-12-11): 116 rows, 83
+  with scenarios, all passing; the other 33 are personal, by decision or
+  known gaps (section 3). The manual `child_farmhand` failed every time:
+  reading dev commands every frame (`adb4a77`) let the scene-driving commands
+  trip the game's textbox assert. Commands are read every 6th frame again
+  while a scene or textbox is open; it passes (501 s), as do the 7 `scene`
+  scenarios. `animal_festival_scene` stays manual (section 3; its crash is
+  older than that change). Before tagging: the rest of the release
   checklist in `AGENTS.md`.
 
 ## 2. Decisions for the maintainer

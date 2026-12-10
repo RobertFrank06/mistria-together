@@ -190,7 +190,7 @@ in its own copy of town; the clock stays the session's.
 | Town farm plots (`NpcFarming.gml`) | townsfolk crops grow each new day | shared | the host's new day; farmhands get town grids in the snapshot | OK `town_after_night` (the town grid is the same after two nights) |
 | Pet | arrives in the story | Stardew: the host's pet | the host's pet; farmhands have none, others' pets are not drawn | Gap (known, README); `pet_host_only`: after a night the farmhand still has no pet |
 | Horse / mount (horse statue; Mistmare, giant chicken) | personal | personal | not drawn for the others | Gap (known, README); `mount_not_shared`: the host rides, the farmhand sees the host in the riding pose; no game message carries the mount (`p`, `ps`) |
-| Gold | | separate or shared wallet | host's ledger | OK `wallet_*` scenarios (13) |
+| Gold | | separate or shared wallet | host's ledger | OK `wallet_*` scenarios (11) |
 | Character look | creation screen | personal | yes | OK `farmhand_customize`, `farmhand_look_kept` |
 
 ## Smaller systems

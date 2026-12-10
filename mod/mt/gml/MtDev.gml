@@ -1736,7 +1736,14 @@ function mt_dev_tick() {
     }
 
     // Every frame: each command a scenario sends waits for this.
-    mt_dev_poll_commands();
+    // Every frame: each command a scenario sends waits for this. While a
+    // scene or textbox runs, every 6th frame as before: read every frame,
+    // the commands that drive a scene (textbox_next, popup_close, ...) run
+    // a frame apart and the wedding morning trips the game's textbox assert
+    // ("the impossible happened"; child_farmhand failed every time).
+    var _slow = false;
+    try { _slow = MIST.is_running() || ANCHOR.get_menu(Menu.Textbox) != undefined; } catch (_es) { _slow = false; }
+    if (!_slow || _rt.frame % 6 == 0) { mt_dev_poll_commands(); }
 
     if (_rt.frame % 6 == 0) {
         var _peers = [];
