@@ -80,14 +80,15 @@ game touches it.
 | --- | --- |
 | Every location's grid: soil, crops, trees, rocks, forage, furniture, placed objects | Inventory, equipment, tools |
 | Buildings and their interiors | Gold, in separate-wallet mode (each player's own; recorded in the host's ledger, section 6) |
-| Farm animals and their care state (fed, petted, produce, let out or in) | Essence, renown, mana |
+| Farm animals and their care state (fed, petted, produce, let out or in) | Essence, mana |
 | Chest contents and the shipping bin | Skills, experience, perks, spells, recipes |
 | Calendar, clock, weather and forecast | Relationships with townspeople, marriage, children |
 | Farm expansion and the host's house upgrades, the beach fish trap | Quests and request-board progress |
 | Museum collection | Mail, cosmetics, mount, pet |
 | Deepest mine floor reached | Story scenes and heart events seen |
 | World and area unlocks (bridges, repaired places, opened regions) | Health and stamina |
-| Gold, in shared-wallet mode | |
+| Gold, in shared-wallet mode | Town rank, in separate-rank mode |
+| Town rank (renown), by default | |
 
 Rules that follow from the table:
 
@@ -116,6 +117,18 @@ Rules that follow from the table:
   quest, letter or item of theirs starts from it. Seeing the statue's scene
   also counts as having met Caldarus. The list is fixed in the mod
   (`mt_progress_unlock_scenes`); a scene outside it is never sent.
+- Town rank follows the farm like other progress (maintainer's decision,
+  2026-12-10). The host chooses **shared** (default) or **separate**; separate
+  is each player's own rank, as in solo.
+  Shared: the farm has one rank, held by the host. Each night a farmhand
+  reports the renown its game gave it that day apart from the shipping bin
+  (museum donations, quests); the host adds it to its own in the morning and
+  sends the total. The bin's renown is already counted once in every game,
+  since every game sells the same bin. A player below the total is raised to
+  it with the game's own rank-up, so the rank rewards (in that player's renown
+  chest) and the rank quests come as in solo. When a farmhand joins, whoever
+  is lower is raised to the other's rank: what either player reached counts.
+  A rank is never lowered.
 - Items change hands by being dropped or put in a chest. There is no trade
   window.
 - A proposal removes the proposer's own engagement rings only (the game
@@ -353,6 +366,7 @@ and an installer for each operating system.
 | 2026-11-14 | Both wallet modes, separate is the default | Matches Stardew; separate is the safer default (where gold is recorded changed on 2026-12-02) |
 | 2026-12-02 | Gold is recorded only in the host's save (a ledger per farmhand), as in Stardew | Two records of the same gold (the host's pool and each farmhand's save) caused every wallet bug so far, and created gold when a guest left |
 | 2026-12-02 | Menus follow Terraria's structure: Join and Host tabs, host settings before Play, no permanent HUD, personal preferences in the game's Settings | Fewer steps, hosting picks the farm directly, and the settings players never needed are out of sight |
+| 2026-12-10 | Town rank is shared by default, with a separate setting; most progress is shared, settings to keep parts apart can follow | The rank opens town upgrades, which are world progress; whatever either player reached counts |
 | 2026-11-14 | A player whose day ends early waits at the overnight summary | Every day-ending path in the game runs through the same function, which the mod cannot cancel; holding the summary is the one point all paths share |
 
 ## 17. References

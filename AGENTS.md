@@ -26,7 +26,7 @@ Finished review notes (N, R, V, X, Y findings) are in git history:
 | `1.5.0` | the UI rework (`DESIGN.md` section 10). Never tagged on their own: released as part of 1.6.0 |
 | `1.6.0` | the R findings of the 1.5.0 review (wire change: `MT_PROTO` 13, everyone must update); tagged `v1.6.0`, with 1.3.1 to 1.5.0 included |
 | `1.6.1` | the V findings of the 1.6.0 review and the X fix pass (wire change: `MT_PROTO` 14, new game messages `wg`, `mq`, `mr`, `bq`, `dc` and fields `hk`, `us`, `hp`, snapshot `daycare`; everyone must update); tagged `v1.6.1` |
-| `1.6.2` | Y findings after 1.6.1 (wire change: `MT_PROTO` 15, new game message `bn`, `dc` decided by the host, `wu` field `sc`, `ft`, `an` fields `bt` `bw` `o`; everyone must update); on `main`, not tagged yet |
+| `1.6.2` | Y findings after 1.6.1 and the shared town rank (wire change: `MT_PROTO` 16, new game messages `bn`, `rg`, `rt`, `dc` decided by the host, `wu` field `sc`, `ft`, `an` fields `bt` `bw` `o`; everyone must update); on `main`, not tagged yet |
 
 ## Release checklist
 
@@ -468,6 +468,8 @@ with the code; `tools/lint-gml.py` checks that every type has a handler.
 | `mi` | host -> all | yes | 8 | the day's mine rooms |
 | `ft` | any -> all | yes | 1.6.2 | the beach fish trap changed (`ts` bait time or -1, `r` rarity or empty); the host also sends it to a newcomer and every morning |
 | `bq` | guest -> host | yes | 1.6.1 | a guest pressed Build on a construction site with its materials in (`g` grid ref, `b` blueprint id, `x` `y` site top-left); the host re-checks and finishes the building, or answers `bn` |
+| `rg` | guest -> host | yes | 1.6.2 | town rank: `r` = the renown this guest's game gave it today apart from the shipping bin, sent at the summary; or `top` = its whole renown, once per session after the first `rt`. The host adds `r`, raises itself to `top`, and ignores both when ranks are separate |
+| `rt` | host -> all | yes | 1.6.2 | the farm's town rank `r` (renown with tonight's pending entries); a guest below it is raised with `ARI.modify_renown`. `k` = 1 confirms this guest's `rg` is in it (before that the guest does not catch up). Not sent when ranks are separate |
 | `bn` | host -> guest | yes | 1.6.2 | the host could not finish a guest's building; `r` = the reason (`materials missing`, `no site`, ...) |
 | `dc` | guest -> host -> others, host -> all | yes | 1.6.1, changed in 1.6.2 | an animal moved: `i` animal idx, `w` where (-1 daycare, else the building's `dyn_index`); receivers move it the game's way. A guest's carries `f` (where it was); the host applies it only from there and if it fits, passes it on, or answers the guest with where the animal is |
 

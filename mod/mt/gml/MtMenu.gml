@@ -215,6 +215,14 @@ function mt_menu_toggle_mines(_on) {
     mt_panel_open();
 }
 
+// Shared town rank on or off (DESIGN.md section 3); a shared rank raises the
+// lower players at once. Remembered with the farm.
+function mt_menu_toggle_rank(_separate) {
+    mt_farm_state().rank_separate = _separate;
+    mt_ui_toast(_separate ? "Town rank: each player has their own" : "Town rank: shared by the farm");
+    mt_panel_open();
+}
+
 // Asks before switching: the change only takes effect the next morning.
 function mt_menu_wallet_confirm(_target) {
     mt_popup("wallet_confirm", "Wallet", "Switch to the " + _target + " wallet? It takes effect tomorrow morning.", [

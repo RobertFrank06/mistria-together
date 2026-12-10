@@ -12,7 +12,7 @@
 #macro MT_VERSION "1.6.2"
 // Bumped whenever game-to-game messages change shape. Peers with a different
 // value are refused by the companion before they ever reach the game.
-#macro MT_PROTO 15
+#macro MT_PROTO 16
 #macro MT_CONFIG_VERSION 2
 
 #macro MT_TO_ALL -1
@@ -234,6 +234,7 @@ function mt_register() {
     mmapi_on("game.title_entered", mt_on_title_entered);
     mmapi_on("ui.menu_opened", mt_settings_on_menu_opened);
     mmapi_on("ui.menu_opened", mt_progress_guard_menus);
+    mmapi_on("ui.menu_opened", mt_progress_rank_on_menu);
     mmapi_guard("items.use_guard", mt_progress_guard_decor);
     mmapi_on("instance.created", mt_progress_guard_plate, { object: obj_farm_plate });
     mmapi_on("instance.created", mt_progress_guard_ryis, { object: obj_ryis_store });

@@ -3,7 +3,7 @@
 //
 // Only systems whose place in the save is the world (gamedata) are shared; see
 // AGENTS.md "Shared state: where it lives". Messages: mu (museum items),
-// md (deepest mine floor), an (animal care state).
+// md (deepest mine floor), an (animal care state), rg/rt (town rank).
 
 function mt_progress_state() {
     var _rt = __mt_rt();
@@ -591,6 +591,7 @@ function mt_progress_tick() {
         }
         mt_progress_animals_scan();
         mt_progress_daycare_scan();
+        mt_progress_rank_tick();
         // The museum only grows: a guest that donated while it was offline
         // tells everybody once the world is in place (X35).
         if (!mt_is_host() && !(_p[$ "museum_sent"] ?? false) && mt_sync_state().adopted) {
@@ -635,6 +636,7 @@ function mt_progress_send_all(_to) {
         mt_send(_to, { t: "md", l: MAXIMUM_REACHED_DUNGEON_LEVEL });
         mt_send(_to, { t: "wu", l: mt_progress_unlocked_list(), sc: mt_progress_seen_unlock_scenes() });
         mt_send(_to, mt_progress_fish_trap_msg());
+        if (mt_progress_rank_shared()) { mt_send(_to, { t: "rt", r: mt_progress_rank_effective() }); }
     } catch (_e) {
         mmapi_warn_rate_limited("mt_progress_all", MT_MOD, "progress snapshot failed: " + string(_e));
     }
@@ -674,14 +676,133 @@ function mt_progress_on_message(_peer, _t, _d) {
                 break;
             case "an": mt_progress_apply_animal(_d); break;
             case "dc": mt_progress_apply_daycare(_peer, _d); break;
+            case "rg": if (mt_is_host()) { mt_progress_rank_from_guest(_peer, _d); } break;
+            case "rt":
+                if (_peer.id == __mt_rt().host_id && is_numeric(_d[$ "r"])) {
+                    var _pr = mt_progress_state();
+                    _pr.rank_total = _d.r;
+                    if (_d[$ "k"] == 1) { _pr.rank_wait = false; }
+                }
+                break;
         }
     } catch (_e) {
         mmapi_warn_rate_limited("mt_progress_msg", MT_MOD, "could not apply " + string(_t) + ": " + string(_e));
     }
 }
 
+// --- town rank (DESIGN.md section 3) -----------------------------------------------
+
+// The host keeps one town rank for the farm unless it chose separate ranks.
+function mt_progress_rank_shared() {
+    return mt_is_host() && mt_farm_state()[$ "rank_separate"] != true;
+}
+
+// This player's renown with what the coming morning adds.
+function mt_progress_rank_effective() {
+    return ARI.renown + ARI.pending_renown_entries.sum_with(renown_entry_value);
+}
+
+// What this game gave its player today apart from the shipping bin, which
+// every game sells and counts itself.
+function mt_progress_rank_own_gain() {
+    var _sum = 0;
+    var _n = ARI.pending_renown_entries.count();
+    for (var _i = 0; _i < _n; _i++) {
+        var _e = ARI.pending_renown_entries.get(_i);
+        if (_e.type != RenownEntryType.Gold) { _sum += renown_entry_value(_e); }
+    }
+    return _sum;
+}
+
+// Raise this player's renown to `_to` the game's way (rank rewards, rank
+// quests). Never lowers it.
+function mt_progress_rank_raise(_to) {
+    var _gap = floor(_to - mt_progress_rank_effective());
+    if (_gap < 1) { return 0; }
+    ARI.modify_renown(_gap);
+    var _p = mt_progress_state();
+    _p.rank_raised = (_p[$ "rank_raised"] ?? 0) + _gap;
+    return _gap;
+}
+
+// Host: a guest's day of renown (`r`), or its whole rank on joining (`top`).
+function mt_progress_rank_from_guest(_peer, _d) {
+    var _p = mt_progress_state();
+    if (!mt_progress_rank_shared()) {
+        // Separate ranks: still confirm, so the guest does not wait.
+        if (is_numeric(_d[$ "r"])) { mt_send(_peer.id, { t: "rt", r: -1, k: 1 }); }
+        return;
+    }
+    if (is_numeric(_d[$ "r"])) {
+        if (!is_array(_p[$ "rank_ack"])) { _p.rank_ack = []; }
+        array_push(_p.rank_ack, _peer.id);
+    }
+    if (is_numeric(_d[$ "r"]) && _d.r > 0) { _p.rank_in = (_p[$ "rank_in"] ?? 0) + _d.r; }
+    if (is_numeric(_d[$ "top"])) { _p.rank_top = max(_p[$ "rank_top"] ?? 0, _d.top); }
+}
+
+// ui.menu_opened: a guest reports its day when the overnight summary opens
+// (its renown entries are all in by then; the world tick does not run during
+// the summary).
+function mt_progress_rank_on_menu(_ctx) {
+    if (!mt_night_active() || mt_is_host() || ARI == undefined) { return; }
+    try {
+        if (ANCHOR.get_menu(Menu.Eod) == undefined) { return; }
+        var _p = mt_progress_state();
+        var _day = total_days();
+        if ((_p[$ "rank_day"] ?? -1) == _day) { return; }
+        _p.rank_day = _day;
+        var _gain = mt_progress_rank_own_gain();
+        // Until the host confirms it added this, its total may not hold it yet.
+        if (_gain > 0) { _p.rank_wait = true; mt_send(MT_TO_HOST, { t: "rg", r: _gain, d: _day }); }
+    } catch (_e) {
+        mmapi_warn_rate_limited("mt_rank_report", MT_MOD, "town rank report failed: " + string(_e));
+    }
+}
+
+// Every second: the host adds what guests reported and tells everybody the
+// total; a guest catches up to the total (it reports its day when the summary
+// opens, mt_progress_rank_on_menu).
+// Nothing changes the renown while a summary shows it.
+function mt_progress_rank_tick() {
+    if (ARI == undefined) { return; }
+    var _p = mt_progress_state();
+    var _summary = ARI.end_of_day_sequence == true;
+    if (mt_is_host()) {
+        if (!mt_progress_rank_shared() || _summary) { return; }
+        var _in = _p[$ "rank_in"] ?? 0;
+        if (_in > 0) { _p.rank_in = 0; ARI.modify_renown(_in); }
+        var _top = _p[$ "rank_top"] ?? 0;
+        if (_top > 0) { _p.rank_top = 0; mt_progress_rank_raise(_top); }
+        var _eff = mt_progress_rank_effective();
+        // A guest's report is in the total from here on: tell it so (`k`).
+        var _ack = _p[$ "rank_ack"] ?? [];
+        _p.rank_ack = [];
+        for (var _a = 0; _a < array_length(_ack); _a++) { mt_send(_ack[_a], { t: "rt", r: _eff, k: 1 }); }
+        if (_eff != (_p[$ "rank_sent"] ?? -1)) {
+            _p.rank_sent = _eff;
+            mt_send(MT_TO_ALL, { t: "rt", r: _eff });
+        }
+        return;
+    }
+    if (_summary) { return; }
+    var _total = _p[$ "rank_total"];
+    if (!is_numeric(_total) || _total < 0 || (_p[$ "rank_wait"] ?? false) || !mt_sync_state().adopted) { return; }
+    // Once per session: the host learns our rank, and the lower one is raised.
+    if (!(_p[$ "rank_top_sent"] ?? false)) {
+        _p.rank_top_sent = true;
+        mt_send(MT_TO_HOST, { t: "rg", top: mt_progress_rank_effective() });
+    }
+    var _gap = mt_progress_rank_raise(_total);
+    if (_gap > 0) { mt_ui_toast("Town rank: +" + string(_gap) + " renown from the farm"); }
+}
+
 function mt_progress_dev_state() {
     var _items = 0;
     for (var _i = 0; _i < ItemId.LEN; _i++) { if (MUSEUM_PROGRESS[_i] == true) { _items += 1; } }
-    return { museum: _items, depth: MAXIMUM_REACHED_DUNGEON_LEVEL, mines: mt_mines_enabled(), seed: mt_world_state().mine_seed };
+    var _p = mt_progress_state();
+    // The animal places are known: a move from here on is sent (before the
+    // first look after a snapshot, it is taken as the snapshot's).
+    var _ready = _p[$ "places"] != undefined && _p[$ "places_applied"] == mt_sync_state().applied;
+    return { museum: _items, depth: MAXIMUM_REACHED_DUNGEON_LEVEL, mines: mt_mines_enabled(), seed: mt_world_state().mine_seed, places_ready: _ready };
 }

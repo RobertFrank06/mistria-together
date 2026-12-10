@@ -3,7 +3,7 @@
 //
 // Title screen: one Multiplayer screen with a Join and a Host tab. Join lists
 // nearby farms and saved friends; Host lists the player's own farms, each with
-// Host settings (password, wallet, shared mines, relay) before Play.
+// Host settings (password, wallet, shared mines, town rank, relay) before Play.
 // While playing: the multiplayer key opens a small panel (players, addresses,
 // the host's controls, Leave / Stop hosting). Personal preferences live in the
 // game's own Settings screen, in a Multiplayer section.
@@ -399,6 +399,7 @@ function mt_host_setup_for(_ident, _farm_name, _host_name) {
         password: is_string(_t[$ "password"]) ? _t.password : "",
         wallet: (_t[$ "wallet_next"] ?? _t[$ "wallet"]) == "shared" ? "shared" : "separate",
         mines: _t[$ "mines"] == true,
+        rank: _t[$ "rank"] == "separate" ? "separate" : "shared",
         tag: _tag,
     };
 }
@@ -430,6 +431,7 @@ function mt_host_settings_here(_unused = 0) {
     // The running game is the record: its wallet and mines, not the file's.
     _rt.host_setup.wallet = mt_money_state().mode;
     _rt.host_setup.mines = mt_farm_state()[$ "mines_pref"] == true;
+    _rt.host_setup.rank = mt_farm_state()[$ "rank_separate"] == true ? "separate" : "shared";
     _rt.host_setup.password = mt_host_password_here(_rt.host_setup.password);
     mt_host_settings();
 }
@@ -441,6 +443,7 @@ function mt_host_settings() {
     mt_screen_button(_s, "Password: " + (_hs.password == "" ? "None" : "Set"), mt_host_set_password);
     mt_screen_button(_s, "Wallet: " + _hs.wallet, mt_host_toggle, ["wallet"]);
     mt_screen_button(_s, "Shared mines: " + (_hs.mines ? "On" : "Off"), mt_host_toggle, ["mines"]);
+    mt_screen_button(_s, "Town rank: " + _hs.rank, mt_host_toggle, ["rank"]);
     mt_screen_button(_s, "Relay: " + (_cfg.relay == "" ? "Off" : _cfg.relay), mt_host_set_relay, [], 0, 1, 34);
     mt_screen_button(_s, "Back", _hs.index >= 0 ? mt_mp_open : undefined, _hs.index >= 0 ? ["host", 0] : [], 0, 2);
     mt_screen_button(_s, _hs.index >= 0 ? "Play" : "Start hosting", mt_host_play, [], 1, 2);
@@ -451,6 +454,7 @@ function mt_host_toggle(_what) {
     var _hs = __mt_rt().host_setup;
     if (_what == "wallet") { _hs.wallet = _hs.wallet == "shared" ? "separate" : "shared"; }
     if (_what == "mines") { _hs.mines = !_hs.mines; }
+    if (_what == "rank") { _hs.rank = _hs.rank == "shared" ? "separate" : "shared"; }
     mt_host_settings();
 }
 
@@ -533,6 +537,7 @@ function mt_host_write_tag(_hs) {
         : { v: 1, role: "host", farm_id: string(_hs.ident), farm_name: _hs.farm_name, host_name: _hs.host_name, wallet: "separate" };
     _t.password = _hs.password;
     _t.mines = _hs.mines;
+    _t.rank = _hs.rank;
     if (_hs.wallet != (_t[$ "wallet"] ?? "separate")) { _t.wallet_next = _hs.wallet; }
     else if (_t[$ "wallet_next"] != undefined) { struct_remove(_t, "wallet_next"); }
     try {
@@ -560,6 +565,7 @@ function mt_host_begin(_hs) {
     if (mt_in_world()) {
         if (_hs.wallet != mt_money_state().mode) { mt_money_switch(_hs.wallet); }
         mt_farm_state().mines_pref = _hs.mines;
+        mt_farm_state().rank_separate = _hs.rank == "separate";
         var _f = mt_farm_state();
         if (is_struct(_f.tag) && _f.tag[$ "role"] == "host") { _f.tag.password = _hs.password; }
         else { _f.host_password = _hs.password; }
@@ -585,6 +591,7 @@ function mt_host_setup_current() {
     _hs.index = -1;
     _hs.wallet = mt_money_state().mode;
     _hs.mines = mt_farm_state()[$ "mines_pref"] == true;
+    _hs.rank = mt_farm_state()[$ "rank_separate"] == true ? "separate" : "shared";
     _hs.password = mt_host_password_here(_hs.password);
     return _hs;
 }
@@ -623,6 +630,8 @@ function mt_panel_open(_unused = 0) {
             var _wm = mt_money_state();
             var _target = (_wm.pending != "" ? _wm.pending : _wm.mode) == "shared" ? "separate" : "shared";
             mt_screen_button(_s, "Wallet: " + _wm.mode + (_wm.pending != "" ? " (" + _wm.pending + " tomorrow)" : ""), mt_menu_wallet_confirm, [_target], 0, 1, 36);
+            var _sep = mt_farm_state()[$ "rank_separate"] == true;
+            mt_screen_button(_s, "Town rank: " + (_sep ? "separate" : "shared"), mt_menu_toggle_rank, [!_sep], 0, 1, 36);
         }
     } else if (_mode == "off") {
         if (mt_farm_is_farmhand()) {

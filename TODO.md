@@ -31,9 +31,6 @@ in git history: the reviews N, R, V, X and Y and their fix passes are in
 
 ## 2. Decisions for the maintainer
 
-- **Town rank.** Renown is personal: a farmhand starts at rank 0, so Crown
-  requests (rank 40) and rank rewards start from zero for them. Keep it, or
-  share it like the museum.
 - **X50 option (b):** keep story mode on in the farmhand save and skip only the
   world-changing scenes. Would also fix section 1 at the root, but is larger.
 
@@ -86,6 +83,11 @@ new system found.
 - **Mounts** are personal and not drawn for the other players.
 
 Change one only after the maintainer asks for it.
+
+- **Flaky: `animal_festival_entry`** failed once in a tag run (2026-12-10)
+  waiting for the host to be free to play: the host was paused with no menu
+  or scene open (`failures/animal_festival_entry`); it passed before and in
+  the two reruns after. Find what paused it if it comes back.
 
 ## 4. Playtest by hand
 

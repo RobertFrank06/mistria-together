@@ -1301,7 +1301,10 @@ function mt_dev_run(_cmd) {
         case "renown":
             // This player's town rank. `level` sets renown to that level's cost.
             if (is_numeric(_cmd[$ "level"])) { ARI.renown = renown_level_total_cost(_cmd.level); }
-            _val = { renown: ARI.renown, level: renown_to_level(ARI.renown) };
+            // `museum`: a donation's renown for tonight, as donating gives.
+            if (_cmd[$ "museum"] == true) { ARI.pending_renown_entries.push(RenownEntry.MuseumDonation(string_to_item_id("really_round_rock"))); }
+            _val = { renown: ARI.renown, level: renown_to_level(ARI.renown), effective: mt_progress_rank_effective(),
+                     raised: mt_progress_state()[$ "rank_raised"] ?? 0, separate: mt_farm_state()[$ "rank_separate"] == true };
             break;
         case "mount":
             // This player's mount. `give` sets the default one, as loading an
@@ -1557,6 +1560,7 @@ function mt_dev_run(_cmd) {
             if (_cmd[$ "password"] != undefined) { _hs.password = string(_cmd.password); }
             if (_cmd[$ "wallet"] != undefined) { _hs.wallet = string(_cmd.wallet); }
             if (_cmd[$ "mines"] != undefined) { _hs.mines = _cmd.mines == true; }
+            if (_cmd[$ "rank"] != undefined) { _hs.rank = string(_cmd.rank); }
             mt_host_begin(_hs);
             break;
         case "session_join":

@@ -117,6 +117,7 @@ function mt_farm_save_collect() {
             _f.tag.wallet = mt_money_state().mode;
             _f.tag.farmhands = mt_money_state().ledger;
             _f.tag.mines = _f[$ "mines_pref"] == true;
+            _f.tag.rank = _f[$ "rank_separate"] == true ? "separate" : "shared";
             _f.tag.farm_name = string(ARI.farm_name);
             _f.tag.host_name = string(ARI.name);
         }
@@ -131,7 +132,7 @@ function mt_farm_save_collect() {
 function mt_farm_ensure_host_tag() {
     var _f = mt_farm_state();
     if (is_struct(_f.tag) || is_struct(_f.pending) || ARI == undefined) { return; }
-    _f.tag = { v: 1, role: "host", farm_id: mt_farm_id(), farm_name: string(ARI.farm_name), host_name: string(ARI.name), wallet: mt_money_state().mode, farmhands: mt_money_state().ledger, mines: _f[$ "mines_pref"] == true, password: _f[$ "host_password"] ?? "" };
+    _f.tag = { v: 1, role: "host", farm_id: mt_farm_id(), farm_name: string(ARI.farm_name), host_name: string(ARI.name), wallet: mt_money_state().mode, farmhands: mt_money_state().ledger, mines: _f[$ "mines_pref"] == true, rank: _f[$ "rank_separate"] == true ? "separate" : "shared", password: _f[$ "host_password"] ?? "" };
 }
 
 function mt_farm_save_apply(_data) {
@@ -158,6 +159,8 @@ function mt_farm_save_apply(_data) {
     _f.pending = undefined;
     // The host's shared-mines switch comes back with its farm.
     _f.mines_pref = _host_tag && _t[$ "mines"] == true;
+    // The town rank is shared unless the host chose separate ranks.
+    _f.rank_separate = _host_tag && _t[$ "rank"] == "separate";
 }
 
 // The tag stored for a farm id on this machine, read without loading it.
@@ -508,6 +511,7 @@ function mt_farm_on_title() {
     // What belongs to one farm must not reach the next one played in this run:
     // a New Game loads no sidecar that would overwrite it (S1).
     _f.mines_pref = false;
+    _f.rank_separate = false;
     _f.host_password = "";
     struct_remove(__mt_rt(), "money");
     mt_log("title entered, notice pending: " + string(_f.notice != ""));
