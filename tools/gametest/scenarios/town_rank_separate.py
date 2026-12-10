@@ -1,10 +1,10 @@
-"""Town rank is personal (MECHANICS.md, Town rank: Gap, a decision for the
-maintainer). The host is at rank 40, which opens Crown requests; after a
-night together the farmhand's own rank is still where it started."""
+"""Town rank kept per player when the host chose separate ranks (DESIGN.md
+section 3). The host is at rank 40; after a night together the farmhand's
+own rank is still where it started."""
 from gametest import expect, settle
 from gametest.scenarios._night import cal, finish_night, go_home
 
-NAME = "town_rank_personal"
+NAME = "town_rank_separate"
 TAGS = ("progress", "farmhand")
 PLAYERS = 2
 SETUP = "farm"
@@ -12,8 +12,10 @@ C = {"cmd": "renown"}
 
 
 def run(session):
+    session.host.cmd({"cmd": "session_host", "rank": "separate"})
     session.connect()
     host, guest = session.host, session.guests[0]
+    expect(host.cmd(C)["separate"], "the host keeps separate ranks")
     f0 = guest.cmd(C)
     host.cmd({"cmd": "renown", "level": 40})
     go_home(session.all)
