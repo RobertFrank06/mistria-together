@@ -1294,6 +1294,17 @@ function mt_dev_run(_cmd) {
         case "scene_mark":
             MIST.mark_scene_has_played(_cmd.id);
             break;
+        case "pet_monsters":
+            // Personal things (MECHANICS.md): this game's pet and monsters.
+            // `spawn` = a monster id put next to the player, as the game's
+            // own test suite does.
+            if (is_numeric(_cmd[$ "spawn"]) && instance_exists(obj_ari)) { spawn_monster(obj_ari.x + 48, obj_ari.y, _cmd.spawn); }
+            _val = {
+                pet_unlocked: PET != undefined && PET.unlocked(),
+                pets: instance_number(obj_pet),
+                monsters: instance_number(par_monster),
+            };
+            break;
         case "calendar":
             // Set the day (0 = Spring 1, Monday) on this game; without `day`
             // only read it.

@@ -127,7 +127,7 @@ history. Several of the gaps below come from that.
 | --- | --- | --- | --- | --- |
 | Floors, ladders | random layout | Stardew: shared floors | off by default: each player their own floor; with Shared mines the same layout | OK `mine_same_floor`, `mine_different_floors` |
 | Rocks | break for ore | shared on a shared floor | yes | OK `mine_rock_shared` |
-| Monsters, their drops | | Stardew: shared | each player's own | Gap (known, README) |
+| Monsters, their drops | | Stardew: shared | each player's own | Gap (known, README); `monsters_personal`: a monster on the host's floor is not in the farmhand's game |
 | Treasure rooms, chests, ritual chamber (one a day) | a player's own perk (Treasure Hunter, Lost to History) swaps one floor of their run for the room, under the same floor number | each player's own | shared mines sync by floor number only | OK `mine_treasure_room`: a side room is its own room in shared mines (floor number negated), so the farmhand's treasure room and the host's real floor do not change each other |
 | Elevator, teleport chalice | | | personal | OK for the elevator: it lists floors from the deepest floor reached, which is shared (`progress_mine_depth`); the chalice is an item in the player's own inventory |
 
@@ -183,7 +183,7 @@ in its own copy of town; the clock stays the session's.
 | Bathhouse | restores stamina | personal | personal | Personal |
 | Achievements, almanac | Steam / the player's | personal | personal | Personal |
 | Town farm plots (`NpcFarming.gml`) | townsfolk crops grow each new day | shared | the host's new day; farmhands get town grids in the snapshot | OK `town_after_night` (the town grid is the same after two nights) |
-| Pet | arrives in the story | Stardew: the host's pet | the host's pet; farmhands have none, others' pets are not drawn | Gap (known, README) |
+| Pet | arrives in the story | Stardew: the host's pet | the host's pet; farmhands have none, others' pets are not drawn | Gap (known, README); `pet_host_only`: after a night the farmhand still has no pet |
 | Horse / mount (horse statue; Mistmare, giant chicken) | personal | personal | not drawn for the others | Gap (known, README) |
 | Gold | | separate or shared wallet | host's ledger | OK `wallet_*` scenarios (13) |
 | Character look | creation screen | personal | yes | OK `farmhand_customize`, `farmhand_look_kept` |
