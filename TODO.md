@@ -91,9 +91,8 @@ pointer in each game's own display), so tools can aim at a tile.
 - **X13 (security note).** The hub moves a player's UDP traffic to any address
   that sends a datagram with that player's token. Kept as a note: everyone in
   a session is trusted (README).
-- **Rig memory (8 GB machine).** The three-player scenarios (`peer_guards`,
-  `animal_move_three_players`, `night_drop_three_players`) boot three games
-  of about 2 GB each; on the 8 GB test laptop the kernel sometimes kills one
-  while it boots ("pN exited while waiting for title screen"). Not a mod
-  bug: they pass when run again. Full runs on 2026-12-10: every other
-  failure was fixed (breeding treat, proposal ring, two test fixes).
+- **Rig memory (8 GB machine).** Three games booting at once ran the 8 GB
+  test laptop out of memory (the kernel killed one: "pN exited while waiting
+  for title screen"). The runner now boots them one after another in
+  scenarios with three players; the three such scenarios passed after that.
+  If a kill shows up again, it is the machine, not the mod.

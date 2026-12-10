@@ -530,6 +530,12 @@ def run_scenario(module, players, keep=False, timeout=90, pool=None):
     ok = False
     warm = 0
     started = time.time()
+
+    def ready(g, mode):
+        if mode.startswith("title"):
+            g.wait(lambda s: s.get("title"), "title screen", timeout)
+        else:
+            g.wait(lambda s: s.get("in_world"), "in_world", timeout)
     print(f"== {name}", flush=True)
     try:
         for game_name, mode in zip(names, modes):
@@ -544,15 +550,17 @@ def run_scenario(module, players, keep=False, timeout=90, pool=None):
                     print(f"    note: could not reuse {game_name} ({e}); booting a new one")
                     games.pop()
                     g.stop()
+            # Three games booting at once can run an 8 GB machine out of
+            # memory (the kernel kills one): with three or more, the
+            # previous new game finishes booting first.
+            if len(names) >= 3 and games:
+                ready(games[-1], modes[len(games) - 1])
             g = Game(game_name)
             games.append(g)
             g.wipe()
             g.start(mode, customize=customize)
         for g, mode in zip(games, modes):
-            if mode.startswith("title"):
-                g.wait(lambda s: s.get("title"), "title screen", timeout)
-            else:
-                g.wait(lambda s: s.get("in_world"), "in_world", timeout)
+            ready(g, mode)
         if getattr(module, "SETUP", None) == "farm":
             for g, mode in zip(games, modes):
                 if not mode.startswith("title"):
