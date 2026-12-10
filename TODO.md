@@ -59,6 +59,18 @@ Gaps found: 1 to 1h, all fixed (2026-12-10). Still to add:
 Nothing left from `docs/MECHANICS.md`; add a row and a scenario for any
 new system found.
 
+- **Animal Festival judging crashes the game now and then
+  (`animal_festival_scene`, about 1 run in 3 on 2026-12-10).** About 0.7 s
+  after the scene starts, before the test presses anything, both games stop
+  with the game's own `"the impossible happened"` (`TextboxMenu.say` in state
+  `Translating`, from `ConversationDriver.proceed_conversation`,
+  `Std.gml:179`). The mod as of `1260585` (before the 2026-12-10 fixes) does it
+  too, so it is not one of those. The scenario starts the scene with
+  `MIST.request_scene`, not by turning the quest in to Josephine: first
+  find out whether the real way crashes as well (with the playtest tools, or
+  a scenario that talks to Josephine), and in solo play, before blaming the
+  mod.
+
 ## 3b. Known limits (README), not planned
 
 `docs/MECHANICS.md` keeps these as Gap rows; README tells players.
