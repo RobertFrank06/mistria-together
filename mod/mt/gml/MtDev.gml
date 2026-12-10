@@ -1294,6 +1294,18 @@ function mt_dev_run(_cmd) {
         case "scene_mark":
             MIST.mark_scene_has_played(_cmd.id);
             break;
+        case "mount":
+            // This player's mount. `give` sets the default one, as loading an
+            // old save does (LoadGame.gml); press Ride with the `key` command.
+            if (_cmd[$ "give"] == true && ARI.mount == undefined) { ARI.mount = create_default_mount("mistmare"); }
+            _val = {
+                has: ARI.mount != undefined,
+                can: instance_exists(obj_ari) && obj_ari.can_mount(),
+                mounted: instance_exists(obj_ari) && obj_ari.is_mounted(),
+                anim: instance_exists(obj_ari) ? obj_ari.par.base_animation() : -1,
+                ride_anim: AnimationName.Ride,
+            };
+            break;
         case "pet_monsters":
             // Personal things (MECHANICS.md): this game's pet and monsters.
             // `spawn` = a monster id put next to the player, as the game's
