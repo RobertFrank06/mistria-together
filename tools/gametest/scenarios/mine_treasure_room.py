@@ -46,7 +46,7 @@ def run(session):
         # one of the treasure room's is (sent as floor 3, not to the farmhand).
         for cell in sorted(gr):
             if not host.cmd({"cmd": "root_here", "x": cell[0], "y": cell[1]})["object"]:
-                host.cmd({"cmd": "put", "x": cell[0], "y": cell[1], "object": "color_paving_stone_v01"})
+                host.cmd({"cmd": "put", "x": cell[0], "y": cell[1], "object": "basic_wood_chest_light"})
                 time.sleep(3)
                 if host.cmd({"cmd": "root_here", "x": cell[0], "y": cell[1]})["object"]:
                     both = [cell]
