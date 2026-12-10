@@ -23,34 +23,6 @@ in git history: the reviews N, R, V, X and Y and their fix passes are in
   Before tagging: the full suite (`tools/gametest.py run`), then the release
   checklist in `AGENTS.md`.
 
-## 1. Farmhand unlocks (from the mechanics audit)
-
-A farmhand plays without the main story (X50), and the game unlocks some
-things by scenes the player has seen (`seen_cutscene` in
-`fiddle/requirements.toml`). The mod shares world mods, which already covers
-the Saturday Market, the Deep Woods and the Summit stairs (verified), but not
-the scenes that are no world mod.
-
-- **Failing scenario:** `farmhand_unlocks` (manual until fixed: run it by
-  name). Host has the scenes, farmhand joins, a night into a Saturday; the
-  farmhand's own requirement checks fail for:
-  - `collect_essence` (`the_unusual_tree_pt_2`): no essence from morsels, no
-    essence counter (`Morsel.gml`, `InfoHudMenu.gml`).
-  - `speak_to_statue` (same scene): Caldarus' statue and its perks
-    (`obj_dragonshrine.gml`); `use_dragon_shrine` needs `met_npc` caldarus.
-  - `opened_mines` (`unlocking_the_mines_pt_2`): ten request board entries and
-    a letter.
-  - `unlocked_lost_and_found` (`lost_and_found`): the box never opens.
-  - Not in the scenario yet, the same cause: `use_water_tablet`,
-    `use_earth_tablet`, `use_fire_tablet`, `repaired_dragon_shrine`.
-- **Fix idea:** the host sends the scene ids that only open things (a list kept
-  in the mod, not the whole history), and the farmhand adds them to
-  `MIST.scene_history` without playing them, the way `progress_unlock` shares
-  world mods; for the shrine also mark Caldarus met. Write the rule into
-  `DESIGN.md` section 3 first. Check that no added scene starts a story quest
-  or a letter on the farmhand. When it passes, drop `MANUAL` from the
-  scenario and update `docs/MECHANICS.md`.
-
 ## 1b. Items the game leaves in empty rooms (found with the playtest tool)
 
 - **Failing scenario:** `animal_products` (manual until fixed). A grown, fed

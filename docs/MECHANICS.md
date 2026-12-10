@@ -105,7 +105,7 @@ history. Several of the gaps below come from that.
 | Mines door | story scene removes the door object | shared | the removal reaches the farmhand with the next morning's snapshot | OK `mines_door_shared` (the same day the farmhand's door is still there) |
 | Saturday Market | opens after `repair_the_bridge_pt_2`; each game picks its stalls in its new day | shared, everyone shops | the bridge is a world unlock, so the farmhand's market check passes too | OK `farmhand_unlocks` (same 4 stalls on both) |
 | Deep Woods, Summit stairs | `destroy_vines_eastern_road`, `repair_the_summit_stairs` | shared | world unlocks | OK `farmhand_unlocks` |
-| **Unlocks that are only the player's own scenes**: essence (`the_unusual_tree_pt_2`), Caldarus' statue and perks (same scene), "mines opened" (`unlocking_the_mines_pt_2`: request board entries, a letter), Lost and Found (`lost_and_found`), the tablets | `seen_cutscene` | Stardew: unlocks are world-wide | not shared: they are no world mod | **Gap**, `farmhand_unlocks` fails on essence, statue, mines, lost_found: a farmhand gets no essence, cannot use the statue, sees fewer requests |
+| **Unlocks that are only the player's own scenes**: essence (`the_unusual_tree_pt_2`), Caldarus' statue and perks (same scene), "mines opened" (`unlocking_the_mines_pt_2`: request board entries, a letter), Lost and Found (`lost_and_found`), the tablets | `seen_cutscene` | Stardew: unlocks are world-wide | the host sends the unlock-only scenes it has seen (`wu` field `sc`); the farmhand marks them seen without playing them, and has met Caldarus | OK `farmhand_unlocks` (essence, statue, shrine, mines requests, Lost and Found, the three tablets) |
 | Town rank (renown) | museum, shipping, quests raise it; gates Crown requests and rewards | Mistria has no Stardew equivalent | personal: a farmhand starts at rank 0 | Gap (decision): her rank-gated things (Crown requests, rank rewards) start from zero |
 | Request board | daily requests | Stardew: shared board, first to accept | each player's own board; many entries need `opened_mines` | Personal; untested for a farmhand |
 | Story and heart quests | letters | personal | personal | Personal |
@@ -194,7 +194,7 @@ stays the farmhand's own.
 | World fountains, Ate the soup | player | personal | Personal |
 | Story guests (Wiscar, Wynne, Darren, Linnet, the great bird: `fiddle/cameos`) | only in story scenes | follows the story | Host only (story) |
 | Chicken statue rolls (gold animal statue scrolls) | rolled when used | the item goes to whoever uses it | Personal |
-| Lost and found (items left behind) | player | personal; the box only opens after the player's own `lost_and_found` scene | Gap: a farmhand's box never opens (`farmhand_unlocks`) |
+| Lost and found (items left behind) | player | personal; the box only opens after the player's own `lost_and_found` scene | OK `farmhand_unlocks`: the farmhand's box opens once the host has seen `lost_and_found` |
 | Gossip (once a day) | player | personal | Personal |
 | Bell sound, ocarina songs (`song_unlocks`) | player | personal | Personal |
 | Almanac, achievements, tutorials seen | player / the platform | personal | Personal |
@@ -227,11 +227,7 @@ The work items live in [TODO.md](../TODO.md); this is the reasoning.
 
 Things a normal week of playing together will hit first:
 
-1. **A farmhand's own-scene unlocks** (essence, Caldarus' statue and perks,
-   "mines opened" requests, Lost and Found, the tablets). `farmhand_unlocks`
-   shows them missing. Fix by giving farmhands the host's `seen_cutscene`
-   entries for requirements that only open things, the way world unlocks are
-   shared now (the market, Deep Woods and Summit already work that way).
+1. ~~A farmhand's own-scene unlocks~~: fixed (`farmhand_unlocks` passes).
 2. **Where the farmhand sleeps.** Decide (Stardew: cabins). Today the
    farmhand uses the host's house.
 3. **Town rank.** Decide: keep it personal (her rank starts at 0), or share

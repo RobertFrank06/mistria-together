@@ -5,8 +5,8 @@ the Lost and Found; the
 farmhand joins and the night passes into a Saturday. Each game's own
 requirement checks say what its player may use.
 
-Fails until TODO.md item 1 is fixed: those requirements are the player's own
-scene history, which a farmhand does not have."""
+Those requirements are the player's own scene history; the host sends the
+unlock-only scenes it has seen (`wu` field `sc`, DESIGN section 3)."""
 import time
 
 from gametest import expect, settle
@@ -16,13 +16,13 @@ NAME = "farmhand_unlocks"
 TAGS = ("progress", "farmhand")
 PLAYERS = 2
 SETUP = "farm"
-MANUAL = True   # a known gap (TODO.md 1); run it by name
 
 SCENES = ["repair_the_bridge_pt_2", "the_unusual_tree_pt_1", "the_unusual_tree_pt_2",
           "unlocking_the_mines_pt_2", "destroy_vines_eastern_road", "repair_the_summit_stairs",
-          "lost_and_found"]
-# Shared today (world unlocks): market_req, deep_woods, summit. Missing on a
-# farmhand (2026-12-09): essence, statue, mines, lost_found.
+          "lost_and_found", "translating_the_water_tablet", "translating_the_earth_tablet",
+          "translating_the_fire_tablet"]
+# Requirements read by name (`req`), beyond the `unlocks` summary.
+REQS = ["use_water_tablet", "use_earth_tablet", "use_fire_tablet", "repaired_dragon_shrine", "use_dragon_shrine"]
 CHECKS = ["market_req", "deep_woods", "summit", "essence", "statue", "mines", "lost_found"]
 
 
@@ -53,3 +53,5 @@ def run(session):
     expect(f["market_active"] and f["market_stalls"] == h["market_stalls"],
            f"the farmhand has the same market ({f['market_stalls']} stalls, host {h['market_stalls']})")
     expect(not failed, f"the farmhand may do what the host opened (missing: {failed})")
+    rf = [r for r in REQS if host.cmd({"cmd": "req", "id": r})["pass"] and not guest.cmd({"cmd": "req", "id": r})["pass"]]
+    expect(not rf, f"the farmhand has the tablets and the shrine (missing: {rf})")

@@ -105,6 +105,16 @@ Rules that follow from the table:
   are gated on it (the pet's arrival, the journal tutorial, the Mistril
   trophy) never play for a farmhand; the host's save has them (X50, decided:
   written down, not changed).
+- Some things open by a story scene the player has seen, not by a world mod
+  (`seen_cutscene` in `fiddle/requirements.toml`): essence and Caldarus'
+  statue (`the_unusual_tree_pt_1`, `_pt_2`), the mines' request board
+  entries (`unlocking_the_mines_pt_2`), the Lost and Found (`lost_and_found`)
+  and the three tablets (`translating_the_*_tablet`). They follow the farm
+  like world unlocks: the host sends which of these scenes it has seen (`wu`
+  field `sc`), and a farmhand marks them as seen without playing them, so no
+  quest, letter or item of theirs starts from it. Seeing the statue's scene
+  also counts as having met Caldarus. The list is fixed in the mod
+  (`mt_progress_unlock_scenes`); a scene outside it is never sent.
 - Items change hands by being dropped or put in a chest. There is no trade
   window.
 

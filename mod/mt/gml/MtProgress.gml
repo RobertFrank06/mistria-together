@@ -389,6 +389,38 @@ function mt_progress_heart_scenes() {
     return ["eiland_eight_hearts", "balor_eight_hearts"];
 }
 
+// Story scenes that only open something for the player who saw them
+// (DESIGN section 3). The host sends the ones it has seen; a farmhand marks
+// them as seen without playing them.
+function mt_progress_unlock_scenes() {
+    return ["the_unusual_tree_pt_1", "the_unusual_tree_pt_2", "unlocking_the_mines_pt_2", "lost_and_found",
+        "translating_the_water_tablet", "translating_the_earth_tablet", "translating_the_fire_tablet"];
+}
+
+function mt_progress_seen_unlock_scenes() {
+    var _all = mt_progress_unlock_scenes();
+    var _out = [];
+    for (var _i = 0; _i < array_length(_all); _i++) {
+        if (MIST.scene_history.contains(_all[_i])) { array_push(_out, _all[_i]); }
+    }
+    return _out;
+}
+
+function mt_progress_apply_scenes(_list) {
+    if (!is_array(_list) || mt_is_host()) { return; }
+    var _all = mt_progress_unlock_scenes();
+    for (var _k = 0; _k < array_length(_list); _k++) {
+        var _id = _list[_k];
+        if (!is_string(_id) || !array_contains(_all, _id) || MIST.scene_history.contains(_id)) { continue; }
+        try {
+            MIST.scene_history.insert(_id);
+            if (_id == "the_unusual_tree_pt_2") { T2R.write("caldarus_has_met", true); }
+        } catch (_e) {
+            mmapi_warn_rate_limited("mt_unlock_scene", MT_MOD, "could not mark scene " + _id + ": " + string(_e));
+        }
+    }
+}
+
 function mt_progress_fulfill_mod(_i) {
     var _req = WORLD_MODS[_i].requirements;
     if (!is_array(_req)) { return; }
@@ -456,10 +488,11 @@ function mt_progress_tick() {
         }
         if (mt_is_host()) {
             var _u = mt_progress_unlocked_list();
-            var _key = json_stringify(_u);
+            var _sc = mt_progress_seen_unlock_scenes();
+            var _key = json_stringify(_u) + json_stringify(_sc);
             if (_key != _p.unlock_key) {
                 _p.unlock_key = _key;
-                mt_send(MT_TO_ALL, { t: "wu", l: _u });
+                mt_send(MT_TO_ALL, { t: "wu", l: _u, sc: _sc });
             }
         }
     } catch (_e) {
@@ -473,7 +506,7 @@ function mt_progress_send_all(_to) {
     try {
         mt_send(_to, { t: "mu", l: mt_progress_museum_list() });
         mt_send(_to, { t: "md", l: MAXIMUM_REACHED_DUNGEON_LEVEL });
-        mt_send(_to, { t: "wu", l: mt_progress_unlocked_list() });
+        mt_send(_to, { t: "wu", l: mt_progress_unlocked_list(), sc: mt_progress_seen_unlock_scenes() });
     } catch (_e) {
         mmapi_warn_rate_limited("mt_progress_all", MT_MOD, "progress snapshot failed: " + string(_e));
     }
@@ -491,6 +524,7 @@ function mt_progress_on_message(_peer, _t, _d) {
                     mt_progress_state().host_unlocked = is_array(_d[$ "l"]) ? _d.l : [];
                     mt_progress_state().wu_seen = true;
                     mt_progress_apply_unlocks(_d[$ "l"]);
+                    mt_progress_apply_scenes(_d[$ "sc"]);
                 }
                 break;
             case "wg": if (mt_is_host()) { mt_progress_apply_unlocks(_d[$ "l"]); } break;
