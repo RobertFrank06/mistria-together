@@ -53,6 +53,17 @@ def run(session):
                     break
         expect(guest.cmd({"cmd": "room_here"})["objects"] == g1["objects"],
                "the host's new object did not reach the treasure room")
+    if not both:
+        # No treasure-room cell takes an object on the host's floor (off its
+        # grid or blocked): the farmhand puts one where the host's floor has
+        # one instead. Its erase below must still leave the host's alone.
+        for cell in sorted(hr):
+            if not guest.cmd({"cmd": "root_here", "x": cell[0], "y": cell[1]})["object"]:
+                guest.cmd({"cmd": "put", "x": cell[0], "y": cell[1], "object": "basic_wood_chest_light"})
+                time.sleep(0.5)
+                if guest.cmd({"cmd": "root_here", "x": cell[0], "y": cell[1]})["object"]:
+                    both = [cell]
+                    break
     print(f"    roots in both rooms: {len(both)} {both[:5]}")
     expect(both, "the two rooms share a cell to test")
     x, y = both[0]
