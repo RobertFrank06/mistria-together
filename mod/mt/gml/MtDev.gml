@@ -447,7 +447,7 @@ function mt_dev_run(_cmd) {
             }
             break;
         case "animal_add":
-            _val = mt_dev_animal_add();
+            _val = mt_dev_animal_add(_cmd[$ "building"] ?? "small_coop");
             break;
         case "animal_rooster":
             // A rooster in the first coop, beside the dev hen.
@@ -811,6 +811,25 @@ function mt_dev_run(_cmd) {
             var _egg = GRIDS[LocationId.Farm];
             var _egi = mt_sync_find_by_root(_egg, _cmd.x, _cmd.y);
             _val = { supply: _egi == undefined ? -1 : (_egg.node_parent[_egi][$ "essence_supply"] ?? 0) };
+            break;
+        case "ocarina_place":
+            // The Animal Sprite Statue on its base in this large coop or barn
+            // (the base is built in; the statue goes on its child grid), with
+            // `essence` charges in it.
+            var _ob = undefined;
+            for (var _oi2 = 0; _oi2 < GRID.node_len && _ob == undefined; _oi2++) {
+                if (GRID.node_object_id[_oi2] == ObjectId.OcarinaSpriteStatueBase) { _ob = GRID.node_parent[_oi2]; }
+            }
+            if (_ob == undefined || _ob[$ "child_grid"] == undefined) { throw "no statue base here"; }
+            var _os = _ob.child_grid.write_node(0, 0, ObjectId.OcarinaSpriteStatue);
+            if (_os == undefined) { throw "the statue did not go on its base"; }
+            _os.essence_supply = _cmd[$ "essence"] ?? 0;
+            _val = { x: _ob.top_left_x, y: _ob.top_left_y };
+            break;
+        case "ocarina_get":
+            // The statue's charge in building interior `dyn` (-1: no statue).
+            var _odg = DYNAMIC_GRIDS.get(_cmd.dyn);
+            _val = { supply: (_odg == undefined || _odg.ocarina == undefined) ? -1 : _odg.ocarina.essence_supply };
             break;
         case "board":
             // This player's request board (quest keys); `accept`: take the
@@ -1636,17 +1655,18 @@ function mt_dev_tick() {
 
 // A small coop on the farm with one chicken in it, as building the coop and
 // adopting at the shop would (T-a). Each step names itself in an error.
-function mt_dev_animal_add() {
+function mt_dev_animal_add(_building = "small_coop") {
     var _step = "farm grid";
     try {
         var _fg = GRIDS[LocationId.Farm];
         _step = "coop prototype";
-        var _cp = NODE_PROTOTYPES[ObjectId.SmallCoop];
+        var _bid = string_to_object_id(_building);
+        var _cp = NODE_PROTOTYPES[_bid];
         _step = "coop placement";
         var _coop = undefined;
         for (var _cy = 16; _cy < _fg.dims.y - 16 && _coop == undefined; _cy += 2) {
             for (var _cx = 16; _cx < _fg.dims.x - 16 && _coop == undefined; _cx += 2) {
-                if (can_write_building(_fg, _cx, _cy, _cp, true)) { _coop = _fg.write_node(_cx, _cy, ObjectId.SmallCoop, 0); }
+                if (can_write_building(_fg, _cx, _cy, _cp, true)) { _coop = _fg.write_node(_cx, _cy, _bid, 0); }
             }
         }
         if (_coop == undefined || _coop[$ "stable"] == undefined) { throw "no room for a coop on the farm"; }
@@ -1663,7 +1683,7 @@ function mt_dev_animal_add() {
         initialize_new_animal_for_ari(_hen);
         _step = "register";
         _coop.stable.register(_hen);
-        return { count: get_all_animals().count(), x: _coop.top_left_x, y: _coop.top_left_y };
+        return { count: get_all_animals().count(), x: _coop.top_left_x, y: _coop.top_left_y, dyn: _coop[$ "dyn_index"] };
     } catch (_e) {
         throw "animal_add, " + _step + ": " + string(_e);
     }

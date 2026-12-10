@@ -57,8 +57,20 @@ playtest tool: a farmhand's wedding. 2026-12-10: sprinklers
 (`request_board_farmhand`).
 Gaps found: 1 to 1h, all fixed (2026-12-10). Still to add:
 
-Nothing left from `docs/MECHANICS.md`; add a row and a scenario for any
-new system found.
+- **Auto feeder** (large coop and barn): fill it, one night, the troughs
+  are full on both and its stock went down once (`auto_feeder_shared`).
+
+Add a row and a scenario for any new system found.
+
+## 3b. Known limits (README), not planned
+
+`docs/MECHANICS.md` keeps these as Gap rows; README tells players.
+
+- **Monsters and their drops** are each player's own in the mines.
+- **The pet** is the host's; farmhands have none, others' pets are not drawn.
+- **Mounts** are personal and not drawn for the other players.
+
+Change one only after the maintainer asks for it.
 
 ## 4. Playtest by hand
 

@@ -16,7 +16,8 @@ How this was made, so you know how far to trust it:
   Ranching, Town Rank, Marriage, Friendship, Calendar Events, Saturday Market,
   Weather, Magic Spells, Quests, Carpenter, Museum, Fishing, Spring
   Festival, Shooting Star Festival, Harvest Festival, Animal Festival,
-  Version History, Category:Store). Fields of
+  Version History, Category:Store, Mill, Hayden's Shop (Adoption), Animal
+  Sprite Statue, and the main page's topic list, checked 2026-12-10). Fields of
   Mistria has no official multiplayer, so the multiplayer rule below is
   Stardew Valley's co-op unless `DESIGN.md` says otherwise.
 - **The test rig**: scenario names in the Proof column run real games against
@@ -93,6 +94,8 @@ history. Several of the gaps below come from that.
 | Petting, feeding, hearts | daily care | shared | care state and heart points shared | OK `animals_care` |
 | Products (eggs, milk, wool) | laid overnight onto the floor of the coop or barn (`grid.lost_items`) | whoever collects | the host tracks the floor list as shared items; the farmhand finds them on entering, one pickup each, kept overnight | OK `animal_products` (the farmhand alone in the coop takes the egg, the host finds it gone), `parked_items_overnight` |
 | Adopting, selling | Hayden | Stardew: anyone | host only, the farmhand is told | OK `animal_menu_guest` |
+| Animal Sprite Statue (large coop and barn) | essence in; every animal there counts as petted each morning, one charge a day | shared | the statue is an object on its base's child grid; its charge syncs like the sprinkler's | OK `animal_statue_shared` (the farmhand's statue reaches the host; one charge used, the chicken petted on both) |
+| Auto feeder (large coop and barn) | fills the troughs from its own stock overnight | shared | same day-end code as the statue (`Stable.gml`), runs on the host | Untested: scenario to add (TODO section 3) |
 | Daycare | move animals | shared | host decides | OK `daycare_guest_send`, `animal_move_race` |
 | Breeding (treats, 4 days) | | shared | a treat given in any game is sent in `an` (`bt`, `bw`); the host's new day pairs the animals | OK `breeding_farmhand` (the farmhand's treats start the egg in both coops) |
 | Animal Festival (Winter 10) | enter one small and one large animal; judged on hearts and coat | the animals are the host's, so both players enter from the same barn | each player enters in its own game | OK `animal_festival_entry`: both can enter the same animal of the host's and get the same prize tier (hearts reach the farmhand with the morning snapshot or each pet) |
