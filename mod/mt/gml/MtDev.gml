@@ -1294,6 +1294,10 @@ function mt_dev_run(_cmd) {
         case "scene_mark":
             MIST.mark_scene_has_played(_cmd.id);
             break;
+        case "speed":
+            // The frame rate the game reaches (the rig may start it faster).
+            _val = { avg: fps_average() };
+            break;
         case "renown":
             // This player's town rank. `level` sets renown to that level's cost.
             if (is_numeric(_cmd[$ "level"])) { ARI.renown = renown_level_total_cost(_cmd.level); }
@@ -1646,7 +1650,7 @@ function mt_dev_run(_cmd) {
     return _val;
 }
 
-// Run the next queued command file, if any (in the world every 6 frames, on
+// Run the next queued command file, if any (in the world every frame, on
 // the title screen from mt_dev_title_loop).
 function mt_dev_poll_commands() {
     var _dev = mt_dev_state();
@@ -1724,9 +1728,10 @@ function mt_dev_tick() {
         }
     }
 
-    if (_rt.frame % 6 == 0) { mt_dev_poll_commands(); }
+    // Every frame: each command a scenario sends waits for this.
+    mt_dev_poll_commands();
 
-    if (_rt.frame % 15 == 0) {
+    if (_rt.frame % 6 == 0) {
         var _peers = [];
         for (var _i = 0; _i < array_length(_rt.peer_ids); _i++) {
             var _peer = _rt.peers[$ string(_rt.peer_ids[_i])];

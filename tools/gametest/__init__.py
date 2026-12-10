@@ -33,7 +33,7 @@ os.environ["MISTRIA_TOGETHER_BEACON_PORT"] = BEACON_PORT
 os.environ["MISTRIA_TOGETHER_REPORT_DIR"] = str(RIG / f"reports{WORKER}")
 # A reused game grows by some hundred MB; past this (resident plus swapped, in
 # MB) it is replaced instead.
-MAX_GAME_MB = int(os.environ.get("MT_RIG_MAX_MB") or 2800)
+MAX_GAME_MB = int(os.environ.get("MT_RIG_MAX_MB") or 3300)
 
 
 class Failure(AssertionError):
@@ -342,7 +342,7 @@ class Game:
             st = self.state()
             if predicate(st):
                 return st
-            time.sleep(0.25)
+            time.sleep(0.1)
         raise Failure(f"{self.name}: timed out after {timeout}s waiting for {what}")
 
     def log(self):
@@ -369,16 +369,16 @@ class Game:
                 try:
                     res = json.loads(res_path.read_text())
                 except ValueError:
-                    time.sleep(0.05)
+                    time.sleep(0.02)
                     continue
                 if not res.get("ok"):
                     raise Failure(f"{self.name}: command {command} failed: {res.get('error')}")
                 return res.get("value")
-            time.sleep(0.05)
+            time.sleep(0.02)
         raise Failure(f"{self.name}: command {command} timed out after {timeout}s")
 
 
-def until(predicate, what, timeout=20, step=0.3):
+def until(predicate, what, timeout=20, step=0.1):
     """Poll `predicate()` until it is true: a wait on the real state instead of
     a fixed sleep. Raises Failure naming `what` after `timeout` seconds."""
     deadline = time.time() + timeout
@@ -406,6 +406,7 @@ class Session:
         join as farmhands (the only supported way); a guest already in a solo
         world is refused by the mod, so it is only joined by the old path to
         let scenarios test that refusal."""
+        t0 = time.time()
         self.host.cmd({"cmd": "session_host"})
         self.host.wait(lambda s: s.get("online"), "host online", timeout)
         for i, g in enumerate(self.guests):
@@ -423,6 +424,7 @@ class Session:
             g.wait(lambda s: s.get("online"), "online", timeout)
         for g in self.guests:
             g.wait(lambda s: (s.get("sync") or {}).get("adopted"), "host world adopted", timeout)
+        PHASES["connect"] = time.time() - t0
         expect(True, f"connected: {[g.name for g in self.all]}")
 
 
@@ -485,6 +487,8 @@ class Pool:
         game = self.games.pop(name, None)
         if game is not None and (not game.alive() or game.customize != customize
                                  or game.memory_mb() > MAX_GAME_MB):
+            if os.environ.get("MT_RIG_PHASES"):
+                print(f"    note: new {name}: alive {game.alive()}, {game.memory_mb():.0f} MB", flush=True)
             game.stop()
             game = None
         return game
@@ -503,6 +507,9 @@ class Pool:
 
     def close(self):
         self.trim(())
+
+
+PHASES = {}  # seconds per phase of the running scenario (MT_RIG_PHASES=1 prints them)
 
 
 def run_scenario(module, players, keep=False, timeout=90, pool=None):
@@ -568,6 +575,7 @@ def run_scenario(module, players, keep=False, timeout=90, pool=None):
             for g, mode in zip(games, modes):
                 if not mode.startswith("title"):
                     wait_arrived(g, timeout)
+        PHASES["setup"] = time.time() - started
         module.run(Session(games, getattr(module, "SETUP", None) == "farm"))
         ok = True
     except Skip as e:
@@ -587,6 +595,10 @@ def run_scenario(module, players, keep=False, timeout=90, pool=None):
                 else:
                     g.stop()
     word = "SKIP" if ok == "skip" else ("PASS" if ok else "FAIL")
+    if os.environ.get("MT_RIG_PHASES"):
+        mem = ", ".join(f"{g.name} {g.memory_mb():.0f} MB" for g in games)
+        print("    phases: " + ", ".join(f"{k} {v:.1f}s" for k, v in PHASES.items()) + f"; {mem}", flush=True)
+    PHASES.clear()
     print(f"== {name}: {word} ({time.time() - started:.0f}s{', warm' if warm else ''})", flush=True)
     return ok
 

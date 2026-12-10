@@ -213,23 +213,28 @@ files are read-only until you `chmod -R u+rwX` them.
 - Games are **kept running between scenarios** and reset by the dev command
   `reset` (back to the title, new companion, saves and `mod_data` deleted, the
   mod's state cleared): about 2 s instead of a 20 s boot. A failed scenario's
-  games are always stopped. A game that has grown past `MT_RIG_MAX_MB` (2800)
-  is replaced, and scenarios with three players always boot new ones; rig games
+  games are always stopped. A game that has grown past `MT_RIG_MAX_MB` (3300)
+  is replaced (a fresh game already holds about 2.4 GB and settles near 2.8 GB, so the limit is 3300), and scenarios with three players always boot new ones; rig games
   are the first the kernel kills when memory runs out. `--cold` boots every scenario afresh; use it when
   a failure might come from state left behind, and add `FRESH = True` to a
   scenario that must have new processes. New per-run state in `global.__mt`
   must be added to `mt_dev_reset` (`MtDev.gml`).
 - The mod is only reinstalled into the rig when its files changed.
 - `--jobs N` runs N scenarios at once, each worker with its own games and
-  ports. Each game uses about 2 GB of memory and a core or more: on an 8 GB
+  ports. Each game uses 2.4 to 3 GB of memory and a core or more: on an 8 GB
   machine use 1 job. `rig.sh stop` kills every rig game: never call it while a
   run is going.
 - Output of a parallel run is kept per scenario in `<rig>/logs/<name>.log`.
   Every run prints the slowest scenarios at the end.
 - `run --shuffle SEED` runs the scenarios in a random order within each group
   of warm games, to find state that one leaves for the next.
-- The runner refuses to start while a rig companion from an earlier, killed run
-  is still running; `rig.sh stop` removes them.
+- The runner refuses to start while a rig companion or game from an earlier,
+  killed run is still running (a leftover game makes the next boots swap and
+  time out); `rig.sh stop` removes them.
+- `MT_RIG_PHASES=1` prints each scenario's setup and connect time and each
+  game's memory, and why a pooled game was replaced. The engine's own
+  `--fps` option does not speed runs up much (two games share the CPU) and
+  breaks the festival scenarios: keep 60.
 - Each scenario file defines `NAME`, `TAGS` (its area: `night`, `wallet`,
   `items`, `mines`, `farmhand`, `clock`, `menu`, `progress`, `scene`, `sync`,
   `smoke`, `unit`, `spike`, `fuzz`), optional `QUICK = True` (in the quick tier),
