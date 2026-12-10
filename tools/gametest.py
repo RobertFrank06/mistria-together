@@ -215,13 +215,19 @@ def install_key():
 
 
 def leftover_companions():
-    """Process ids of rig companions that are still running (a killed run
-    leaves them behind; their folder locks make every later join fail)."""
+    """Process ids of rig companions and rig games that are still running (a
+    killed run leaves them behind; a companion's folder lock makes every later
+    join fail, and a game holds about 2 GB, enough to make the next boots
+    swap and time out)."""
     want = f"daemon\0--data-dir\0{gt.RIG}/".encode()
+    game = f"XDG_DATA_HOME={gt.RIG}/".encode()
     found = []
     for proc in Path("/proc").glob("[0-9]*"):
         try:
             if want in (proc / "cmdline").read_bytes():
+                found.append(int(proc.name))
+            elif (proc / "comm").read_text().strip() == "FieldsOfMistria" and \
+                    any(e.startswith(game) for e in (proc / "environ").read_bytes().split(b"\0")):
                 found.append(int(proc.name))
         except OSError:
             continue
@@ -320,7 +326,7 @@ def main():
     gt.RIG.mkdir(parents=True, exist_ok=True)
     stale = leftover_companions()
     if stale:
-        print(f"rig companions are still running (pid {', '.join(map(str, stale))}): "
+        print(f"rig games or companions are still running (pid {', '.join(map(str, stale))}): "
               "another run is going, or one was killed. If none is going: tools/rig.sh stop")
         return 2
     if not a.no_install and not install(a.reinstall):
