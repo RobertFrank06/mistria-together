@@ -1294,6 +1294,11 @@ function mt_dev_run(_cmd) {
         case "scene_mark":
             MIST.mark_scene_has_played(_cmd.id);
             break;
+        case "renown":
+            // This player's town rank. `level` sets renown to that level's cost.
+            if (is_numeric(_cmd[$ "level"])) { ARI.renown = renown_level_total_cost(_cmd.level); }
+            _val = { renown: ARI.renown, level: renown_to_level(ARI.renown) };
+            break;
         case "mount":
             // This player's mount. `give` sets the default one, as loading an
             // old save does (LoadGame.gml); press Ride with the `key` command.

@@ -114,7 +114,7 @@ history. Several of the gaps below come from that.
 | Saturday Market | opens after `repair_the_bridge_pt_2`; each game picks its stalls in its new day | shared, everyone shops | the bridge is a world unlock, so the farmhand's market check passes too | OK `farmhand_unlocks` (same 4 stalls on both) |
 | Deep Woods, Summit stairs | `destroy_vines_eastern_road`, `repair_the_summit_stairs` | shared | world unlocks | OK `farmhand_unlocks` |
 | **Unlocks that are only the player's own scenes**: essence (`the_unusual_tree_pt_2`), Caldarus' statue and perks (same scene), "mines opened" (`unlocking_the_mines_pt_2`: request board entries, a letter), Lost and Found (`lost_and_found`), the tablets | `seen_cutscene` | Stardew: unlocks are world-wide | the host sends the unlock-only scenes it has seen (`wu` field `sc`); the farmhand marks them seen without playing them, and has met Caldarus | OK `farmhand_unlocks` (essence, statue, shrine, mines requests, Lost and Found, the three tablets) |
-| Town rank (renown) | museum, shipping, quests raise it; gates Crown requests and rewards | Mistria has no Stardew equivalent | personal: a farmhand starts at rank 0 | Gap (decision): her rank-gated things (Crown requests, rank rewards) start from zero |
+| Town rank (renown) | museum, shipping, quests raise it; gates Crown requests and rewards | Mistria has no Stardew equivalent | personal: a farmhand starts at rank 0 | Gap (decision): her rank-gated things (Crown requests, rank rewards) start from zero; `town_rank_personal`: the host at rank 40, the farmhand stays at 0 after a night |
 | Request board | daily requests | Stardew: shared board, first to accept | each player's own board from its own quest log; the picks differ between players; many entries need `opened_mines` | Personal, OK `request_board_farmhand` (the farmhand has a board; what it takes is its own and stays on the host's board) |
 | Story and heart quests | letters | personal | personal | Personal |
 | Museum | donate, sets give rewards | shared collection | shared; set reward to everyone online | OK `progress_museum`, `progress_museum_reward`, `progress_museum_offline` |
@@ -209,7 +209,7 @@ stays the farmhand's own.
 | Cosmetics, presets, animal and pet skins | player | personal | Personal |
 | Infusions (item upgrades) | on the item | travels with the item | Personal |
 | Essence stones, teleport chalice | items | personal | Personal |
-| Crown requests (`crown_cooldown`, rank 40) | player | personal; needs the player's own rank | Gap (follows town rank, see above) |
+| Crown requests (`crown_cooldown`, rank 40) | player | personal; needs the player's own rank | Gap (follows town rank, see above; `town_rank_personal`) |
 | Tali's and Stillwell's challenges | quests | personal | Personal |
 | Mine treasure, ritual and arena rooms seen today | player | personal: each player with the perk gets their own room | OK as designed (perk-based, per player); see the treasure room gap above |
 | Legendary fish caught (`legendary_fish_caught`) | player | personal: each player can catch each legendary fish once | Personal (differs from "once per save"); OK `legendary_fish_personal` |
