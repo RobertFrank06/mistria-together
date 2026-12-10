@@ -21,7 +21,7 @@ in git history: the reviews N, R, V, X and Y and their fix passes are in
   Y3 the key notice, the Windows CI fix, `MT_PROTO` 15), and the fixes of
   items 1 (farmhand unlocks, `wu` field `sc`), 1b (items in empty rooms), 1c (one shared fish trap, message `ft`), 1d
   (expansion entry), 1e (treasure rooms) and 1f (breeding treats, `an` fields
-  `bt` `bw`), 1g (no morning popup over a scene) and 1h (a proposal keeps
+  `bt` `bw`), animals let out or brought in (`an` field `o`), 1g (no morning popup over a scene) and 1h (a proposal keeps
   shared chests' rings).
   Tagging needs the maintainer's go-ahead.
   Before tagging: the full suite (`tools/gametest.py run`), then the release
@@ -29,9 +29,6 @@ in git history: the reviews N, R, V, X and Y and their fix passes are in
 
 ## 2. Decisions for the maintainer
 
-- **Where a farmhand lives.** Today every farmhand shares the host's house
-  (one house, the host's upgrades). Stardew gives each farmhand a cabin. A
-  marriage would move the spouse into the host's house.
 - **Town rank.** Renown is personal: a farmhand starts at rank 0, so Crown
   requests (rank 40) and rank rewards start from zero for them. Keep it, or
   share it like the museum.
@@ -55,7 +52,8 @@ playtest tool: a farmhand's wedding. 2026-12-10: sprinklers
 (`sprinkler_shared`), machines emptied by the farmhand
 (`factory_collect_farmhand`), a farmhand's request board
 (`request_board_farmhand`), the Animal Sprite Statue
-(`animal_statue_shared`), the auto feeder (`auto_feeder_shared`).
+(`animal_statue_shared`), the auto feeder (`auto_feeder_shared`). Gap found and fixed:
+animals let out by one player stayed in for the other (`animals_outside_shared`).
 Gaps found: 1 to 1h, all fixed (2026-12-10). Still to add:
 
 Nothing left from `docs/MECHANICS.md`; add a row and a scenario for any
@@ -77,6 +75,14 @@ Change one only after the maintainer asks for it.
 (`docs/PLAYTEST.md`). Use them for section 1 and 3 before writing each
 scenario: look at what the farmhand sees first. The mouse works (a real
 pointer in each game's own display), so tools can aim at a tile.
+
+## 4b. Flaky scenario
+
+- **`parked_items_overnight`** fails about one first try in three or four
+  inside a longer run (the farmhand finds fewer than 2 eggs), and passes
+  alone (3 of 3) and on retry. Find whether the warm games carry state
+  into it or the coop's eggs are sometimes not parked; run it after
+  `animal_products` with `--retries 0` until it fails, then read its logs.
 
 ## 5. Small, open on purpose
 

@@ -689,6 +689,25 @@ function mt_dev_run(_cmd) {
             if (_cmd[$ "announce"] == true) { mt_progress_daycare_scan(); }
             _val = { idx: _mva.idx, to: _mvs.building.dyn_index };
             break;
+        case "animals_out":
+            // `go`: "out" lets every animal out as the Big Bell does
+            // (obj_farm_bell send_out_the_animals: onto the farm by its
+            // building), "in" sends them to their stalls (send_in_the_animals);
+            // without it, only report. `outside`: how many are not home.
+            var _aol = get_all_animals();
+            var _aout = 0;
+            for (var _aoi = 0; _aoi < _aol.count(); _aoi++) {
+                var _aoa = _aol.get(_aoi);
+                if (_cmd[$ "go"] == "out" && _aoa.is_home()) {
+                    _aoa.location_position = new LocationPosition(LocationId.Farm,
+                        Vec2(building_send_animal_in_x(_aoa.stable.building), building_send_animal_in_y(_aoa.stable.building)));
+                } else if (_cmd[$ "go"] == "in" && !_aoa.is_home()) {
+                    _aoa.send_to_stall_point();
+                }
+                if (!_aoa.is_home()) { _aout += 1; }
+            }
+            _val = { count: _aol.count(), outside: _aout };
+            break;
         case "animal_where":
             var _wa = find_animal(_cmd.idx, true);
             _val = { where: _wa == undefined ? undefined : (DAYCARE.find_lazy(_wa) != undefined ? -1 : _wa.stable.building.dyn_index) };

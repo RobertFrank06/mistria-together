@@ -108,6 +108,16 @@ function mt_progress_animals_scan() {
         if (_br_was != undefined && _br != _br_was && _a[$ "ate_breeding_treat"] == true) {
             mt_send(MT_TO_ALL, { t: "an", i: _a.idx, bt: 1, bw: is_numeric(_bw) ? _bw : -1 });
         }
+        // Let out or brought in (the door, the Big Bell): the host's night
+        // punishes an animal left outside, from where it is in the host's
+        // game, and every player should see it where it is.
+        if (_p[$ "outs"] == undefined) { _p.outs = {}; }
+        var _out = _a.is_home() ? 0 : 1;
+        var _out_was = _p.outs[$ _key];
+        _p.outs[$ _key] = _out;
+        if (_out_was != undefined && _out != _out_was && _a.idx != ARI.held_animal_id) {
+            mt_send(MT_TO_ALL, { t: "an", i: _a.idx, o: _out });
+        }
         if (_was == undefined) { _p.animals[$ _key] = _now; continue; }
         if (_now != _was) {
             _p.animals[$ _key] = _now;
@@ -282,6 +292,19 @@ function mt_progress_apply_animal(_d) {
             var _x = _all.get(_k);
             _p.breed[$ string(_x.idx)] = (_x[$ "ate_breeding_treat"] == true ? "1" : "0") + ":" + string(_x[$ "breeding_with"]);
         }
+    }
+    var _o = _d[$ "o"];
+    if (_o == 1 && _a.is_home()) {
+        // As the Big Bell lets it out (obj_farm_bell send_out_the_animals).
+        _a.location_position = new LocationPosition(LocationId.Farm,
+            Vec2(building_send_animal_in_x(_a.stable.building), building_send_animal_in_y(_a.stable.building)));
+    } else if (_o == 0 && !_a.is_home()) {
+        // As the Big Bell brings it in (send_in_the_animals).
+        _a.send_to_stall_point();
+    }
+    if (_o == 0 || _o == 1) {
+        if (_p[$ "outs"] == undefined) { _p.outs = {}; }
+        _p.outs[$ string(_d.i)] = _a.is_home() ? 0 : 1;
     }
     var _hp = _d[$ "hp"];
     if (is_numeric(_hp) && _hp > 0 && _hp <= 1000) {

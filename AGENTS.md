@@ -26,7 +26,7 @@ Finished review notes (N, R, V, X, Y findings) are in git history:
 | `1.5.0` | the UI rework (`DESIGN.md` section 10). Never tagged on their own: released as part of 1.6.0 |
 | `1.6.0` | the R findings of the 1.5.0 review (wire change: `MT_PROTO` 13, everyone must update); tagged `v1.6.0`, with 1.3.1 to 1.5.0 included |
 | `1.6.1` | the V findings of the 1.6.0 review and the X fix pass (wire change: `MT_PROTO` 14, new game messages `wg`, `mq`, `mr`, `bq`, `dc` and fields `hk`, `us`, `hp`, snapshot `daycare`; everyone must update); tagged `v1.6.1` |
-| `1.6.2` | Y findings after 1.6.1 (wire change: `MT_PROTO` 15, new game message `bn`, `dc` decided by the host, `wu` field `sc`, `ft`, `an` fields `bt` `bw`; everyone must update); on `main`, not tagged yet |
+| `1.6.2` | Y findings after 1.6.1 (wire change: `MT_PROTO` 15, new game message `bn`, `dc` decided by the host, `wu` field `sc`, `ft`, `an` fields `bt` `bw` `o`; everyone must update); on `main`, not tagged yet |
 
 ## Release checklist
 
@@ -450,7 +450,7 @@ with the code; `tools/lint-gml.py` checks that every type has a handler.
 | `gd` `gx` `gb` | see 4B | yes | 4 | shared wallet: spend/earn (guest -> host), refused, balance (host -> all) |
 | `gm` | host -> guest(s) | yes | 4, changed in 1.4 | wallet `mode` and this farmhand's `gold` from the ledger (on its first `hi`, and on a switch). No `gold`: the host does not know it yet, report with `gr` at once. `dup` (1.6): this farmhand is already playing, leave |
 | `mu` `md` | any -> all | yes | 5 | museum donation, mine depth |
-| `an` | any -> all | yes | 5 | animal care state; `hp` = heart points (1.6.1); `bt` `bw` = a breeding treat was given, and the partner's idx or -1 (1.6.2) |
+| `an` | any -> all | yes | 5 | animal care state; `hp` = heart points (1.6.1); `bt` `bw` = a breeding treat was given, and the partner's idx or -1 (1.6.2); `o` = 1 let out, 0 brought in (1.6.2) |
 | `id` `ic` `cg` `cd` `ix` `il` | see 6 | yes | 6, 7 | dropped items (announce, claim, granted, denied, gone, list) |
 | `kl` `kg` `kd` `kr` | see 6 | yes | 6 | chest lock (request, granted, denied, release) |
 | `gr` | guest -> host | yes | 4, changed in 1.4 | own gold `g` and farmhand id `fh`, into the host's ledger (separate mode; in shared mode only a farmhand's first report counts, and joins the pool) |

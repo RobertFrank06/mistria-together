@@ -17,7 +17,9 @@ How this was made, so you know how far to trust it:
   Weather, Magic Spells, Quests, Carpenter, Museum, Fishing, Spring
   Festival, Shooting Star Festival, Harvest Festival, Animal Festival,
   Version History, Category:Store, Mill, Hayden's Shop (Adoption), Animal
-  Sprite Statue, and the main page's topic list, checked 2026-12-10). Fields of
+  Sprite Statue, Animal Feed, Manor House, Monsters, Achievements, Bathhouse,
+  Wishing Well, Bell Tower, Infusion, Message in a Bottle, Automation, and
+  the whole page index Special:AllPages A to Z, checked 2026-12-10). Fields of
   Mistria has no official multiplayer, so the multiplayer rule below is
   Stardew Valley's co-op unless `DESIGN.md` says otherwise.
 - **The test rig**: scenario names in the Proof column run real games against
@@ -72,6 +74,7 @@ history. Several of the gaps below come from that.
 | Chests | storage | shared, one player at a time | chest lock | OK `chest_lock`, `chest_change_far_room` |
 | Shipping bin | sold overnight | shared bin, value split or pooled | yes | OK `money_bin_split`, `money_empty_bin` |
 | Machines (apiary, terrarium: `factory` objects) | fill, wait, it asks for an item, giving it drops a reward | shared, whoever gives gets the reward | contents and request sync as farm objects; the reward is a loose item | OK `apiary_shared` (contents both ways), `factory_collect_farmhand` (the farmhand gives: the request clears for the host, one reward for both) |
+| Seed maker | a crop in, 1 to 3 seeds drop at once | shared object, the seeds are loose items | nothing kept in the object; the seeds sync as dropped items | OK by the item scenarios (`items_drop_visible`, `items_pickup_once`) |
 | Dropped items | on the ground | one player picks up | host decides | OK `items_pickup_once`, `items_no_duplicate` |
 | Items the game leaves in an empty room (`lost_items`: animal products, pet gifts, quest rewards at home, things that break with nobody there) | kept per room, appear when you enter | shared | the host turns its shared rooms' `lost_items` into tracked items (`id`), so whoever enters first finds them; untaken ones go back at day end | OK `animal_products`, `parked_items_overnight` |
 | Rugs, paths | own layer | shared | yes | OK `live_rugs` |
@@ -83,7 +86,7 @@ history. Several of the gaps below come from that.
 | --- | --- | --- | --- | --- |
 | Coops, barns, greenhouses, large chests | blueprint, fill the box, Build | shared; Stardew lets anyone build | only the host finishes; a farmhand's Build asks the host | OK `building_guest_build`, `building_guest_build_refused` |
 | Removing, renaming a building | | host | host only, the farmhand is told | OK `building_host_remove`, `building_sign_guest` |
-| House upgrades (4 tiers) | Carpenter | Stardew: each farmhand has a cabin | the host's house only; farmhands have no house of their own | Gap (decision): where does the farmhand sleep and keep things? |
+| House upgrades (4 tiers) | Carpenter | Stardew: each farmhand has a cabin | everyone lives in the host's house, with the host's upgrades | By decision (DESIGN: everyone lives in the host's house) |
 | Wallpaper, flooring, decor | | host's house | host only | OK `decor_guest_refused` |
 | Upper floors | | shared | yes | OK `sync_upper_floor` |
 
@@ -92,12 +95,13 @@ history. Several of the gaps below come from that.
 | Mechanic | Solo | Multiplayer rule | Mod | Status, proof |
 | --- | --- | --- | --- | --- |
 | Petting, feeding, hearts | daily care | shared | care state and heart points shared | OK `animals_care` |
+| Letting animals out (coop door, Big Bell) | animals walk onto the farm; outside gives hearts (fewer in rain); one left outside at night loses hearts | shared | in or out is sent in `an` (`o`) when it changes and applied as the Big Bell does; the host's night decides the penalty | OK `animals_outside_shared` (the host lets the chicken out, the farmhand sees it out; the farmhand brings it in, the host has it in). Found by the wiki pass: failed before the fix |
 | Products (eggs, milk, wool) | laid overnight onto the floor of the coop or barn (`grid.lost_items`) | whoever collects | the host tracks the floor list as shared items; the farmhand finds them on entering, one pickup each, kept overnight | OK `animal_products` (the farmhand alone in the coop takes the egg, the host finds it gone), `parked_items_overnight` |
 | Adopting, selling | Hayden | Stardew: anyone | host only, the farmhand is told | OK `animal_menu_guest` |
 | Animal Sprite Statue (large coop and barn) | essence in; every animal there counts as petted each morning, one charge a day | shared | the statue is an object on its base's child grid; its charge syncs like the sprinkler's | OK `animal_statue_shared` (the farmhand's statue reaches the host; one charge used, the chicken petted on both) |
 | Auto feeder (large coop and barn) | fills the troughs from its own stock overnight | shared | same day-end code as the statue (`Stable.gml`), runs on the host; the feeder's stock syncs like a chest's | OK `auto_feeder_shared` (the farmhand's 20 seeds reach the host; one night fills 12 trough slots, 8 left on both) |
 | Daycare | move animals | shared | host decides | OK `daycare_guest_send`, `animal_move_race` |
-| Breeding (treats, 4 days) | | shared | a treat given in any game is sent in `an` (`bt`, `bw`); the host's new day pairs the animals | OK `breeding_farmhand` (the farmhand's treats start the egg in both coops) |
+| Breeding (treats, 4 days) | | shared | a treat given in any game is sent in `an` (`bt`, `bw`); the host's new day pairs the animals | OK `breeding_farmhand` (the farmhand's treats start the egg in both coops); chickens hatch in the coop's incubators (`incubator_availability`), part of the same check |
 | Animal Festival (Winter 10) | enter one small and one large animal; judged on hearts and coat | the animals are the host's, so both players enter from the same barn | each player enters in its own game | OK `animal_festival_entry`: both can enter the same animal of the host's and get the same prize tier (hearts reach the farmhand with the morning snapshot or each pet) |
 
 ## Town, progress and story
@@ -200,7 +204,7 @@ stays the farmhand's own.
 | Chicken statue rolls (gold animal statue scrolls) | rolled when used | the item goes to whoever uses it | Personal |
 | Lost and found (items left behind) | player | personal; the box only opens after the player's own `lost_and_found` scene | OK `farmhand_unlocks`: the farmhand's box opens once the host has seen `lost_and_found` |
 | Gossip (once a day) | player | personal | Personal |
-| Bell sound, ocarina songs (`song_unlocks`) | player | personal | Personal |
+| Bell sound, ocarina songs (`song_unlocks`; the Bell Tower's chosen sound is `ARI.bell_sound`) | player | personal: the wiki calls it town-wide, but the game keeps it in the player's save | Personal |
 | Almanac, achievements, tutorials seen | player / the platform | personal | Personal |
 | Cosmetics, presets, animal and pet skins | player | personal | Personal |
 | Infusions (item upgrades) | on the item | travels with the item | Personal |
@@ -229,12 +233,10 @@ code), lights, shadows, camera, fonts, footsteps.
 
 The work items live in [TODO.md](../TODO.md); this is the reasoning.
 
-Open, in the order a week of play would hit them (all decisions for the
+Open, in the order a week of play would hit them (a decision for the
 maintainer, `TODO.md` section 2):
 
-1. **Where the farmhand sleeps.** Decide (Stardew: cabins). Today the
-   farmhand uses the host's house, and a farmhand's spouse moves in there.
-2. **Town rank.** Decide: keep it personal (her rank starts at 0), or share
+1. **Town rank.** Decide: keep it personal (her rank starts at 0), or share
    it like the museum.
 
 Everything else in the tables is tested (OK) or personal by design.

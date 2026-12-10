@@ -80,7 +80,7 @@ game touches it.
 | --- | --- |
 | Every location's grid: soil, crops, trees, rocks, forage, furniture, placed objects | Inventory, equipment, tools |
 | Buildings and their interiors | Gold, in separate-wallet mode (each player's own; recorded in the host's ledger, section 6) |
-| Farm animals and their care state (fed, petted, produce) | Essence, renown, mana |
+| Farm animals and their care state (fed, petted, produce, let out or in) | Essence, renown, mana |
 | Chest contents and the shipping bin | Skills, experience, perks, spells, recipes |
 | Calendar, clock, weather and forecast | Relationships with townspeople, marriage, children |
 | Farm expansion and the host's house upgrades, the beach fish trap | Quests and request-board progress |
@@ -96,6 +96,7 @@ Rules that follow from the table:
 - A reward for shared progress (for example a museum set) is given to every
   player who was online when it was earned, each in their own inventory or
   mail.
+- Everyone lives in the host's house: farmhands get no cabin of their own, and a farmhand's spouse and children move into the host's house (maintainer's decision, 2026-12-10).
 - Buildings belong to the host's save: only the host finishes, removes or renames one, adopts or sells animals, or redecorates the house. A farmhand who tries is told so and loses nothing. A guest can still place a blueprint and fill its box, which sync like other objects; a guest's "Build" asks the host, which finishes it (X46, X47, X52, X54, X55).
 - The daycare is shared like the animals: anyone may send an animal there or take it back, and the move is replayed on every game (`dc`, X43). The host decides when two moves of one animal cross: a guest's move counts only if the host still has the animal where the guest had it (Y2).
 - World and area unlocks follow the farm: the host's are sent to everyone, and one a guest makes goes to the host (X36), which tells the rest. The host trusts a guest's list as it trusts its other changes. The two areas that hang on a romance heart event (the Dragonsworn Glade, Balor's room) are the exception: they open for a farmhand only when it has seen the scene itself (X51).
