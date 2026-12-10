@@ -51,7 +51,10 @@ Inn (`friday_inn`), dates (`date_farmhand`), legendary fish
 sight (`mist_sight_personal`), festival rankings (`festival_ranking`), the Animal Festival judging
 (`animal_festival_scene`), a proposal (`proposal_ring`), a farmhand's wedding and child
 (`child_farmhand`); with the
-playtest tool: a farmhand's wedding.
+playtest tool: a farmhand's wedding. 2026-12-10: sprinklers
+(`sprinkler_shared`), machines emptied by the farmhand
+(`factory_collect_farmhand`), a farmhand's request board
+(`request_board_farmhand`).
 Gaps found: 1 to 1h, all fixed (2026-12-10). Still to add:
 
 Nothing left from `docs/MECHANICS.md`; add a row and a scenario for any

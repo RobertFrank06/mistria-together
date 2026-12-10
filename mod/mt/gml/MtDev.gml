@@ -798,6 +798,71 @@ function mt_dev_run(_cmd) {
             }
             _val = { count: _ccn };
             break;
+        case "essence_put":
+            // An essence stone into the machine rooted at x, y of this room
+            // (a water sprite statue), as Interact.gml charges one: supply =
+            // the stone's essence_charge.
+            var _eci = mt_sync_find_by_root(GRID, _cmd.x, _cmd.y);
+            if (_eci == undefined) { throw "no machine at " + string(_cmd.x) + "," + string(_cmd.y); }
+            GRID.node_parent[_eci].essence_supply = ITEM_PROTOTYPES[string_to_item_id(_cmd[$ "item"] ?? "essence_stone_tiny")].essence_charge;
+            break;
+        case "essence_get":
+            // A farm machine's essence charge, also while no room is loaded.
+            var _egg = GRIDS[LocationId.Farm];
+            var _egi = mt_sync_find_by_root(_egg, _cmd.x, _cmd.y);
+            _val = { supply: _egi == undefined ? -1 : (_egg.node_parent[_egi][$ "essence_supply"] ?? 0) };
+            break;
+        case "board":
+            // This player's request board (quest keys); `accept`: take the
+            // first one, as the board does (quest started, off the board).
+            _val = { board: REQUEST_BOARD == undefined ? [] : REQUEST_BOARD.to_array(), took: "" };
+            if (_cmd[$ "accept"] == true && array_length(_val.board) > 0) {
+                var _bk = _val.board[0];
+                QUEST_LOG.start(_bk);
+                REQUEST_BOARD.retain(method({ k: _bk }, function(_v) { return _v != k; }));
+                _val.took = _bk;
+                _val.board = REQUEST_BOARD.to_array();
+            }
+            break;
+        case "factory_get":
+            // An apiary's or terrarium's request (the item it asks for) at x, y of this room.
+            var _fgi = mt_sync_find_by_root(GRID, _cmd.x, _cmd.y);
+            var _fgn = _fgi == undefined ? undefined : GRID.node_parent[_fgi];
+            _val = { request: (_fgn == undefined || _fgn[$ "production_request"] == undefined) ? "" : item_id_to_string(_fgn.production_request) };
+            break;
+        case "factory_ready":
+            // The factory's request as new_day sets it once it has produced:
+            // the first request item, reward tier 0.
+            var _fri = mt_sync_find_by_root(GRID, _cmd.x, _cmd.y);
+            var _frn = GRID.node_parent[_fri];
+            _frn.production_request = _frn.prototype.factory.request_data[0].item_id;
+            _frn.production_tier = 0;
+            _frn.day_count = 0;
+            _val = { request: item_id_to_string(_frn.production_request) };
+            break;
+        case "factory_give":
+            // Give the factory what it asks for, as its "give item" interaction
+            // does (Furniture.gml): the reward drops beside it, the request clears.
+            var _fvi = mt_sync_find_by_root(GRID, _cmd.x, _cmd.y);
+            var _fvn = GRID.node_parent[_fvi];
+            if (_fvn.production_request == undefined) { _val = { given: false }; break; }
+            var _fva = _fvn.prototype.factory.rewards_map[_fvn.production_tier];
+            drop_item(_fva[0], _fvn.renderer.x, _fvn.renderer.y);
+            _fvn.production_request = undefined;
+            _fvn.day_count = 0;
+            _val = { given: true, reward: item_id_to_string(_fva[0]) };
+            break;
+        case "plant":
+            // A seed on tilled soil of this room, the game's plant_seed.
+            _val = { planted: plant_seed(GRID, _cmd.x, _cmd.y, string_to_object_id(_cmd[$ "crop"] ?? "turnip")) };
+            break;
+        case "crop_get":
+            // The farm crop at x, y: days grown and stage (-1 if none).
+            var _cgg = GRIDS[LocationId.Farm];
+            var _cgi = mt_sync_find_by_root(_cgg, _cmd.x, _cmd.y);
+            _val = _cgi == undefined ? { days: -1, stage: -1 }
+                : { days: _cgg.node_parent[_cgi][$ "day_count"] ?? -1, stage: _cgg.node_parent[_cgi][$ "stage"] ?? -1 };
+            break;
         case "expand_farm":
             // As buying the expansion from Ryis does (obj_ryis_store).
             expand_farm();
