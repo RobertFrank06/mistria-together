@@ -22,6 +22,11 @@ How this was made, so you know how far to trust it:
   the whole page index Special:AllPages A to Z, checked 2026-12-10). Fields of
   Mistria has no official multiplayer, so the multiplayer rule below is
   Stardew Valley's co-op unless `DESIGN.md` says otherwise.
+- **The 1.0 patch notes** (fieldsofmistria.com, PC Gamer, wiki Version
+  History; checked again 2026-12-10): renown cap 100, the Town Repair
+  questline, the Mistril town rank event, heart level 10, marriage and
+  children, festival setup days not weddings (1.0.3). Each has a row below;
+  nothing newer than 1.0.8 was found.
 - **The test rig**: scenario names in the Proof column run real games against
   each other (`tools/gametest.py run <name>`).
 - **Not** a playthrough. Nobody has played a full in-game week with two
