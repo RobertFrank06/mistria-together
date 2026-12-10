@@ -592,7 +592,10 @@ function mt_dev_run(_cmd) {
             // would skip the button's callback, which a scene may wait for).
             if (_pc != undefined) {
                 var _pb = _pc[$ "buttons"];
-                if (_pb != undefined && _pb.count() > 0) { ANCHOR.tap_node(_pb.get(_pb.count() - 1)); } else { _pc.close(); }
+                // `index`: that button instead (a quest turn-in's Start is
+                // button 1, as the game's own story test taps it).
+                var _pbi = is_numeric(_cmd[$ "index"]) ? _cmd.index : (_pb == undefined ? 0 : _pb.count() - 1);
+                if (_pb != undefined && _pb.count() > _pbi) { ANCHOR.tap_node(_pb.get(_pbi)); } else { _pc.close(); }
             }
             break;
         case "date_start":
@@ -1155,6 +1158,45 @@ function mt_dev_run(_cmd) {
                 }
                 _val[$ _stores[_sti][0]] = _names;
             }
+            break;
+        case "josephine":
+            // Talk to Josephine (`do: "talk"`) or choose "turn in" (`do:
+            // "turn_in"`), as the game's own story test does (StoryExecutor
+            // talk_to, turn_in_quest, interact_with). Only when the game
+            // offers it (its can_interact check); the textbox or popup that
+            // follows is driven with textbox_next and popup_close.
+            var _tis = "find";
+            try {
+                // `met`: met long ago, as weeks of play leave it (her first
+                // talk is otherwise the introduction).
+                if (_cmd[$ "met"] == true) { T2R.write("josephine_has_met", true); }
+                var _tio = instance_nearest(obj_ari.x, obj_ari.y, npc_id_to_gm_obj_id(NpcId.Josephine));
+                _val = { here: _tio != undefined && instance_exists(_tio), done: false, offers: [] };
+                _tis = "facts";
+                _val.explained = T2R.read("jo_explained_animal_festival");
+                _val.arrived = T2R.schedule_current_action_has_arrived(NpcId.Josephine);
+                if (_val.here) {
+                    _val.x = _tio.x;
+                    _val.y = _tio.y;
+                    for (var _tij = 0; _tij < _tio.interactions.count(); _tij++) {
+                        var _tix = _tio.interactions.get(_tij);
+                        array_push(_val.offers, _tix.local_key + "=" + string(_tix.can_interact_callback()));
+                    }
+                    _tis = "interactions";
+                    var _tik = _cmd[$ "do"] == "talk" ? "misc_local/talk" : (_cmd[$ "do"] == "turn_in" ? "misc_local/turn_in_quest_input" : "");
+                    var _til = _tio.interactions;
+                    var _tia = undefined;
+                    for (var _tii = 0; _tii < _til.count(); _tii++) {
+                        if (_til.get(_tii).local_key == _tik) { _tia = _til.get(_tii); }
+                    }
+                    _tis = "check";
+                    if (_tia != undefined && _tia.can_interact_callback()) {
+                        _tis = "callback";
+                        _tia.callback();
+                        _val.done = true;
+                    }
+                }
+            } catch (_tie) { throw "josephine, " + _tis + ": " + string(_tie); }
             break;
         case "scene_play":
             // Start one of the game's scenes as its trigger would.

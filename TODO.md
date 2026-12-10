@@ -46,7 +46,7 @@ town/forage/dig spots after nights (`town_after_night`), Friday night at the
 Inn (`friday_inn`), dates (`date_farmhand`), legendary fish
 (`legendary_fish_personal`), secret caves (`secret_caves_shared`), mist
 sight (`mist_sight_personal`), festival rankings (`festival_ranking`), the Animal Festival judging
-(`animal_festival_scene`), a proposal (`proposal_ring`), a farmhand's wedding and child
+(`animal_festival_scene`, now manual: see below), a proposal (`proposal_ring`), a farmhand's wedding and child
 (`child_farmhand`); with the
 playtest tool: a farmhand's wedding. 2026-12-10: sprinklers
 (`sprinkler_shared`), machines emptied by the farmhand
@@ -59,19 +59,21 @@ Gaps found: 1 to 1h, all fixed (2026-12-10). Still to add:
 Nothing left from `docs/MECHANICS.md`; add a row and a scenario for any
 new system found.
 
-- **Animal Festival judging crashes the game now and then
-  (`animal_festival_scene`, about 1 run in 3 on 2026-12-10).** About 0.7 s
-  after the scene starts, before the test presses anything, both games stop
-  with the game's own `"the impossible happened"` (`TextboxMenu.say` in state
-  `Translating`, from `ConversationDriver.proceed_conversation`,
-  `Std.gml:179`). The mod as of `1260585` (before the 2026-12-10 fixes) does it
-  too, so it is not one of those. The scenario starts the scene with
-  `MIST.request_scene`, not by turning the quest in to Josephine: first
-  find out whether the real way crashes as well (with the playtest tools, or
-  a scenario that talks to Josephine) before blaming the mod. A solo game
-  with no session, started the same way (without the night first), froze in
-  5 of 5 runs, once with the same error: the dev-command start looks like
-  the cause, not the multiplayer.
+- **Animal Festival judging crashes the game's textbox (`animal_festival_scene`,
+  now manual-only).** The scenario now reaches the judging as a player does:
+  sleep into Winter 10, enter the host's hen, wait until Josephine stands at
+  her podium (`town/af_podium`), talk to her (she explains the festival,
+  which the turn-in needs; on a fresh save she must be marked met first),
+  turn the quest in and press Start (dev command `josephine`, `popup_close
+  index 1`). The scene then starts in both games, and the game stops with a
+  textbox error (`TextboxMenu.gml:979` assert or `:1195` "the impossible
+  happened", from `Std.gml` `__close_textbox` / `proceed_conversation`).
+  **A solo game with no session does the same, 5 of 5 runs** (also with
+  slower clicking), and so does the mod as of `1260585`: not the
+  multiplayer. Left to find out: whether the booth entry (the scenario uses
+  the `festival_enter` shortcut, not the booths) or the textbox driving
+  (`textbox_next`) causes it, or the game itself. Check by hand with the
+  playtest tools in a solo game first.
 
 ## 3b. Known limits (README), not planned
 
