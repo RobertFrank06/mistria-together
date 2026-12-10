@@ -826,6 +826,49 @@ function mt_dev_run(_cmd) {
             _os.essence_supply = _cmd[$ "essence"] ?? 0;
             _val = { x: _ob.top_left_x, y: _ob.top_left_y };
             break;
+        case "feeder_place":
+            // The auto feeder on its platform in this large coop or barn, with
+            // `count` of `item` (grass seed) in its stock.
+            var _fpb = undefined;
+            for (var _fpi = 0; _fpi < GRID.node_len && _fpb == undefined; _fpi++) {
+                if (GRID.node_object_id[_fpi] == ObjectId.AutoFeederPlatform) { _fpb = GRID.node_parent[_fpi]; }
+            }
+            if (_fpb == undefined || _fpb[$ "child_grid"] == undefined) { throw "no feeder platform here"; }
+            // Stand beside it, as a player filling it does (`walk_only`: only
+            // that, so the sync scan sees the empty platform first).
+            obj_ari.x = (_fpb.top_left_x + 1) * OBJECT_CELL_SIZE;
+            obj_ari.y = (_fpb.top_left_y + 4) * OBJECT_CELL_SIZE;
+            if (_cmd[$ "walk_only"] == true) { _val = { stock: -1 }; break; }
+            var _fpn = undefined;
+            for (var _fpy = 0; _fpy < _fpb.child_grid.dims.y && _fpn == undefined; _fpy++) {
+                for (var _fpx = 0; _fpx < _fpb.child_grid.dims.x && _fpn == undefined; _fpx++) {
+                    _fpn = _fpb.child_grid.write_node(_fpx, _fpy, ObjectId.AutoFeeder);
+                }
+            }
+            if (_fpn == undefined) { throw "the feeder did not go on its platform"; }
+            _fpn.inventory.add(string_to_item_id(_cmd[$ "item"] ?? "grass_seed"), _cmd[$ "count"] ?? 1);
+            _val = { stock: _fpn.inventory.total_items() };
+            break;
+        case "feeder_get":
+            // Building interior `dyn`: the feeder's stock (-1: none) and how
+            // many trough slots of its building hold feed.
+            var _fdg = DYNAMIC_GRIDS.get(_cmd.dyn);
+            var _fds = (_fdg == undefined || _fdg.auto_feeder == undefined) ? -1 : _fdg.auto_feeder.inventory.total_items();
+            var _fdt = 0;
+            var _ffg = GRIDS[LocationId.Farm];
+            for (var _ffi = 0; _ffi < _ffg.node_len; _ffi++) {
+                var _ffn = _ffg.node_parent[_ffi];
+                if (_ffn == undefined || _ffn[$ "dyn_index"] != _cmd.dyn || _ffn[$ "stable"] == undefined) { continue; }
+                var _fst = _ffn.stable;
+                var _fins = [_fst[$ "inventory"], _fst[$ "left_inventory"], _fst[$ "right_inventory"]];
+                for (var _fk = 0; _fk < 3; _fk++) {
+                    if (!is_array(_fins[_fk])) { continue; }
+                    for (var _fj = 0; _fj < array_length(_fins[_fk]); _fj++) { if (_fins[_fk][_fj] != undefined) { _fdt += 1; } }
+                }
+                break;
+            }
+            _val = { stock: _fds, trough: _fdt };
+            break;
         case "ocarina_get":
             // The statue's charge in building interior `dyn` (-1: no statue).
             var _odg = DYNAMIC_GRIDS.get(_cmd.dyn);

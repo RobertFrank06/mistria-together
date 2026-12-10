@@ -54,13 +54,12 @@ sight (`mist_sight_personal`), festival rankings (`festival_ranking`), the Anima
 playtest tool: a farmhand's wedding. 2026-12-10: sprinklers
 (`sprinkler_shared`), machines emptied by the farmhand
 (`factory_collect_farmhand`), a farmhand's request board
-(`request_board_farmhand`).
+(`request_board_farmhand`), the Animal Sprite Statue
+(`animal_statue_shared`), the auto feeder (`auto_feeder_shared`).
 Gaps found: 1 to 1h, all fixed (2026-12-10). Still to add:
 
-- **Auto feeder** (large coop and barn): fill it, one night, the troughs
-  are full on both and its stock went down once (`auto_feeder_shared`).
-
-Add a row and a scenario for any new system found.
+Nothing left from `docs/MECHANICS.md`; add a row and a scenario for any
+new system found.
 
 ## 3b. Known limits (README), not planned
 
