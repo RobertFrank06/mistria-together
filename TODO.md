@@ -80,8 +80,8 @@ much they matter for playing together:
    the record). Stardew's rule; two spouses in one house reads as a bug.
 3. Fire on fruit trees: **use the host's setting** on shared grids. The
    world's owner decides what can destroy it.
-4. Date photos: **test first**; if broken, refuse placing them on shared
-   grids.
+4. Date photos: wrong picture only, no crash (from the scripts): **accept
+   for now**, note in the README.
 5. Night perks: **count a perk if any player has it**. A farmhand who picks
    ranching perks otherwise gets nothing.
 6. Text chat: **yes, small** (F9 panel line, last few messages). All three
@@ -122,7 +122,7 @@ much they matter for playing together:
   of the farm has it?
 - **Players on different game versions** (`docs/MECHANICS.md`, Different versions): only the mod's version is compared, not Fields of Mistria's own. Refuse a join when the game versions differ, as Stardew, Terraria and Minecraft do?
 - **Players with different other mods**: warn when the MOMI mod lists differ (tModLoader syncs them and refuses mismatched versions; Stardew needs a community mod for this)?
-- **Date photos hung by a farmhand** (`docs/MECHANICS.md`, Date photos): the frame keeps an index into its owner's photo list, which other games do not have. Test before release; if broken, refuse placing them on shared grids?
+- **Date photos placed by a farmhand** (`docs/MECHANICS.md`, Date photos): others see the wrong photo or a placeholder (checked in the scripts: no crash). Accept as cosmetic, or keep placed photos off shared grids?
 - **Shipping bin with separate wallets** (`docs/MECHANICS.md` decision 9).
   Today the bin's total is split evenly between the players online; Stardew
   pays each player for what they put in. Keep the even split, or pay per
