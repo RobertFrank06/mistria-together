@@ -75,8 +75,8 @@ What the mod itself adds, with no counterpart in solo play.
 
 | Mechanic | Multiplayer rule | Mod | Status, proof |
 | --- | --- | --- | --- |
-| Joining | a farmhand joins from the title screen; LAN list or address; optional password | a farmhand save made for that farm, then the host's world snapshot | OK `farmhand_first_join`, `join_snapshot`, `join_tab_lan`, `join_locked_prompt`, `menu_lan_join`, `farmhand_held_until_snapshot` |
-| Character between sessions | the character belongs to the farm it was made for | the same farmhand comes back; a solo save cannot join; a farmhand save cannot be played alone | OK `farmhand_rejoin`, `farmhand_solo_refused`, `farmhand_offline_refused`, `farm_state_stays_with_farm` |
+| Joining | a farmhand joins from the title screen; LAN list or address; optional password | a farmhand save made for that farm, then the host's world snapshot | OK `farmhand_first_join`, `join_snapshot`, `join_tab_lan`, `join_locked_prompt`, `menu_lan_join`, `farmhand_held_until_snapshot`; also `host_first_time_kept`, `host_from_title`, `join_tab_refresh` |
+| Character between sessions | the character belongs to the farm it was made for | the same farmhand comes back; a solo save cannot join; a farmhand save cannot be played alone | OK `farmhand_rejoin`, `farmhand_solo_refused`, `farmhand_offline_refused`, `farm_state_stays_with_farm`; also `farmhand_adopt_copy`, `farmhand_rejoin_after_title_wait`, `farmhand_title_resets_join`, `farm_host_key_pinned` |
 | Joining late (during the night, at the summary) | the newcomer gets the morning, is not counted for tonight | yes | OK `night_join_during`, `night_join_at_summary` |
 | Leaving, dropped connection | the others play on; a ready player who leaves does not block the night | yes; an open chest is closed, gold spent offline stays spent | OK `night_disconnect`, `night_drop_three_players`, `chest_closed_on_drop`, `money_offline_spend`, `reconnect` |
 | The host quits | the session ends; nothing of a farmhand's day is saved | the farmhand is told and sent back | OK `host_gone_notice` |
@@ -124,10 +124,10 @@ Each game reads its own settings file. Most are looks, sound and controls
 | Mechanic | Solo | Multiplayer rule | Mod | Status, proof |
 | --- | --- | --- | --- | --- |
 | Clock | 6:00 to 2:00, about 12.5 min a day (longer in settings) | one session clock; menus do not stop it | host's clock, others follow; host's day length | OK `clock_guest_menu`, `clock_host_menu`, `clock_day_length` |
-| Pause | menus pause | only the host pauses everyone (F9) | yes | OK `clock_host_pause` |
+| Pause | menus pause | only the host pauses everyone (F9) | yes | OK `clock_host_pause`; also `clock_solo_unchanged` (alone, a menu pauses as in solo) |
 | Time skips | timed recipes, scene time jumps, oversleeping jump the clock | they do not move the shared clock | yes | OK `clock_no_skip`, `scene_clock_runs` |
-| Going to bed | ends the day | everyone must be in bed | "ready" list, night starts when all are | OK `night_both_sleep`, `night_one_waits` |
-| Passing out at 2:00, dying in the mines | wake at 10:00 with 75 % | the same, for each player | yes | OK `night_two_am`, `night_faint_holds`, `night_host_faints` |
+| Going to bed | ends the day | everyone must be in bed | "ready" list, night starts when all are | OK `night_both_sleep`, `night_one_waits`; also `night_guest_acts_early`, `night_guest_cannot_advance` |
+| Passing out at 2:00, dying in the mines | wake at 10:00 with 75 % | the same, for each player | yes | OK `night_two_am`, `night_faint_holds`, `night_host_faints`; also `clock_two_am` |
 | Overnight summary, shipping payout | summary screen, bin sold | each player sees their own; bin split (separate wallets) | yes | OK `money_bin_split`, `night_drop_at_summary` |
 | Renown level-up at night | reward popup in the summary | each player's own | yes | OK `night_renown_level_up` |
 | New day: crops grow, wither at season end, forage, dig sites, weather | `new_day()` | the host's world for all | host runs it, farmhands adopt the snapshot | OK `host_new_day`, `join_snapshot` |
@@ -138,18 +138,18 @@ Each game reads its own settings file. Most are looks, sound and controls
 
 | Mechanic | Solo | Multiplayer rule | Mod | Status, proof |
 | --- | --- | --- | --- | --- |
-| Tilling, watering, planting, harvesting | grid changes | shared live | changes go through the host | OK `live_changes`, `live_conflict` |
+| Tilling, watering, planting, harvesting | grid changes | shared live | changes go through the host | OK `live_changes`, `live_conflict`; also `away_and_back`, `live_change_next_to_remote`, `live_during_snapshot` |
 | Water sprite statues (sprinklers) | essence stone in; waters soil around it at day end, one charge a day | shared | a farm object: the charge syncs like its contents; the host's day end waters, the morning snapshot carries growth and charge | OK `sprinkler_shared` (the farmhand's stone, one charge used, a watered turnip grows on both, one out of reach does not) |
 | Two players on one crop at once | - | one wins | the host's order wins; both may get the item | Known, accepted (README) |
 | Trees, rocks, debris | grid objects | shared | yes | OK `live_changes` |
 | Clod Bombs (a monster drop; thrown, break rocks, trees and objects within 32 px) | the explosion hits grid objects as a tool does | shared | the broken objects sync as changes | OK `bomb_shared` (the farmhand's bomb breaks a rock on the farm; it is gone for the host) |
 | Placing objects, fences, machines | grid objects | shared | yes, retried when someone stands on the spot | OK `live_place_refused` |
 | Objects placed in a room the other player is not in; animal details, house upgrades, decor | | shared live | reach the other player with the next morning's snapshot | Known (README): can differ until morning |
-| Chests | storage | shared, one player at a time | chest lock | OK `chest_lock`, `chest_change_far_room` |
+| Chests | storage | shared, one player at a time | chest lock | OK `chest_lock`, `chest_change_far_room`; also `chest_answer_late`, `chest_update_no_drop`, `coop_twin_chest`, `storage_not_stale` |
 | Shipping bin | sold overnight | shared bin, value split or pooled | yes | OK `money_bin_split`, `money_empty_bin` |
 | Machines (apiary, terrarium: `factory` objects) | fill, wait, it asks for an item, giving it drops a reward | shared, whoever gives gets the reward | contents and request sync as farm objects; the reward is a loose item | OK `apiary_shared` (contents both ways), `factory_collect_farmhand` (the farmhand gives: the request clears for the host, one reward for both) |
 | Seed maker | a crop in, 1 to 3 seeds drop at once | shared object, the seeds are loose items | nothing kept in the object; the seeds sync as dropped items | OK by the item scenarios (`items_drop_visible`, `items_pickup_once`) |
-| Dropped items | on the ground | one player picks up | host decides | OK `items_pickup_once`, `items_no_duplicate` |
+| Dropped items | on the ground | one player picks up | host decides | OK `items_pickup_once`, `items_no_duplicate`; also `items_bad_announce`, `items_gone_after_night`, `items_host_away`, `items_leave_return`, `scene_items_survive` |
 | Items the game moves aside itself when a player leaves a room | not tagged by the mod | one copy | can be picked up twice | Gap (known, README) |
 | Items the game leaves in an empty room (`lost_items`: animal products, pet gifts, quest rewards at home, things that break with nobody there) | kept per room, appear when you enter | shared | the host turns its shared rooms' `lost_items` into tracked items (`id`), so whoever enters first finds them; untaken ones go back at day end | OK `animal_products`, `parked_items_overnight` |
 | Rugs, paths | own layer | shared | yes | OK `live_rugs` |
@@ -175,7 +175,7 @@ Each game reads its own settings file. Most are looks, sound and controls
 | Adopting, selling | Hayden | Stardew: anyone | host only, the farmhand is told | OK `animal_menu_guest` |
 | Animal Sprite Statue (large coop and barn) | essence in; every animal there counts as petted each morning, one charge a day | shared | the statue is an object on its base's child grid; its charge syncs like the sprinkler's | OK `animal_statue_shared` (the farmhand's statue reaches the host; one charge used, the chicken petted on both) |
 | Auto feeder (large coop and barn) | fills the troughs from its own stock overnight | shared | same day-end code as the statue (`Stable.gml`), runs on the host; the feeder's stock syncs like a chest's | OK `auto_feeder_shared` (the farmhand's 20 seeds reach the host; one night fills 12 trough slots, 8 left on both) |
-| Daycare | move animals | shared | host decides | OK `daycare_guest_send`, `animal_move_race` |
+| Daycare | move animals | shared | host decides | OK `daycare_guest_send`, `animal_move_race`; also `animal_move_guest`, `animal_move_three_players`, `daycare_in_snapshot` |
 | Breeding (treats, 4 days) | | shared | a treat given in any game is sent in `an` (`bt`, `bw`); the host's new day pairs the animals | OK `breeding_farmhand` (the farmhand's treats start the egg in both coops); chickens hatch in the coop's incubators (`incubator_availability`), part of the same check |
 | Animal Festival (Winter 10) | enter one small and one large animal; judged on hearts and coat | the animals are the host's, so both players enter from the same barn | each player enters in its own game | OK `animal_festival_entry`: both can enter the same animal of the host's and get the same prize tier (hearts reach the farmhand with the morning snapshot or each pet) |
 
@@ -200,7 +200,7 @@ Each game reads its own settings file. Most are looks, sound and controls
 
 | Mechanic | Solo | Multiplayer rule | Mod | Status, proof |
 | --- | --- | --- | --- | --- |
-| Floors, ladders | random layout | Stardew: shared floors | off by default: each player their own floor; with Shared mines the same layout | OK `mine_same_floor`, `mine_different_floors` |
+| Floors, ladders | random layout | Stardew: shared floors | off by default: each player their own floor; with Shared mines the same layout | OK `mine_same_floor`, `mine_different_floors`; also `mine_floor_late_arrival`, `mines_restored_before_guest`, `mines_setting_kept` |
 | Rocks | break for ore | shared on a shared floor | yes | OK `mine_rock_shared` |
 | Treasure chests on a floor (wood to gold; ore and extras inside) | opening sets the chest's `is_open` and drops the loot | Stardew: one chest, one opener | the opened chest syncs like other floor objects | OK `mine_chest_shared` (the host opens it; it is open for the farmhand, so it cannot be looted twice) |
 | Monsters, their drops | | Stardew: shared | each player's own | Gap (known, README); `monsters_personal`: a monster on the host's floor is not in the farmhand's game |
@@ -257,14 +257,14 @@ in its own copy of town; the clock stays the session's.
 | Growth spell (crops in 3x3 fully grown, trees one stage) | changes the crop and tree objects | shared, as any change to the farm | the changed objects are sent as the game's own save data for them (`mt_sync_object_data`), like any edit | Untested (from the code; the signature sweep sends changed objects near the players) |
 | Fire breath spell (destroys objects and monsters for a while) | breaks grid objects as a tool does | shared on the farm; monsters are each player's own | like a bomb (`bomb_shared`); fruit trees: see "The game's own settings" | Untested for the spell itself |
 | Full restore, sacred light (lights dark Ruins floors) | the caster's stamina and HP; the caster's own view | personal | nothing shared | Personal |
-| Fishing, bug catching, foraging | | personal catches, shared forage | catches personal; forage is grid objects | Forage OK `town_after_night` (same forage in town, beach and roads) and `live_changes` (picked forage is gone for all); catches go to the player's own inventory |
+| Fishing, bug catching, foraging | | personal catches, shared forage | catches personal; forage is grid objects | Forage OK `town_after_night` (same forage in town, beach and roads) and `live_changes` (picked forage is gone for all); catches go to the player's own inventory; also `forage_lists_not_growing` |
 | Archaeology: dig spots, artifacts | dig spots appear in the new day; artifacts go to the museum | shared spots, shared museum | spots are grid objects (the host's new day), donations shared | Dig spots OK `town_after_night`; donations OK `progress_museum` |
 | Bathhouse | restores stamina | personal | personal | Personal |
 | Achievements, almanac | Steam / the player's | personal | personal | Personal |
 | Town farm plots (`NpcFarming.gml`) | townsfolk crops grow each new day | shared | the host's new day; farmhands get town grids in the snapshot | OK `town_after_night` (the town grid is the same after two nights) |
 | Pet | arrives in the story | Stardew: the host's pet | the host's pet; farmhands have none, others' pets are not drawn | Gap (known, README); `pet_host_only`: after a night the farmhand still has no pet |
 | Horse / mount (horse statue; Mistmare, giant chicken) | personal | personal | not drawn for the others | Gap (known, README); `mount_not_shared`: the host rides, the farmhand sees the host in the riding pose; no game message carries the mount (`p`, `ps`) |
-| Gold | | separate or shared wallet | host's ledger | OK `wallet_*` scenarios (11) |
+| Gold | | separate or shared wallet | host's ledger | OK `wallet_*` scenarios (11); also `money_faint_no_early_pay`, `money_offline_spend_shared`, `money_switch_at_night` |
 | A shared-wallet purchase the balance cannot cover | | Stardew: the shop refuses | refused with a message, but the item is already in the bag: its cost comes out of the buyer's next earnings | Known (README); `wallet_shared_refused_spend` |
 | Character look | creation screen | personal | yes | OK `farmhand_customize`, `farmhand_look_kept` |
 
