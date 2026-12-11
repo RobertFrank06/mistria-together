@@ -203,7 +203,7 @@ Each game reads its own settings file. Most are looks, sound and controls
 | Mechanic | Solo | Multiplayer rule | Mod | Status, proof |
 | --- | --- | --- | --- | --- |
 | Coops, barns (small to gold), greenhouses, the Mini Museum, large chests (11 buildings in `building.toml`) | blueprint, fill the box, Build | shared; Stardew lets anyone build | only the host finishes; a farmhand's Build asks the host | OK `building_guest_build`, `building_guest_build_refused` |
-| Removing, renaming a building | | host | host only, the farmhand is told | OK `building_host_remove`, `building_sign_guest` |
+| Removing, renaming a building (removing gives the blueprint back, which is how a building is moved; Stardew lets farmhands move buildings) | | host | host only, the farmhand is told | OK `building_host_remove`, `building_sign_guest` |
 | House upgrades (4 tiers) | Carpenter | Stardew: each farmhand has a cabin | everyone lives in the host's house, with the host's upgrades | By decision (DESIGN: everyone lives in the host's house); only the host can buy them: a farmhand's Ryis ledger offers the shop only, as in Stardew only the farmhouse's owner upgrades it (`ryis_guest_locked`) |
 | Wallpaper, flooring, decor | | host's house | host only | OK `decor_guest_refused` |
 | Upper floors | | shared | yes | OK `sync_upper_floor` |
