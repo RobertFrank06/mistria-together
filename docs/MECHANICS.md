@@ -152,6 +152,7 @@ What the mod itself adds, with no counterpart in solo play.
 | --- | --- | --- | --- | --- |
 | Floors, ladders | random layout | Stardew: shared floors | off by default: each player their own floor; with Shared mines the same layout | OK `mine_same_floor`, `mine_different_floors` |
 | Rocks | break for ore | shared on a shared floor | yes | OK `mine_rock_shared` |
+| Treasure chests on a floor (wood to gold; ore and extras inside) | opening sets the chest's `is_open` and drops the loot | Stardew: one chest, one opener | the opened chest syncs like other floor objects | OK `mine_chest_shared` (the host opens it; it is open for the farmhand, so it cannot be looted twice) |
 | Monsters, their drops | | Stardew: shared | each player's own | Gap (known, README); `monsters_personal`: a monster on the host's floor is not in the farmhand's game |
 | Treasure rooms, chests, ritual chamber (one a day) | a player's own perk (Treasure Hunter, Lost to History) swaps one floor of their run for the room, under the same floor number | each player's own | shared mines sync by floor number only | OK `mine_treasure_room`: a side room is its own room in shared mines (floor number negated), so the farmhand's treasure room and the host's real floor do not change each other |
 | Elevator, teleport chalice | | | personal | OK for the elevator: it lists floors from the deepest floor reached, which is shared (`progress_mine_depth`); the chalice is an item in the player's own inventory |

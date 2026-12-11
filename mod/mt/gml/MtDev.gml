@@ -908,6 +908,37 @@ function mt_dev_run(_cmd) {
                 _val.board = REQUEST_BOARD.to_array();
             }
             break;
+        case "mine_chest":
+            // A mine treasure chest at x, y of this floor. `put` writes a
+            // wooden one there; `open` starts its opening animation as the
+            // player's interact does (Breakables.gml: when it ends the chest
+            // is open and drops its ore). Returns whether it is open.
+            // `put` searches outward from x, y for a free spot; the answer
+            // has the spot used.
+            var _mcx = _cmd.x;
+            var _mcy = _cmd.y;
+            if (_cmd[$ "put"] == true) {
+                var _mcput = false;
+                for (var _mr = 0; _mr < 12 && !_mcput; _mr++) {
+                    for (var _mdx = -_mr; _mdx <= _mr && !_mcput; _mdx++) {
+                        for (var _mdy = -_mr; _mdy <= _mr && !_mcput; _mdy++) {
+                            if (GRID.write_node(_cmd.x + _mdx, _cmd.y + _mdy, ObjectId.TreasureChestWood) != undefined) {
+                                // Breakables snap to even cells (Grid.gml write_node).
+                                _mcx = ((_cmd.x + _mdx) div 2) * 2; _mcy = ((_cmd.y + _mdy) div 2) * 2; _mcput = true;
+                            }
+                        }
+                    }
+                }
+            }
+            var _mci = mt_sync_find_by_root(GRID, _mcx, _mcy);
+            var _mcn = _mci == undefined ? undefined : GRID.node_parent[_mci];
+            if (_mcn != undefined && _cmd[$ "open"] == true && _mcn[$ "is_open"] == false) {
+                _mcn.renderer.set_sprite(_mcn.prototype.chest.opening_sprite);
+                _mcn.renderer.image_index = 0;
+                _mcn.renderer.image_speed = 1;
+            }
+            _val = { x: _mcx, y: _mcy, object: _mcn == undefined ? "" : object_id_to_string(GRID.node_object_id[_mci]), open: _mcn == undefined ? false : (_mcn[$ "is_open"] == true) };
+            break;
         case "object_at":
             // The object rooted at x, y of this room ("" when none).
             var _oai = mt_sync_find_by_root(GRID, _cmd.x, _cmd.y);
