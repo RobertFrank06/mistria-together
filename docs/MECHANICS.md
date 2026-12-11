@@ -217,7 +217,7 @@ Each game reads its own settings file. Most are looks, sound and controls
 | Mechanic | Solo | Multiplayer rule | Mod | Status, proof |
 | --- | --- | --- | --- | --- |
 | Main story (seals, Caldarus, summit, ruins) | story scenes | Stardew: shared community center | host only; farmhands play without the story | Personal by decision (X50) |
-| World unlocks (bridge, refinery, stairs, plaza, bell tower) | world mods | shared | the host's are sent to all, a farmhand's go to the host | OK `progress_unlock`, `progress_unlock_by_guest` |
+| World unlocks (34 in `world_mod.toml`: the bridge, beach bridge, stone refinery, thorny and Narrows stairs, Narrows rubble, town cracks, plaza, bell tower and its bell and door, general store, inn, mill and carpenter's shop inside and out, Hayden's farm, the player house, horse statue, Dragonsworn glade, the secret caves, the western ruins; story ones: Balor's room, priestess quarters, void seal portal) | world mods | shared | the host's are sent to all, a farmhand's go to the host | OK `progress_unlock`, `progress_unlock_by_guest` |
 | Mines door | story scene removes the door object | shared | the removal reaches the farmhand with the next morning's snapshot | OK `mines_door_shared` (the same day the farmhand's door is still there) |
 | Saturday Market | opens after `repair_the_bridge_pt_2`; each game picks its stalls in its new day | shared, everyone shops | the bridge is a world unlock, so the farmhand's market check passes too | OK `farmhand_unlocks` (same 4 stalls on both) |
 | Deep Woods, Summit stairs | `destroy_vines_eastern_road`, `repair_the_summit_stairs` | shared | world unlocks | OK `farmhand_unlocks` |
