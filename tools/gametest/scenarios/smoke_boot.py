@@ -3,7 +3,6 @@ from gametest import expect
 
 NAME = "smoke_boot"
 TAGS = ("smoke",)
-QUICK = True
 PLAYERS = 2
 FRESH = True
 MODES = ["new", "new"]

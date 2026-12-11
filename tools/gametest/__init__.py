@@ -541,7 +541,9 @@ def run_scenario(module, players, keep=False, timeout=90, pool=None):
             pool.close()
         pool = None
     elif pool:
-        pool.trim(names)
+        # A one-player scenario leaves the second game in the pool: the
+        # scenarios after it use two or three.
+        pool.trim(names + [f"{PREFIX}p2"])
     games = []
     ok = False
     warm = 0

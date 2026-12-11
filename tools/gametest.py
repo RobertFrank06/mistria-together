@@ -313,9 +313,12 @@ def main():
         shuffled = list(names)
         random.Random(a.shuffle).shuffle(shuffled)
         order = {n: f"{i:04d}" for i, n in enumerate(shuffled)}
-    # Scenarios with the same number of players share warm games.
+    # Scenarios with the same number of players share warm games. One-player
+    # scenarios run after the two-player ones (both games boot together at the
+    # start instead of the second after a one-player scenario) and before the
+    # three-player ones; the pool keeps the second game meanwhile.
     names.sort(key=lambda n: (getattr(scenarios[n], "FRESH", False), getattr(scenarios[n], "CUSTOMIZE", False),
-                              getattr(scenarios[n], "PLAYERS", 2),
+                              {1: 2.5}.get(getattr(scenarios[n], "PLAYERS", 2), getattr(scenarios[n], "PLAYERS", 2)),
                               order.get(n, n) if a.shuffle is not None else n))
     if a.list:
         print("\n".join(names))

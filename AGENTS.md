@@ -203,7 +203,8 @@ files are read-only until you `chmod -R u+rwX` them.
 - **Run only what you need.** While working: name the scenario, or
   `run --changed` (the quick tier, changed scenario files and the areas the
   uncommitted sources cover; `--changed main` for a whole branch; the mapping
-  is `COVERS` in `gametest.py`), `--tag <area>` (repeatable), `--quick`, or
+  is `COVERS` in `gametest.py`), `--tag <area>` (repeatable), `--quick`
+  (13 core scenarios with one night, about 2.5 min on the 8 GB laptop), or
   `--failed` (what failed in the last run). `--list` shows the selection
   without running. Run the full suite (`run` with nothing else) before a
   release.
@@ -211,9 +212,9 @@ files are read-only until you `chmod -R u+rwX` them.
   `reset` (back to the title, new companion, saves and `mod_data` deleted, the
   mod's state cleared): about 2 s instead of a 20 s boot. A failed scenario's
   games are always stopped. A game that has grown past `MT_RIG_MAX_MB` (3300)
-  is replaced (a fresh game already holds about 2.4 GB and settles near 2.8 GB, so the limit is 3300). Scenarios with three players use the pool too: they run
-  after the two-player ones and reuse the same three games (on 8 GB they live
-  in zram swap). Rig games are the first the kernel kills when memory runs out. `--cold` boots every scenario afresh; use it when
+  is replaced (a fresh game already holds about 2.4 GB and settles near 2.8 GB, so the limit is 3300). Scenarios run in groups by player count: two players, then
+  one (the second game waits in the pool), then three, which reuse the same
+  games (on 8 GB the third lives in zram swap). Rig games are the first the kernel kills when memory runs out. `--cold` boots every scenario afresh; use it when
   a failure might come from state left behind, and add `FRESH = True` to a
   scenario that must have new processes. New per-run state in `global.__mt`
   must be added to `mt_dev_reset` (`MtDev.gml`).

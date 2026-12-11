@@ -1,7 +1,7 @@
 """A guest pets an animal; the host's copy shows it petted."""
 import time
 
-from gametest import Skip, expect
+from gametest import Failure, Skip, expect, until
 
 NAME = "animals_care"
 TAGS = ("progress",)
@@ -24,7 +24,12 @@ def run(session):
     time.sleep(3)
     hp0 = host.cmd({"cmd": "animals"})["animals"][0]["hp"]
     guest.cmd({"cmd": "animals", "pet": True})
-    time.sleep(4)
+    first = lambda g: g.cmd({"cmd": "animals"})["animals"][0]
+    try:
+        until(lambda: first(host)["pat"] and first(host)["hp"] == first(guest)["hp"] > hp0,
+              "the pet to reach the host", 10, step=0.3)
+    except Failure:
+        pass   # reported below
     h = host.cmd({"cmd": "animals"})
     expect(any(a["pat"] for a in h["animals"]), "the host sees a petted animal")
     # X40: the heart points of the pet count on the host's farm too.
