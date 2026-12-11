@@ -176,7 +176,7 @@ Each game reads its own settings file. Most are looks, sound and controls
 | Renown level-up at night | reward popup in the summary | each player's own | yes | OK `night_renown_level_up` |
 | New day: crops grow, wither at season end, forage, dig sites, weather | `new_day()` | the host's world for all | host runs it, farmhands adopt the snapshot | OK `host_new_day`, `join_snapshot` |
 | Weather and forecast | daily, rain waters crops | shared | yes; a rain spell is copied without watering twice | OK `rain_spell_local` |
-| Seasons, new year | day 28 ends a season | shared | follows the calendar | OK `season_change` (spring to summer), `new_year` (Winter 28 to Spring 1 of year two, same world) |
+| Seasons, new year | day 28 ends a season; ripe crops of the old season are picked by the game and left on the ground (`lost_items` of the farm), the rest become wilted plants (`Grid.gml:880`) | shared | follows the calendar | OK `season_change` (spring to summer), `new_year` (Winter 28 to Spring 1 of year two, same world) |
 
 ## Farm
 
