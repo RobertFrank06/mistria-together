@@ -22,20 +22,11 @@ V, X and Y: `git show 2628117:HANDOFF.md`).
   `town_rank_join` around first: a farmhand with a higher rank joins, the
   host's rank stays, the farmhand keeps its own. Wire change: bump
   `MT_PROTO`. Wait for the maintainer to start it.
-- **Animal Festival judging crashes the game's textbox**
-  (`animal_festival_scene`, manual). The scenario reaches the judging as a
-  player does (sleep into Winter 10, enter the host's hen, talk to Josephine
-  at `town/af_podium`, turn the quest in, press Start); the scene starts in
-  both games, then the game stops with `TextboxMenu.gml:979` or `:1195` ("the
-  impossible happened"). A solo game with no session did the same, 5 of 5.
-  Find out whether the `festival_enter` shortcut, the textbox driving
-  (`textbox_next`) or the game causes it: by hand with the playtest tools in
-  a solo game first. (`child_farmhand` hit the same assert when dev commands
-  were read every frame; they are now read every 6th frame during scenes.
-  Retried with that on 2026-12-11: still crashes, at `TextboxMenu.gml:979`
-  from `Std.gml:213` `__close_textbox`, i.e. the scene closes a textbox that
-  is already hidden. Look for what closed it first: the scenario's
-  `textbox_next` / `popup_close`, or the game.)
+- **Rig fix waiting for the maintainer** (uncommitted, 2026-12-11):
+  `textbox_next` in `MtDev.gml` now advances dialogue only as a real click
+  can (typing finished, once per line, not between states). With it
+  `animal_festival_scene` passes (2 of 2) and can leave manual mode; the
+  other dialogue scenarios pass too. Keep or drop it.
 - **Flaky: `animal_festival_entry`** failed once (2026-12-10) waiting for the
   host to be free: the host was paused with no menu or scene open. Find what
   paused it if it comes back.
@@ -64,6 +55,15 @@ Last full suite: 169/170 on `72f54d2` (67 min); the failure is fixed
   someone taken. Turn `marry_same_townsperson` around first.
 - **Text chat** (decision 6). Stardew, Terraria and Minecraft all have one.
   Add one to the F9 panel or behind a key?
+
+- **Players on the map and a host kick** (`docs/MECHANICS.md`, co-op
+  features). Stardew and Terraria show other players; the mod shows name
+  tags only in the world. Stardew's host can `/kick`; here only a password
+  keeps someone out. Add either?
+- **Shipping bin with separate wallets** (`docs/MECHANICS.md` decision 9).
+  Today the bin's total is split evenly between the players online; Stardew
+  pays each player for what they put in. Keep the even split, or pay per
+  player (needs a record of who put each item in)?
 
 ## 4. Known limits (README), not planned
 
