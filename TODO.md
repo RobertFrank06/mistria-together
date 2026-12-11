@@ -39,6 +39,16 @@ plan). **Not tagged until every mechanic is checked to work** (maintainer,
 accepts, the manual scenarios included, and section 1 done. Then the release
 checklist in `AGENTS.md`, and the maintainer's go-ahead.
 
+Rows `docs/MECHANICS.md` still marks untested (2026-12-11), each needing a
+scenario or a playtest look before the tag. The rows with a real risk come first:
+- date photos hung by a farmhand (may show the wrong photo on other games)
+- growth spell and fire breath on shared crops, trees and objects
+- joining on a festival day
+- mine floor kinds on a shared floor (enemy floors: each player's own monsters and ladder)
+- secret area chests, fish schools and dive spots (personal, from the scripts)
+- night perks (a known gap; a test only after decision 10)
+- look only: sharing a bed, carrying an animal, the Ocarina statue, spouse gift furniture
+
 Last full suite: 169/170 on `72f54d2` (67 min); the failure is fixed
 (`f648a68`). Manual `child_farmhand` passes (`2d952ee`).
 
