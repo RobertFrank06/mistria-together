@@ -52,6 +52,25 @@ story** (`DESIGN.md` section 3, X50). The mod shares the visible world
 changes (repaired bridge, opened mine door) but not the player's own scene
 history. Several of the gaps below come from that.
 
+## Playing together
+
+What the mod itself adds, with no counterpart in solo play.
+
+| Mechanic | Multiplayer rule | Mod | Status, proof |
+| --- | --- | --- | --- |
+| Joining | a farmhand joins from the title screen; LAN list or address; optional password | a farmhand save made for that farm, then the host's world snapshot | OK `farmhand_first_join`, `join_snapshot`, `join_tab_lan`, `join_locked_prompt`, `menu_lan_join`, `farmhand_held_until_snapshot` |
+| Character between sessions | the character belongs to the farm it was made for | the same farmhand comes back; a solo save cannot join; a farmhand save cannot be played alone | OK `farmhand_rejoin`, `farmhand_solo_refused`, `farmhand_offline_refused`, `farm_state_stays_with_farm` |
+| Joining late (during the night, at the summary) | the newcomer gets the morning, is not counted for tonight | yes | OK `night_join_during`, `night_join_at_summary` |
+| Leaving, dropped connection | the others play on; a ready player who leaves does not block the night | yes; an open chest is closed, gold spent offline stays spent | OK `night_disconnect`, `night_drop_three_players`, `chest_closed_on_drop`, `money_offline_spend`, `reconnect` |
+| The host quits | the session ends; nothing of a farmhand's day is saved | the farmhand is told and sent back | OK `host_gone_notice` |
+| Saving | the host's save is the world; each farmhand's own save holds the character | only at the night, after the host's world is in | OK `farmhand_no_early_save`, `wallet_conservation` |
+| Seeing each other | others drawn with look, tools, held item, name; up to 8 players | a player in a scene is hidden | OK `movement_smooth`, `scene_hides_player`, `peer_faults` |
+| Giving items | drop it or put it in a chest (no trade window) | dropped items are picked up once | OK `items_pickup_once`, `chest_lock` |
+| Poor connection | play holds, changes arrive late but arrive | movement falls back to TCP | OK `bad_network` |
+| Text chat | Stardew, Terraria and Minecraft all have one | none | Missing; decision 6 below |
+| Two players marrying the same townsperson | Stardew: one player per villager, first to propose | not blocked: each game has its own townsfolk, so each sees their own spouse | Gap against the rule (decision 4 below); `marry_same_townsperson`: both players get engaged to Juniper |
+| Bug report | F9, "Copy logs for a bug report" | a ZIP with logs and versions | OK `bug_report` |
+
 ## Day and time
 
 | Mechanic | Solo | Multiplayer rule | Mod | Status, proof |
@@ -228,11 +247,56 @@ stays the farmhand's own.
 | Pet (`pet` in the world part) | world | the host's pet; farmhands have none | Gap (known; `pet_host_only`) |
 | Mount | player | personal, not drawn for others | Gap (known; `mount_not_shared`) |
 | Dates, date history, festival date partner | player | personal | OK `date_farmhand` (history personal); festival dance partner not played |
+| Fish schools and dive spots (`obj_fish_school`, `obj_divespot`) | spawned in each game by its own fish spawners | personal: each game has its own; a catch goes to the catcher's bag, so nothing can be taken twice | Personal (from the scripts, `Fish.gml`; untested) |
+| Lightning, storms | drawn only (`obj_lightning` destroys itself, touches no object) | nothing to share; the weather is | Nothing to do (`Weather.gml`) |
+| Spouse chores | Mistria's spouse does no farm work (no chores in `NewDay.gml`; `spouse.toml` is times and wedding guests) | nothing to share | Nothing to do |
 | Wedding, proposal, children (`wedding_date`, `children`) | player | personal, but the spouse and children live in the host's house | OK `child_farmhand` (wedding, then a child), `proposal_ring`, `morning_scene_popup` |
 | Daily "used today" flags (`used_object_today`, `has_left_house_today`) | player | personal | Personal |
 
 Not mechanics, left out: the "hound" file (a map helper for the game's own
 code), lights, shadows, camera, fonts, footsteps.
+
+## How the reference games do it, and the decisions
+
+Fields of Mistria has no multiplayer of its own, so each rule follows the
+closest co-op game. What they do (checked 2026-12-11; the Stardew wiki
+refuses automated reading, so Stardew points come from its pages' search
+snippets and guides):
+
+- **World progress belongs to the world.** Terraria keeps Hardmode and each
+  boss's first kill per world; a character keeps only its items when it joins
+  another world. Minecraft keeps advancements per world. Stardew shares
+  Golden Walnuts and the perfection score. Here: museum, mine depth, world
+  unlocks, town rank and town upgrades are the farm's (DESIGN section 3).
+- **The character belongs to the player.** Stardew keeps inventory, skills,
+  energy, mail and friendship per farmhand, and a farmhand cannot play
+  without the host. Here the same, and a farmhand save belongs to one farm.
+- **Night.** Stardew: everyone must sleep. Minecraft: a game rule
+  (`players_sleeping_percentage`) sets the share. Here: everyone.
+- **Pause.** Minecraft players cannot pause a multiplayer game; Stardew's
+  host can. Here: only the host pauses everyone.
+
+Decisions (2026-12-11):
+
+1. **Town rank and town upgrades: the farm's** (the maintainer). A joining
+   farmhand's higher rank stays their own (`TODO.md` section 1).
+2. **Pet: the host's**, as in Stardew, where the farm has one pet. Keep the
+   Gap row only for drawing others' pets.
+3. **Mounts: each player's own and drawn for the others**, as Stardew's
+   horses are. Today they are not drawn (Gap; `TODO.md` section 4).
+4. **One townsperson marries one player**, as in Stardew: the first to
+   propose. Today a second player can marry the same townsperson (each game
+   has its own townsfolk). Proposed fix: the host keeps who is married to
+   whom and a proposal to someone taken is refused (`TODO.md` section 3).
+   Players marrying each other (Stardew allows it) is not in this game.
+5. **Monsters on a shared mine floor: shared, drops to whoever kills them**,
+   as in Stardew's shared floors; Terraria gives each player their own boss
+   bag. Today each player has their own (Gap, known).
+6. **Text chat**: all three games have one; this mod does not. A small chat
+   (F9 panel or a key) would help players without voice chat. Not planned
+   until the maintainer asks (`TODO.md` section 3).
+7. **Fish schools, dive spots, "one a day" shop items: each player's own.**
+   They cost nothing shared and no item can be taken twice.
 
 ## What to do next
 

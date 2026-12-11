@@ -54,6 +54,14 @@ Last full suite: 169/170 on `72f54d2` (67 min); the failure is fixed
   the world-changing scenes. Would replace the unlock-only scene list
   (`mt_progress_unlock_scenes`) at the root, but is larger.
 
+- **Two players marrying the same townsperson** (`docs/MECHANICS.md`
+  decision 4). Stardew allows one player per villager. Here nothing stops a
+  second proposal, since each game has its own townsfolk. Proposed: the host
+  keeps who is married to whom (a world fact) and refuses a proposal to
+  someone taken. Turn `marry_same_townsperson` around first.
+- **Text chat** (decision 6). Stardew, Terraria and Minecraft all have one.
+  Add one to the F9 panel or behind a key?
+
 ## 4. Known limits (README), not planned
 
 `docs/MECHANICS.md` keeps these as Gap rows, each with a scenario showing
