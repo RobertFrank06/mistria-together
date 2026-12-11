@@ -237,6 +237,9 @@ in its own copy of town; the clock stays the session's.
 | Inventory, tools, armor, song crystals | | personal | personal | Personal |
 | Crafting at the stations (woodworking, cooking, blacksmithing, dragon forging, the Mill: `RecipeContext`) | from the bag and every chest; a recipe with a duration jumps the clock | personal recipes, shared chests | yes | OK `craft_from_chest` |
 | Spells, mana | | personal | personal; rain shared | OK `rain_spell_local` |
+| Growth spell (crops in 3x3 fully grown, trees one stage) | changes the crop and tree objects | shared, as any change to the farm | the changed objects are sent as the game's own save data for them (`mt_sync_object_data`), like any edit | Untested (from the code; the signature sweep sends changed objects near the players) |
+| Fire breath spell (destroys objects and monsters for a while) | breaks grid objects as a tool does | shared on the farm; monsters are each player's own | like a bomb (`bomb_shared`); fruit trees: see "The game's own settings" | Untested for the spell itself |
+| Full restore, sacred light (lights dark Ruins floors) | the caster's stamina and HP; the caster's own view | personal | nothing shared | Personal |
 | Fishing, bug catching, foraging | | personal catches, shared forage | catches personal; forage is grid objects | Forage OK `town_after_night` (same forage in town, beach and roads) and `live_changes` (picked forage is gone for all); catches go to the player's own inventory |
 | Archaeology: dig spots, artifacts | dig spots appear in the new day; artifacts go to the museum | shared spots, shared museum | spots are grid objects (the host's new day), donations shared | Dig spots OK `town_after_night`; donations OK `progress_museum` |
 | Bathhouse | restores stamina | personal | personal | Personal |
