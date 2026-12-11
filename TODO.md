@@ -55,6 +55,29 @@ Last full suite: 169/170 on `72f54d2` (67 min); the failure is fixed
 
 ## 3. Decisions for the maintainer
 
+Recommendations (assistant's, 2026-12-11; the maintainer decides), by how
+much they matter for playing together:
+1. Game versions: **refuse** a join on another game version. Cheap, and all
+   three reference games do it; a mismatch can break shared objects.
+2. Marrying the same townsperson: **refuse** a taken townsperson (host keeps
+   the record). Stardew's rule; two spouses in one house reads as a bug.
+3. Fire on fruit trees: **use the host's setting** on shared grids. The
+   world's owner decides what can destroy it.
+4. Date photos: **test first**; if broken, refuse placing them on shared
+   grids.
+5. Night perks: **count a perk if any player has it**. A farmhand who picks
+   ranching perks otherwise gets nothing.
+6. Text chat: **yes, small** (F9 panel line, last few messages). All three
+   reference games have one.
+7. Other mods: **warn only** (list differs), no refusal: MOMI mods are often
+   cosmetic.
+8. Shipping bin: **keep the even split** for now; per-player pay needs a
+   record of who put what in, for little gain among friends.
+9. Map markers and host kick: **later**; name tags and the password cover
+   friends' sessions.
+10. X50 option (b): **later**; the current scene list works.
+
+
 - **X50 option (b):** keep story mode on in the farmhand save and skip only
   the world-changing scenes. Would replace the unlock-only scene list
   (`mt_progress_unlock_scenes`) at the root, but is larger.
