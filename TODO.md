@@ -60,6 +60,10 @@ Last full suite: 169/170 on `72f54d2` (67 min); the failure is fixed
   features). Stardew and Terraria show other players; the mod shows name
   tags only in the world. Stardew's host can `/kick`; here only a password
   keeps someone out. Add either?
+- **Fire burning fruit trees follows the acting player's setting**
+  (`can_burn_fruit_trees`, `docs/MECHANICS.md` "The game's own settings").
+  A farmhand with it on can burn the host's fruit trees. Use the host's
+  setting on shared grids?
 - **Shipping bin with separate wallets** (`docs/MECHANICS.md` decision 9).
   Today the bin's total is split evenly between the players online; Stardew
   pays each player for what they put in. Keep the even split, or pay per

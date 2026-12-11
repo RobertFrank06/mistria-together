@@ -90,6 +90,18 @@ Minecraft from their wikis). "Decision" is the proposed rule for this mod.
 | Who is ready to sleep | all must sleep, no list | | all (or a set share) must sleep | all must; the ready list shows while someone waits | OK; a "share of players" setting like Minecraft's could follow |
 | Giving items to a player | drop or chest | drop or chest | drop or chest (no trade) | drop or chest | OK, as all three |
 
+### The game's own settings
+
+Each game reads its own settings file. Most are looks, sound and controls
+(personal, nothing to decide). The ones that change play:
+
+| Setting | What it does | Multiplayer rule | Mod | Status |
+| --- | --- | --- | --- | --- |
+| Day length (`day_time_speed`) | minutes per in-game day | one for the session | the host's | OK `clock_day_length`, `clock_day_length_restored` |
+| Pause when unfocused (`pause_on_unfocus`) | stops the game in the background | must not stop a session | the game keeps running while in a session (README) | OK |
+| Oversleep penalty (`oversleep_penalty`) | passing out wakes you at 10:00 | each player's own: it only moves that player's waking | the morning jump does not move the session clock (time skips) | Personal (from the scripts, `AriUtils.gml:109`) |
+| Fire burns fruit trees (`can_burn_fruit_trees`) | a fire spell may burn fruit trees (`Chop.gml:60`) | the farm's trees are shared, so it should be the host's setting | today the acting player's own setting decides, so a farmhand with it on can burn the host's fruit trees | Gap (from the scripts; untested). Decision: the host's setting should count on shared grids (`TODO.md` section 3) |
+
 ## Day and time
 
 | Mechanic | Solo | Multiplayer rule | Mod | Status, proof |
