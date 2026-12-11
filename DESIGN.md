@@ -126,9 +126,10 @@ Rules that follow from the table:
   sends the total. The bin's renown is already counted once in every game,
   since every game sells the same bin. A player below the total is raised to
   it with the game's own rank-up, so the rank rewards (in that player's renown
-  chest) and the rank quests come as in solo. When a farmhand joins, whoever
-  is lower is raised to the other's rank: what either player reached counts.
-  A rank is never lowered.
+  chest) and the rank quests come as in solo. The rank belongs to the farm:
+  a farmhand who joins with a higher rank does not raise the farm (renown
+  from earlier separate-rank days stays that player's own). A rank is never
+  lowered (maintainer, 2026-12-11).
 - Items change hands by being dropped or put in a chest. There is no trade
   window.
 - A proposal removes the proposer's own engagement rings only (the game
@@ -366,7 +367,8 @@ and an installer for each operating system.
 | 2026-11-14 | Both wallet modes, separate is the default | Matches Stardew; separate is the safer default (where gold is recorded changed on 2026-12-02) |
 | 2026-12-02 | Gold is recorded only in the host's save (a ledger per farmhand), as in Stardew | Two records of the same gold (the host's pool and each farmhand's save) caused every wallet bug so far, and created gold when a guest left |
 | 2026-12-02 | Menus follow Terraria's structure: Join and Host tabs, host settings before Play, no permanent HUD, personal preferences in the game's Settings | Fewer steps, hosting picks the farm directly, and the settings players never needed are out of sight |
-| 2026-12-10 | Town rank is shared by default, with a separate setting; most progress is shared, settings to keep parts apart can follow | The rank opens town upgrades, which are world progress; whatever either player reached counts |
+| 2026-12-10 | Town rank is shared by default, with a separate setting; most progress is shared, settings to keep parts apart can follow | The rank opens town upgrades, which are world progress |
+| 2026-12-11 | A farmhand joining with a higher rank does not raise the farm's rank | World progress belongs to the world, as in Terraria: a character does not bring another world's progress |
 | 2026-11-14 | A player whose day ends early waits at the overnight summary | Every day-ending path in the game runs through the same function, which the mod cannot cancel; holding the summary is the one point all paths share |
 
 ## 17. References

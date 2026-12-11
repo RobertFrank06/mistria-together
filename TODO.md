@@ -23,7 +23,10 @@ in git history: the reviews N, R, V, X and Y and their fix passes are in
   (expansion entry), 1e (treasure rooms) and 1f (breeding treats, `an` fields
   `bt` `bw`), animals let out or brought in (`an` field `o`), 1g (no morning popup over a scene) and 1h (a proposal keeps
   shared chests' rings).
-  Tagging needs the maintainer's go-ahead.
+  **Not tagged until every mechanic is checked to work** (maintainer,
+  2026-12-11): every `docs/MECHANICS.md` row OK or a gap the maintainer
+  accepts, including the manual scenarios, and section 1 done. Tagging then
+  still needs the maintainer's go-ahead.
   Full suite on `72f54d2` (with the shared town rank): 169/170 (738 assertions,
   no retries, 67 min); the one failure, `factory_collect_farmhand`, was the
   honey reward landing within the game's 50 px pickup range of a player:
@@ -38,6 +41,15 @@ in git history: the reviews N, R, V, X and Y and their fix passes are in
   scenarios. `animal_festival_scene` stays manual (section 3; its crash is
   older than that change). Before tagging: the rest of the release
   checklist in `AGENTS.md`.
+
+## 1. Next
+
+- **Town rank: a joining farmhand does not raise the farm** (maintainer,
+  2026-12-11; `DESIGN.md` section 3). Remove the `rg` field `top` and the
+  host's raise to it; a farmhand below the farm is still raised. Turn
+  `town_rank_join` around first: a farmhand with a higher rank joins, the
+  host's rank stays, the farmhand keeps its own. Wire change: bump `MT_PROTO`.
+  Wait for the maintainer to start it.
 
 ## 2. Decisions for the maintainer
 
