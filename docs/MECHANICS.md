@@ -185,7 +185,7 @@ Each game reads its own settings file. Most are looks, sound and controls
 | Tilling, watering, planting, harvesting | grid changes | shared live | changes go through the host | OK `live_changes`, `live_conflict`; also `away_and_back`, `live_change_next_to_remote`, `live_during_snapshot` |
 | Water sprite statues (sprinklers) | essence stone in; waters soil around it at day end, one charge a day | shared | a farm object: the charge syncs like its contents; the host's day end waters, the morning snapshot carries growth and charge | OK `sprinkler_shared` (the farmhand's stone, one charge used, a watered turnip grows on both, one out of reach does not) |
 | Two players on one crop at once | - | one wins | the host's order wins; both may get the item | Known, accepted (README) |
-| Trees, rocks, debris | grid objects | shared | yes | OK `live_changes` |
+| Trees, stumps, rocks, bushes, grass, breakables (`Data/Grid`; cutting grass drops feed as loose items, which sync as dropped items) | grid objects | shared | yes | OK `live_changes` |
 | Clod Bombs (a monster drop; thrown, break rocks, trees and objects within 32 px) | the explosion hits grid objects as a tool does | shared | the broken objects sync as changes | OK `bomb_shared` (the farmhand's bomb breaks a rock on the farm; it is gone for the host) |
 | Placing objects, fences, machines | grid objects | shared | yes, retried when someone stands on the spot | OK `live_place_refused` |
 | Objects placed in a room the other player is not in; animal details, house upgrades, decor | | shared live | reach the other player with the next morning's snapshot | Known (README): can differ until morning |
