@@ -2,7 +2,8 @@
 make the night start twice with an empty bin; both players are paid their share."""
 import time
 
-from gametest import expect, expect_equal
+from gametest import expect, expect_equal, until
+from gametest.scenarios._wallet import bin_baselined, bin_same
 from gametest.scenarios._night import cal, finish_night, go_home
 
 NAME = "night_drop_at_summary"
@@ -14,10 +15,9 @@ SETUP = "farm"
 def run(session):
     session.connect()
     host, guest = session.host, session.guests[0]
-    time.sleep(5)   # let the storage scan baseline the bin first
+    bin_baselined(session.all)
     host.cmd({"cmd": "bin_put", "count": 10})
-    time.sleep(5)
-    total = host.cmd({"cmd": "bin_value"})["value"]
+    total = bin_same(session.all)
     expect(total > 0, f"the bin is worth something ({total})")
     g0 = {g.name: g.cmd({"cmd": "gold_get"})["gold"] for g in session.all}
     go_home(session.all)
@@ -34,7 +34,9 @@ def run(session):
     host.wait(lambda s: len(s.get("peers", [])) == 1, "the guest is back", 40)
     time.sleep(6)   # the host's ledger message reaches the guest before it taps (X33 is the race)
     finish_night(session.all, c0)
-    time.sleep(5)
+    until(lambda: sum(g.cmd({"cmd": "gold_get"})["gold"] for g in session.all) >= sum(g0.values()) + total,
+          "the bin to be paid", 15)
+    time.sleep(2)   # a second payment would come right after the first
     g1 = {g.name: g.cmd({"cmd": "gold_get"})["gold"] for g in session.all}
     gain_h, gain_g = g1[host.name] - g0[host.name], g1[guest.name] - g0[guest.name]
     expect_equal(gain_h + gain_g, total, "the bin was paid out once")

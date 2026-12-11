@@ -533,8 +533,10 @@ def run_scenario(module, players, keep=False, timeout=90, pool=None):
     modes = list(getattr(module, "MODES", None) or ["new"] + ["title"] * (n - 1))
     customize = getattr(module, "CUSTOMIZE", False)
     # FRESH scenarios are about booting itself and always get new processes.
-    # Three or more games barely fit in 8 GB: they start from new processes.
-    if getattr(module, "FRESH", False) or customize or n > 2:
+    # Three games run from the pool too: the scenarios are sorted by player
+    # count, so the three-player ones follow each other and reuse the same
+    # games (a game past MAX_GAME_MB is still replaced).
+    if getattr(module, "FRESH", False) or customize:
         if pool:
             pool.close()
         pool = None

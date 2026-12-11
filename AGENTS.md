@@ -211,8 +211,9 @@ files are read-only until you `chmod -R u+rwX` them.
   `reset` (back to the title, new companion, saves and `mod_data` deleted, the
   mod's state cleared): about 2 s instead of a 20 s boot. A failed scenario's
   games are always stopped. A game that has grown past `MT_RIG_MAX_MB` (3300)
-  is replaced (a fresh game already holds about 2.4 GB and settles near 2.8 GB, so the limit is 3300), and scenarios with three players always boot new ones; rig games
-  are the first the kernel kills when memory runs out. `--cold` boots every scenario afresh; use it when
+  is replaced (a fresh game already holds about 2.4 GB and settles near 2.8 GB, so the limit is 3300). Scenarios with three players use the pool too: they run
+  after the two-player ones and reuse the same three games (on 8 GB they live
+  in zram swap). Rig games are the first the kernel kills when memory runs out. `--cold` boots every scenario afresh; use it when
   a failure might come from state left behind, and add `FRESH = True` to a
   scenario that must have new processes. New per-run state in `global.__mt`
   must be added to `mt_dev_reset` (`MtDev.gml`).
@@ -241,9 +242,13 @@ files are read-only until you `chmod -R u+rwX` them.
   `tools/gametest/__init__.py`: `Game.cmd/state/wait`, `session.connect()`
   (the host hosts, guests join as farmhands from the title), `join_farmhand`,
   `until`, `expect`, `expect_equal`, `expect_same_world`.
-- Prefer waiting on real state (`until`, `Game.wait`, `settle`, `teleport`)
-  over `time.sleep`; keep
-  fixed windows only for "nothing must happen" checks and pace measurements.
+- Prefer waiting on real state (`until`, `Game.wait`, `settle`, `teleport`,
+  `_wallet.bin_baselined` / `bin_same` for the shipping bin) over
+  `time.sleep`; keep fixed windows only for "nothing must happen" checks and
+  pace measurements, as short as the thing they guard (a second payment or a
+  dropped copy shows within about a second; a snapshot is asked again after
+  10 s). Start a quest with `quest_start` instead of playing the scene that
+  starts it, unless the scene is what is tested.
 - `Game.log()` reads the game's output, which can reach the file late and
   whose warnings are rate limited: check state instead where you can (a
   failed tick step is counted in the state's `tick_errors`).

@@ -17,7 +17,7 @@ def run(session):
     host, guest = session.host, session.guests[0]
     h0, g0 = host.cmd(D), guest.cmd(D)
     guest.cmd({"cmd": "date_start"})
-    time.sleep(2)
+    time.sleep(0.5)
     host_t0 = host.state().get("time")
     deadline = time.time() + 150
     while time.time() < deadline:
@@ -25,7 +25,7 @@ def run(session):
         if not info["scene"] and info["dates"] > g0["dates"]:
             break
         guest.cmd({"cmd": "textbox_next"})
-        time.sleep(1)
+        time.sleep(0.2)
     hs = host.state()
     g1, h1 = guest.cmd(D), host.cmd(D)
     print(f"    farmhand {g0} -> {g1}; host {h0} -> {h1}; host time {host_t0} -> {hs.get('time')}")

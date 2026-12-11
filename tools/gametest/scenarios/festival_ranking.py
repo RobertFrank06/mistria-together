@@ -26,7 +26,7 @@ def click_through(games, until, Q, timeout=150):
         for g in games:
             if g.cmd(Q)["scene"] and not g.cmd({"cmd": "textbox_next"})["open"]:
                 g.cmd({"cmd": "popup_close"})
-        time.sleep(0.7)
+        time.sleep(0.15)
     return until()
 
 
@@ -39,24 +39,22 @@ def run(session):
 def festival(session, announce, day, quest, key, prefix):
     host, guest = session.host, session.guests[0]
     Q = {"cmd": "quest", "id": quest}
+    # The announcement scene that starts the quest is tested by
+    # festival_quests; here the quest is started as that scene does.
     for g in session.all:
         g.cmd({"cmd": "calendar", "day": announce})
-        g.cmd({"cmd": "tp", "room": "player_home", "x": 200, "y": 200})
-    time.sleep(6)
-    for g in session.all:
-        g.cmd({"cmd": "tp", "room": "farm", "x": 800, "y": 800})
-    expect(click_through(session.all, lambda: all(g.cmd(Q)["active"] and not g.cmd(Q)["scene"] for g in session.all), Q),
-           f"both have {quest}")
+        g.cmd({"cmd": "quest_start", "id": quest})
+    expect(all(g.cmd(Q)["active"] for g in session.all), f"both have {quest}")
     host.cmd({"cmd": "festival_score", "key": key, "tier": 1})
     guest.cmd({"cmd": "festival_score", "key": key, "tier": 3})
     for g in session.all:
         g.cmd({"cmd": "calendar", "day": day})
     c0 = cal(host)
     teleport(session.all, "town", 1000, 1300, timeout=40)
-    time.sleep(2)
+    time.sleep(1)
     for g in session.all:
         g.cmd({"cmd": "key", "key": "Interact", "frames": 2})
-    time.sleep(2)
+    time.sleep(1)
     scenes = {f"{prefix}_first_place": guest, f"{prefix}_third_place": host}
     seen = lambda: all(g.cmd({"cmd": "scene_seen", "id": s})["seen"] and not g.cmd(Q)["scene"] for s, g in scenes.items())
     ok = click_through(session.all, seen, Q)

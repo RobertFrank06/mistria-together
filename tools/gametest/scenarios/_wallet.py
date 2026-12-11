@@ -58,3 +58,19 @@ def expect_ledger_matches(session, timeout=10):
         pass
     held, total = held_gold(session, online), total_gold(session)
     expect(held == total, f"the ledger total equals the gold players hold ({total} == {held})")
+
+
+def bin_baselined(games, timeout=15):
+    """Wait until every game's storage scan knows the bin (its first pass), so
+    a change put in after this is seen as a change."""
+    from gametest import until
+    until(lambda: all(g.cmd({"cmd": "bin_info"})["known"] for g in games),
+          "the storage scan to know the bin", timeout)
+
+
+def bin_same(games, timeout=15):
+    """Wait until every game sees the same, non-empty bin; returns its value."""
+    from gametest import until
+    vals = lambda: [g.cmd({"cmd": "bin_value"})["value"] for g in games]
+    until(lambda: vals()[0] > 0 and len(set(vals())) == 1, "the same bin in every game", timeout)
+    return vals()[0]

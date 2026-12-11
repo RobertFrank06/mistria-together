@@ -4,7 +4,7 @@ the festival's gathering quest (a personal score, `quest_artifacts`). Both
 players get the scene and the quest."""
 import time
 
-from gametest import expect
+from gametest import expect, teleport
 
 NAME = "festival_quests"
 TAGS = ("progress", "scene")
@@ -19,8 +19,8 @@ def run(session):
         q = {"cmd": "quest", "id": quest}
         for g in session.all:
             g.cmd({"cmd": "calendar", "day": day})
-            g.cmd({"cmd": "tp", "room": "player_home", "x": 200, "y": 200})
-        time.sleep(6)
+        teleport(session.all, "player_home", 200, 200)
+        time.sleep(1)
         for g in session.all:
             g.cmd({"cmd": "tp", "room": "farm", "x": 800, "y": 800})
         deadline = time.time() + 120
@@ -33,7 +33,7 @@ def run(session):
                     # Lines and answers, then a tutorial card between them.
                     if not g.cmd({"cmd": "textbox_next"})["open"]:
                         g.cmd({"cmd": "popup_close"})
-            time.sleep(0.7)
+            time.sleep(0.15)
         for g in session.all:
             s = g.cmd(q)
             expect(s["active"] and not s["scene"], f"{g.name} has {quest} ({s})")
