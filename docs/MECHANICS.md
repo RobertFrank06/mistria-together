@@ -164,6 +164,7 @@ Each game reads its own settings file. Most are looks, sound and controls
 | Pause | menus pause | only the host pauses everyone (F9) | yes | OK `clock_host_pause`; also `clock_solo_unchanged` (alone, a menu pauses as in solo) |
 | Time skips | timed recipes, scene time jumps, oversleeping jump the clock | they do not move the shared clock | yes | OK `clock_no_skip`, `scene_clock_runs` |
 | Going to bed | ends the day | everyone must be in bed | "ready" list, night starts when all are | OK `night_both_sleep`, `night_one_waits`; also `night_guest_acts_early`, `night_guest_cannot_advance` |
+| Which bed (`ARI.last_bed_used`) | the player wakes at the bed they last slept in | Stardew: each farmhand has a bed in their own cabin; Minecraft: each player's own spawn bed | any bed in the shared world counts; each player wakes at the bed they chose (`mt_night_go_bed`); two players may pick the same bed and wake on top of each other. Fine: Mistria has no cabins, and DESIGN section 2 has everyone in the host's house | OK by the night tests; sharing one bed untested, look only |
 | Passing out at 2:00, dying in the mines | wake at 10:00 with 75 % | the same, for each player | yes | OK `night_two_am`, `night_faint_holds`, `night_host_faints`; also `clock_two_am` |
 | Overnight summary, shipping payout | summary screen, bin sold | each player sees their own; bin split (separate wallets) | yes | OK `money_bin_split`, `night_drop_at_summary` |
 | Renown level-up at night | reward popup in the summary | each player's own | yes | OK `night_renown_level_up` |
