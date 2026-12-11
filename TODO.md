@@ -32,7 +32,10 @@ V, X and Y: `git show 2628117:HANDOFF.md`).
   (`textbox_next`) or the game causes it: by hand with the playtest tools in
   a solo game first. (`child_farmhand` hit the same assert when dev commands
   were read every frame; they are now read every 6th frame during scenes.
-  Try this scenario again with that.)
+  Retried with that on 2026-12-11: still crashes, at `TextboxMenu.gml:979`
+  from `Std.gml:213` `__close_textbox`, i.e. the scene closes a textbox that
+  is already hidden. Look for what closed it first: the scenario's
+  `textbox_next` / `popup_close`, or the game.)
 - **Flaky: `animal_festival_entry`** failed once (2026-12-10) waiting for the
   host to be free: the host was paused with no menu or scene open. Find what
   paused it if it comes back.
