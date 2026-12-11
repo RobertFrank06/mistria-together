@@ -94,6 +94,10 @@ much they matter for playing together:
 9. Map markers and host kick: **later**; name tags and the password cover
    friends' sessions.
 10. X50 option (b): **later**; the current scene list works.
+11. Joining on a later day than the farmhand's save (skipped mornings,
+   festival quest): **run the per-player morning steps once on join** when
+   the farmhand's date is behind (`ARI.on_new_day`, the festival's
+   `new_day`, the inbox), without the grid part. Test first.
 
 
 - **X50 option (b):** keep story mode on in the farmhand save and skip only
