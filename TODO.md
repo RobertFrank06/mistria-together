@@ -122,6 +122,7 @@ much they matter for playing together:
   of the farm has it?
 - **Players on different game versions** (`docs/MECHANICS.md`, Different versions): only the mod's version is compared, not Fields of Mistria's own. Refuse a join when the game versions differ, as Stardew, Terraria and Minecraft do?
 - **Players with different other mods**: warn when the MOMI mod lists differ (tModLoader syncs them and refuses mismatched versions; Stardew needs a community mod for this)?
+- **Museum complete for everyone** (`docs/MECHANICS.md`, Museum complete): only the player who donates the last item gets `completed_museum` and the museum achievements; the others' "Complete the museum" quest cannot finish. Refresh them after a `mu`? (Recommended: yes, a plain bug.)
 - **Date photos hung by a farmhand** (`docs/MECHANICS.md`, Date photos): the frame keeps an index into its owner's photo list, which other games do not have. Test before release; if broken, refuse placing them on shared grids?
 - **Shipping bin with separate wallets** (`docs/MECHANICS.md` decision 9).
   Today the bin's total is split evenly between the players online; Stardew
