@@ -153,7 +153,7 @@ Each game reads its own settings file. Most are looks, sound and controls
 | Items the game moves aside itself when a player leaves a room | not tagged by the mod | one copy | can be picked up twice | Gap (known, README) |
 | Items the game leaves in an empty room (`lost_items`: animal products, pet gifts, quest rewards at home, things that break with nobody there) | kept per room, appear when you enter | shared | the host turns its shared rooms' `lost_items` into tracked items (`id`), so whoever enters first finds them; untaken ones go back at day end | OK `animal_products`, `parked_items_overnight` |
 | Rugs, paths | own layer | shared | yes | OK `live_rugs` |
-| Farm expansion | Carpenter, 40,000t | host's | `farm_expanded` in the snapshot; a farmhand blocks the entry again on the snapshot's farm while it is not bought | OK `farm_expansion` (blocked like the host before; open the morning after the host buys it) |
+| Farm expansion | Carpenter, 40,000t | host's | `farm_expanded` in the snapshot; a farmhand blocks the entry again on the snapshot's farm while it is not bought | OK `farm_expansion` (blocked like the host before; open the morning after the host buys it); only the host can buy it (`ryis_guest_locked`) |
 
 ## Buildings and the house
 
@@ -161,7 +161,7 @@ Each game reads its own settings file. Most are looks, sound and controls
 | --- | --- | --- | --- | --- |
 | Coops, barns, greenhouses, large chests | blueprint, fill the box, Build | shared; Stardew lets anyone build | only the host finishes; a farmhand's Build asks the host | OK `building_guest_build`, `building_guest_build_refused` |
 | Removing, renaming a building | | host | host only, the farmhand is told | OK `building_host_remove`, `building_sign_guest` |
-| House upgrades (4 tiers) | Carpenter | Stardew: each farmhand has a cabin | everyone lives in the host's house, with the host's upgrades | By decision (DESIGN: everyone lives in the host's house) |
+| House upgrades (4 tiers) | Carpenter | Stardew: each farmhand has a cabin | everyone lives in the host's house, with the host's upgrades | By decision (DESIGN: everyone lives in the host's house); only the host can buy them: a farmhand's Ryis ledger offers the shop only, as in Stardew only the farmhouse's owner upgrades it (`ryis_guest_locked`) |
 | Wallpaper, flooring, decor | | host's house | host only | OK `decor_guest_refused` |
 | Upper floors | | shared | yes | OK `sync_upper_floor` |
 
