@@ -21,10 +21,7 @@ Finished review notes (N, R, V, X, Y findings) are in git history:
 
 | Version | Content |
 | --- | --- |
-| `1.3.1` | N2 only: the release ZIP no longer ships the developer hooks (commit `3fda856`) |
-| `1.4.0` | the N findings, including the gold ledger (wire change: everyone must update; commit `f15ca3d`) |
-| `1.5.0` | the UI rework (`DESIGN.md` section 10). Never tagged on their own: released as part of 1.6.0 |
-| `1.6.0` | the R findings of the 1.5.0 review (wire change: `MT_PROTO` 13, everyone must update); tagged `v1.6.0`, with 1.3.1 to 1.5.0 included |
+| up to `1.6.0` | tagged; what each held is in git history (`git log --oneline v1.6.0`) |
 | `1.6.1` | the V findings of the 1.6.0 review and the X fix pass (wire change: `MT_PROTO` 14, new game messages `wg`, `mq`, `mr`, `bq`, `dc` and fields `hk`, `us`, `hp`, snapshot `daycare`; everyone must update); tagged `v1.6.1` |
 | `1.6.2` | Y findings after 1.6.1 and the shared town rank (wire change: `MT_PROTO` 16, new game messages `bn`, `rg`, `rt`, `dc` decided by the host, `wu` field `sc`, `ft`, `an` fields `bt` `bw` `o`; everyone must update); on `main`, not tagged yet |
 
@@ -381,21 +378,14 @@ Checked against game v1.0.8 scripts. Paths are under `assets/gml/`.
 - Animals: `has_been_pat`, `has_eaten` on each `Animal`; synced by polling
   `get_all_animals()` once a second.
 
-### Spike results
+### Found while building
 
-Each early spike has a runnable scenario (`tools/gametest.py run spike_<name>`,
-manual-only) that runs the scenario answering it; all pass:
-
-| Spike | Answered by | Result |
-| --- | --- | --- |
-| `bed_override` | `night_one_waits`, `night_both_sleep` | override claims beds; the game's own sleep scene runs later via `MIST.request_scene("sleep")` |
-| `summary_hold` | `night_faint_holds`, `night_two_am` | `next_day_button` lock from the tick holds the summary; unlocking lets the day finish |
-| `clock_jump_wrap` | `clock_no_skip` | wrapped `CLOCK.jump` ignores outside skips, the stored original still works |
-| `clock_follow` | `clock_host_menu`, `clock_guest_menu` | a paused game catches up to session time on close (within 2 game minutes) |
-| `load_with_ident` | `farmhand_first_join`, `farmhand_rejoin` | `LoadState.New` with an overwritten `game_ident` saves as `game-<ident>-autosave.sav` and loads back |
-| `modsave` | `farmhand_first_join`, `farmhand_offline_refused` | sidecar `mod_data/mistria_together/saves/<ident>.json` round-trips; absent for other saves |
-| `bin_drain` | `money_bin_split`, `money_faint_no_early_pay` | the first `modify_gold` during the summary is the bin payout and can be cancelled by the `player.gold_delta` filter |
-| `mine_seed` | `mine_same_floor`, `mine_rock_shared` | the dungeon itinerary is NOT controlled by `random_set_seed`; the host sends it; floor layouts are reproduced by seeding at `dungeon.room_build_begin` |
+The early spikes (bed override, summary hold, clock wrap,
+save identifier, ...) are manual scenarios `tools/gametest/scenarios/spike_*.py`
+that run the scenarios answering them; run one by name. The one fact
+from them not written elsewhere: the dungeon itinerary is NOT controlled by
+`random_set_seed`; the host sends it, and floor layouts are reproduced by
+seeding at `dungeon.room_build_begin`.
 
 Found while building the group day end:
 - `object.interact` override: the handler gets the node; returning `true`

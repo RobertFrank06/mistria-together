@@ -159,7 +159,7 @@ in its own copy of town; the clock stays the session's.
 | Spring Festival (Spring 17; intro Spring 14) | collect Breath of Spring before the day, Celine ranks the amount; stalls (Nora and Holt, Adeline and Elsie, Maple) | Stardew: one shared event, each player's own score | the collecting quest and the ranking are each player's; stalls are the game's own in each game | Morning OK `festival_morning`; announcement OK `festival_quests` (both get the Breath of Spring quest); ranking OK `festival_ranking` (first place for the farmhand, third for the host, each in their own game)  |
 | Shooting Star Festival (Summer 28) | brooch in the morning; invite a datable person (4 hearts); at night a scene on the summit, then **the day ends** | everyone's day ends together | the scene ends the day in that player's game only; the night code holds the summary until all are ready | OK `night_festival_scene` (farmhand watches the stars and waits, host plays on, one night for both) |
 | Harvest Festival (Fall 10; announced Fall 7) | gather Queen Berries, Reina ranks them; stalls; dance with a partner (4 hearts) | each player's own score and partner | personal | Announcement OK `festival_quests` (both get the Queen Berry quest); ranking OK `festival_ranking` (each player gets the placement for their own score)  |
-| Animal Festival (Winter 10; announced Winter 7) | enter one small and one large animal, prizes are cosmetics and decor | the host's animals, each player may enter | the prize and the entry are personal | OK `animal_festival_entry` (entry and judging score), `animal_festival_scene` (manual: the judging scene starts in both games the real way, then the game's textbox crashes, in a solo game too; `TODO.md` section 3) |
+| Animal Festival (Winter 10; announced Winter 7) | enter one small and one large animal, prizes are cosmetics and decor | the host's animals, each player may enter | the prize and the entry are personal | OK `animal_festival_entry` (entry and judging score), `animal_festival_scene` (manual: the judging scene starts in both games the real way, then the game's textbox crashes, in a solo game too; `TODO.md` section 1) |
 | Festival setup days, no wedding on them (1.0.3) | | | | Personal (follows the calendar) |
 | Saturday Market | Saturdays after `repair_the_bridge_pt_2`; stalls chosen in `SATURDAY_MARKET.on_new_day` | shared | each game decides from its own player's requirement, which the shared bridge unlock passes | OK `farmhand_unlocks` |
 | Friday night at the Inn | townsfolk gather at the Inn | shared | each game its own | OK `friday_inn`: the same townsfolk at the Inn in both games (every townsperson in the same place) |
@@ -234,13 +234,8 @@ stays the farmhand's own.
 Not mechanics, left out: the "hound" file (a map helper for the game's own
 code), lights, shadows, camera, fonts, footsteps.
 
-## What to do next, in order
+## What to do next
 
-The work items live in [TODO.md](../TODO.md); this is the reasoning.
-
-Nothing is waiting for a decision: everything in the tables is tested (OK),
-personal by design, or a known limit (Gap). Most progress is shared; settings
-to keep more of it per player can follow (the maintainer, 2026-12-10).
-
-The best proof is still a real evening of play: one week of in-game days on
-two computers, with the bug report (F9) after anything odd.
+Open work is in [TODO.md](../TODO.md). The best proof is still a real
+evening of play: one week of in-game days on two computers, with the bug
+report (F9) after anything odd.
