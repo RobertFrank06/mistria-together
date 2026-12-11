@@ -236,6 +236,7 @@ Each game reads its own settings file. Most are looks, sound and controls
 | Mechanic | Solo | Multiplayer rule | Mod | Status, proof |
 | --- | --- | --- | --- | --- |
 | Floors, ladders | random layout | Stardew: shared floors | off by default: each player their own floor; with Shared mines the same layout | OK `mine_same_floor`, `mine_different_floors`; also `mine_floor_late_arrival`, `mines_restored_before_guest`, `mines_setting_kept` |
+| Floor kinds (`DungeonImpl`: standard, enemy, fountain, interact, ladder choice, offering, treasure, ritual) | the floor's kind comes with its layout | Stardew: one floor, shared | the kind is part of the host's itinerary, so a shared floor has the same kind for both. On an enemy floor the ladder opens when the monsters are cleared, and monsters are each player's own: each player clears their own and gets their own ladder | Follows from the scripts and the monster gap; untested per kind |
 | Rocks | break for ore | shared on a shared floor | yes | OK `mine_rock_shared` |
 | Treasure chests on a floor (wood to gold; ore and extras inside) | opening sets the chest's `is_open` and drops the loot | Stardew: one chest, one opener | the opened chest syncs like other floor objects | OK `mine_chest_shared` (the host opens it; it is open for the farmhand, so it cannot be looted twice) |
 | Monsters, their drops | | Stardew: shared | each player's own | Gap (known, README); `monsters_personal`: a monster on the host's floor is not in the farmhand's game |
