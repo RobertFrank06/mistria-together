@@ -403,8 +403,8 @@ Decisions (2026-12-11):
    Gap row only for drawing others' pets.
 3. **Mounts: each player's own and drawn for the others**, as Stardew's
    horses are. Today they are not drawn (Gap; `TODO.md` section 4).
-4. **One townsperson marries one player**, as in Stardew: the first to
-   propose. Today a second player can marry the same townsperson (each game
+4. **One townsperson marries one player**, as in Stardew (one player per
+   villager; here the first proposal the host records wins). Today a second player can marry the same townsperson (each game
    has its own townsfolk). Proposed fix: the host keeps who is married to
    whom and a proposal to someone taken is refused (`TODO.md` section 3).
    Players marrying each other (Stardew allows it) is not in this game.
