@@ -50,6 +50,22 @@ scenario or a playtest look before the tag. The rows with a real risk come first
 - night perks (a known gap; a test only after decision 10)
 - look only: sharing a bed, carrying an animal, the Ocarina statue, spouse gift furniture
 
+How to check each (written steps, no scenario yet; dev commands from `MtDev.gml`):
+- date photos: farmhand with a date photo (`date_farmhand` gets one) hangs it
+  in the host's house; expect the same picture in both games, or no crash.
+- growth spell / fire breath: farmhand casts on host crops and a tree next to
+  the host; expect the same objects in both games (`expect_same_world`).
+- festival join: host on Spring 17 at noon, farmhand joins, walks to town;
+  expect the festival built and the farmhand counted at the day's end.
+- enemy floor: Shared mines on, both on one enemy floor; each clears its own
+  monsters; expect both get a ladder and no stuck player.
+- March's 8 hearts: farmhand plays it (scene history + `scene` dev command);
+  expect the picked node gone in both games or in neither.
+- secret chests, fish spots: farmhand and host each open or fish; expect each
+  gets their own item and nothing is duplicated in the world.
+- look only (playtest tools): two players in one bed, carrying an animal,
+  the Ocarina statue, a spouse gift used by both.
+
 Last full suite: 169/170 on `72f54d2` (67 min); the failure is fixed
 (`f648a68`). Manual `child_farmhand` passes (`2d952ee`).
 
