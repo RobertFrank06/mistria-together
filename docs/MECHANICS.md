@@ -82,7 +82,7 @@ farmhand passes one depends on where the game reads it.
 | `reached_renown_level` (17) | town rank | shared by default |
 | `opened_mines` (5), `seen_cutscene` (6) | the player's scene history | the unlock-only scenes come from the host (`wu` field `sc`); story scenes stay the farmhand's own (X50) |
 | `has_upper_floor` (3), `has_any_animal` (6) | the farmhouse, the animals | the host's world |
-| `world_fact_is` (30) | T2R world facts | mixed: some world, some the player's own (AGENTS: never copy T2R wholesale); world unlocks are re-fulfilled, not copied |
+| `world_fact_is` (30) | T2R world facts | in the data these are all the player's own: each townsperson's relationship status (best friend, dating, fiance) and one tutorial fact (`jo_explained_animal_festival`). Personal, so a farmhand's dating letters and scenes follow the farmhand's own relationships, which is right |
 | `is_season`, `reached_date`, `day`, `year`, `is_day_type`, `days_after` (~380) | calendar | shared |
 | `has_item` (244), `acquired_item` (20), `has_gold` (6) | the player's bag, history, gold | personal |
 | `completed_quest` (108), `reached_heart_level` (74), `met_npc` (3) | quests, friendship | personal |
