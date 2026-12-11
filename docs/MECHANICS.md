@@ -125,6 +125,7 @@ What the mod itself adds, with no counterpart in solo play.
 | Text chat | Stardew, Terraria and Minecraft all have one | none | Missing; decision 6 below |
 | Two players marrying the same townsperson | Stardew: one player per villager, first to propose | not blocked: each game has its own townsfolk, so each sees their own spouse | Gap against the rule (decision 4 below); `marry_same_townsperson`: both players get engaged to Juniper |
 | Different versions | - | Stardew, Terraria and Minecraft all refuse a player on another game version | a different Mistria Together version is refused ("mod version mismatch", `MT_PROTO` in the hub). The game's own version (Fields of Mistria 1.0.8 vs a later patch) is not compared: item and object ids, scripts and save fields can differ between patches, and the mod sends objects as the game's own save data | Gap: send the game's version in `hi` and refuse a mismatch the same way (TODO section 3) |
+| Other mods installed | - | tModLoader makes joiners load the server's mods; Stardew (SMAPI) warns about mismatches | not compared: a content mod that adds items or objects on one side only can send ids the other game does not know | Gap (from the code; untested). At least list each player's MOMI mods in `hi` and warn on a difference (TODO section 3) |
 | Bug report | F9, "Copy logs for a bug report" | a ZIP with logs and versions | OK `bug_report` |
 
 ### Co-op features the reference games have
