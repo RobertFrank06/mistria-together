@@ -2,7 +2,7 @@
 join is refused, and the save is untouched."""
 import time
 
-from gametest import expect, sha256, until
+from gametest import expect, sha256, settle, until
 from gametest.scenarios._night import cal, finish_night, go_home
 
 NAME = "farmhand_solo_refused"
@@ -28,7 +28,7 @@ def run(session):
     # A stale control file writes mode "join" for whatever save is loaded.
     # The guest-side gate must refuse it.
     solo.cmd({"cmd": "session_join", "addr": "127.0.0.1"})
-    time.sleep(8)
+    time.sleep(5)   # nothing must happen: no join
     expect(not solo.state().get("online"), "a raw join with a solo save loaded is refused")
     expect(solo.state().get("sync", {}).get("adopted") is not True, "the host's world was not adopted")
     expect(sha256(info["path"]) == before, "the solo save is still unchanged after the raw join")
@@ -42,7 +42,7 @@ def run(session):
     c0 = cal(solo)
     solo.cmd({"cmd": "bed", "action": "sleep"})
     finish_night([solo], c0)
-    time.sleep(3)
+    settle(solo, 30)
     after = solo.cmd({"cmd": "save_info"})
     expect(after["ident"] == ident and after["name"] == name, "after the night the solo player still has their own farm and character")
     expect(not solo.state().get("online") and solo.state().get("sync", {}).get("adopted") is not True,

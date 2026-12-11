@@ -3,7 +3,7 @@ which each game runs from the shared calendar and session clock. Both games
 must put the same people at the Inn."""
 import time
 
-from gametest import expect
+from gametest import Failure, expect, until
 
 NAME = "friday_inn"
 TAGS = ("clock", "sync")
@@ -16,10 +16,14 @@ def run(session):
     host, guest = session.host, session.guests[0]
     for g in session.all:
         g.cmd({"cmd": "calendar", "day": 4})   # Friday, Spring 5
-    time.sleep(2)
+    time.sleep(1)
     c = host.cmd({"cmd": "clock"})
     host.cmd({"cmd": "clock", "set": 20 * 3600 if c["clk"] < 20 * 3600 else c["clk"]})
-    time.sleep(15)
+    inn = lambda g: sorted(n for n, l in g.cmd({"cmd": "npc_where"})["at"].items() if l == "inn")
+    try:
+        until(lambda: inn(host) and inn(host) == inn(guest), "the same people at the Inn in both games", 30, step=1)
+    except Failure:
+        pass   # reported by the checks below
     print(f"    clocks: host {host.cmd({'cmd': 'clock'})['clk']}, farmhand {guest.cmd({'cmd': 'clock'})['clk']}")
     h = host.cmd({"cmd": "npc_where"})["at"]
     f = guest.cmd({"cmd": "npc_where"})["at"]

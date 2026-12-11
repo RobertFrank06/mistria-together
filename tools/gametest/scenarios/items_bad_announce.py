@@ -17,7 +17,7 @@ def meta(g):
 def run(session):
     session.connect()
     host, guest = session.host, session.guests[0]
-    time.sleep(3)
+    time.sleep(1)
     m0 = meta(host)
     g = guest.cmd({"cmd": "items_dbg"})["g"]
     for gid, items in (("bad-1-1", [{}]), ("bad-1-2", "nope"), ("bad-1-3", [{"item_id": 5}])):

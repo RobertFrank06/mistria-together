@@ -33,7 +33,7 @@ def run(session):
     time.sleep(2)
     guest.cmd({"cmd": "session_join", "addr": "127.0.0.1"})
     guest.wait(lambda s: s.get("online"), "guest back", 40)
-    time.sleep(3)
+    time.sleep(1.5)
     # The guest now earns gold in the separate wallet...
     guest.cmd({"cmd": "gold", "set": 800})
     time.sleep(2)
@@ -41,6 +41,6 @@ def run(session):
     # put-aside value came back at the start of each one).
     for n in (1, 2):
         rejoin(guest)
-        time.sleep(3)
+        time.sleep(1.5)   # an old value would arrive right after the join
         expect(wait_gold(guest, 800, "kept gold"), f"session {n}: the guest still has 800, not an old value ({gold(guest)})")
     expect_ledger_matches(session)

@@ -27,7 +27,7 @@ def enter(g, dyn):
         if g.state().get("room_name", "").endswith("coop") and not g.state().get("paused"):
             break
         time.sleep(0.5)
-    time.sleep(3)
+    time.sleep(1)
     g.cmd({"cmd": "popup_close"})
 
 

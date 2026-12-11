@@ -4,7 +4,7 @@ is made, the host's world is loaded and the save is marked again."""
 import json
 import time
 
-from gametest import dismiss_customization, expect, join_farmhand, until
+from gametest import dismiss_customization, expect, join_farmhand, settle, until
 
 NAME = "farmhand_adopt_copy"
 TAGS = ("farmhand",)
@@ -26,7 +26,7 @@ def run(session):
     host.wait(lambda s: s.get("online"), "host online", 40)
     join_farmhand(session, guest, "Mia")
     dismiss_customization(guest)
-    time.sleep(3)
+    settle(guest, 30)
     ident = guest.cmd({"cmd": "save_info"})["ident"]
     guest.cmd({"cmd": "save"})
     mod_data = guest.data / "mod_data" / "mistria_together"
@@ -37,10 +37,10 @@ def run(session):
     guest.cmd({"cmd": "quit_to_title"})
     guest.wait(lambda s: s.get("title"), "guest back at the title", 60)
     tag.unlink()
-    time.sleep(2)
+    time.sleep(0.5)
     # A normal join is refused: it looks like a solo save of this farm.
     guest.cmd({"cmd": "title_join", "addr": "127.0.0.1", "name": "Mia"})
-    time.sleep(8)
+    time.sleep(5)   # nothing must happen: no join
     expect(not guest.state().get("online") and not guest.state().get("in_world"),
            "an unmarked save is refused by a normal join")
     # Adopting it on purpose works.

@@ -15,7 +15,7 @@ def run(session):
     go_home(session.all)
     c0 = cal(host)
     guest.cmd({"cmd": "bed", "action": "sleep"})
-    time.sleep(20)
+    time.sleep(10)   # nothing must happen: a night would start within a few seconds
     expect(cal(guest) == c0, "guest calendar unchanged")
     expect(not guest.cmd({"cmd": "night_state"})["eod"], "guest never reached the summary")
     expect(cal(host) == c0, "host calendar unchanged")

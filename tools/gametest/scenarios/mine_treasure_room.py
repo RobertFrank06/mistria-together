@@ -4,7 +4,7 @@ floor number. With shared mines, the farmhand in their treasure room and the
 host on the real floor of that number must not change each other's room."""
 import time
 
-from gametest import expect
+from gametest import Failure, expect, settle, until
 
 NAME = "mine_treasure_room"
 TAGS = ("mines",)
@@ -22,12 +22,15 @@ def run(session):
     time.sleep(1)
     host.cmd({"cmd": "mine", "floor": FLOOR})
     host.wait(lambda s: s.get("loc") == f"dng:{FLOOR}", "host on the floor", 90)
-    time.sleep(3)
+    settle(host, 30)
+    time.sleep(1)
     h0 = host.cmd({"cmd": "room_here"})
     print(f"    host alone: {h0}")
     side = guest.cmd({"cmd": "mine_side", "floor": FLOOR})
     guest.wait(lambda s: str(s.get("loc", "")).startswith("dng:"), "farmhand in the mines", 90)
-    time.sleep(10)
+    settle(guest, 30)
+    until(lambda: guest.cmd({"cmd": "room_here"})["side"], "the farmhand in the treasure room", 20, step=0.5)
+    time.sleep(3)   # nothing of the host's floor must reach the treasure room
     g1, h1 = guest.cmd({"cmd": "room_here"}), host.cmd({"cmd": "room_here"})
     print(f"    farmhand {guest.state().get('loc')} {g1} ({side}); host {h1}")
     expect(g1["side"] and g1["room"] != h1["room"], "the farmhand is in a treasure room, the host on the floor")
@@ -68,7 +71,11 @@ def run(session):
     expect(both, "the two rooms share a cell to test")
     x, y = both[0]
     guest.cmd({"cmd": "erase", "x": x, "y": y})
-    time.sleep(6)
+    try:
+        until(lambda: not guest.cmd({"cmd": "root_here", "x": x, "y": y})["object"], "the farmhand's erase", 10, step=0.3)
+    except Failure:
+        pass   # reported below
+    time.sleep(3)   # the erase must not reach the host's floor
     gone_g = not guest.cmd({"cmd": "root_here", "x": x, "y": y})["object"]
     kept_h = host.cmd({"cmd": "root_here", "x": x, "y": y})["object"]
     print(f"    erased at {x},{y}: gone for the farmhand {gone_g}, kept on the host's floor {kept_h}")

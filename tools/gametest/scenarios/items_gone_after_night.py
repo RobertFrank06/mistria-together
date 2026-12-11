@@ -5,7 +5,7 @@ behaviour, so at most that one untagged item may be there, never a tagged
 ghost or a duplicate.)"""
 import time
 
-from gametest import FARM_ROOM, FARM_X, FARM_Y, expect
+from gametest import FARM_ROOM, FARM_X, FARM_Y, expect, settle
 from gametest.scenarios._night import cal, finish_night, go_home
 
 NAME = "items_gone_after_night"
@@ -35,7 +35,8 @@ def run(session):
     time.sleep(2)
     host.cmd({"cmd": "tp", "room": FARM_ROOM, "x": FARM_X, "y": FARM_Y})
     host.wait(lambda s: s.get("loc") == farm_loc, "host back on the farm", 30)
-    time.sleep(6)
+    settle(host, 30)
+    time.sleep(3)   # nothing must come back
     h = host.cmd({"cmd": "items_near"})["items"]
     g = guest.cmd({"cmd": "items_near"})["items"]
     expect(len(h) <= 1 and all(not i["gid"] for i in h),

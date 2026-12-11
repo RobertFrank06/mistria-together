@@ -18,10 +18,10 @@ def run(session):
     host.cmd({"cmd": "menu_open"})
     time.sleep(0.3)
     h0, g0 = clk(host), clk(guest)
-    time.sleep(5)
+    time.sleep(3)   # about 200 game seconds at the normal pace
     h1, g1 = clk(host), clk(guest)
     expect(h1 - h0 <= 5, f"host clock frozen during its menu ({h0} -> {h1})")
-    expect(g1 - g0 > 200, f"guest clock kept running ({g0} -> {g1})")
+    expect(g1 - g0 > 120, f"guest clock kept running ({g0} -> {g1})")
     host.cmd({"cmd": "menu_close"})
     d = wait_close(host, guest, 120, "after the host's menu closes")
     expect(d <= 120, f"clocks within 2 game minutes (off by {d})")

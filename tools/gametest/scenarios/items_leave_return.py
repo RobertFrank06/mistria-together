@@ -2,7 +2,7 @@
 leaves the room and comes back. Exactly one copy must be on the ground."""
 import time
 
-from gametest import FARM_ROOM, FARM_X, FARM_Y, expect_equal, until
+from gametest import FARM_ROOM, FARM_X, FARM_Y, expect_equal, settle, until
 
 NAME = "items_leave_return"
 TAGS = ("items",)
@@ -23,7 +23,8 @@ def run(session):
     time.sleep(2)
     host.cmd({"cmd": "tp", "room": FARM_ROOM, "x": FARM_X, "y": FARM_Y})
     host.wait(lambda s: s.get("loc") == farm_loc, "host back on the farm", 30)
-    time.sleep(6)
+    settle(host, 30)
+    time.sleep(2)   # the restored items settle
     h = host.cmd({"cmd": "items_near"})["items"]
     g = guest.cmd({"cmd": "items_near"})["items"]
     print("items after return: host", h, "guest", g)

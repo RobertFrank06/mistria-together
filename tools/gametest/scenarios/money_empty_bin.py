@@ -16,12 +16,12 @@ SETUP = "farm"
 def run(session):
     session.connect()
     host, guest = session.host, session.guests[0]
-    time.sleep(5)
+    time.sleep(1)
     expect_equal(host.cmd({"cmd": "bin_value"})["value"], 0, "the host's bin is empty")
     expect_equal(guest.cmd({"cmd": "bin_value"})["value"], 0, "the guest's bin is empty")
     host.cmd({"cmd": "gold", "set": 1000})
     guest.cmd({"cmd": "gold", "set": 500})
-    time.sleep(2)
+    time.sleep(1)
     go_home(session.all)
     c0 = cal(host)
     host.cmd({"cmd": "bed", "action": "sleep"})

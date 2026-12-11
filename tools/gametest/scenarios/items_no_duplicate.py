@@ -2,7 +2,7 @@
 and picked up again, must not reappear for that player when they come back."""
 import time
 
-from gametest import FARM_ROOM, FARM_X, FARM_Y, expect, until
+from gametest import FARM_ROOM, FARM_X, FARM_Y, expect, settle, until
 
 NAME = "items_no_duplicate"
 TAGS = ("items",)
@@ -29,6 +29,7 @@ def run(session):
     # The guest comes back: nothing may be lying there.
     guest.cmd({"cmd": "tp", "room": FARM_ROOM, "x": FARM_X, "y": FARM_Y})
     guest.wait(lambda s: s.get("loc") == farm_loc, "guest back on the farm", 30)
-    time.sleep(6)
+    settle(guest, 30)
+    time.sleep(3)   # nothing must appear
     expect(not guest.cmd({"cmd": "items_near"})["items"], "no copy of the item appeared for the returning guest")
     expect(not host.cmd({"cmd": "items_near"})["items"], "and none on the host either")
