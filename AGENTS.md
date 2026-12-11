@@ -382,10 +382,15 @@ Checked against game v1.0.8 scripts. Paths are under `assets/gml/`.
 
 The early spikes (bed override, summary hold, clock wrap,
 save identifier, ...) are manual scenarios `tools/gametest/scenarios/spike_*.py`
-that run the scenarios answering them; run one by name. The one fact
-from them not written elsewhere: the dungeon itinerary is NOT controlled by
-`random_set_seed`; the host sends it, and floor layouts are reproduced by
-seeding at `dungeon.room_build_begin`.
+that run the scenarios answering them; run one by name. Their facts not
+written elsewhere:
+- The dungeon itinerary is NOT controlled by `random_set_seed`; the host
+  sends it, and floor layouts are reproduced by seeding at
+  `dungeon.room_build_begin`.
+- The first `modify_gold` during the summary is the bin payout; the
+  `player.gold_delta` filter can cancel it.
+- The mod's sidecar save `mod_data/mistria_together/saves/<ident>.json`
+  round-trips and is absent for saves the mod did not make.
 
 Found while building the group day end:
 - `object.interact` override: the handler gets the node; returning `true`
