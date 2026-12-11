@@ -51,6 +51,16 @@ old), items the game moves aside itself, a farmhand's ranching perks not
 counting at night, the game's version and other mods not compared. Untested: the growth and fire
 spells, fish spots, secret chests, date photos hung by a farmhand.
 
+How this list was checked (2026-12-11, game v1.0.8), so it need not be
+redone: every `fiddle/` data file; every requirement kind; every location,
+world mod, building, furniture behaviour, item use kind (`ItemUse`),
+special-cased object (`ObjectId` in the scripts), player state
+(`PlayerState`), menu (`Menu.*`), save section, setting and spell; the
+`GameplaySystems` folders; the scene scripts (`mist_scripts/`) for world
+changes; the runtime facts (`T2R.write`); the wiki's feature list and the
+1.0 patch notes; the Stardew, Terraria and Minecraft claims (fact-checked
+from web sources). A new game patch needs the same sweep for what it adds.
+
 Every data file in the game's `fiddle/` folder (v1.0.8) was checked against
 this list; the ones without a row hold nothing that differs in multiplayer
 (controller rumble, tile rules, lights, footsteps, camera, fonts, UI).
