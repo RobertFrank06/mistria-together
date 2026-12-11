@@ -70,7 +70,7 @@ Last full suite: 169/170 on `72f54d2` (67 min); the failure is fixed
   farmhand's do nothing for the shared animals. Count a perk if any player
   of the farm has it?
 - **Players on different game versions** (`docs/MECHANICS.md`, Different versions): only the mod's version is compared, not Fields of Mistria's own. Refuse a join when the game versions differ, as Stardew, Terraria and Minecraft do?
-- **Players with different other mods**: warn when the MOMI mod lists differ (tModLoader syncs them, SMAPI warns)?
+- **Players with different other mods**: warn when the MOMI mod lists differ (tModLoader syncs them and refuses mismatched versions; Stardew needs a community mod for this)?
 - **Date photos hung by a farmhand** (`docs/MECHANICS.md`, Date photos): the frame keeps an index into its owner's photo list, which other games do not have. Test before release; if broken, refuse placing them on shared grids?
 - **Shipping bin with separate wallets** (`docs/MECHANICS.md` decision 9).
   Today the bin's total is split evenly between the players online; Stardew
