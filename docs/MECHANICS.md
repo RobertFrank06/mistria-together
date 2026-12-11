@@ -47,7 +47,11 @@ scripts. Questions for the maintainer are the decisions near the end and
 two players can marry the same townsperson, fire burns fruit trees on the
 acting player's setting, no text chat, the town rank join rule (code still
 old), items the game moves aside itself. Untested: the growth and fire
-spells, fish spots, secret chests.
+spells, fish spots, secret chests, date photos hung by a farmhand.
+
+Every data file in the game's `fiddle/` folder (v1.0.8) was checked against
+this list; the ones without a row hold nothing that differs in multiplayer
+(controller rumble, tile rules, lights, footsteps, camera, fonts, UI).
 
 ## The big picture
 
