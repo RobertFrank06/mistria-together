@@ -52,6 +52,23 @@ story** (`DESIGN.md` section 3, X50). The mod shares the visible world
 changes (repaired bridge, opened mine door) but not the player's own scene
 history. Several of the gaps below come from that.
 
+## Locations
+
+The game has 89 locations (`fiddle/locations.toml`). Every one is part of
+the host's world and shared: changes in it are sent live and the morning
+snapshot carries it (`mt_sync_grid_shared`). The one exception is the mine
+floors (`dungeon`), shared only with Shared mines on (see Mines).
+
+| Group | Locations | Rule |
+| --- | --- | --- |
+| The farm and its buildings | farm, coops, barns, greenhouses (`small_coop` ... `large_greenhouse`) | shared, the host's (Farm, Buildings) |
+| The farmhouse | `player_home` and its rooms (west, east, north, upper floor) | the host's house, everyone lives in it (DESIGN section 2) |
+| Town and the wilds | town, beach, eastern road, deep woods, narrows, summit, western ruins, Hayden's farm, Dragonsworn glade, Aldaria | shared; townsfolk move in each game on their own |
+| Shops and homes of townsfolk | inn and rooms, blacksmith, general store, manor house rooms, Seridia's and Caldarus' houses, museum and its wings, mill, bathhouse | shared rooms; what happens inside (shops, the museum) follows its own row |
+| Secret rooms | `narrows_secret`, `beach_secret` | shared rooms, the entry a world unlock; their chests are each player's own (Smaller systems) |
+| Story places | the five seals, Seridia's chamber, priestess quarters, the abandoned mines and pit | shared rooms; what happens there is story, host only (X50) |
+| Mines | `mines_entry` (shared), `dungeon` floors | floors are each player's own unless Shared mines is on |
+
 ## Playing together
 
 What the mod itself adds, with no counterpart in solo play.
