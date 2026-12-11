@@ -44,6 +44,7 @@ scenario or a playtest look before the tag. The rows with a real risk come first
 - date photos hung by a farmhand (may show the wrong photo on other games)
 - growth spell and fire breath on shared crops, trees and objects
 - joining on a festival day
+- the Tesserae Tree used by two players the same day (coins twice?)
 - March's 8-heart event played by a farmhand (it breaks one node)
 - mine floor kinds on a shared floor (enemy floors: each player's own monsters and ladder)
 - secret area chests, fish schools and dive spots (personal, from the scripts)
