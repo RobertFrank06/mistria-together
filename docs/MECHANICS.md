@@ -82,7 +82,7 @@ farmhand passes one depends on where the game reads it.
 | `has_item` (244), `acquired_item` (20), `has_gold` (6) | the player's bag, history, gold | personal |
 | `completed_quest` (108), `reached_heart_level` (74), `met_npc` (3) | quests, friendship | personal |
 | `reached_skill_level` (35), `has_perk` (6) | skills | personal |
-| `shipped_item` (43), `shipped_tag` (14) | what the player has shipped | every game sells the shared bin, so everything in it counts as shipped for every player online at night, whoever put it in. Generous, like Stardew's shared shipping collection; kept |
+| `shipped_item` (43), `shipped_tag` (14) | what the player has shipped | every game sells the shared bin, so everything in it counts as shipped for every player online at night, whoever put it in. Generous; kept, since the bin is shared (not checked against Stardew) |
 | `is_player_birthday` (36), `unlocked_animal` (24) | the player | personal |
 
 ## Locations
