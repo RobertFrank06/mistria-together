@@ -40,9 +40,10 @@ not. **Personal** each player has their own, on purpose (as in Stardew).
 
 ## At a glance (2026-12-11)
 
-About 160 rows: about 100 tested and working (OK), 34 personal by design or
-by decision, 5 known limits the README names, 11 gaps, 4 untested from the
-scripts. Questions for the maintainer are the decisions near the end and
+About 195 rows: about 100 tested and working (OK), about 60 personal by
+design or by decision, 5 known limits the README names, about 15 gaps
+(some minor), about 10 untested from the scripts (listed in `TODO.md`
+section 2). Questions for the maintainer are the decisions near the end and
 `TODO.md` section 3. Gaps: monsters, pets and mounts not shared or drawn,
 two players can marry the same townsperson, fire burns fruit trees on the
 acting player's setting, no text chat, the town rank join rule (code still
