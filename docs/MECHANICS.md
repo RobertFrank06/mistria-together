@@ -264,7 +264,7 @@ Each game reads its own settings file. Most are looks, sound and controls
 | Children | two weeks after the wedding | personal | personal; the child lives in the host's house | OK `child_farmhand` (manual, ~9 min): a real wedding, then the stork scene to its end (naming, the baby tutorial); spouse and child are the farmhand's only, both games keep one calendar; no morning popup over the scene (`morning_scene_popup`) |
 | NPC movement | schedules | each game simulates its own | each game its own | Known (README): NPCs can stand in different places |
 | Festivals | see the next section | | | |
-| Mail | letters each morning (207 in `letters.toml`; 106 carry items, 67 start a quest) | personal, as Stardew's mailbox per player | personal; letters whose condition is a world fact (29) or the Deep Woods unlock (3) reach a farmhand too, since those come from the host's world | Personal |
+| Mail | letters each morning (207 in `letters.toml`; 106 carry items, 67 start a quest) | personal, as Stardew's mailbox per player | personal; letters gated on a relationship status (29, `world_fact_is`) follow the farmhand's own relationships, and those gated on the Deep Woods unlock (3) reach a farmhand once the host has opened it | Personal |
 
 ## Festivals and weekly events
 
