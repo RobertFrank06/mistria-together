@@ -37,6 +37,10 @@ It has two parts:
 - Changes to the farm during the day (placing, breaking, harvesting) go through the host. If two players act on the same thing at the same moment, the change that reaches the host first wins and the other is undone on the farm. What the other player already got in hand stays: two players harvesting the same crop can both get the item.
 - In a shared wallet, a purchase the host's balance cannot cover is refused with a message, but the item is already in the buyer's inventory: its cost is taken from that player's next earnings instead.
 - A farmhand's save is only written while joined, after the host's world was loaded. If the host's game closes during the day, the farmhand's day since the morning is not kept.
+- Everyone must have the same version of Fields of Mistria: the mod only checks its own version, so a player on another game patch can join and see things differ. The same goes for other mods that add items.
+- Townsfolk are each player's own, so two players can both court and marry the same townsperson.
+- The overnight farm work (animals, debris) runs on the host's game, so only the host's ranching perks count for the shared animals.
+- There is no text chat in the game; use voice or a chat app.
 - Every player in a session is trusted. Anyone who joins (with the password, if one is set) can change shared state: gold in a shared wallet, dropped items, farm objects. Play with people you trust, and use a strong password on a public relay or on a host whose port is open to the internet (a short number can be guessed in minutes).
 - A farmhand's character is tied to a sidecar file in `mod_data/mistria_together/saves/`. If the save file is copied somewhere without that folder (for example by a cloud sync that skips it), it loads as an ordinary save of the host's farm, and Join will refuse it. Copy the `mod_data/mistria_together` folder together with the saves.
 - Passwords are stored in clear text on your computer (a host's with its farm, a guest's in the mod's settings file). Do not reuse an important password.
