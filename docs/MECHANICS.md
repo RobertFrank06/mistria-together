@@ -199,8 +199,8 @@ in its own copy of town; the clock stays the session's.
 | Mechanic | Solo | Multiplayer rule | Mod | Status, proof |
 | --- | --- | --- | --- | --- |
 | Skills, XP, perks (Caldarus' statue) | | personal | personal | Personal |
-| Inventory, tools, tool upgrades | | personal | personal | Personal |
-| Crafting, cooking | from the bag and every chest | personal recipes, shared chests | yes | OK `craft_from_chest` |
+| Inventory, tools, armor, song crystals | | personal | personal | Personal |
+| Crafting at the stations (woodworking, cooking, blacksmithing, dragon forging, the Mill: `RecipeContext`) | from the bag and every chest; a recipe with a duration jumps the clock | personal recipes, shared chests | yes | OK `craft_from_chest` |
 | Spells, mana | | personal | personal; rain shared | OK `rain_spell_local` |
 | Fishing, bug catching, foraging | | personal catches, shared forage | catches personal; forage is grid objects | Forage OK `town_after_night` (same forage in town, beach and roads) and `live_changes` (picked forage is gone for all); catches go to the player's own inventory |
 | Archaeology: dig spots, artifacts | dig spots appear in the new day; artifacts go to the museum | shared spots, shared museum | spots are grid objects (the host's new day), donations shared | Dig spots OK `town_after_night`; donations OK `progress_museum` |
@@ -297,6 +297,12 @@ Decisions (2026-12-11):
    until the maintainer asks (`TODO.md` section 3).
 7. **Fish schools, dive spots, "one a day" shop items: each player's own.**
    They cost nothing shared and no item can be taken twice.
+8. **Crafting with a duration (2 hours at the forge, 10 minutes at the
+   Mill): the result at once, the shared clock does not jump** (DESIGN
+   section 4). One player cannot skip everyone's time. Stardew has no
+   time-skipping crafting (machines run on the clock), Minecraft's furnaces
+   run in real time; making the crafter wait the time out would match them
+   better but needs a waiting screen. Kept as it is.
 
 ## What to do next
 
