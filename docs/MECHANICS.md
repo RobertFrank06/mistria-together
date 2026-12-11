@@ -63,6 +63,28 @@ story** (`DESIGN.md` section 3, X50). The mod shares the visible world
 changes (repaired bridge, opened mine door) but not the player's own scene
 history. Several of the gaps below come from that.
 
+## Unlock conditions
+
+Shops, letters, quests, scenes and world changes are gated by requirements
+in the game's data. Counted over all of `fiddle/` (2026-12-11); whether a
+farmhand passes one depends on where the game reads it.
+
+| Requirement (times used) | Read from | For a farmhand |
+| --- | --- | --- |
+| `repaired_*` (carpenter 47, inn 34, general store 26, Hayden's farm 6), `unlocked_deep_woods` (18), `unlocked_summit` (2), `broke_fire_seal` (3) | world unlocks | the host's, sent with `wu`: passes when the host's does |
+| `reached_mines_level` (51) | deepest floor | shared (`md`) |
+| `donated_item` (3) | museum | shared |
+| `reached_renown_level` (17) | town rank | shared by default |
+| `opened_mines` (5), `seen_cutscene` (6) | the player's scene history | the unlock-only scenes come from the host (`wu` field `sc`); story scenes stay the farmhand's own (X50) |
+| `has_upper_floor` (3), `has_any_animal` (6) | the farmhouse, the animals | the host's world |
+| `world_fact_is` (30) | T2R world facts | mixed: some world, some the player's own (AGENTS: never copy T2R wholesale); world unlocks are re-fulfilled, not copied |
+| `is_season`, `reached_date`, `day`, `year`, `is_day_type`, `days_after` (~380) | calendar | shared |
+| `has_item` (244), `acquired_item` (20), `has_gold` (6) | the player's bag, history, gold | personal |
+| `completed_quest` (108), `reached_heart_level` (74), `met_npc` (3) | quests, friendship | personal |
+| `reached_skill_level` (35), `has_perk` (6) | skills | personal |
+| `shipped_item` (43), `shipped_tag` (14) | what the player has shipped | every game sells the shared bin, so everything in it counts as shipped for every player online at night, whoever put it in. Generous, like Stardew's shared shipping collection; kept |
+| `is_player_birthday` (36), `unlocked_animal` (24) | the player | personal |
+
 ## Locations
 
 The game has 89 locations (`fiddle/locations.toml`). Every one is part of
