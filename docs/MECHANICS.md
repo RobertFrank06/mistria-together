@@ -317,6 +317,10 @@ stays the farmhand's own.
 | --- | --- | --- | --- |
 | Wishing well (one wish, `used_wishing_well`) | player | personal | Personal: each player gets their own wish |
 | World fountains, Ate the soup | player | personal | Personal |
+| Perpetual soup pot (placed object; one bowl a day, `ARI.ate_perpetual_soup_today`) | the object: world; the bowl: player | shared pot, each player eats once a day | Personal use of a shared object (from the scripts, `Furniture.gml:1035`) |
+| Spouse's 10-heart gifts as furniture (Adeline's planner, Balor's gem, Celine's flower, ...: `restoration` in `furniture.toml`) | the object: world | each placed gift restores health and stamina when used, once a day per player (`used_object_today`) | Personal use of a shared object (from the scripts; untested) |
+| Animal toys (seesaw, ball, hot spring, gramophone) | farm objects | shared objects; the animals playing with them are drawn by each game's own animal behaviour | Shared object, look only (from the scripts) |
+| Pet dishes | farm objects | the host's pet eats from them | follows the pet (Gap: farmhands have no pet) |
 | Story guests (Wiscar, Wynne, Darren, Linnet, the great bird: `fiddle/cameos`) | only in story scenes | follows the story | Host only (story) |
 | Chicken statue rolls (gold animal statue scrolls) | rolled when used | the item goes to whoever uses it | Personal |
 | Lost and found (items left behind) | player | personal; the box only opens after the player's own `lost_and_found` scene | OK `farmhand_unlocks`: the farmhand's box opens once the host has seen `lost_and_found` |
