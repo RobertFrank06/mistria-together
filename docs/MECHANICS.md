@@ -192,7 +192,7 @@ in its own copy of town; the clock stays the session's.
 | Mechanic | Solo | Multiplayer rule | Mod | Status, proof |
 | --- | --- | --- | --- | --- |
 | Buying (General Store, Blacksmith, Carpenter, Hayden, Clinic, Inn, Tackle shop, Balor's Wagon, market and festival stalls; 17 stores in `stores.toml`) | gold for items | Stardew: shared stock | gold goes through the wallet; the daily random stock is seeded by the farm's id + day (`Stores.gml:132`), which a farmhand shares; entries with requirements (rank, story) are checked per player | OK `shop_stock_same` (6 stores, same items on day 1); with different progress the farmhand sees only what their own requirements allow |
-| "One a day" items (recipes, rare stock) | `item_was_purchased_today` reads the player's own purchase list | Stardew: one for the farm | each player can buy one | Personal (differs from Stardew) |
+| "One a day" and "one a year" items (recipes, rare stock; `annual_item_purchase_bans`, reset each new year) | `item_was_purchased_today` and the yearly bans read the player's own lists | Stardew: one for the farm | each player can buy one | Personal (differs from Stardew) |
 | Tool upgrades at the Blacksmith | tool away for days | personal | personal | Personal |
 | Selling to shops, shipping bin | | | wallet | OK `money_bin_split` |
 
