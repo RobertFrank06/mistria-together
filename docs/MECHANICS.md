@@ -48,7 +48,10 @@ section 2). Questions for the maintainer are the decisions near the end and
 two players can marry the same townsperson, fire burns fruit trees on the
 acting player's setting, no text chat, the town rank join rule (code still
 old), items the game moves aside itself, a farmhand's ranching perks not
-counting at night, the game's version and other mods not compared. Untested: the growth and fire
+counting at night, the game's version and other mods not compared, a
+farmhand who joins on a later day than their save skipping those mornings
+(mail, date quests, a festival's quest), date photos showing the wrong
+picture to others. Untested: the growth and fire
 spells, fish spots, secret chests, date photos hung by a farmhand.
 
 How this list was checked (2026-12-11, game v1.0.8), so it need not be
