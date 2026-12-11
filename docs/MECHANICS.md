@@ -309,6 +309,9 @@ stays the farmhand's own.
 | Spouse chores | Mistria's spouse does no farm work (no chores in `NewDay.gml`; `spouse.toml` is times and wedding guests) | nothing to share | Nothing to do |
 | Wedding, proposal, children (`wedding_date`, `children`) | player | personal, but the spouse and children live in the host's house | OK `child_farmhand` (wedding, then a child), `proposal_ring`, `morning_scene_popup` |
 | Daily "used today" flags (`used_object_today`, `has_left_house_today`) | player | personal | Personal |
+| Game stats (`game_stats`: income by kind, items sold and acquired, monsters killed, playtime) | player | personal: each player's own record, as Stardew keeps per-player stats | Personal |
+| Renown reward chest (`renown_reward_inventory`, `Menu.RenownChest`) | player | personal: rank rewards land in the chest of the player who was raised | Personal (town rank row) |
+| Quest log, journal, relationships and baby journal screens | player | personal views of personal data | Personal |
 
 Not mechanics, left out: the "hound" file (a map helper for the game's own
 code), lights, shadows, camera, fonts, footsteps.
