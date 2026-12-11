@@ -284,6 +284,8 @@ in its own copy of town; the clock stays the session's.
 | Mechanic | Solo | Multiplayer rule | Mod | Status, proof |
 | --- | --- | --- | --- | --- |
 | Skills, XP, perks (Caldarus' statue) | | personal | personal | Personal |
+| Perks used while acting (Lumberjack, Earth Breaker, Heavy Duty, Harvest Time, Prepared Picker, Natural Beauty, Reclaimer, ...: `GridActions`, `Crops.gml`, `Digsite.gml`, `Breakables.gml`) | read when the player chops, mines, harvests, digs | the acting player's | each game reads its own player's perks | Personal, works as solo |
+| Perks used at night on the farm (Barnyard Bounty 1-3, Eggstra, Gemini Season, Close Bond 1-2, Currency of Care 2, True Trust, Welcome Home 1-2: `Stable.gml`, `Animal.gml`; Deliberate Debris 1-2: `NewDay.gml`, `NewSeason.gml`) | read in the new day for the animals and the farm's debris | the farm's night | the host's game runs the night, so only the host's perks count; a farmhand's ranching perks do nothing for the shared animals | Gap (from the scripts; untested). Decision 10 below |
 | Inventory, tools, armor, song crystals | | personal | personal | Personal |
 | Crafting at the stations (woodworking, cooking, blacksmithing, dragon forging, the Mill: `RecipeContext`) | from the bag and every chest; a recipe with a duration jumps the clock | personal recipes, shared chests | yes | OK `craft_from_chest` |
 | Spells, mana | | personal | personal; rain shared | OK `rain_spell_local` |
@@ -401,6 +403,11 @@ Decisions (2026-12-11):
    in. The even split is simpler and needs no record of who put what, but a
    player who shipped nothing earns as much as one who shipped a lot.
    Question for the maintainer (`TODO.md` section 3).
+10. **Night perks on shared animals and debris: count a perk if any player
+   of the farm has it** (proposed), as Terraria counts what either player
+   did. Today only the host's perks count, so a farmhand who chose ranching
+   perks gets nothing from them on the shared animals. Needs the host to
+   know the farmhands' night perks (`TODO.md` section 3).
 
 ## What to do next
 

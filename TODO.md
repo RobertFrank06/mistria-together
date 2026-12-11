@@ -64,6 +64,11 @@ Last full suite: 169/170 on `72f54d2` (67 min); the failure is fixed
   (`can_burn_fruit_trees`, `docs/MECHANICS.md` "The game's own settings").
   A farmhand with it on can burn the host's fruit trees. Use the host's
   setting on shared grids?
+- **Night perks only count for the host** (`docs/MECHANICS.md` decision
+  10). Ranching perks (Barnyard Bounty, Eggstra, Gemini Season, Close Bond,
+  ...) and Deliberate Debris are read in the host's new day, so a
+  farmhand's do nothing for the shared animals. Count a perk if any player
+  of the farm has it?
 - **Shipping bin with separate wallets** (`docs/MECHANICS.md` decision 9).
   Today the bin's total is split evenly between the players online; Stardew
   pays each player for what they put in. Keep the even split, or pay per
