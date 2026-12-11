@@ -119,6 +119,7 @@ What the mod itself adds, with no counterpart in solo play.
 | The host quits | the session ends; nothing of a farmhand's day is saved | the farmhand is told and sent back | OK `host_gone_notice` |
 | Saving | the host's save is the world; each farmhand's own save holds the character | only at the night, after the host's world is in | OK `farmhand_no_early_save`, `wallet_conservation` |
 | Seeing each other | others drawn with look, tools, held item, name; up to 8 players | a player in a scene is hidden | OK `movement_smooth`, `scene_hides_player`, `peer_faults` |
+| Hurting or bumping into each other | - | Terraria: PvP off by default, a toggle; Minecraft: PvP a server setting; Stardew: none | others are drawn only (`obj_mt_player`, no hit box or collision): tools, bombs (`CombatTarget.Enemy`) and spells never touch another player, and players walk through each other. Kept: a cozy game, like Stardew, no PvP option | OK by design (from the code) |
 | Giving items | drop it or put it in a chest (no trade window) | dropped items are picked up once | OK `items_pickup_once`, `chest_lock` |
 | Poor connection | play holds, changes arrive late but arrive | movement falls back to TCP | OK `bad_network` |
 | Text chat | Stardew, Terraria and Minecraft all have one | none | Missing; decision 6 below |
