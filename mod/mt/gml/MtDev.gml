@@ -908,6 +908,33 @@ function mt_dev_run(_cmd) {
                 _val.board = REQUEST_BOARD.to_array();
             }
             break;
+        case "object_at":
+            // The object rooted at x, y of this room ("" when none).
+            var _oai = mt_sync_find_by_root(GRID, _cmd.x, _cmd.y);
+            _val = { object: _oai == undefined ? "" : object_id_to_string(GRID.node_object_id[_oai]) };
+            break;
+        case "bomb_at":
+            // A Clod Bomb thrown onto cell x, y, as AriFsm's throw makes one
+            // (obj_player_bomb; it explodes after 120 frames and breaks grid
+            // objects within 32 px).
+            var _bx = _cmd.x * OBJECT_CELL_SIZE + 8;
+            var _by = _cmd.y * OBJECT_CELL_SIZE + 8;
+            var _bomb = instance_create_layer(_bx, _by, "Instances", obj_player_bomb);
+            _bomb.final_x = _bx;
+            _bomb.final_y = _by;
+            _bomb.draw_z_offset = 0;
+            _bomb.final_draw_z_offset = 0;
+            _bomb.start_z = 8;
+            _bomb.z = -8;
+            _bomb.move_draw_z = true;
+            _bomb.start_small = false;
+            _bomb.thrown_by_ari = true;
+            var _bl = List();
+            _bl.push(new LiveItem(ItemId.Bomb));
+            _bomb.setup(_bl);
+            _bomb.started_in_collision = false;
+            _val = { x: _bx, y: _by };
+            break;
         case "factory_get":
             // An apiary's or terrarium's request (the item it asks for) at x, y of this room.
             var _fgi = mt_sync_find_by_root(GRID, _cmd.x, _cmd.y);

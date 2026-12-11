@@ -94,6 +94,7 @@ What the mod itself adds, with no counterpart in solo play.
 | Water sprite statues (sprinklers) | essence stone in; waters soil around it at day end, one charge a day | shared | a farm object: the charge syncs like its contents; the host's day end waters, the morning snapshot carries growth and charge | OK `sprinkler_shared` (the farmhand's stone, one charge used, a watered turnip grows on both, one out of reach does not) |
 | Two players on one crop at once | - | one wins | the host's order wins; both may get the item | Known, accepted (README) |
 | Trees, rocks, debris | grid objects | shared | yes | OK `live_changes` |
+| Clod Bombs (a monster drop; thrown, break rocks, trees and objects within 32 px) | the explosion hits grid objects as a tool does | shared | the broken objects sync as changes | OK `bomb_shared` (the farmhand's bomb breaks a rock on the farm; it is gone for the host) |
 | Placing objects, fences, machines | grid objects | shared | yes, retried when someone stands on the spot | OK `live_place_refused` |
 | Chests | storage | shared, one player at a time | chest lock | OK `chest_lock`, `chest_change_far_room` |
 | Shipping bin | sold overnight | shared bin, value split or pooled | yes | OK `money_bin_split`, `money_empty_bin` |
