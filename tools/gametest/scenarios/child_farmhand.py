@@ -36,7 +36,7 @@ def drive(session, done, timeout=700):
             go_home([host])
             host.cmd({"cmd": "bed", "action": "sleep"})
             host_slept = True
-        time.sleep(1)
+        time.sleep(0.3)
     return done()
 
 
@@ -46,7 +46,7 @@ def night_into(session, c0, done):
         for g in session.all:
             if not g.cmd({"cmd": "textbox_next"})["open"]:
                 g.cmd({"cmd": "popup_close"})
-        time.sleep(0.5)
+        time.sleep(0.25)
     for g in session.all:
         settle(g, 60)
     go_home(session.all)

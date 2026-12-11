@@ -623,8 +623,19 @@ function mt_dev_run(_cmd) {
                 // A prompt: pick an answer as clicking it does.
                 _tb.select_prompt_option(_cmd[$ "option"] ?? 0);
             } else if (_tb != undefined && (_tb.state == TextboxState.Say || _tb.state == TextboxState.Info)) {
-                _tb.driver.prompt_index_selected = _cmd[$ "option"] ?? 0;
-                _tb.interact();
+                // As a click does (TextboxMenu's text think callback): first
+                // finish the typing; advance only once per line and never
+                // while the box is between states (`chain`). Interacting
+                // past these let a scene close an already closed box
+                // (TextboxMenu.gml:979, the Animal Festival judging).
+                if (!_tb.text.is_resting()) {
+                    _tb.text.counter = _tb.text.characters.count() - 1;
+                    _tb.text.pause_timer = 0;
+                    _tb.text.pause = false;
+                } else if (!_tb.interacted && _tb.chain == undefined) {
+                    _tb.driver.prompt_index_selected = _cmd[$ "option"] ?? 0;
+                    _tb.interact();
+                }
             }
             if (_tb != undefined) { _val.state = _tb.state; }
             break;
@@ -1814,6 +1825,8 @@ function mt_dev_tick() {
     // ("the impossible happened"; child_farmhand failed every time).
     var _slow = false;
     try { _slow = MIST.is_running() || ANCHOR.get_menu(Menu.Textbox) != undefined; } catch (_es) { _slow = false; }
+    // Every 2nd frame still trips it with the fixed textbox_next
+    // (child_farmhand, 2026-12-11): keep 6.
     if (!_slow || _rt.frame % 6 == 0) { mt_dev_poll_commands(); }
 
     if (_rt.frame % 6 == 0) {
