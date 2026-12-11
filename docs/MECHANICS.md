@@ -399,7 +399,8 @@ Decisions (2026-12-11):
 
 1. **Town rank and town upgrades: the farm's** (the maintainer). A joining
    farmhand's higher rank stays their own (`TODO.md` section 1).
-2. **Pet: the host's**, as in Stardew, where the farm has one pet. Keep the
+2. **Pet: the host's**: Stardew's starting pet is the farm's (1.6 adds more
+   pets bought from Marnie; Mistria has only the one story pet). Keep the
    Gap row only for drawing others' pets.
 3. **Mounts: each player's own and drawn for the others**, as Stardew's
    horses are. Today they are not drawn (Gap; `TODO.md` section 4).
