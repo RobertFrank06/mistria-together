@@ -1,0 +1,53 @@
+"""A Tesserae Tree on the shared farm drops 10 coins (10 gold each) when
+shaken, every 3 days. The farmhand shakes it: the host sees it reset and
+cannot shake it again, and 10 coins lie on the ground for both. Then both
+shake a ready tree at the same moment: still only 10 coins should come out
+(docs/MECHANICS.md, "Tesserae Tree")."""
+import time
+
+from gametest import expect, expect_equal, until
+
+NAME = "tesserae_shared"
+TAGS = ("sync", "items")
+PLAYERS = 2
+SETUP = "farm"
+
+
+def tree(g, x, y, **kw):
+    return g.cmd({"cmd": "tesserae", "x": x, "y": y, **kw})
+
+
+def coins(g):
+    return len([i for i in g.cmd({"cmd": "items_near"})["items"] if i["item"] == "tree_coin"])
+
+
+def run(session):
+    session.connect()
+    host, guest = session.host, session.guests[0]
+    at = host.cmd({"cmd": "place_free", "object": "tesserae_tree"})
+    x, y = at["x"], at["y"]
+    until(lambda: guest.cmd({"cmd": "object_at", "x": x, "y": y})["object"] == "tesserae_tree",
+          "the farmhand to have the tree", 15)
+    tree(host, x, y, grow=True)
+    until(lambda: tree(guest, x, y)["ready"], "the farmhand to see the tree ready", 15)
+    s = tree(guest, x, y, shake=True)
+    expect(s["shook"], f"the farmhand shook the tree ({s})")
+    until(lambda: not tree(host, x, y)["ready"], "the host to see the tree used", 15)
+    h = tree(host, x, y, shake=True)
+    expect(not h["shook"], f"the host cannot shake it again the same day ({h})")
+    until(lambda: coins(host) >= 10, "the host to see the coins", 15)
+    time.sleep(3)
+    expect_equal((coins(host), coins(guest)), (10, 10), "10 coins, seen by both")
+
+    # Both shake a ready tree at once.
+    host.cmd({"cmd": "items_clear"})
+    guest.cmd({"cmd": "items_clear"})
+    time.sleep(2)
+    tree(host, x, y, grow=True)
+    until(lambda: tree(guest, x, y)["ready"], "the farmhand to see it ready again", 15)
+    a = tree(host, x, y, shake=True)
+    b = tree(guest, x, y, shake=True)
+    time.sleep(4)
+    n = (coins(host), coins(guest))
+    print(f"    both shook: host {a['shook']}, farmhand {b['shook']}; coins host {n[0]}, farmhand {n[1]}")
+    expect(n[0] <= 10 and n[1] <= 10, f"no more than 10 coins from one ready tree ({n})")

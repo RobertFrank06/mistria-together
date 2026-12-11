@@ -26,7 +26,32 @@ V, X and Y: `git show 2628117:HANDOFF.md`).
   `textbox_next` in `MtDev.gml` now advances dialogue only as a real click
   can (typing finished, once per line, not between states). With it
   `animal_festival_scene` passes (2 of 2) and can leave manual mode; the
-  other dialogue scenarios pass too. Keep or drop it.
+  other dialogue scenarios pass too. The full suite passed with it and
+  `animal_festival_scene` out of manual mode (174/174, 2026-12-11). Keep or
+  drop it.
+- **Found by testing (2026-12-11): what has to be done.** Each has a
+  scenario that fails today; fix until it passes, then run the full suite.
+  - *Festival quest for a farmhand who joins late or comes back*
+    (`festival_join_late`, `festival_rejoin_late`): on Spring 17 the host has
+    `the_spring_festival`, the farmhand does not (new or returning). When a
+    farmhand's game takes a later date from the snapshot, start the quests
+    the skipped mornings would have started: the festival's
+    `associated_quest` when today is a festival day (`Festival.new_day`), and
+    the announcement scene's quest when the date is past it. Recommendation
+    11 in section 3 covers the wider case (mail, date quests, daily flags):
+    decide how far to go.
+  - *Tesserae Tree shaken by both players at once* (`tesserae_shared`): 20
+    coins instead of 10; one shake alone is shared correctly. The coins are
+    dropped by each game. Let only the host's acceptance count: a guest's
+    shake asks the host (as `bq` does for buildings), or the coins of the
+    second shake are dropped as one claimable set. Low priority: both must
+    press within the sync delay.
+  - *Growth spell, full cast* (`growth_spell_shared` passes, but only one of
+    four turnips grew): `cast_spell` threw "bad object" partway when the dev
+    command called it (the host's cast too), so the test covers one crop.
+    Find what is undefined outside the spell menu (likely the sound chain or
+    `obj_ari` state) and make the dev command cast like the menu, or check a
+    full cast by hand with the playtest tools.
 - **Flaky: `animal_festival_entry`** failed once (2026-12-10) waiting for the
   host to be free: the host was paused with no menu or scene open. Find what
   paused it if it comes back.
@@ -42,10 +67,9 @@ checklist in `AGENTS.md`, and the maintainer's go-ahead.
 Rows `docs/MECHANICS.md` still marks untested (2026-12-11), each needing a
 scenario or a playtest look before the tag. The rows with a real risk come first:
 - date photos hung by a farmhand (may show the wrong photo on other games)
-- growth spell and fire breath on shared crops, trees and objects
-- joining on a festival day
-- the Tesserae Tree used by two players the same day (coins twice?)
-- a farmhand rejoining after the host played days alone (skipped mornings: mail, date quests, daily flags)
+- fire breath on shared crops, trees and objects (growth: partly tested, section 1)
+- a farmhand rejoining after the host played days alone: mail, date quests and
+  daily flags (the festival quest is tested and missing, section 1)
 - March's 8-heart event played by a farmhand (it breaks one node)
 - mine floor kinds on a shared floor (enemy floors: each player's own monsters and ladder)
 - secret area chests, fish schools and dive spots (personal, from the scripts)
@@ -68,8 +92,9 @@ How to check each (written steps, no scenario yet; dev commands from `MtDev.gml`
 - look only (playtest tools): two players in one bed, carrying an animal,
   the Ocarina statue, a spouse gift used by both.
 
-Last full suite: 169/170 on `72f54d2` (67 min); the failure is fixed
-(`f648a68`). Manual `child_farmhand` passes (`2d952ee`).
+Last full suite: 174/174 on `4965a5c` plus the uncommitted rig fix (72 min,
+2026-12-11). The four scenarios added after it: three fail on the gaps in
+section 1, `growth_spell_shared` passes. Manual `child_farmhand` passes (`2d952ee`).
 
 ## 3. Decisions for the maintainer
 

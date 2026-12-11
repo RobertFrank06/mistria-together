@@ -972,6 +972,19 @@ function mt_dev_run(_cmd) {
             var _fgn = _fgi == undefined ? undefined : GRID.node_parent[_fgi];
             _val = { request: (_fgn == undefined || _fgn[$ "production_request"] == undefined) ? "" : item_id_to_string(_fgn.production_request) };
             break;
+        case "tesserae":
+            // The Tesserae Tree rooted at x, y of this room: `grow` makes it
+            // ready (day_count 3, as three new days would); `shake` uses it
+            // through the game's own interact (Interact.gml: 10 coins drop,
+            // the count goes back to 0).
+            var _tti = mt_sync_find_by_root(GRID, _cmd.x, _cmd.y);
+            if (_tti == undefined) { throw "no tree here"; }
+            var _ttn = GRID.node_parent[_tti];
+            if (_cmd[$ "grow"] == true) { _ttn.day_count = 3; }
+            var _tts = false;
+            if (_cmd[$ "shake"] == true) { _tts = interact(_ttn) != false; }
+            _val = { day: _ttn[$ "day_count"] ?? -1, ready: can_interact(_ttn), shook: _tts };
+            break;
         case "factory_ready":
             // The factory's request as new_day sets it once it has produced:
             // the first request item, reward tier 0.
@@ -2009,6 +2022,25 @@ function mt_sync_dev_command(_cmd) {
         case "rain_spell":
             // Summon Rain, as the spell casts it (X48).
             cast_spell(Spell.SummonRain);
+            break;
+        case "spell":
+            // Any spell by name (`growth`, `fire_breath`, ...), as the spell
+            // menu casts it: the game's own cast_spell, if it may be cast here.
+            var _sp = undefined;
+            switch (_cmd.name) {
+                case "growth": _sp = Spell.Growth; break;
+                case "fire_breath": _sp = Spell.FireBreath; break;
+                case "full_restore": _sp = Spell.FullRestore; break;
+                case "summon_rain": _sp = Spell.SummonRain; break;
+            }
+            if (_sp == undefined) { throw "unknown spell " + string(_cmd.name); }
+            // A new character has no mana yet: give it the most it can hold.
+            ARI.mana_max = max(ARI.mana_max, 8);   // the dearest spell costs 8
+            ARI.mana_current = ARI.mana_max;
+            var _spc = can_cast_spell(_sp);
+            var _spe = "";
+            if (_spc) { try { cast_spell(_sp); } catch (_e) { _spe = string(_e); } }
+            _val = { cast: _spc, error: _spe };
             break;
         case "water":
             // The watering can: the game's own water_node.
