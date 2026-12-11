@@ -38,6 +38,17 @@ Status: **OK** tested and works. **Untested** the mod handles it, no scenario
 proves it. **Gap** does not work as a player would expect, or probably does
 not. **Personal** each player has their own, on purpose (as in Stardew).
 
+## At a glance (2026-12-11)
+
+About 160 rows: about 100 tested and working (OK), 34 personal by design or
+by decision, 5 known limits the README names, 8 gaps, 4 untested from the
+scripts. Questions for the maintainer are the decisions near the end and
+`TODO.md` section 3. Gaps: monsters, pets and mounts not shared or drawn,
+two players can marry the same townsperson, fire burns fruit trees on the
+acting player's setting, no text chat, the town rank join rule (code still
+old), items the game moves aside itself. Untested: the growth and fire
+spells, fish spots, secret chests.
+
 ## The big picture
 
 The host's save is the world: the farm, the town's state, buildings, animals,
