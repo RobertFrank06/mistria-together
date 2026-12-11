@@ -41,6 +41,7 @@ It has two parts:
 - Townsfolk are each player's own, so two players can both court and marry the same townsperson.
 - The overnight farm work (animals, debris) runs on the host's game, so only the host's ranching perks count for the shared animals.
 - There is no text chat in the game; use voice or a chat app.
+- If the host plays days alone, a farmhand who joins later skips those mornings: letters, quests that start on a date and a festival's quest from those days may be missing for them.
 - Every player in a session is trusted. Anyone who joins (with the password, if one is set) can change shared state: gold in a shared wallet, dropped items, farm objects. Play with people you trust, and use a strong password on a public relay or on a host whose port is open to the internet (a short number can be guessed in minutes).
 - A farmhand's character is tied to a sidecar file in `mod_data/mistria_together/saves/`. If the save file is copied somewhere without that folder (for example by a cloud sync that skips it), it loads as an ordinary save of the host's farm, and Join will refuse it. Copy the `mod_data/mistria_together` folder together with the saves.
 - Passwords are stored in clear text on your computer (a host's with its farm, a guest's in the mod's settings file). Do not reuse an important password.
