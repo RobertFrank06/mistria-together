@@ -45,7 +45,7 @@ design or by decision, 5 known limits the README names, about 20 gaps (some
 minor), none untested. Questions for the maintainer are the decisions near
 the end and `TODO.md` section 3; what has to be done for each gap found by
 testing is in `TODO.md` section 1. Gaps: monsters, pets and mounts not
-shared or drawn, two players can marry the same townsperson, no text chat, items the game moves aside itself, date photos showing the wrong picture to
+shared or drawn, no text chat, items the game moves aside itself, date photos showing the wrong picture to
 others. Gaps from a look: a spell's glow and fire
 and a cast fishing line are not drawn for others (cosmetic).
 
@@ -134,7 +134,7 @@ What the mod itself adds, with no counterpart in solo play.
 | Hurting or bumping into each other | Terraria: PvP off by default, a toggle; Minecraft: PvP a server setting; Stardew: none | others are drawn only (`obj_mt_player`, no hit box or collision): tools, bombs (`CombatTarget.Enemy`) and spells never touch another player, and players walk through each other. Kept: a cozy game, like Stardew, no PvP option | OK by design (from the code) |
 | Giving items | drop it or put it in a chest (no trade window) | dropped items are picked up once | OK `items_pickup_once`, `chest_lock` |
 | Poor connection | play holds, changes arrive late but arrive | movement falls back to TCP | OK `bad_network` |
-| Two players marrying the same townsperson | Stardew: one player per villager (who wins a race is not documented) | not blocked: each game has its own townsfolk, so each sees their own spouse | Gap against the rule (decision 4 below); `marry_same_townsperson`: both players get engaged to Juniper |
+| Two players marrying the same townsperson | Stardew: one player per villager (who wins a race is not documented) | each game sends its fiances and spouses (`ms`); the romance choice with a townsperson another online player is engaged or married to is locked (`dialogue.romance_prompt_guard`). A player who is offline is not known | OK `marry_same_townsperson` (after the host proposes to Juniper the farmhand's romance choice with her is locked, the host's stays open). Gap: a proposal made before the other player joined, or while they are offline, is not refused |
 | Different versions | Stardew, Terraria and Minecraft all refuse a player on another game version | a different Mistria Together version is refused ("mod version mismatch", `MT_PROTO` in the hub). The game's own version (Fields of Mistria 1.0.8 vs a later patch) is compared in `hi`: item and object ids, scripts and save fields can differ between patches, and the mod sends objects as the game's own save data | OK `game_version_refused`: `hi` carries the game version (`gv`) and the MOMI mod list (`mods`); a farmhand whose game version differs from the host's leaves with a notice; a host only toasts about a guest on another version; a different mod list only toasts |
 | Other mods installed | tModLoader downloads the server's mods on join and refuses mismatched versions; SMAPI has no built-in check (a community mod adds one) | not compared: a content mod that adds items or objects on one side only can send ids the other game does not know | OK `mod_item_unknown` (an item id the receiver lacks loads as `unknown_item`, but each game keeps the original entry per object and slot and sends it back with its original id, so the player with the mod keeps the item), and `hi` lists each player's MOMI mods with a toast on a difference |
 | Different game languages | all three: each player sees their own language | the game's state is sent as ids, so each game shows items, townsfolk and places in its own language. The mod's own screens and messages (Multiplayer menu, "could not finish the building" reasons) are English only | OK for the game; the mod's text is English only (Known) |
@@ -419,9 +419,8 @@ Decisions (2026-12-11):
 3. **Mounts: each player's own and drawn for the others**, as Stardew's
    horses are. Today they are not drawn (Gap; `TODO.md` section 4).
 4. **One townsperson marries one player**, as in Stardew (one player per
-   villager; here the first proposal the host records wins). Today a second player can marry the same townsperson (each game
-   has its own townsfolk). Proposed fix: the host keeps who is married to
-   whom and a proposal to someone taken is refused (`TODO.md` section 3).
+   villager; here the first proposal the host records wins). Done: each player sends who they are engaged or married to and
+   the romance choice with that townsperson is locked for the others.
    Players marrying each other (Stardew allows it) is not in this game.
 5. **Monsters on a shared mine floor: shared, drops to whoever kills them**,
    as in Stardew's shared floors; Terraria gives each player their own boss

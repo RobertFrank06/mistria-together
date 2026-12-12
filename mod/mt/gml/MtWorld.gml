@@ -55,6 +55,7 @@ function mt_world_on_peer_joined(_id) {
     var _w = mt_world_state();
     _w.time_sent_frame = -100000;    // push the time to the newcomer right away
     mt_progress_send_all(_id);
+    mt_progress_state().taken_sent = "";   // the newcomer learns who is engaged or married
     if (mt_is_host() && _w.mines && _w.mine_itin == undefined) { mt_mines_host_make(); }
     if (mt_is_host() && _w.mine_itin != undefined) { mt_send(_id, { t: "mi", l: _w.mine_itin }); }
 }
@@ -262,7 +263,7 @@ function mt_world_on_message(_peer, _t, _d) {
         mt_items_on_message(_peer, _t, _d);
         return;
     }
-    if (_t == "mu" || _t == "md" || _t == "an" || _t == "wu" || _t == "wg" || _t == "bq" || _t == "bn" || _t == "dc" || _t == "ft" || _t == "rg" || _t == "rt" || _t == "pk") {
+    if (_t == "mu" || _t == "md" || _t == "an" || _t == "wu" || _t == "wg" || _t == "bq" || _t == "bn" || _t == "dc" || _t == "ft" || _t == "rg" || _t == "rt" || _t == "pk" || _t == "ms") {
         mt_progress_on_message(_peer, _t, _d);
         return;
     }

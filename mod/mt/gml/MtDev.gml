@@ -2210,6 +2210,10 @@ function mt_sync_dev_command(_cmd) {
             // The tool plays a sound through a "doppel"; a silent stand-in does here.
             _val = { tilled: hoe_node(GRID, _x, _y, { play_good: function(_sfx) {} }) };
             break;
+        case "romance_allowed":
+            // Would the game let this player pick a romance choice with Juniper?
+            _val = { allowed: mmapi_check_guards("dialogue.romance_prompt_guard", { npc_id: NpcId.Juniper }) != false };
+            break;
         case "wallpaper_guard":
             // Would the game let this player use a wallpaper item? (X52)
             var _wpi = undefined;

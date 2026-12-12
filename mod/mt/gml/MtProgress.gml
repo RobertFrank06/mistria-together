@@ -594,6 +594,7 @@ function mt_progress_tick() {
         mt_progress_daycare_scan();
         mt_progress_rank_tick();
         mt_progress_perks_tick();
+        mt_progress_marriage_tick();
         // The museum only grows: a guest that donated while it was offline
         // tells everybody once the world is in place (X35).
         if (!mt_is_host() && !(_p[$ "museum_sent"] ?? false) && mt_sync_state().adopted) {
@@ -678,6 +679,7 @@ function mt_progress_on_message(_peer, _t, _d) {
                 break;
             case "an": mt_progress_apply_animal(_d); break;
             case "dc": mt_progress_apply_daycare(_peer, _d); break;
+            case "ms": if (is_array(_d[$ "n"])) { _peer.taken = _d.n; } break;
             case "pk": if (mt_is_host() && is_array(_d[$ "p"])) { mt_progress_peer_perks()[$ string(_peer.id)] = _d.p; } break;
             case "rg": if (mt_is_host()) { mt_progress_rank_from_guest(_peer, _d); } break;
             case "rt":
@@ -877,4 +879,43 @@ function mt_progress_perks_on_menu(_ctx) {
     } catch (_e) {
         mmapi_warn_rate_limited("mt_perks_hold", MT_MOD, "night perks failed: " + string(_e));
     }
+}
+
+
+// --- one player per townsperson (decision 2) ---------------------------------------------------
+// Each game keeps its own townsfolk, so nothing stopped two players from
+// marrying the same one. Every player sends the townspeople they are engaged
+// or married to (`ms`); the romance choice in a conversation is locked for
+// someone another online player has (the game's `dialogue.romance_prompt_guard`).
+
+function mt_progress_marriage_tick() {
+    if (ARI == undefined) { return; }
+    var _p = mt_progress_state();
+    var _mine = [];
+    for (var _i = 0; _i < NpcId.LEN; _i++) {
+        var _n = NPCS[_i];
+        if (_n != undefined && (_n.is_spouse() || _n.is_fiance())) { array_push(_mine, _i); }
+    }
+    var _key = json_stringify(_mine);
+    if (_key == (_p[$ "taken_sent"] ?? "[]")) { return; }
+    _p.taken_sent = _key;
+    mt_send(MT_TO_ALL, { t: "ms", n: _mine });
+}
+
+function mt_progress_guard_romance(_ctx) {
+    if (!mt_night_active()) { return true; }
+    try {
+        var _npc = is_struct(_ctx) ? _ctx[$ "npc_id"] : undefined;
+        if (_npc == undefined) { return true; }
+        var _rt = __mt_rt();
+        for (var _i = 0; _i < array_length(_rt.peer_ids); _i++) {
+            var _peer = _rt.peers[$ string(_rt.peer_ids[_i])];
+            if (_peer == undefined) { continue; }
+            var _t = _peer[$ "taken"];
+            if (is_array(_t) && array_contains(_t, _npc)) { return false; }
+        }
+    } catch (_e) {
+        mmapi_warn_rate_limited("mt_romance_guard", MT_MOD, "romance guard failed: " + string(_e));
+    }
+    return true;
 }
