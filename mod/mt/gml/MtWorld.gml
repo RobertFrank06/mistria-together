@@ -26,6 +26,7 @@ function mt_world_reset() {
     var _old = _rt.world;
     // Give a guest back its own day length.
     if (_old != undefined && _old[$ "own_mpd"] != undefined) { MINUTES_PER_DAY = _old.own_mpd; }
+    if (_old != undefined && _old[$ "own_fbt"] != undefined) { try { SETTINGS.set("can_burn_fruit_trees", _old.own_fbt); } catch (_ef) {} }
     _rt.world = {
         time_sent_frame: -100000,
         time_sent_key: "",
@@ -39,6 +40,7 @@ function mt_world_reset() {
         mines: false,           // shared mine floors (the host's setting)
         mine_seed: 1,           // session seed for floor generation
         own_mpd: undefined,     // guest: its own MINUTES_PER_DAY while following the host's
+        own_fbt: undefined,     // guest: its own "can burn fruit trees" while following the host's
     };
     mt_sync_reset();
 }
@@ -85,6 +87,7 @@ function mt_world_time_message() {
         w: WEATHER.weather,
         fc: WEATHER.forecast,
         us: WEATHER.under_spell == true ? 1 : 0,
+        fb: SETTINGS.get("can_burn_fruit_trees") == false ? 0 : 1,
     };
 }
 
@@ -202,6 +205,15 @@ function mt_world_on_time(_peer, _d) {
     _w.st_night = _d[$ "night"] == 1;
     _w.mines = _d[$ "mn"] == 1;
     if (is_numeric(_d[$ "ms"])) { _w.mine_seed = _d.ms; }
+    // Fire on fruit trees follows the host's setting: the trees are the farm's
+    // (DESIGN section 3). A guest takes the host's value while in the session.
+    if (is_numeric(_d[$ "fb"])) {
+        try {
+            if (_w.own_fbt == undefined) { _w.own_fbt = SETTINGS.get("can_burn_fruit_trees") != false; }
+            var _fbv = _d.fb == 1;
+            if (SETTINGS.get("can_burn_fruit_trees") != _fbv) { SETTINGS.set("can_burn_fruit_trees", _fbv); }
+        } catch (_efb) { mmapi_warn_rate_limited("mt_fruit_burn", MT_MOD, "could not follow the host's fire setting: " + string(_efb)); }
+    }
 
     if (is_numeric(_d[$ "mpd"]) && _d.mpd > 0 && _d.mpd != MINUTES_PER_DAY) {
         if (_w.own_mpd == undefined) { _w.own_mpd = MINUTES_PER_DAY; }

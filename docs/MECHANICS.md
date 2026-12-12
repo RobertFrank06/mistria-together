@@ -45,8 +45,7 @@ design or by decision, 5 known limits the README names, about 20 gaps (some
 minor), none untested. Questions for the maintainer are the decisions near
 the end and `TODO.md` section 3; what has to be done for each gap found by
 testing is in `TODO.md` section 1. Gaps: monsters, pets and mounts not
-shared or drawn, two players can marry the same townsperson, fire burns
-fruit trees on the acting player's setting, no text chat, items the game moves aside itself, a farmhand's
+shared or drawn, two players can marry the same townsperson, no text chat, items the game moves aside itself, a farmhand's
 ranching perks not counting at night, the game's version and other mods not
 compared, date photos showing the wrong picture to
 others. Gaps from a look: a spell's glow and fire
@@ -172,7 +171,7 @@ Each game reads its own settings file. Most are looks, sound and controls
 | Day length (`day_time_speed`) | minutes per in-game day | one for the session | the host's | OK `clock_day_length`, `clock_day_length_restored` |
 | Pause when unfocused (`pause_on_unfocus`) | stops the game in the background | must not stop a session | the game keeps running while in a session (README) | OK |
 | Oversleep penalty (`oversleep_penalty`) | passing out wakes you at 10:00 | each player's own: it only moves that player's waking | the morning jump does not move the session clock (time skips) | Personal (from the scripts, `AriUtils.gml:109`) |
-| Fire burns fruit trees (`can_burn_fruit_trees`) | a fire spell may burn fruit trees (`Chop.gml:60`) | the farm's trees are shared, so it should be the host's setting | today the acting player's own setting decides, so a farmhand with it on can burn the host's fruit trees | Gap `fire_fruit_tree_setting` (fails as expected: with the host's setting off and the farmhand's on, the farmhand's fire burns an apple tree, gone for the host too). Decision: the host's setting should count on shared grids (`TODO.md` section 3) |
+| Fire burns fruit trees (`can_burn_fruit_trees`) | a fire spell may burn fruit trees (`Chop.gml:60`) | the farm's trees are shared, so it is the host's setting | the host sends its setting in `tm` (`fb`); a farmhand's game takes it while in the session (its own value is put back when it leaves) | OK `fire_fruit_tree_setting` (host off: the farmhand's fire, even with their own setting on, leaves the tree on both farms; host on: it burns on both) |
 
 ## Day and time
 

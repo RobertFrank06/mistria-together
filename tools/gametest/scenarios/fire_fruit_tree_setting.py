@@ -5,7 +5,9 @@ burns fruit trees"; TODO.md section 3) is that the host's setting counts. The
 host turns it off, the farmhand leaves it on and burns an apple tree on the
 shared farm (the call the fire makes each frame it touches a tree). Under
 the proposed rule the tree stays. Control: with the farmhand's setting off
-too, their fire does not hurt it. Fails today, as expected."""
+too, their fire does not hurt it. Under the rule the host's setting counts for both."""
+import time
+
 from gametest import FARM_X, FARM_Y, expect, until
 
 NAME = "fire_fruit_tree_setting"
@@ -35,19 +37,20 @@ def run(session):
     x, y = cells[len(cells) // 2]
     until(lambda: at(guest, x, y) == TREE, "the farmhand to have the tree", 15)
     host.cmd({"cmd": "setting", "key": "can_burn_fruit_trees", "value": False})
-    guest.cmd({"cmd": "setting", "key": "can_burn_fruit_trees", "value": False})
+    time.sleep(3)   # the host's setting reaches the farmhand with the time message
     b = guest.cmd({"cmd": "burn", "x": x, "y": y, "n": 5000})
     expect(b["calls"] == 5000 and at(guest, x, y) == TREE,
-           f"control: with both settings off the fire does not hurt it ({b})")
+           f"control: with the host's setting off the fire does not hurt it ({b})")
+    # The farmhand turns it on for themselves: the host's setting still counts.
     guest.cmd({"cmd": "setting", "key": "can_burn_fruit_trees", "value": True})
+    time.sleep(3)
     b = guest.cmd({"cmd": "burn", "x": x, "y": y, "n": 20000})
-    g = at(guest, x, y)
-    print(f"    with the farmhand's setting on: {b}, the farmhand's farm has {g!r} there")
-    expect(g != TREE, "with their setting on, the farmhand's fire burns it in their game")
-    try:
-        until(lambda: at(host, x, y) != TREE, "the host's tree to change", 10)
-    except Exception:
-        pass
-    h = at(host, x, y)
-    print(f"    the host's farm has {h!r} there")
-    expect(h == TREE, "the host's setting (off) counts: the apple tree stays on the shared farm")
+    print(f"    with the farmhand's own setting on: {b}")
+    expect(at(guest, x, y) == TREE and at(host, x, y) == TREE,
+           "the host's setting (off) counts: the apple tree stays on both farms")
+    # With the host's setting on, fire burns it (the rule works both ways).
+    host.cmd({"cmd": "setting", "key": "can_burn_fruit_trees", "value": True})
+    time.sleep(3)
+    b = guest.cmd({"cmd": "burn", "x": x, "y": y, "n": 20000})
+    expect(at(guest, x, y) != TREE, f"with the host's setting on the fire burns it ({b})")
+    until(lambda: at(host, x, y) != TREE, "the host's farm to lose the tree too", 15)

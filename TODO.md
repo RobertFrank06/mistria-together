@@ -63,7 +63,7 @@ V, X and Y: `git show 2628117:HANDOFF.md`).
 
 ## 2. Release 1.6.2
 
-On `main`, not tagged (`MT_PROTO` 18; contents in `AGENTS.md`, version
+On `main`, not tagged (`MT_PROTO` 19; contents in `AGENTS.md`, version
 plan). **Not tagged until every mechanic is checked to work** (maintainer,
 2026-12-11): every `docs/MECHANICS.md` row OK or a gap the maintainer
 accepts, the manual scenarios included, and section 1 done. Then the release
@@ -132,13 +132,6 @@ much they matter for playing together:
   features). Stardew and Terraria show other players; the mod shows name
   tags only in the world. Stardew's host can `/kick`; here only a password
   keeps someone out. Add either?
-- **Fire burning fruit trees follows the acting player's setting**
-  (`can_burn_fruit_trees`, `docs/MECHANICS.md` "The game's own settings").
-  A farmhand with it on can burn the host's fruit trees. Use the host's
-  setting on shared grids? Tested by `fire_fruit_tree_setting` (2026-12-12):
-  with the host's setting off and the farmhand's on, the farmhand's fire
-  burns an apple tree and it is gone on the host's farm too (with both off
-  it stays). It checks the proposed rule and fails today.
 - **Night perks only count for the host** (`docs/MECHANICS.md` decision
   10). Ranching perks (Barnyard Bounty, Eggstra, Gemini Season, Close Bond,
   ...) and Deliberate Debris are read in the host's new day, so a
