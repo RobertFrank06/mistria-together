@@ -134,3 +134,13 @@ today's behaviour. Change one only when the maintainer asks.
 `tools/playtest.py` and its MCP server (`docs/PLAYTEST.md`): look at what a
 farmhand sees before writing a scenario for it. New game systems found get a
 row in `docs/MECHANICS.md` and a scenario.
+
+## Playthrough notes (2026-12-12, short)
+
+A two-player look with real inputs (start, give items, walk, tool press,
+screenshots of both screens): presence, name tags, the shared clock and the
+toasts looked right. Not played end to end: the rig's fresh farm is overgrown
+and the dev `give` fills the bar with identical tool icons, so real tilling,
+planting and a full day were not reached. Do that by hand on a real save
+before tagging; the gaps listed above (monsters, pet, mounts, spell glow,
+fishing line, date photos) are what two players will notice first.
