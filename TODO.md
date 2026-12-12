@@ -151,3 +151,10 @@ summary, and the next morning on both screens. Both screens showed the same
 ground, the crop had grown one day on both, and the guest got "Caught up with
 P1's world" after the night (a toast a guest sees every morning; maybe too
 chatty). Mines and a rejoin were not played by hand (scenarios cover them).
+
+Third pass: shared mine floor 1 looked identical on both screens (rocks, a
+slime, the ladder), a rock broken by one player was gone on the other, and a
+guest quit to the title and rejoined (back in the house, online, same day).
+The idle host was knocked out by the slime and went through the clinic and the
+summary while the guest kept playing: matches DESIGN (the clock never waits for
+a scene), but the guest got no hint that the host was in the summary.
