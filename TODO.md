@@ -95,6 +95,13 @@ V, X and Y: `git show 2628117:HANDOFF.md`).
     `TreasureChestSecret`). Leave `TreasureChestSecret` out of the
     opened-chest sync so each game opens its own, then check the scenario
     passes and that mine chests are still shared (`mine_chest_shared`).
+  - *A spell's look is not drawn for the others* (looked at with the
+    playtest tools, no scenario): during Fire Breath the caster glows and
+    breathes fire in their own game, and the others see them standing idle;
+    the fire's effect on objects is shared (`fire_breath_shared`). The pose
+    carries only the base animation, and the breath is drawn by the caster's
+    own spell state (`AriFsm.gml`, `emit_fire`). Cosmetic: send the active
+    spell in `ps` and draw its glow and fire on the other players' copy.
 - **Flaky: `animal_festival_entry`** failed once (2026-12-10) waiting for the
   host to be free: the host was paused with no menu or scene open. Find what
   paused it if it comes back.
