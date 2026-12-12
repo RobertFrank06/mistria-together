@@ -75,6 +75,13 @@ V, X and Y: `git show 2628117:HANDOFF.md`).
     guest's chest with the host's kind when the floor's objects arrive. Then
     check what opening the chest does for the other player (one shared chest,
     or one each) and decide which is wanted.
+  - *Date photos hung by a farmhand* (from the scripts, no scenario; rows
+    "Date photos" in `docs/MECHANICS.md`): a placed photo keeps only an index
+    into its owner's `DATE_PHOTOS`, so another player viewing it sees their
+    own photo at that index, or a placeholder; never a crash. The house is
+    shared, so a photo a farmhand hangs at home is seen by everyone. Low priority:
+    either send the photo itself with the object, or show the frame only to
+    players who are not its owner.
 - **Flaky: `animal_festival_entry`** failed once (2026-12-10) waiting for the
   host to be free: the host was paused with no menu or scene open. Find what
   paused it if it comes back.
@@ -89,27 +96,23 @@ checklist in `AGENTS.md`, and the maintainer's go-ahead.
 
 Rows `docs/MECHANICS.md` still marks untested (2026-12-11), each needing a
 scenario or a playtest look before the tag. The rows with a real risk come first:
-- date photos hung by a farmhand (may show the wrong photo on other games)
 - growth spell on shared crops (partly tested, section 1); fire breath on the
   farm is tested and OK (`fire_breath_shared`)
 - a farmhand rejoining after the host played days alone: mail and date
-  quests (the festival quest and the daily flags are tested and missing,
-  section 1)
+  quests are not tested, but come from the same missing morning
+  (`ARI.inbox.on_new_day`, `NewDay.gml:192`) as the festival quest and the
+  daily flags, which are tested and missing (section 1, recommendation 11)
 - secret area chests, fish schools and dive spots (personal, from the scripts)
 - night perks (a known gap; a test only after decision 10)
-- look only: sharing a bed, carrying an animal, the Ocarina statue, spouse gift furniture
+- look only: carrying an animal, the Ocarina statue (one bed for two is
+  covered by every night scenario; spouse gift furniture and the espresso
+  machine by `once_a_day_shared_object`)
 
 How to check each (written steps, no scenario yet; dev commands from `MtDev.gml`):
-- date photos: farmhand with a date photo (`date_farmhand` gets one) hangs it
-  in the host's house; expect the same picture in both games, or no crash.
-- growth spell / fire breath: farmhand casts on host crops and a tree next to
-  the host; expect the same objects in both games (`expect_same_world`).
-- festival join: host on Spring 17 at noon, farmhand joins, walks to town;
-  expect the festival built and the farmhand counted at the day's end.
+- growth spell: a full cast by hand (playtest tools), see section 1.
 - secret chests, fish spots: farmhand and host each open or fish; expect each
   gets their own item and nothing is duplicated in the world.
-- look only (playtest tools): two players in one bed, carrying an animal,
-  the Ocarina statue, a spouse gift used by both.
+- look only (playtest tools): carrying an animal, the Ocarina statue.
 
 Last full suite: 175/178 on `5f3221b` plus the run-order change (68 min,
 2026-12-11). The three failures are the gaps in section 1

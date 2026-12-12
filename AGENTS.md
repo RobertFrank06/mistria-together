@@ -410,7 +410,9 @@ Found while building the group day end:
   false). Per-frame night logic therefore runs outside the in-world tick, and
   the companion's "ready" flag means "a save is loaded", not "in world"
   (otherwise the session drops at every day end; fixed in `MtIpc.gml`).
-- Houses are per-player locations; compare world digests on the farm.
+- Compare world digests on the farm. (Found then: houses were per player.
+  Since then the house is the host's and shared, DESIGN section 2;
+  `mt_sync_grid_shared` shares every location but unshared mine floors.)
 
 Found while building the 1.5 menus (UI spike):
 - The game's Settings screen (`SettingsMenu`) takes an extra category after it
