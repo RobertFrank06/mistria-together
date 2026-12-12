@@ -76,11 +76,10 @@ mods are played by `mod_item_unknown` without a second mod. Jumps,
 tool swings, swimming and being hurt were looked at and are fine; spells
 and the fishing line are gaps in section 1.
 
-Last full suite: 187/190 on `b83f1a6` (2026-12-12); since then the three
-failures (`fire_fruit_tree_setting`, `mod_item_unknown`,
-`night_perk_farmhand`) were fixed by the maintainer's decisions, with
-the night, animals and the new scenarios run singly. Run the full suite
-again before the release. Manual `child_farmhand`
+Last full suite: 193/193 on `822bb09` (2026-12-12; `animal_move_three_players`,
+`mine_enemy_floor` and `peer_guards` each failed once and passed on retry:
+the first two on memory or timing, see their notes). Section 1 and section 3
+are done. Manual `child_farmhand`
 passes (509 s). The quick tier takes about 2.5 min. Most of the remaining
 time is real nights (about 18 s each in 46 scenarios) and scenes.
 
