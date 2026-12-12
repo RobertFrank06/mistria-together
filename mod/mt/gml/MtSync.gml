@@ -827,7 +827,60 @@ function mt_sync_object_removal_synced(_oid) {
 function mt_sync_object_data(_node) {
     var _invs = List();
     var _obj = create_grid_object_serialization_data(_node, _invs);
-    return { o: _obj, iv: _invs.to_array() };
+    var _data = { o: _obj, iv: _invs.to_array() };
+    mt_sync_restore_unknown(_node, _data);
+    return _data;
+}
+
+// Items from a mod this game lacks (decision 7, `mod_item_unknown`): the game
+// loads an unknown item id as its placeholder, so a container sent on would
+// lose the other player's item. The original entries are kept per object and
+// slot when it is loaded, and put back where the placeholder is still in the
+// same slot when the object is sent again.
+function mt_sync_unknown_key(_x, _y) { return string(_x) + ":" + string(_y); }
+
+function mt_sync_keep_unknown(_x, _y, _iv) {
+    var _s = mt_sync_state();
+    if (_s[$ "unknown"] == undefined) { _s.unknown = {}; }
+    var _key = mt_sync_unknown_key(_x, _y);
+    struct_remove(_s.unknown, _key);
+    if (!is_array(_iv)) { return; }
+    var _kept = [];
+    var _any = false;
+    for (var _i = 0; _i < array_length(_iv); _i++) {
+        var _inv = _iv[_i];
+        if (!is_array(_inv)) { continue; }
+        for (var _j = 0; _j < array_length(_inv); _j++) {
+            var _slot = _inv[_j];
+            if (!is_struct(_slot) || !is_struct(_slot[$ "item"]) || !is_string(_slot.item[$ "item_id"])) { continue; }
+            if (try_string_to_item_id(_slot.item.item_id) == undefined) {
+                array_push(_kept, { i: _i, j: _j, item: json_parse(json_stringify(_slot.item)) });
+                _any = true;
+            }
+        }
+    }
+    if (_any) { _s.unknown[$ _key] = _kept; }
+}
+
+function mt_sync_restore_unknown(_node, _data) {
+    var _s = mt_sync_state();
+    var _all = _s[$ "unknown"];
+    if (_all == undefined) { return; }
+    var _kept = _all[$ mt_sync_unknown_key(_node.top_left_x, _node.top_left_y)];
+    if (_kept == undefined || !is_array(_data.iv)) { return; }
+    var _placeholder = item_id_to_string(ItemId.UnknownItem);
+    for (var _n = 0; _n < array_length(_kept); _n++) {
+        var _i = _kept[_n].i;
+        var _j = _kept[_n].j;
+        if (_i >= array_length(_data.iv)) { continue; }
+        var _inv = _data.iv[_i];
+        if (is_struct(_inv)) { _inv = _inv.serialize(); _data.iv[_i] = _inv; }
+        if (!is_array(_inv) || _j >= array_length(_inv)) { continue; }
+        var _slot = _inv[_j];
+        if (is_struct(_slot) && is_struct(_slot[$ "item"]) && _slot.item[$ "item_id"] == _placeholder) {
+            _slot.item = json_parse(json_stringify(_kept[_n].item));
+        }
+    }
 }
 
 // `_data` and `_sig` may be given by a caller that has just serialized the same
@@ -1203,6 +1256,7 @@ function mt_sync_apply_object(_d) {
         mt_sync_drain_storage(_grid.node_parent[_existing]);
         erase_object_node(_grid, _existing);
     }
+    try { mt_sync_keep_unknown(_d.x, _d.y, _d[$ "iv"]); } catch (_eu) { mmapi_warn_rate_limited("mt_unknown_items", MT_MOD, "could not keep unknown items: " + string(_eu)); }
     _grid.load_objects([_obj], mt_sync_inventories(_d[$ "iv"]));
     // A chest just replaced: the proposal guard must know its rings (1h).
     if (is_array(_d[$ "iv"]) && array_length(_d.iv) > 0) {

@@ -6,8 +6,10 @@ no game knows, as a game with an item mod would. The host must stay online
 (the game loads an unknown id as its "unknown" placeholder,
 `string_to_item_id_or_unknown`). Then the host changes the bin: the bin
 goes back to the farmhand, whose real item (here the turnip standing in for
-the modded item) must not be replaced by the placeholder. Expected to fail
-today: the item is lost for the player who has the mod."""
+the modded item) must not be replaced by the placeholder: the host sends
+the unknown entry back with its original id (`mt_sync_keep_unknown`). The
+farmhand's game here lacks that id too, so it is checked in what the
+farmhand's game keeps, not in its bin."""
 import time
 
 from gametest import expect, until
@@ -41,4 +43,7 @@ def run(session):
     g = items(guest)
     print(f"    after the host adds a turnip, the farmhand's bin holds {g}")
     expect(guest.state().get("online"), "the farmhand is still online")
-    expect(g.count("turnip") >= 2, "the farmhand's own item is still there, not the unknown placeholder")
+    kept = guest.cmd({"cmd": "unknown_kept"})["text"]
+    print(f"    the farmhand's game keeps {kept}")
+    expect("mt_test_modded_item" in kept, "the unknown item came back with its original id, not as the placeholder")
+    expect("mt_test_modded_item" in host.cmd({"cmd": "unknown_kept"})["text"], "the host kept it too")

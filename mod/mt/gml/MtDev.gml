@@ -760,6 +760,10 @@ function mt_dev_run(_cmd) {
             mt_sync_publish({ t: "wo", g: mt_sync_grid_ref(GRID), x: _mbn.top_left_x, y: _mbn.top_left_y, o: _mbd.o, iv: _mbiv });
             _val = { renamed: _mbdone };
             break;
+        case "unknown_kept":
+            // The unknown item ids this game keeps to send back (mt_sync_keep_unknown).
+            _val = { text: json_stringify(mt_sync_state()[$ "unknown"] ?? {}) };
+            break;
         case "bin_items":
             // The item names in this room's shipping bin.
             var _bin_inv = mt_dev_bin().inventory;

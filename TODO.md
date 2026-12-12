@@ -76,14 +76,11 @@ mods are played by `mod_item_unknown` without a second mod. Jumps,
 tool swings, swimming and being hurt were looked at and are fine; spells
 and the fishing line are gaps in section 1.
 
-Last full suite: 187/190 on `b83f1a6` (2026-12-12; `factory_collect_farmhand` and `peer_guards` failed once and passed on retry). The three failures
-are the scenarios that check a rule the maintainer has not decided yet
-(section 3): `fire_fruit_tree_setting`, `mod_item_unknown`,
-`night_perk_farmhand`. `animal_move_three_players` failed once (a game
-exited while waiting for online, memory) and passed on retry. The gaps that
-were open in section 1 and are fixed: the festival quest, daily flags and
-letters after a rejoin, the Tesserae Tree, the enemy floor chest, secret
-chests. Manual `child_farmhand`
+Last full suite: 187/190 on `b83f1a6` (2026-12-12); since then the three
+failures (`fire_fruit_tree_setting`, `mod_item_unknown`,
+`night_perk_farmhand`) were fixed by the maintainer's decisions, with
+the night, animals and the new scenarios run singly. Run the full suite
+again before the release. Manual `child_farmhand`
 passes (509 s). The quick tier takes about 2.5 min. Most of the remaining
 time is real nights (about 18 s each in 46 scenarios) and scenes.
 
@@ -132,14 +129,6 @@ much they matter for playing together:
   features). Stardew and Terraria show other players; the mod shows name
   tags only in the world. Stardew's host can `/kick`; here only a password
   keeps someone out. Add either?
-- **Items from a mod the other game lacks** (the warning on different mod lists is done, `game_version_refused`; tested by
-  `mod_item_unknown` (2026-12-12, an unknown item id sent in the shipping
-  bin, as a game with an item mod would): nothing crashes and both stay
-  online, but the host loads it as `unknown_item`, and when the host then
-  changes the bin the farmhand's own item is replaced by `unknown_item`:
-  the player with the mod loses it). A receiver could keep
-  a container it cannot read fully as it was sent (not load it, or keep the
-  unknown entries' original ids and send those back).
 - **Date photos placed by a farmhand** (`docs/MECHANICS.md`, Date photos): others see the wrong photo or a placeholder (checked in the scripts: no crash). Accept as cosmetic, or keep placed photos off shared grids?
 - **Shipping bin with separate wallets** (`docs/MECHANICS.md` decision 9).
   Today the bin's total is split evenly between the players online; Stardew
