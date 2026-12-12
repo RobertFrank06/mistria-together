@@ -666,6 +666,12 @@ function mt_dev_run(_cmd) {
             ARI.wedding_date = days(get_days(CALENDAR.time) + 1);
             _val = { date: ARI.wedding_date };
             break;
+        case "perk":
+            // Give this player a perk by name (`close_bond`), as choosing it
+            // at Caldarus' statue does (Ari.gml acquire_perk).
+            ARI.acquire_perk(string_to_perk(_cmd.name));
+            _val = { active: ARI.perk_active(string_to_perk(_cmd.name)) };
+            break;
         case "animal_ready":
             // Every animal grown, fed, petted and due to produce tonight (as
             // weeks of care would leave it).

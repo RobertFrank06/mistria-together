@@ -37,7 +37,9 @@ def cleared(g):
     a = arena(g, clear=True)
     if "popup" in a:
         g.cmd({"cmd": "popup_close"})
-    return a["state"] == "finished"
+    # Once won, the game may already play the fight's closing scene, which
+    # empties the arena state.
+    return a["state"] == "finished" or (a["monsters"] == 0 and a["scene"])
 
 
 def play_through(g, seconds=40):

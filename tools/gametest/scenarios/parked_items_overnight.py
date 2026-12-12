@@ -31,6 +31,20 @@ def enter(g, dyn):
     g.cmd({"cmd": "popup_close"})
 
 
+def steady(g, quiet=3, timeout=20):
+    """The eggs on the floor and in the bag once no pickup is under way (an
+    egg flying to the player still counts as on the floor)."""
+    last, since, end = None, time.time(), time.time() + timeout
+    while time.time() < end:
+        now = (len(eggs(g)), bag(g))
+        if now != last:
+            last, since = now, time.time()
+        elif time.time() - since >= quiet:
+            break
+        time.sleep(0.5)
+    return last
+
+
 def run(session):
     session.connect()
     host, guest = session.host, session.guests[0]
@@ -47,7 +61,7 @@ def run(session):
     dyn = host.cmd({"cmd": "coops"})["dyns"][0]
     enter(guest, dyn)
     settle(guest, 30)
-    g_floor, g_bag = len(eggs(guest)), bag(guest)
+    g_floor, g_bag = steady(guest)
     print(f"    the farmhand, after two nights, finds {g_floor} on the floor and picked up {g_bag}")
     expect(g_floor + g_bag >= 2, "yesterday's egg was kept overnight")
     enter(host, dyn)

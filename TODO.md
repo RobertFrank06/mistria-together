@@ -120,7 +120,6 @@ scenario or a playtest look before the tag. The rows with a real risk come first
   quests are not tested, but come from the same missing morning
   (`ARI.inbox.on_new_day`, `NewDay.gml:192`) as the festival quest and the
   daily flags, which are tested and missing (section 1, recommendation 11)
-- night perks (a known gap; a test only after decision 10)
 - look only: swimming, fishing and being hurt as the other players see them
   (jumps and tool swings looked at and fine, spells a gap in section 1). The
   Ocarina statue is the object
@@ -129,12 +128,17 @@ scenario or a playtest look before the tag. The rows with a real risk come first
   furniture and the espresso machine by `once_a_day_shared_object`.
 
 
-Last full suite: 175/178 on `5f3221b` plus the run-order change (68 min,
-2026-12-11). The three failures are the gaps in section 1
-(`festival_join_late`, `festival_rejoin_late`, `tesserae_shared`); nothing
-else failed. Manual `child_farmhand` passes (509 s). The quick tier takes
-about 2.5 min. Most of the remaining time is real nights (about 18 s each in
-46 scenarios) and scenes.
+Last full suite: 179/185 on `52779a7` (75 min, 2026-12-12). The six
+failures are the gaps in section 1: `festival_join_late`,
+`festival_rejoin_late`, `tesserae_shared`, `mine_enemy_floor` (reward chest),
+`rejoin_daily_flags`, `secret_chest_personal`. Two scenarios failed once
+on the test's own timing, now fixed in the scenarios: `parked_items_overnight`
+counted eggs still flying to the farmhand (2 of 14 runs), and
+`mine_enemy_floor` missed a fight end when the closing scene had already
+started. `night_perk_farmhand` (added after the run) fails as expected,
+decision 10. Manual `child_farmhand`
+passes (509 s). The quick tier takes about 2.5 min. Most of the remaining
+time is real nights (about 18 s each in 46 scenarios) and scenes.
 
 ## 3. Decisions for the maintainer
 
@@ -189,7 +193,9 @@ much they matter for playing together:
   10). Ranching perks (Barnyard Bounty, Eggstra, Gemini Season, Close Bond,
   ...) and Deliberate Debris are read in the host's new day, so a
   farmhand's do nothing for the shared animals. Count a perk if any player
-  of the farm has it?
+  of the farm has it? Tested by `night_perk_farmhand` (2026-12-12): with
+  the farmhand's Close Bond a petted, fed chicken gains nothing overnight,
+  with the host's it gains 2. It checks the proposed rule and fails today.
 - **Players on different game versions** (`docs/MECHANICS.md`, Different versions): only the mod's version is compared, not Fields of Mistria's own. Refuse a join when the game versions differ, as Stardew, Terraria and Minecraft do?
 - **Players with different other mods**: warn when the MOMI mod lists differ (tModLoader syncs them and refuses mismatched versions; Stardew needs a community mod for this)?
 - **Date photos placed by a farmhand** (`docs/MECHANICS.md`, Date photos): others see the wrong photo or a placeholder (checked in the scripts: no crash). Accept as cosmetic, or keep placed photos off shared grids?
