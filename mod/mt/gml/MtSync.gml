@@ -774,6 +774,9 @@ function mt_sync_rebaseline_changed(_grid, _before) {
 function mt_sync_object_synced(_oid) {
     // Buildings carry whole interiors and are placed overnight: they travel
     // with the morning snapshot instead.
+    // Secret area chests are each player's own: the game refills them from
+    // the player's own count, so an opened one is never sent (TODO.md).
+    if (_oid == ObjectId.TreasureChestSecret) { return false; }
     return object_id_to_object_category(_oid) != ObjectCategory.Building;
 }
 

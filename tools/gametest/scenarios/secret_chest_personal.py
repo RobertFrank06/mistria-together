@@ -6,12 +6,12 @@ them at once). The farmhand opens the chest and gets the Ocarina Sprite
 Statue; the host must be able to open its own chest and get one too, and
 neither gets a second (docs/MECHANICS.md, "Secret area chests").
 
-Fails today: the opened chest is sent like a mine chest (one chest, one
+Fixed: before, the opened chest is sent like a mine chest (one chest, one
 opener, `mine_chest_shared`), so the farmhand's opening closes the host's
 chest too. The host can open it again only after leaving the room and
 coming back, and then gets nothing (run the other way round, the farmhand
 got one essence stone and no statue). What has to be done is in TODO.md
-section 1."""
+section 1 (done)."""
 import time
 
 from gametest import Skip, expect, expect_equal, until
@@ -68,6 +68,12 @@ def run(session):
         enter(host, "narrows", 400, 400)
         enter(host, ROOM, 200, 200)
         time.sleep(2)
+    # The host stands by the farmhand's loot and picks the crafting scroll up:
+    # the game's "use this scroll" popup is pressed away as a player would.
+    for _ in range(5):
+        time.sleep(1)
+        if not host.cmd({"cmd": "popup_close"}).get("closed"):
+            break
     expect(use(host)["ready"], f"the host can open its own chest ({use(host)})")
     expect(use(host, True)["used"], "the host opens its chest")
     try:

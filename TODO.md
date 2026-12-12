@@ -93,19 +93,6 @@ V, X and Y: `git show 2628117:HANDOFF.md`).
     sprite while `held_animal_render_callback` is set, so the other players
     see empty hands. Cosmetic, lowest priority: send the animal's kind and
     variant in `ps` and draw it with the game's own held-animal callback.
-  - *Secret area chests are taken by the first player only*
-    (`secret_chest_personal`): the game gives each player the Narrows chest's
-    loot once (its count `SECRET_NARROWS` is saved with the player), but the
-    mod sends an opened chest to the others as it does on a mine floor (one
-    chest, one opener). When the farmhand opens it, the host's chest closes
-    too; the host can open it again only after leaving the room and coming
-    back, and then gets nothing. The other way round, the farmhand got one
-    essence stone and no statue. So only one player can ever get the Ocarina
-    Sprite Statue and its crafting scroll (the beach chest's Water Sprite
-    Statue and the tower's song crystal are the same object,
-    `TreasureChestSecret`). Leave `TreasureChestSecret` out of the
-    opened-chest sync so each game opens its own, then check the scenario
-    passes and that mine chests are still shared (`mine_chest_shared`).
   - *A spell's look is not drawn for the others* (looked at with the
     playtest tools, no scenario): during Fire Breath the caster glows and
     breathes fire in their own game, and the others see them standing idle;
