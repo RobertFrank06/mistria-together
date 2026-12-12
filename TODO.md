@@ -32,36 +32,11 @@ V, X and Y: `git show 2628117:HANDOFF.md`).
 - **Found by testing (2026-12-11): what has to be done.** Each named
   scenario fails today: fix until it passes, then run the full suite. The
   items marked "from the code" have none; write one first.
-  - *Festival quest for a farmhand who joins late or comes back*
-    (`festival_join_late`, `festival_rejoin_late`): on Spring 17 the host has
-    `the_spring_festival`, the farmhand does not (new or returning). When a
-    farmhand's game takes a later date from the snapshot, start the quests
-    the skipped mornings would have started: the festival's
-    `associated_quest` when today is a festival day (`Festival.new_day`), and
-    the announcement scene's quest when the date is past it. Recommendation
-    11 in section 3 covers the wider case (mail, date quests, daily flags):
-    decide how far to go.
-  - *Once-a-day objects after a rejoin* (`rejoin_daily_flags`): a farmhand
-    who used their espresso machine, left, and came back after the host slept
-    into the next day still cannot use it ("used today"). `used_object_today`
-    is saved with the player and cleared only in `ARI.on_new_day`
-    (`Ari.gml:24`), which a farmhand's game does not run for nights it
-    missed. The same holds for the spouse gift furniture (restoration objects)
-    and the other per-day flags `on_new_day` resets (gossip, arena floor
-    seen). When the snapshot moves a farmhand's game to a later day, clear
-    those flags as `on_new_day` would (or run the per-player half of the
-    morning once); this is the "daily flags" part of recommendation 11.
-  - *Letters after a rejoin come a day late* (`rejoin_mail`, 2026-12-12): a
-    farmhand who left on spring 1 and came back on the host's spring 2 has no
-    museum letter (due spring 2) that day; it comes the next morning. The
-    mailbox is filled in `Inbox.on_new_day` (`NewDay.gml:192`), which adds
-    every letter whose requirements now pass, so most letters (and the
-    quests they start) only come one morning late. Letters tied to one day
-    are lost: the 36 birthday letters (`is_player_birthday`) if the
-    farmhand's birthday fell in the skipped days, and the 2 `is_day_type`
-    ones. When the snapshot moves a farmhand's game to a later day, run
-    `ARI.inbox.on_new_day()` once (birthday letters for skipped days need
-    the date checked per skipped day); the "mail" part of recommendation 11.
+  - *Letters for skipped days after a rejoin* (from the code, no scenario;
+    left over from the catch-up in `mt_sync_catch_up_morning`): birthday
+    letters (`is_player_birthday`) and the 2 `is_day_type` letters of a day
+    the farmhand's game skipped are not made up, nor quests that start on a
+    date. Low priority: check the date per skipped day.
   - *Tesserae Tree shaken by both players at once* (`tesserae_shared`): 20
     coins instead of 10; one shake alone is shared correctly. The coins are
     dropped by each game. Let only the host's acceptance count: a guest's

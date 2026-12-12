@@ -480,7 +480,11 @@ function mt_sync_apply_snapshot(_snap, _terrain_buffer) {
         if (_snap[$ "floorings"] != undefined) { DECOR.floorings = deserialize_floorings(_snap.floorings); }
         if (_snap[$ "wallpapers"] != undefined) { DECOR.wallpapers = deserialize_wallpapers(_snap.wallpapers); }
         mt_progress_apply_depth(_snap[$ "max_dungeon"]);
-        if (is_numeric(_snap[$ "cal"])) { CALENDAR.time = _snap.cal; }
+        if (is_numeric(_snap[$ "cal"])) {
+            var _days_before = get_days(CALENDAR.time);
+            CALENDAR.time = _snap.cal;
+            if (get_days(CALENDAR.time) > _days_before) { mt_sync_catch_up_morning(); }
+        }
         if (is_numeric(_snap[$ "clk"])) { CLOCK.time = int64(_snap.clk); }
         if (_snap[$ "weather"] != undefined) {
             WEATHER.deserialize(_snap.weather);
@@ -540,6 +544,25 @@ function mt_sync_apply_snapshot(_snap, _terrain_buffer) {
 // A snapshot could not be applied (in part, or it threw half way): the world
 // here is not the host's. Ask again, but the same data fails the same way
 // every time (N7), so only three times.
+// The snapshot moved this game to a later day than its own (a farmhand who
+// joins or comes back after the host played days alone). This game ran no new
+// day for them, so do the player's own half of the morning once: the daily
+// flags `Ari.on_new_day` clears, the festival's quest and the mailbox
+// (TODO.md, recommendation 11). Letters tied to one skipped day (birthdays)
+// are not made up.
+function mt_sync_catch_up_morning() {
+    try {
+        ARI.has_seen_treasure_level_today = false;
+        ARI.has_seen_ritual_level_today = false;
+        ARI.has_seen_arena_level_today = false;
+        ARI.has_gossiped_today = false;
+        ARI.used_object_today = array_bool(ObjectId.LEN);
+    } catch (_e1) { mmapi_warn_rate_limited("mt_catch_up_flags", MT_MOD, "daily flags catch-up failed: " + string(_e1)); }
+    try { festival_new_day(); } catch (_e2) { mmapi_warn_rate_limited("mt_catch_up_festival", MT_MOD, "festival catch-up failed: " + string(_e2)); }
+    try { ARI.inbox.on_new_day(); } catch (_e3) { mmapi_warn_rate_limited("mt_catch_up_inbox", MT_MOD, "mailbox catch-up failed: " + string(_e3)); }
+    mt_log("snapshot moved this game to a later day: ran the morning's player steps once");
+}
+
 function mt_sync_apply_failed(_where) {
     var _s = mt_sync_state();
     _s.adopted = false;
