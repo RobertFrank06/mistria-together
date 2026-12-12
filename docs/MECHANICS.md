@@ -42,7 +42,7 @@ not. **Personal** each player has their own, on purpose (as in Stardew).
 
 About 195 rows: about 105 tested and working (OK), about 60 personal by
 design or by decision, 5 known limits the README names, about 20 gaps (some
-minor), a few untested. Questions for the maintainer are the decisions near
+minor), one untested (other mods: needs a second mod in the rig). Questions for the maintainer are the decisions near
 the end and `TODO.md` section 3; what has to be done for each gap found by
 testing is in `TODO.md` section 1. Gaps: monsters, pets and mounts not
 shared or drawn, two players can marry the same townsperson, fire burns
@@ -50,8 +50,7 @@ fruit trees on the acting player's setting, no text chat, the town rank join
 rule (code still old), items the game moves aside itself, a farmhand's
 ranching perks not counting at night, the game's version and other mods not
 compared, a farmhand who joins on a later day than their save skipping those
-mornings (a festival's quest and once-a-day objects tested; mail and date
-quests from the same cause), the Tesserae Tree shaken by two at once, the
+mornings (a festival's quest, once-a-day objects and letters tested), the Tesserae Tree shaken by two at once, the
 enemy floor's reward chest chosen by each game, the secret area chests
 looted by the first player only, date photos showing the wrong picture to
 others, a carried animal not drawn. Gaps from a look: a spell's glow and fire
@@ -132,7 +131,7 @@ What the mod itself adds, with no counterpart in solo play.
 | --- | --- | --- | --- |
 | Joining | a farmhand joins from the title screen; LAN list or address; optional password | a farmhand save made for that farm, then the host's world snapshot | OK `farmhand_first_join`, `join_snapshot`, `join_tab_lan`, `join_locked_prompt`, `menu_lan_join`, `farmhand_held_until_snapshot`; also `host_first_time_kept`, `host_from_title`, `join_tab_refresh` |
 | Character between sessions | the character belongs to the farm it was made for | the same farmhand comes back; a solo save cannot join; a farmhand save cannot be played alone | OK `farmhand_rejoin`, `farmhand_solo_refused`, `farmhand_offline_refused`, `farm_state_stays_with_farm`; also `farmhand_adopt_copy`, `farmhand_rejoin_after_title_wait`, `farmhand_title_resets_join`, `farm_host_key_pinned` |
-| Rejoining after the host played days alone | the farmhand's save is from an earlier day | the joiner's date is set from the host's snapshot (`MtSync.gml:483`, `mt_sync_on_host_day`); no new day runs in the farmhand's game for the skipped days, so the per-player morning steps of those days do not happen for them: letters dated in that gap, quests that start on a date, the festival quest of today, and the daily flags cleared in `ARI.on_new_day` (once-a-day objects, `used_object_today`) stay as the save left them until the next night | Gap, tested (`festival_rejoin_late`, fails as expected): a farmhand who leaves on Spring 16 and comes back after the host slept into Spring 17 has no `the_spring_festival` quest; the host has it. Once-a-day objects tested (`rejoin_daily_flags`, fails as expected): an espresso machine used the day the farmhand left is still "used today" when they come back on the host's next day. Mail not tested yet |
+| Rejoining after the host played days alone | the farmhand's save is from an earlier day | the joiner's date is set from the host's snapshot (`MtSync.gml:483`, `mt_sync_on_host_day`); no new day runs in the farmhand's game for the skipped days, so the per-player morning steps of those days do not happen for them: letters dated in that gap, quests that start on a date, the festival quest of today, and the daily flags cleared in `ARI.on_new_day` (once-a-day objects, `used_object_today`) stay as the save left them until the next night | Gap, tested (`festival_rejoin_late`, fails as expected): a farmhand who leaves on Spring 16 and comes back after the host slept into Spring 17 has no `the_spring_festival` quest; the host has it. Once-a-day objects tested (`rejoin_daily_flags`, fails as expected): an espresso machine used the day the farmhand left is still "used today" when they come back on the host's next day. Mail tested (`rejoin_mail`, fails as expected): the spring 2 museum letter is missing on the day the farmhand comes back and comes the next morning; letters for one day only (birthday) would be lost |
 | Joining late (during the night, at the summary) | the newcomer gets the morning, is not counted for tonight | yes | OK `night_join_during`, `night_join_at_summary` |
 | Leaving, dropped connection | the others play on; a ready player who leaves does not block the night | yes; an open chest is closed, gold spent offline stays spent | OK `night_disconnect`, `night_drop_three_players`, `chest_closed_on_drop`, `money_offline_spend`, `reconnect` |
 | The host quits | the session ends; nothing of a farmhand's day is saved | the farmhand is told and sent back | OK `host_gone_notice` |
@@ -177,7 +176,7 @@ Each game reads its own settings file. Most are looks, sound and controls
 | Day length (`day_time_speed`) | minutes per in-game day | one for the session | the host's | OK `clock_day_length`, `clock_day_length_restored` |
 | Pause when unfocused (`pause_on_unfocus`) | stops the game in the background | must not stop a session | the game keeps running while in a session (README) | OK |
 | Oversleep penalty (`oversleep_penalty`) | passing out wakes you at 10:00 | each player's own: it only moves that player's waking | the morning jump does not move the session clock (time skips) | Personal (from the scripts, `AriUtils.gml:109`) |
-| Fire burns fruit trees (`can_burn_fruit_trees`) | a fire spell may burn fruit trees (`Chop.gml:60`) | the farm's trees are shared, so it should be the host's setting | today the acting player's own setting decides, so a farmhand with it on can burn the host's fruit trees | Gap (from the scripts; untested). Decision: the host's setting should count on shared grids (`TODO.md` section 3) |
+| Fire burns fruit trees (`can_burn_fruit_trees`) | a fire spell may burn fruit trees (`Chop.gml:60`) | the farm's trees are shared, so it should be the host's setting | today the acting player's own setting decides, so a farmhand with it on can burn the host's fruit trees | Gap `fire_fruit_tree_setting` (fails as expected: with the host's setting off and the farmhand's on, the farmhand's fire burns an apple tree, gone for the host too). Decision: the host's setting should count on shared grids (`TODO.md` section 3) |
 
 ## Day and time
 

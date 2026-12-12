@@ -51,6 +51,17 @@ V, X and Y: `git show 2628117:HANDOFF.md`).
     seen). When the snapshot moves a farmhand's game to a later day, clear
     those flags as `on_new_day` would (or run the per-player half of the
     morning once); this is the "daily flags" part of recommendation 11.
+  - *Letters after a rejoin come a day late* (`rejoin_mail`, 2026-12-12): a
+    farmhand who left on spring 1 and came back on the host's spring 2 has no
+    museum letter (due spring 2) that day; it comes the next morning. The
+    mailbox is filled in `Inbox.on_new_day` (`NewDay.gml:192`), which adds
+    every letter whose requirements now pass, so most letters (and the
+    quests they start) only come one morning late. Letters tied to one day
+    are lost: the 36 birthday letters (`is_player_birthday`) if the
+    farmhand's birthday fell in the skipped days, and the 2 `is_day_type`
+    ones. When the snapshot moves a farmhand's game to a later day, run
+    `ARI.inbox.on_new_day()` once (birthday letters for skipped days need
+    the date checked per skipped day); the "mail" part of recommendation 11.
   - *Tesserae Tree shaken by both players at once* (`tesserae_shared`): 20
     coins instead of 10; one shake alone is shared correctly. The coins are
     dropped by each game. Let only the host's acceptance count: a guest's
@@ -120,19 +131,11 @@ plan). **Not tagged until every mechanic is checked to work** (maintainer,
 accepts, the manual scenarios included, and section 1 done. Then the release
 checklist in `AGENTS.md`, and the maintainer's go-ahead.
 
-Rows `docs/MECHANICS.md` still marks untested (2026-12-11), each needing a
-scenario or a playtest look before the tag. The rows with a real risk come first:
-- a farmhand rejoining after the host played days alone: mail and date
-  quests are not tested, but come from the same missing morning
-  (`ARI.inbox.on_new_day`, `NewDay.gml:192`) as the festival quest and the
-  daily flags, which are tested and missing (section 1, recommendation 11)
-- look only: nothing left (jumps, tool swings, swimming and being hurt
-  looked at and fine; spells and the fishing line are gaps in section 1). The
-  Ocarina statue is the object
-  `animal_statue_shared` tests; carrying an animal is a gap from the code,
-  section 1; one bed for two is covered by every night scenario; spouse gift
-  furniture and the espresso machine by `once_a_day_shared_object`.
-
+Rows `docs/MECHANICS.md` marks untested: none (2026-12-12). Every row has a
+scenario, a playtest look, or a reason from the code (marked "from the
+code" in section 1: carrying an animal, date photos, fish spots). Jumps,
+tool swings, swimming and being hurt were looked at and are fine; spells
+and the fishing line are gaps in section 1.
 
 Last full suite: 179/185 on `52779a7` (75 min, 2026-12-12). The six
 failures are the gaps in section 1: `festival_join_late`,
@@ -194,7 +197,10 @@ much they matter for playing together:
 - **Fire burning fruit trees follows the acting player's setting**
   (`can_burn_fruit_trees`, `docs/MECHANICS.md` "The game's own settings").
   A farmhand with it on can burn the host's fruit trees. Use the host's
-  setting on shared grids?
+  setting on shared grids? Tested by `fire_fruit_tree_setting` (2026-12-12):
+  with the host's setting off and the farmhand's on, the farmhand's fire
+  burns an apple tree and it is gone on the host's farm too (with both off
+  it stays). It checks the proposed rule and fails today.
 - **Night perks only count for the host** (`docs/MECHANICS.md` decision
   10). Ranching perks (Barnyard Bounty, Eggstra, Gemini Season, Close Bond,
   ...) and Deliberate Debris are read in the host's new day, so a

@@ -695,6 +695,33 @@ function mt_dev_run(_cmd) {
             obj_ari.fsm.change_state(PlayerState.Swim);
             _val = { ok: true, x: obj_ari.x, y: obj_ari.y };
             break;
+        case "inbox":
+            // The letters in this player's mailbox.
+            _val = { letters: [] };
+            for (var _ib = 0; _ib < ARI.inbox.contents.count(); _ib++) { array_push(_val.letters, ARI.inbox.contents.get(_ib).name); }
+            break;
+        case "setting":
+            // One of the game's own settings, as its Settings screen sets it.
+            SETTINGS.set(_cmd.key, _cmd.value);
+            _val = { value: SETTINGS.get(_cmd.key) };
+            break;
+        case "burn":
+            // Fire on the tree at x, y: the call a fire's tarball makes each
+            // frame it touches a tree (obj_damage_tarball.gml), up to `n` times
+            // or until the tree is gone.
+            var _bn = _cmd[$ "n"] ?? 5000;
+            var _bi = 0;
+            // x, y is the tree's root (its top left); a tree only takes hits on
+            // the cells 2 to 3 right and down from it (Chop.gml).
+            for (; _bi < _bn; _bi++) {
+                var _bci = mt_sync_find_by_root(GRID, _cmd.x, _cmd.y);
+                if (_bci == undefined || object_id_to_object_category(GRID.node_object_id[_bci]) != ObjectCategory.Tree) { break; }
+                var _bd = new TangoDoppel();
+                chop_node(GRID, _cmd.x + 2, _cmd.y + 2, ITEM_PROTOTYPES[ItemId.AxeMistril], 5, _bd, true);
+                _bd.resolve();
+            }
+            _val = { calls: _bi };
+            break;
         case "perk":
             // Give this player a perk by name (`close_bond`), as choosing it
             // at Caldarus' statue does (Ari.gml acquire_perk).
