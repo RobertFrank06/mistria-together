@@ -52,6 +52,12 @@ V, X and Y: `git show 2628117:HANDOFF.md`).
     water. The line and bobber are the caster's own fishing objects
     (`FishFsm.gml`), which are never sent. Cosmetic: send the bobber's cell
     while fishing and draw a line and bobber for the other players' copy.
+    Looked at (2026-12-12): no GML draws a line (no `draw_line` or
+    primitive call in the scripts), so it is probably part of the cast
+    sprites; `obj_bobber` has its own state machine, fish attraction and
+    `FISHING` subscription, so it must not be created on another player's
+    copy. A plain sprite at the bobber's position is the safe way; the line
+    needs the rig to cast one and a screenshot to compare.
 - **Flaky: `mine_enemy_floor`** failed 1 of 5 runs (2026-12-12) at "the
   host's win does not end the farmhand's fight": the farmhand's game showed
   kind "" with the closing scene running (`pause` 1, no monsters), i.e. its
