@@ -394,6 +394,27 @@ function mt_dev_run(_cmd) {
             _val = { result: mt_farm_save_guard() };
             _gs.adopted = _was;
             break;
+        case "museum_fill":
+            // Every museum item but the last `leave` (default 1) counted as
+            // donated, as register_item_to_museum does (no hook: for the
+            // host before anyone joins). Returns how many are left.
+            var _mfl = [];
+            for (var _mfi = 0; _mfi < ItemId.LEN; _mfi++) {
+                if (MUSEUM_DATA.museum_items[_mfi] && !MUSEUM_PROGRESS[_mfi]) { array_push(_mfl, _mfi); }
+            }
+            var _mfk = _cmd[$ "leave"] ?? 1;
+            for (var _mfj = 0; _mfj < array_length(_mfl) - _mfk; _mfj++) { register_item_to_museum(_mfl[_mfj]); }
+            _val = { left: min(_mfk, array_length(_mfl)) };
+            break;
+        case "museum_done":
+            // Is the museum full, as Requirement.CompletedMuseum checks it
+            // (Requirements.gml), and how many items are missing.
+            var _mdm = 0;
+            for (var _mdi = 0; _mdi < ItemId.LEN; _mdi++) {
+                if (MUSEUM_DATA.museum_items[_mdi] && !MUSEUM_PROGRESS[_mdi]) { _mdm += 1; }
+            }
+            _val = { done: _mdm == 0, missing: _mdm };
+            break;
         case "donate":
             // As the museum menu does: donate the first museum-eligible item id given.
             var _donate = undefined;

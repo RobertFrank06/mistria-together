@@ -55,8 +55,7 @@ quests from the same cause), the Tesserae Tree shaken by two at once, the
 enemy floor's reward chest chosen by each game, the secret area chests
 looted by the first player only, date photos showing the wrong picture to
 others, a carried animal not drawn. Untested: what others see of a player's
-actions other than walking (look only), and the museum's completion (OK
-from the scripts).
+actions other than walking (look only).
 
 How this list was checked (2026-12-11, game v1.0.8), so it need not be
 redone: every `fiddle/` data file; every requirement kind; every location,
@@ -258,7 +257,7 @@ Each game reads its own settings file. Most are looks, sound and controls
 | Request board | daily requests | Stardew: Help Wanted progress is largely each player's own (wiki, Multiplayer) | each player's own board from its own quest log; the picks differ between players; many entries need `opened_mines` | Personal, OK `request_board_farmhand` (the farmhand has a board; what it takes is its own and stays on the host's board) |
 | Story and heart quests | letters | personal | personal | Personal |
 | Museum | donate, sets give rewards | shared collection | shared; set reward to everyone online | OK `progress_museum`, `progress_museum_reward`, `progress_museum_offline` |
-| Museum complete: the `complete_the_museum` quest and the museum achievements | the quest reads the museum itself (`Requirement.CompletedMuseum`, `MUSEUM_PROGRESS`); the fact `completed_museum` is rewritten by the game's fact refresh (`T2r.gml:87`); achievements are re-checked at every load | each player's quest finishes when the shared museum is full | the museum is shared (`mu`), so all three follow it; only the achievement pop-up waits until the player's next load if someone else donated the last item | OK from the scripts (untested); the late achievement is cosmetic |
+| Museum complete: the `complete_the_museum` quest and the museum achievements | the quest reads the museum itself (`Requirement.CompletedMuseum`, `MUSEUM_PROGRESS`); the fact `completed_museum` is rewritten by the game's fact refresh (`T2r.gml:87`); achievements are re-checked at every load | each player's quest finishes when the shared museum is full | the museum is shared (`mu`), so all three follow it; only the achievement pop-up waits until the player's next load if someone else donated the last item | OK (`museum_complete_shared`): the farmhand donates the last item of the host's museum, and it is complete in both games, also after a night; the late achievement is cosmetic |
 | Deepest mine floor, elevator | | shared | shared | OK `progress_mine_depth` |
 | Legendary fish (once per save) | | | personal, nothing synced | OK `legendary_fish_personal`: each player's own (`ARI.legendary_fish_caught`); the farmhand's catch is kept and does not use up the host's |
 
