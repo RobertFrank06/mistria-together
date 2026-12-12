@@ -695,6 +695,12 @@ function mt_dev_run(_cmd) {
             obj_ari.fsm.change_state(PlayerState.Swim);
             _val = { ok: true, x: obj_ari.x, y: obj_ari.y };
             break;
+        case "npc_heart_level":
+            // This player's heart level with a townsperson, as the game sets it.
+            var _hn = string_to_npc_id(_cmd.npc);
+            NPCS[_hn].set_heart_level(_cmd.level);
+            _val = { level: NPCS[_hn].heart_level() };
+            break;
         case "inbox":
             // The letters in this player's mailbox.
             _val = { letters: [] };

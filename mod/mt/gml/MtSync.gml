@@ -483,7 +483,7 @@ function mt_sync_apply_snapshot(_snap, _terrain_buffer) {
         if (is_numeric(_snap[$ "cal"])) {
             var _days_before = get_days(CALENDAR.time);
             CALENDAR.time = _snap.cal;
-            if (get_days(CALENDAR.time) > _days_before) { mt_sync_catch_up_morning(); }
+            if (get_days(CALENDAR.time) > _days_before) { mt_sync_catch_up_morning(_days_before); }
         }
         if (is_numeric(_snap[$ "clk"])) { CLOCK.time = int64(_snap.clk); }
         if (_snap[$ "weather"] != undefined) {
@@ -550,7 +550,7 @@ function mt_sync_apply_snapshot(_snap, _terrain_buffer) {
 // flags `Ari.on_new_day` clears, the festival's quest and the mailbox
 // (TODO.md, recommendation 11). Letters tied to one skipped day (birthdays)
 // are not made up.
-function mt_sync_catch_up_morning() {
+function mt_sync_catch_up_morning(_days_before = undefined) {
     try {
         ARI.has_seen_treasure_level_today = false;
         ARI.has_seen_ritual_level_today = false;
@@ -559,6 +559,19 @@ function mt_sync_catch_up_morning() {
         ARI.used_object_today = array_bool(ObjectId.LEN);
     } catch (_e1) { mmapi_warn_rate_limited("mt_catch_up_flags", MT_MOD, "daily flags catch-up failed: " + string(_e1)); }
     try { festival_new_day(); } catch (_e2) { mmapi_warn_rate_limited("mt_catch_up_festival", MT_MOD, "festival catch-up failed: " + string(_e2)); }
+    // Letters tied to one day (birthdays): look at each skipped day, up to a
+    // season back, with the calendar set to it, then put the date back.
+    if (is_numeric(_days_before)) {
+        var _final = CALENDAR.time;
+        try {
+            var _from = max(_days_before + 1, get_days(_final) - 28);
+            for (var _d = _from; _d < get_days(_final); _d++) {
+                CALENDAR.time = days(_d);
+                ARI.inbox.on_new_day();
+            }
+        } catch (_e4) { mmapi_warn_rate_limited("mt_catch_up_days", MT_MOD, "skipped days catch-up failed: " + string(_e4)); }
+        CALENDAR.time = _final;
+    }
     try { ARI.inbox.on_new_day(); } catch (_e3) { mmapi_warn_rate_limited("mt_catch_up_inbox", MT_MOD, "mailbox catch-up failed: " + string(_e3)); }
     mt_log("snapshot moved this game to a later day: ran the morning's player steps once");
 }

@@ -32,11 +32,6 @@ V, X and Y: `git show 2628117:HANDOFF.md`).
 - **Found by testing (2026-12-11): what has to be done.** Each named
   scenario fails today: fix until it passes, then run the full suite. The
   items marked "from the code" have none; write one first.
-  - *Letters for skipped days after a rejoin* (from the code, no scenario;
-    left over from the catch-up in `mt_sync_catch_up_morning`): birthday
-    letters (`is_player_birthday`) and the 2 `is_day_type` letters of a day
-    the farmhand's game skipped are not made up, nor quests that start on a
-    date. Low priority: check the date per skipped day.
   - *Date photos hung by a farmhand* (from the scripts, no scenario; rows
     "Date photos" in `docs/MECHANICS.md`): a placed photo keeps only an index
     into its owner's `DATE_PHOTOS`, so another player viewing it sees their
