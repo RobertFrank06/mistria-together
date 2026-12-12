@@ -84,48 +84,18 @@ again before the release. Manual `child_farmhand`
 passes (509 s). The quick tier takes about 2.5 min. Most of the remaining
 time is real nights (about 18 s each in 46 scenarios) and scenes.
 
-## 3. Decisions for the maintainer
+## 3. Decided (maintainer, 2026-12-12: apply the recommendations)
 
-Recommendations (assistant's, 2026-12-11; the maintainer decides), by how
-much they matter for playing together:
-1. Game versions: **refuse** a join on another game version. Cheap, and all
-   three reference games do it; a mismatch can break shared objects.
-2. Marrying the same townsperson: **refuse** a taken townsperson (host keeps
-   the record). Stardew's rule; two spouses in one house reads as a bug.
-3. Fire on fruit trees: **use the host's setting** on shared grids. The
-   world's owner decides what can destroy it.
-4. Date photos: wrong picture only, no crash (from the scripts): **accept
-   for now**, note in the README.
-5. Night perks: **count a perk if any player has it**. A farmhand who picks
-   ranching perks otherwise gets nothing.
-6. Text chat: **yes, small** (F9 panel line, last few messages). All three
-   reference games have one.
-7. Other mods: **warn only** (list differs), no refusal: MOMI mods are often
-   cosmetic.
-8. Shipping bin: **keep the even split** for now; per-player pay needs a
-   record of who put what in, for little gain among friends.
-9. Map markers and host kick: **later**; name tags and the password cover
-   friends' sessions.
-10. X50 option (b): **later**; the current scene list works.
-11. Joining on a later day than the farmhand's save (skipped mornings,
-   festival quest): **run the per-player morning steps once on join** when
-   the farmhand's date is behind (`ARI.on_new_day`, the festival's
-   `new_day`, the inbox), without the grid part. Test first.
-
-
-- **X50 option (b):** keep story mode on in the farmhand save and skip only
-  the world-changing scenes. Would replace the unlock-only scene list
-  (`mt_progress_unlock_scenes`) at the root, but is larger.
-
-- **Players on the map and a host kick** (`docs/MECHANICS.md`, co-op
-  features). Stardew and Terraria show other players; the mod shows name
-  tags only in the world. Stardew's host can `/kick`; here only a password
-  keeps someone out. Add either?
-- **Date photos placed by a farmhand** (`docs/MECHANICS.md`, Date photos): others see the wrong photo or a placeholder (checked in the scripts: no crash). Accept as cosmetic, or keep placed photos off shared grids?
-- **Shipping bin with separate wallets** (`docs/MECHANICS.md` decision 9).
-  Today the bin's total is split evenly between the players online; Stardew
-  pays each player for what they put in. Keep the even split, or pay per
-  player (needs a record of who put each item in)?
+Done: 1 game versions refused (`game_version_refused`), 2 one player per
+townsperson (`marry_same_townsperson`), 3 fire follows the host's setting
+(`fire_fruit_tree_setting`), 5 night perks of every player
+(`night_perk_farmhand`), 6 text chat (`chat_line`), 7 mod list differences
+warn and unknown items are kept (`mod_item_unknown`), 11 the morning's
+player steps on a later day, the town rank join change
+(`town_rank_join`). Accepted as they are: 4 date photos (cosmetic, in the
+README), 8 the shipping bin's even split. Later, not planned: 9 players on
+the map and a host kick, 10 X50 option (b) (keep story mode on in the
+farmhand save and skip only the world-changing scenes).
 
 ## 4. Known limits (README), not planned
 
