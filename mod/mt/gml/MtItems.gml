@@ -238,6 +238,7 @@ function mt_items_chest_key(_node) {
 function mt_items_on_interact(_node) {
     if (!mt_night_active()) { return undefined; }
     try {
+        if (_node.object_id == ObjectId.TesseraeTree) { return mt_items_tree_interact(_node); }
         if (_node.prototype.interaction_chest == undefined || !mt_sync_grid_shared(GRID)) { return undefined; }
         var _it = mt_items_state();
         var _key = mt_items_chest_key(_node);
@@ -266,6 +267,52 @@ function mt_items_on_interact(_node) {
         mmapi_warn_rate_limited("mt_items_interact", MT_MOD, "chest lock failed: " + string(_e));
         return undefined;
     }
+}
+
+// A Tesserae Tree on a shared grid gives its coins once: the host decides. A
+// guest asks first (`tq`) and shakes only when the host grants it (`tg`); the
+// host marks the tree used when it grants, so its own shake is refused too.
+function mt_items_tree_interact(_node) {
+    if (mt_is_host() || !mt_sync_grid_shared(GRID)) { return undefined; }
+    var _it = mt_items_state();
+    var _key = mt_items_chest_key(_node);
+    if (_it[$ "tree_ok"] == _key) { _it.tree_ok = ""; return undefined; }
+    if ((_it[$ "tree_wait"] ?? "") != "") { return true; }
+    _it.tree_wait = _key;
+    _it.tree_node = _node;
+    _it.tree_grid = GRID;
+    _it.tree_frame = __mt_rt().frame;
+    mt_send(MT_TO_HOST, { t: "tq", g: mt_sync_grid_ref(GRID), x: _node.top_left_x, y: _node.top_left_y });
+    return true;
+}
+
+function mt_items_tree_request(_peer, _d) {
+    var _granted = false;
+    var _grid = mt_sync_find_grid(_d.g);
+    if (_grid != undefined && is_numeric(_d[$ "x"]) && is_numeric(_d[$ "y"])) {
+        var _ni = mt_sync_find_by_root(_grid, _d.x, _d.y);
+        if (_ni != undefined) {
+            var _n = _grid.node_parent[_ni];
+            if (_n != undefined && _n.object_id == ObjectId.TesseraeTree && (_n[$ "day_count"] ?? 0) >= 3) {
+                _n.day_count = 0;
+                _granted = true;
+            }
+        }
+    }
+    mt_send(_peer.id, { t: "tg", g: _d.g, x: _d[$ "x"], y: _d[$ "y"], ok: _granted });
+}
+
+function mt_items_tree_answer(_d) {
+    var _it = mt_items_state();
+    var _node = _it[$ "tree_node"];
+    var _wait = _it[$ "tree_wait"] ?? "";
+    _it.tree_wait = "";
+    _it.tree_node = undefined;
+    if (_wait == "" || _node == undefined || _d[$ "ok"] != true) { return; }
+    if (GRID != _it[$ "tree_grid"]) { return; }
+    _it.tree_ok = _wait;
+    try { interact(_node); } catch (_e) { mmapi_warn_rate_limited("mt_items_tree", MT_MOD, "could not shake the tree: " + string(_e)); }
+    _it.tree_ok = "";
 }
 
 function mt_items_on_lock_answer(_granted, _by, _answered = "") {
@@ -537,6 +584,7 @@ function mt_items_tick() {
         _wait.lock_wait = "";
         mt_ui_toast("The host did not answer. Try again.");
     }
+    if ((_wait[$ "tree_wait"] ?? "") != "" && __mt_rt().frame - (_wait[$ "tree_frame"] ?? __mt_rt().frame) > 600) { _wait.tree_wait = ""; _wait.tree_node = undefined; }
     try { mt_items_check_release(); }
     catch (_e3) { mmapi_warn_rate_limited("mt_items_release", MT_MOD, "chest release failed: " + string(_e3)); }
 }
@@ -546,7 +594,7 @@ function mt_items_on_message(_peer, _t, _d) {
     var _rt = __mt_rt();
     // Only the host grants, refuses and removes: the same words from anyone
     // else would duplicate or delete items (R6).
-    if ((_t == "cg" || _t == "cd" || _t == "kg" || _t == "kd" || _t == "ix") && _peer.id != _rt.host_id) { return; }
+    if ((_t == "cg" || _t == "cd" || _t == "kg" || _t == "kd" || _t == "ix" || _t == "tg") && _peer.id != _rt.host_id) { return; }
     try {
         switch (_t) {
             case "id": mt_items_on_id(_peer, _d); break;
@@ -569,6 +617,8 @@ function mt_items_on_message(_peer, _t, _d) {
                     mt_send(_peer.id, { t: "kd", k: _d.k, by: _holder });
                 }
                 break;
+            case "tq": if (mt_is_host()) { mt_items_tree_request(_peer, _d); } break;
+            case "tg": mt_items_tree_answer(_d); break;
             case "il": if (mt_is_host()) { mt_items_restore(_peer.id, _d[$ "g"]); } break;
             case "kg": mt_items_on_lock_answer(true, -1, is_string(_d[$ "k"]) ? _d.k : ""); break;
             case "kd": mt_items_on_lock_answer(false, _d[$ "by"] ?? -1, is_string(_d[$ "k"]) ? _d.k : ""); break;

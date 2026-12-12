@@ -37,12 +37,6 @@ V, X and Y: `git show 2628117:HANDOFF.md`).
     letters (`is_player_birthday`) and the 2 `is_day_type` letters of a day
     the farmhand's game skipped are not made up, nor quests that start on a
     date. Low priority: check the date per skipped day.
-  - *Tesserae Tree shaken by both players at once* (`tesserae_shared`): 20
-    coins instead of 10; one shake alone is shared correctly. The coins are
-    dropped by each game. Let only the host's acceptance count: a guest's
-    shake asks the host (as `bq` does for buildings), or the coins of the
-    second shake are dropped as one claimable set. Low priority: both must
-    press within the sync delay.
   - *Date photos hung by a farmhand* (from the scripts, no scenario; rows
     "Date photos" in `docs/MECHANICS.md`): a placed photo keeps only an index
     into its owner's `DATE_PHOTOS`, so another player viewing it sees their
@@ -79,7 +73,7 @@ V, X and Y: `git show 2628117:HANDOFF.md`).
 
 ## 2. Release 1.6.2
 
-On `main`, not tagged (`MT_PROTO` 16; contents in `AGENTS.md`, version
+On `main`, not tagged (`MT_PROTO` 17; contents in `AGENTS.md`, version
 plan). **Not tagged until every mechanic is checked to work** (maintainer,
 2026-12-11): every `docs/MECHANICS.md` row OK or a gap the maintainer
 accepts, the manual scenarios included, and section 1 done. Then the release
