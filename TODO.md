@@ -144,8 +144,9 @@ failures are the gaps in section 1: `festival_join_late`,
 on the test's own timing, now fixed in the scenarios: `parked_items_overnight`
 counted eggs still flying to the farmhand (2 of 14 runs), and
 `mine_enemy_floor` missed a fight end when the closing scene had already
-started. `night_perk_farmhand` (added after the run) fails as expected,
-decision 10. Manual `child_farmhand`
+started. Added after the run, each failing as expected: `night_perk_farmhand`
+(decision 10), `rejoin_mail` (section 1), `fire_fruit_tree_setting`
+(section 3). Manual `child_farmhand`
 passes (509 s). The quick tier takes about 2.5 min. Most of the remaining
 time is real nights (about 18 s each in 46 scenarios) and scenes.
 
