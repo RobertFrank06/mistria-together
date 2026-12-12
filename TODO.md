@@ -81,7 +81,7 @@ mods are played by `mod_item_unknown` without a second mod. Jumps,
 tool swings, swimming and being hurt were looked at and are fine; spells
 and the fishing line are gaps in section 1.
 
-Last full suite: 186/189 on `877893b` (2026-12-12). The three failures
+Last full suite: 187/190 on `b83f1a6` (2026-12-12; `factory_collect_farmhand` and `peer_guards` failed once and passed on retry). The three failures
 are the scenarios that check a rule the maintainer has not decided yet
 (section 3): `fire_fruit_tree_setting`, `mod_item_unknown`,
 `night_perk_farmhand`. `animal_move_three_players` failed once (a game
