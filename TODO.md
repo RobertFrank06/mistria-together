@@ -133,7 +133,8 @@ checklist in `AGENTS.md`, and the maintainer's go-ahead.
 
 Rows `docs/MECHANICS.md` marks untested: none (2026-12-12). Every row has a
 scenario, a playtest look, or a reason from the code (marked "from the
-code" in section 1: carrying an animal, date photos, fish spots). Jumps,
+code" in section 1: carrying an animal, date photos, fish spots). Other
+mods are played by `mod_item_unknown` without a second mod. Jumps,
 tool swings, swimming and being hurt were looked at and are fine; spells
 and the fishing line are gaps in section 1.
 
@@ -145,8 +146,8 @@ on the test's own timing, now fixed in the scenarios: `parked_items_overnight`
 counted eggs still flying to the farmhand (2 of 14 runs), and
 `mine_enemy_floor` missed a fight end when the closing scene had already
 started. Added after the run, each failing as expected: `night_perk_farmhand`
-(decision 10), `rejoin_mail` (section 1), `fire_fruit_tree_setting`
-(section 3). Manual `child_farmhand`
+(decision 10), `rejoin_mail` (section 1), `fire_fruit_tree_setting` and
+`mod_item_unknown` (section 3). Manual `child_farmhand`
 passes (509 s). The quick tier takes about 2.5 min. Most of the remaining
 time is real nights (about 18 s each in 46 scenarios) and scenes.
 
@@ -210,7 +211,14 @@ much they matter for playing together:
   the farmhand's Close Bond a petted, fed chicken gains nothing overnight,
   with the host's it gains 2. It checks the proposed rule and fails today.
 - **Players on different game versions** (`docs/MECHANICS.md`, Different versions): only the mod's version is compared, not Fields of Mistria's own. Refuse a join when the game versions differ, as Stardew, Terraria and Minecraft do?
-- **Players with different other mods**: warn when the MOMI mod lists differ (tModLoader syncs them and refuses mismatched versions; Stardew needs a community mod for this)?
+- **Players with different other mods**: warn when the MOMI mod lists differ (tModLoader syncs them and refuses mismatched versions; Stardew needs a community mod for this)? Tested by
+  `mod_item_unknown` (2026-12-12, an unknown item id sent in the shipping
+  bin, as a game with an item mod would): nothing crashes and both stay
+  online, but the host loads it as `unknown_item`, and when the host then
+  changes the bin the farmhand's own item is replaced by `unknown_item`:
+  the player with the mod loses it. Besides warning, a receiver could keep
+  a container it cannot read fully as it was sent (not load it, or keep the
+  unknown entries' original ids and send those back).
 - **Date photos placed by a farmhand** (`docs/MECHANICS.md`, Date photos): others see the wrong photo or a placeholder (checked in the scripts: no crash). Accept as cosmetic, or keep placed photos off shared grids?
 - **Shipping bin with separate wallets** (`docs/MECHANICS.md` decision 9).
   Today the bin's total is split evenly between the players online; Stardew

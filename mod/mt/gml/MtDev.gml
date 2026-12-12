@@ -722,6 +722,33 @@ function mt_dev_run(_cmd) {
             }
             _val = { calls: _bi };
             break;
+        case "bin_send_modded":
+            // As a game with an item mod the receivers lack: this room's
+            // shipping bin, sent the normal way, with its first item renamed
+            // to an id no game knows.
+            var _mbn = mt_dev_bin();
+            var _mbd = mt_sync_object_data(_mbn);
+            var _mbiv = [];
+            var _mbdone = false;
+            for (var _mbi = 0; _mbi < array_length(_mbd.iv); _mbi++) {
+                var _mbarr = is_array(_mbd.iv[_mbi]) ? _mbd.iv[_mbi] : _mbd.iv[_mbi].serialize();
+                for (var _mbs = 0; _mbs < array_length(_mbarr) && !_mbdone; _mbs++) {
+                    if (is_struct(_mbarr[_mbs][$ "item"])) { _mbarr[_mbs].item.item_id = "mt_test_modded_item"; _mbdone = true; }
+                }
+                array_push(_mbiv, _mbarr);
+            }
+            mt_sync_publish({ t: "wo", g: mt_sync_grid_ref(GRID), x: _mbn.top_left_x, y: _mbn.top_left_y, o: _mbd.o, iv: _mbiv });
+            _val = { renamed: _mbdone };
+            break;
+        case "bin_items":
+            // The item names in this room's shipping bin.
+            var _bin_inv = mt_dev_bin().inventory;
+            _val = { items: [] };
+            for (var _bii = 0; _bii < _bin_inv.slots.count(); _bii++) {
+                var _bis = _bin_inv.slots.get(_bii);
+                if (_bis.item != undefined) { array_push(_val.items, item_id_to_string(_bis.item.item_id)); }
+            }
+            break;
         case "perk":
             // Give this player a perk by name (`close_bond`), as choosing it
             // at Caldarus' statue does (Ari.gml acquire_perk).
