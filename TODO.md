@@ -16,12 +16,6 @@ V, X and Y: `git show 2628117:HANDOFF.md`).
 
 ## 1. Next
 
-- **Town rank: a joining farmhand does not raise the farm** (maintainer,
-  2026-12-11; `DESIGN.md` section 3). Remove the `rg` field `top` and the
-  host's raise to it; a farmhand below the farm is still raised. Turn
-  `town_rank_join` around first: a farmhand with a higher rank joins, the
-  host's rank stays, the farmhand keeps its own. Wire change: bump
-  `MT_PROTO`. Wait for the maintainer to start it.
 - **Rig fix waiting for the maintainer** (uncommitted, 2026-12-11):
   `textbox_next` in `MtDev.gml` now advances dialogue only as a real click
   can (typing finished, once per line, not between states). With it
@@ -69,7 +63,7 @@ V, X and Y: `git show 2628117:HANDOFF.md`).
 
 ## 2. Release 1.6.2
 
-On `main`, not tagged (`MT_PROTO` 17; contents in `AGENTS.md`, version
+On `main`, not tagged (`MT_PROTO` 18; contents in `AGENTS.md`, version
 plan). **Not tagged until every mechanic is checked to work** (maintainer,
 2026-12-11): every `docs/MECHANICS.md` row OK or a gap the maintainer
 accepts, the manual scenarios included, and section 1 done. Then the release

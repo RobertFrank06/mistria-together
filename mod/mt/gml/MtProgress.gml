@@ -725,7 +725,8 @@ function mt_progress_rank_raise(_to) {
     return _gap;
 }
 
-// Host: a guest's day of renown (`r`), or its whole rank on joining (`top`).
+// Host: a guest's day of renown (`r`). A joining farmhand's own rank does not
+// raise the farm (DESIGN section 3).
 function mt_progress_rank_from_guest(_peer, _d) {
     var _p = mt_progress_state();
     if (!mt_progress_rank_shared()) {
@@ -738,7 +739,6 @@ function mt_progress_rank_from_guest(_peer, _d) {
         array_push(_p.rank_ack, _peer.id);
     }
     if (is_numeric(_d[$ "r"]) && _d.r > 0) { _p.rank_in = (_p[$ "rank_in"] ?? 0) + _d.r; }
-    if (is_numeric(_d[$ "top"])) { _p.rank_top = max(_p[$ "rank_top"] ?? 0, _d.top); }
 }
 
 // ui.menu_opened: a guest reports its day when the overnight summary opens
@@ -772,8 +772,6 @@ function mt_progress_rank_tick() {
         if (!mt_progress_rank_shared() || _summary) { return; }
         var _in = _p[$ "rank_in"] ?? 0;
         if (_in > 0) { _p.rank_in = 0; ARI.modify_renown(_in); }
-        var _top = _p[$ "rank_top"] ?? 0;
-        if (_top > 0) { _p.rank_top = 0; mt_progress_rank_raise(_top); }
         var _eff = mt_progress_rank_effective();
         // A guest's report is in the total from here on: tell it so (`k`).
         var _ack = _p[$ "rank_ack"] ?? [];
@@ -788,11 +786,6 @@ function mt_progress_rank_tick() {
     if (_summary) { return; }
     var _total = _p[$ "rank_total"];
     if (!is_numeric(_total) || _total < 0 || (_p[$ "rank_wait"] ?? false) || !mt_sync_state().adopted) { return; }
-    // Once per session: the host learns our rank, and the lower one is raised.
-    if (!(_p[$ "rank_top_sent"] ?? false)) {
-        _p.rank_top_sent = true;
-        mt_send(MT_TO_HOST, { t: "rg", top: mt_progress_rank_effective() });
-    }
     var _gap = mt_progress_rank_raise(_total);
     if (_gap > 0) { mt_ui_toast("Town rank: +" + string(_gap) + " renown from the farm"); }
 }
