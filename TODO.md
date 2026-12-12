@@ -87,6 +87,19 @@ V, X and Y: `git show 2628117:HANDOFF.md`).
     sprite while `held_animal_render_callback` is set, so the other players
     see empty hands. Cosmetic, lowest priority: send the animal's kind and
     variant in `ps` and draw it with the game's own held-animal callback.
+  - *Secret area chests are taken by the first player only*
+    (`secret_chest_personal`): the game gives each player the Narrows chest's
+    loot once (its count `SECRET_NARROWS` is saved with the player), but the
+    mod sends an opened chest to the others as it does on a mine floor (one
+    chest, one opener). When the farmhand opens it, the host's chest closes
+    too; the host can open it again only after leaving the room and coming
+    back, and then gets nothing. The other way round, the farmhand got one
+    essence stone and no statue. So only one player can ever get the Ocarina
+    Sprite Statue and its crafting scroll (the beach chest's Water Sprite
+    Statue and the tower's song crystal are the same object,
+    `TreasureChestSecret`). Leave `TreasureChestSecret` out of the
+    opened-chest sync so each game opens its own, then check the scenario
+    passes and that mine chests are still shared (`mine_chest_shared`).
 - **Flaky: `animal_festival_entry`** failed once (2026-12-10) waiting for the
   host to be free: the host was paused with no menu or scene open. Find what
   paused it if it comes back.
@@ -107,18 +120,14 @@ scenario or a playtest look before the tag. The rows with a real risk come first
   quests are not tested, but come from the same missing morning
   (`ARI.inbox.on_new_day`, `NewDay.gml:192`) as the festival quest and the
   daily flags, which are tested and missing (section 1, recommendation 11)
-- secret area chests, fish schools and dive spots (personal, from the scripts)
 - night perks (a known gap; a test only after decision 10)
-- look only: the Ocarina statue (carrying an animal is a gap from the code,
-  section 1; one bed for two is
-  covered by every night scenario; spouse gift furniture and the espresso
-  machine by `once_a_day_shared_object`)
+- look only: nothing left (the Ocarina statue is the object
+  `animal_statue_shared` tests; carrying an animal is a gap from the code,
+  section 1; one bed for two is covered by every night scenario; spouse gift
+  furniture and the espresso machine by `once_a_day_shared_object`)
 
 How to check each (written steps, no scenario yet; dev commands from `MtDev.gml`):
 - growth spell: a full cast by hand (playtest tools), see section 1.
-- secret chests, fish spots: farmhand and host each open or fish; expect each
-  gets their own item and nothing is duplicated in the world.
-- look only (playtest tools): the Ocarina statue.
 
 Last full suite: 175/178 on `5f3221b` plus the run-order change (68 min,
 2026-12-11). The three failures are the gaps in section 1
