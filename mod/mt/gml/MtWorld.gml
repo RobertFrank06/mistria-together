@@ -262,7 +262,7 @@ function mt_world_on_message(_peer, _t, _d) {
         mt_items_on_message(_peer, _t, _d);
         return;
     }
-    if (_t == "mu" || _t == "md" || _t == "an" || _t == "wu" || _t == "wg" || _t == "bq" || _t == "bn" || _t == "dc" || _t == "ft" || _t == "rg" || _t == "rt") {
+    if (_t == "mu" || _t == "md" || _t == "an" || _t == "wu" || _t == "wg" || _t == "bq" || _t == "bn" || _t == "dc" || _t == "ft" || _t == "rg" || _t == "rt" || _t == "pk") {
         mt_progress_on_message(_peer, _t, _d);
         return;
     }
@@ -289,6 +289,7 @@ function mt_world_filter_time_advance(_value, _ctx) {
 }
 
 function mt_world_on_new_day(_ctx) {
+    mt_progress_perks_release();
     mt_night_on_new_day(_ctx);
     mt_money_on_new_day(_ctx);
     if (mt_is_host()) { mt_progress_send_all(MT_TO_ALL); }
@@ -299,5 +300,6 @@ function mt_world_on_new_day(_ctx) {
 
 // game.save_guard: see MtSync.gml.
 function mt_world_save_guard(_ctx) {
+    mt_progress_perks_release();
     return mt_sync_save_guard(_ctx);
 }

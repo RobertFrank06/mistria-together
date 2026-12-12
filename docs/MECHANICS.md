@@ -45,9 +45,7 @@ design or by decision, 5 known limits the README names, about 20 gaps (some
 minor), none untested. Questions for the maintainer are the decisions near
 the end and `TODO.md` section 3; what has to be done for each gap found by
 testing is in `TODO.md` section 1. Gaps: monsters, pets and mounts not
-shared or drawn, two players can marry the same townsperson, no text chat, items the game moves aside itself, a farmhand's
-ranching perks not counting at night, the game's version and other mods not
-compared, date photos showing the wrong picture to
+shared or drawn, two players can marry the same townsperson, no text chat, items the game moves aside itself, date photos showing the wrong picture to
 others. Gaps from a look: a spell's glow and fire
 and a cast fishing line are not drawn for others (cosmetic).
 
@@ -137,7 +135,7 @@ What the mod itself adds, with no counterpart in solo play.
 | Giving items | drop it or put it in a chest (no trade window) | dropped items are picked up once | OK `items_pickup_once`, `chest_lock` |
 | Poor connection | play holds, changes arrive late but arrive | movement falls back to TCP | OK `bad_network` |
 | Two players marrying the same townsperson | Stardew: one player per villager (who wins a race is not documented) | not blocked: each game has its own townsfolk, so each sees their own spouse | Gap against the rule (decision 4 below); `marry_same_townsperson`: both players get engaged to Juniper |
-| Different versions | Stardew, Terraria and Minecraft all refuse a player on another game version | a different Mistria Together version is refused ("mod version mismatch", `MT_PROTO` in the hub). The game's own version (Fields of Mistria 1.0.8 vs a later patch) is not compared: item and object ids, scripts and save fields can differ between patches, and the mod sends objects as the game's own save data | Gap: send the game's version in `hi` and refuse a mismatch the same way (TODO section 3) |
+| Different versions | Stardew, Terraria and Minecraft all refuse a player on another game version | a different Mistria Together version is refused ("mod version mismatch", `MT_PROTO` in the hub). The game's own version (Fields of Mistria 1.0.8 vs a later patch) is compared in `hi`: item and object ids, scripts and save fields can differ between patches, and the mod sends objects as the game's own save data | OK `game_version_refused`: `hi` carries the game version (`gv`) and the MOMI mod list (`mods`); a farmhand whose game version differs from the host's leaves with a notice; a host only toasts about a guest on another version; a different mod list only toasts |
 | Other mods installed | tModLoader downloads the server's mods on join and refuses mismatched versions; SMAPI has no built-in check (a community mod adds one) | not compared: a content mod that adds items or objects on one side only can send ids the other game does not know | Gap `mod_item_unknown` (fails as expected: an item id the host lacks, sent in the shipping bin, loads as `unknown_item`; when the host changes the bin, the sender's item is replaced by it; nothing crashes). At least list each player's MOMI mods in `hi` and warn on a difference (TODO section 3) |
 | Different game languages | all three: each player sees their own language | the game's state is sent as ids, so each game shows items, townsfolk and places in its own language. The mod's own screens and messages (Multiplayer menu, "could not finish the building" reasons) are English only | OK for the game; the mod's text is English only (Known) |
 | Bug report | F9, "Copy logs for a bug report" | a ZIP with logs and versions | OK `bug_report` |
@@ -314,7 +312,7 @@ in its own copy of town; the clock stays the session's.
 | Skills, XP, perks (Caldarus' statue) | | personal | personal | Personal |
 | Perks used while acting (Lumberjack, Earth Breaker, Heavy Duty, Harvest Time, Prepared Picker, Natural Beauty, Reclaimer, ...: `GridActions`, `Crops.gml`, `Digsite.gml`, `Breakables.gml`) | read when the player chops, mines, harvests, digs | the acting player's | each game reads its own player's perks | Personal, works as solo |
 | Ranching XP and animal unlocks (`ARI.gain_xp` in `Animal.gml`, `Stable.gml`; `animal_variant_unlocks`, `animal_cosmetic_unlocks`) | petting, feeding, a heart level gained, a birth | Stardew: XP to whoever does the work | petting and feeding give XP to the player who does it. Heart levels reached overnight and births are worked out in the host's night, so that XP and a newborn's coat and colour unlocks go to the host only | Minor gap (from the scripts). Covered by decision 10 if it is widened to "night rewards from shared animals go to every player" |
-| Perks used at night on the farm (Barnyard Bounty 1-3, Eggstra, Gemini Season, Close Bond 1-2, Currency of Care 2, True Trust, Welcome Home 1-2: `Stable.gml`, `Animal.gml`; Deliberate Debris 1-2: `NewDay.gml`, `NewSeason.gml`) | read in the new day for the animals and the farm's debris | the farm's night | the host's game runs the night, so only the host's perks count; a farmhand's ranching perks do nothing for the shared animals | Gap `night_perk_farmhand` (fails as expected: with the farmhand's Close Bond a petted, fed chicken gains nothing overnight; with the host's it gains 2). Decision 10 below |
+| Perks used at night on the farm (Barnyard Bounty 1-3, Eggstra, Gemini Season, Close Bond 1-2, Currency of Care 2, True Trust, Welcome Home 1-2: `Stable.gml`, `Animal.gml`; Deliberate Debris 1-2: `NewDay.gml`, `NewSeason.gml`) | read in the new day for the animals and the farm's debris | the farm's night | the host's game runs the night: a farmhand sends its ranching perks (`pk`) and the host holds every online player's during the summary (`mt_progress_perks_hold`), giving its own back at the new day. True Trust and Welcome Home (`Animal.gml`) are not shared | OK `night_perk_farmhand` (the farmhand's Close Bond gives a petted, fed chicken +2 overnight, as the host's does). Decision 10 below |
 | Inventory, tools, armor, song crystals | | personal | personal | Personal |
 | Crafting at the stations (woodworking, cooking, blacksmithing, dragon forging, the Mill: `RecipeContext`) | from the bag and every chest; a recipe with a duration jumps the clock | personal recipes, shared chests | yes | OK `craft_from_chest` |
 | Spells, mana | | personal | personal; rain shared | OK `rain_spell_local` |
@@ -446,9 +444,7 @@ Decisions (2026-12-11):
    Question for the maintainer (`TODO.md` section 3).
 10. **Night perks on shared animals and debris: count a perk if any player
    of the farm has it** (proposed), as Terraria counts what either player
-   did. Today only the host's perks count, so a farmhand who chose ranching
-   perks gets nothing from them on the shared animals. Needs the host to
-   know the farmhands' night perks (`TODO.md` section 3).
+   did. Done 2026-12-12 (`pk`).
 
 ## What to do next
 

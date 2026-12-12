@@ -122,7 +122,7 @@ function mt_dev_reset(_cmd) {
     // registrations, the ipc folder and the title button.
     var _modules = ["farm", "money", "sync", "items", "night", "mines", "progress", "mp",
         "session_password", "host_setup", "join_addr", "ui_page", "ui_input", "report_polls", "menu_opening",
-        "host_error_shown", "flush_fail", "dev_fail_writes", "dev_hold_apply", "dev_corrupt_batch", "dev_apply_throws", "dev_tick_throws", "tick_errors", "dev_ghost_draw_fails", "dev_chest_wait", "game_wake", "dev_lan", "pending_join", "pending_friend_addr", "key_hint", "dev_keys"];
+        "host_error_shown", "flush_fail", "dev_fail_writes", "dev_hold_apply", "dev_corrupt_batch", "dev_apply_throws", "dev_tick_throws", "tick_errors", "dev_ghost_draw_fails", "dev_chest_wait", "game_wake", "dev_lan", "pending_join", "pending_friend_addr", "key_hint", "dev_keys", "dev_gv", "dev_mods"];
     for (var _m = 0; _m < array_length(_modules); _m++) {
         if (struct_exists(_rt, _modules[_m])) { struct_remove(_rt, _modules[_m]); }
     }
@@ -466,6 +466,13 @@ function mt_dev_run(_cmd) {
                 if (_cmd[$ "pet"] == true && _an.can_pet()) { _an.pet(); }
                 array_push(_val.animals, { idx: _an.idx, pat: _an.has_been_pat, eaten: _an.has_eaten, hp: _an.heart_points });
             }
+            break;
+        case "fake_versions":
+            // What this game claims in its `hi`: a game version string and a
+            // mod list ({name: version}), to test the refusal and the warning.
+            if (is_string(_cmd[$ "gv"])) { __mt_rt().dev_gv = _cmd.gv; }
+            if (is_struct(_cmd[$ "mods"])) { __mt_rt().dev_mods = _cmd.mods; }
+            mt_players_send_hello(MT_TO_ALL);
             break;
         case "animal_hold":
             // Pick up the first animal of this room, as its Interact does.

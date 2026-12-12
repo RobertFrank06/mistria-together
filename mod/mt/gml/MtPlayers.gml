@@ -42,6 +42,62 @@ function mt_players_look() {
     return ARI.animation_assets().serialize();
 }
 
+// The game's own version and the MOMI mods this game runs, sent in `hi`. A
+// guest on another game version leaves (ids, scripts and save fields can
+// differ between patches); a different mod list only warns.
+function mt_players_game_version() {
+    if (is_string(__mt_rt()[$ "dev_gv"])) { return __mt_rt().dev_gv; }
+    try { return json_stringify(GAME_VERSION); } catch (_e) { return ""; }
+}
+
+function mt_players_mod_list() {
+    if (is_struct(__mt_rt()[$ "dev_mods"])) { return __mt_rt().dev_mods; }
+    var _out = {};
+    try {
+        var _mods = global[$ "__mmapi_mods"];
+        if (is_struct(_mods)) {
+            var _names = struct_get_names(_mods);
+            for (var _i = 0; _i < array_length(_names); _i++) {
+                if (_names[_i] == MT_MOD) { continue; }
+                _out[$ _names[_i]] = string(_mods[$ _names[_i]][$ "version"] ?? "");
+            }
+        }
+    } catch (_e) {}
+    return _out;
+}
+
+// A peer's `hi` carried its game version and mods.
+function mt_players_check_versions(_peer, _d) {
+    var _gv = _d[$ "gv"];
+    var _mine = mt_players_game_version();
+    if (is_string(_gv) && _gv != "" && _mine != "" && _gv != _mine) {
+        mt_log("player " + string(_peer.id) + " runs another game version: " + _gv + " vs " + _mine);
+        if (_peer.id == __mt_rt().host_id) {
+            mt_farm_leave("The host runs another version of Fields of Mistria. Update the game on both sides. Disconnected.");
+        } else if (mt_is_host() && !(_peer[$ "gv_warned"] ?? false)) {
+            _peer.gv_warned = true;
+            mt_ui_toast(string(_peer.name) + " runs another game version");
+        }
+        return;
+    }
+    var _theirs = _d[$ "mods"];
+    if (!is_struct(_theirs) || (_peer[$ "mods_warned"] ?? false)) { return; }
+    var _ours = mt_players_mod_list();
+    var _diff = [];
+    var _all = array_concat(struct_get_names(_ours), struct_get_names(_theirs));
+    for (var _i = 0; _i < array_length(_all); _i++) {
+        var _n = _all[_i];
+        if (_ours[$ _n] != _theirs[$ _n] && !array_contains(_diff, _n)) { array_push(_diff, _n); }
+    }
+    if (array_length(_diff) > 0) {
+        _peer.mods_warned = true;
+        var _list = "";
+        for (var _j = 0; _j < min(3, array_length(_diff)); _j++) { _list += (_j > 0 ? ", " : "") + _diff[_j]; }
+        mt_log("mods differ from player " + string(_peer.id) + ": " + string(_diff));
+        mt_ui_toast("Different mods than " + string(_peer.name) + ": " + _list + (array_length(_diff) > 3 ? ", ..." : ""));
+    }
+}
+
 function mt_players_send_hello(_to) {
     var _rt = __mt_rt();
     if (!mt_in_world()) {
@@ -61,6 +117,8 @@ function mt_players_send_hello(_to) {
         fh: mt_farm_fhid(),
         run: mt_run_id(),
         ver: MT_VERSION,
+        gv: mt_players_game_version(),
+        mods: mt_players_mod_list(),
         look: _look,
     });
     // A newcomer also needs our current held item / tool, and a fresh pose.
@@ -199,6 +257,7 @@ function mt_players_on_hello(_peer, _d) {
     if (is_string(_d[$ "farm"])) { _peer.farm = string_copy(_d.farm, 1, 64); }
     if (_peer.id == __mt_rt().host_id && is_string(_d[$ "fid"]) && _d.fid != "") { mt_farm_check_host(_d.fid, _d[$ "hk"]); }
     mt_money_on_hello(_peer, _d);
+    try { mt_players_check_versions(_peer, _d); } catch (_ev) { mmapi_warn_rate_limited("mt_versions", MT_MOD, "version check failed: " + string(_ev)); }
     var _look = _d[$ "look"];
     if (is_struct(_look) && is_array(_look[$ "assets"])) {
         _peer.look = _look;

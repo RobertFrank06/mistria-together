@@ -14,6 +14,7 @@ function mt_progress_state() {
 }
 
 function mt_progress_reset() {
+    try { mt_progress_perks_release(); } catch (_e) {}
     __mt_rt().progress = undefined;
 }
 
@@ -592,6 +593,7 @@ function mt_progress_tick() {
         mt_progress_animals_scan();
         mt_progress_daycare_scan();
         mt_progress_rank_tick();
+        mt_progress_perks_tick();
         // The museum only grows: a guest that donated while it was offline
         // tells everybody once the world is in place (X35).
         if (!mt_is_host() && !(_p[$ "museum_sent"] ?? false) && mt_sync_state().adopted) {
@@ -676,6 +678,7 @@ function mt_progress_on_message(_peer, _t, _d) {
                 break;
             case "an": mt_progress_apply_animal(_d); break;
             case "dc": mt_progress_apply_daycare(_peer, _d); break;
+            case "pk": if (mt_is_host() && is_array(_d[$ "p"])) { mt_progress_peer_perks()[$ string(_peer.id)] = _d.p; } break;
             case "rg": if (mt_is_host()) { mt_progress_rank_from_guest(_peer, _d); } break;
             case "rt":
                 if (_peer.id == __mt_rt().host_id && is_numeric(_d[$ "r"])) {
@@ -798,4 +801,80 @@ function mt_progress_dev_state() {
     // first look after a snapshot, it is taken as the snapshot's).
     var _ready = _p[$ "places"] != undefined && _p[$ "places_applied"] == mt_sync_state().applied;
     return { museum: _items, depth: MAXIMUM_REACHED_DUNGEON_LEVEL, mines: mt_mines_enabled(), seed: mt_world_state().mine_seed, places_ready: _ready };
+}
+
+
+// --- night perks of every player (decision 5) -----------------------------------------------
+// The shared animals and the farm's debris are handled in the host's new day,
+// which reads only the host's perks. A farmhand sends its ranching perks (`pk`);
+// while the host's summary shows, the host holds the ones any player has, and
+// gives its own back when the new day is done (`mt_progress_perks_release`).
+
+function mt_progress_night_perks() {
+    return [Perk.BarnyardBounty, Perk.BarnyardBountyTwo, Perk.BarnyardBountyThree, Perk.CloseBond, Perk.CloseBondTwo,
+        Perk.CurrencyOfCareTwo, Perk.Eggstra, Perk.GeminiSeason, Perk.DeliberateDebris, Perk.DeliberateDebrisTwo];
+}
+
+function mt_progress_peer_perks() {
+    var _p = mt_progress_state();
+    if (_p[$ "peer_perks"] == undefined) { _p.peer_perks = {}; }
+    return _p.peer_perks;
+}
+
+// Guest: tell the host which of the perks above this player has, when it changes.
+function mt_progress_perks_tick() {
+    if (mt_is_host() || ARI == undefined) { return; }
+    var _p = mt_progress_state();
+    var _list = mt_progress_night_perks();
+    var _have = [];
+    for (var _i = 0; _i < array_length(_list); _i++) { if (ARI.perk_active(_list[_i])) { array_push(_have, _list[_i]); } }
+    var _key = json_stringify(_have);
+    if (_key == (_p[$ "perks_sent"] ?? "") || !mt_sync_state().adopted) { return; }
+    _p.perks_sent = _key;
+    mt_send(MT_TO_HOST, { t: "pk", p: _have });
+}
+
+// Host: the overnight summary opened; hold every online player's perks.
+function mt_progress_perks_hold() {
+    if (!mt_is_host() || ARI == undefined) { return; }
+    var _p = mt_progress_state();
+    if (is_struct(_p[$ "perks_held"])) { return; }
+    var _rt = __mt_rt();
+    var _held = {};
+    var _all = mt_progress_peer_perks();
+    for (var _i = 0; _i < array_length(_rt.peer_ids); _i++) {
+        var _theirs = _all[$ string(_rt.peer_ids[_i])];
+        if (!is_array(_theirs)) { continue; }
+        for (var _j = 0; _j < array_length(_theirs); _j++) {
+            var _perk = _theirs[_j];
+            if (!is_numeric(_perk) || _perk < 0 || _perk >= Perk.LEN || ARI.perks[_perk] == true) { continue; }
+            _held[$ string(_perk)] = { had: ARI.perks_active[_perk] };
+            ARI.perks[_perk] = true;
+            ARI.perks_active[_perk] = true;
+        }
+    }
+    _p.perks_held = _held;
+}
+
+// Host: the new day is done (and before any save): the host's own perks again.
+function mt_progress_perks_release() {
+    var _p = mt_progress_state();
+    var _held = _p[$ "perks_held"];
+    if (!is_struct(_held) || ARI == undefined) { return; }
+    var _names = struct_get_names(_held);
+    for (var _i = 0; _i < array_length(_names); _i++) {
+        var _perk = real(_names[_i]);
+        ARI.perks[_perk] = false;
+        ARI.perks_active[_perk] = _held[$ _names[_i]].had;
+    }
+    _p.perks_held = undefined;
+}
+
+function mt_progress_perks_on_menu(_ctx) {
+    if (!mt_night_active() || !mt_is_host() || ARI == undefined) { return; }
+    try {
+        if (ANCHOR.get_menu(Menu.Eod) != undefined) { mt_progress_perks_hold(); }
+    } catch (_e) {
+        mmapi_warn_rate_limited("mt_perks_hold", MT_MOD, "night perks failed: " + string(_e));
+    }
 }

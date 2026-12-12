@@ -63,7 +63,7 @@ V, X and Y: `git show 2628117:HANDOFF.md`).
 
 ## 2. Release 1.6.2
 
-On `main`, not tagged (`MT_PROTO` 19; contents in `AGENTS.md`, version
+On `main`, not tagged (`MT_PROTO` 20; contents in `AGENTS.md`, version
 plan). **Not tagged until every mechanic is checked to work** (maintainer,
 2026-12-11): every `docs/MECHANICS.md` row OK or a gap the maintainer
 accepts, the manual scenarios included, and section 1 done. Then the release
@@ -132,20 +132,12 @@ much they matter for playing together:
   features). Stardew and Terraria show other players; the mod shows name
   tags only in the world. Stardew's host can `/kick`; here only a password
   keeps someone out. Add either?
-- **Night perks only count for the host** (`docs/MECHANICS.md` decision
-  10). Ranching perks (Barnyard Bounty, Eggstra, Gemini Season, Close Bond,
-  ...) and Deliberate Debris are read in the host's new day, so a
-  farmhand's do nothing for the shared animals. Count a perk if any player
-  of the farm has it? Tested by `night_perk_farmhand` (2026-12-12): with
-  the farmhand's Close Bond a petted, fed chicken gains nothing overnight,
-  with the host's it gains 2. It checks the proposed rule and fails today.
-- **Players on different game versions** (`docs/MECHANICS.md`, Different versions): only the mod's version is compared, not Fields of Mistria's own. Refuse a join when the game versions differ, as Stardew, Terraria and Minecraft do?
-- **Players with different other mods**: warn when the MOMI mod lists differ (tModLoader syncs them and refuses mismatched versions; Stardew needs a community mod for this)? Tested by
+- **Items from a mod the other game lacks** (the warning on different mod lists is done, `game_version_refused`; tested by
   `mod_item_unknown` (2026-12-12, an unknown item id sent in the shipping
   bin, as a game with an item mod would): nothing crashes and both stay
   online, but the host loads it as `unknown_item`, and when the host then
   changes the bin the farmhand's own item is replaced by `unknown_item`:
-  the player with the mod loses it. Besides warning, a receiver could keep
+  the player with the mod loses it). A receiver could keep
   a container it cannot read fully as it was sent (not load it, or keep the
   unknown entries' original ids and send those back).
 - **Date photos placed by a farmhand** (`docs/MECHANICS.md`, Date photos): others see the wrong photo or a placeholder (checked in the scripts: no crash). Accept as cosmetic, or keep placed photos off shared grids?
