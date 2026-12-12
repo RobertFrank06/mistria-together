@@ -6,10 +6,10 @@ farmhand's fight or leave the farmhand stuck, the farmhand finishes by
 clearing theirs, and the floor's objects (the chest included) stay the same
 in both games (docs/MECHANICS.md, "Mine floor kinds").
 
-Fails today about half the time: each game writes the floor's reward chest
+Was failing about half the time: each game wrote the floor's reward chest
 itself with an unseeded `choose(TreasureChestGold, TreasureChestSilver)`
-(DungeonRunner.gml:175), so the two games can have different chests at the
-same spot (TODO.md section 1)."""
+(DungeonRunner.gml:175), so the two games could have different chests at the
+same spot; the mod now keeps the random numbers seeded until it is written."""
 import time
 
 from gametest import Skip, expect, expect_same_world, settle, until

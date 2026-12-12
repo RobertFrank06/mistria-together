@@ -124,6 +124,12 @@ function mt_mines_on_build_begin(_ctx) {
 function mt_mines_tick() {
     var _m = mt_mines_state();
     if (array_length(_m.pending) > 0) { mt_mines_apply_pending(); }
+    var _cs = _m[$ "chest_seed_until"];
+    if (_cs != undefined) {
+        var _written = false;
+        try { _written = DUNGEON_RUNNER == undefined || DUNGEON_RUNNER.finished_enemy_floor != EnemyFloorState.None; } catch (_ew) { _written = true; }
+        if (_written || __mt_rt().frame >= _cs) { _m.chest_seed_until = undefined; randomize(); }
+    }
     if (_m.seeded && __mt_rt().frame - (_m[$ "seeded_frame"] ?? 0) > 60 * 20) {
         _m.seeded = false;
         randomize();
@@ -140,6 +146,16 @@ function mt_mines_on_floor_built(_ctx) {
     }
     if (!_m.seeded) { return; }
     _m.seeded = false;
+    // An enemy floor writes its locked reward chest (`choose(gold, silver)`)
+    // after the build: keep the random numbers seeded until it is written,
+    // so both games pick the same chest. Released in mt_mines_tick.
+    var _enemy = false;
+    try { _enemy = mt_mines_enabled() && DUNGEON_RUNNER != undefined && DUNGEON_RUNNER.current_level().impl == DungeonImpl.Enemy; } catch (_ee) { _enemy = false; }
+    if (_enemy) {
+        random_set_seed(mt_world_state().mine_seed + mt_mines_floor() * 7919 + 1);
+        _m.chest_seed_until = __mt_rt().frame + 180;
+        return;
+    }
     randomize();
 }
 

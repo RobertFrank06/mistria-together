@@ -68,19 +68,6 @@ V, X and Y: `git show 2628117:HANDOFF.md`).
     shake asks the host (as `bq` does for buildings), or the coins of the
     second shake are dropped as one claimable set. Low priority: both must
     press within the sync delay.
-  - *Enemy floor reward chest differs between games* (`mine_enemy_floor`,
-    fails about half the time): on a shared enemy floor each game writes the
-    locked reward chest by the ladder itself when the floor starts, with
-    `choose(TreasureChestGold, TreasureChestSilver)` (`DungeonRunner.gml:175`,
-    unseeded), so the host can have a gold chest and the farmhand a silver
-    one at the same root (seen: host gold, farmhand silver at 74,32 on floor
-    86). The rest works: each game runs its own fight, the host's win does
-    not end the farmhand's, and each finishes its own fight.
-    Make the tier the host's: seed the random state before that write from
-    the host's mine seed and floor (as the room build is), or replace a
-    guest's chest with the host's kind when the floor's objects arrive. Then
-    check what opening the chest does for the other player (one shared chest,
-    or one each) and decide which is wanted.
   - *Date photos hung by a farmhand* (from the scripts, no scenario; rows
     "Date photos" in `docs/MECHANICS.md`): a placed photo keeps only an index
     into its owner's `DATE_PHOTOS`, so another player viewing it sees their
@@ -106,6 +93,11 @@ V, X and Y: `git show 2628117:HANDOFF.md`).
     water. The line and bobber are the caster's own fishing objects
     (`FishFsm.gml`), which are never sent. Cosmetic: send the bobber's cell
     while fishing and draw a line and bobber for the other players' copy.
+- **Flaky: `mine_enemy_floor`** failed 1 of 5 runs (2026-12-12) at "the
+  host's win does not end the farmhand's fight": the farmhand's game showed
+  kind "" with the closing scene running (`pause` 1, no monsters), i.e. its
+  fight was already over when the check ran. Look at the scenario's timing
+  if it comes back.
 - **Flaky: `animal_festival_entry`** failed once (2026-12-10) waiting for the
   host to be free: the host was paused with no menu or scene open. Find what
   paused it if it comes back.
