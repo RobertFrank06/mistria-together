@@ -78,6 +78,13 @@ stop)
     pkill -f "mistria-together daemon --data-dir $RIG/" 2>/dev/null || true
     # Only this rig's gamescopes (running in the rig's game copy), not every
     # headless gamescope of the user.
+    # A game left without its gamescope shows as `./FieldsOfMistria` (with
+    # its reaper): match those by their folder too.
+    for pid in $(pgrep -f "FieldsOfMistria" || true); do
+        case "$(readlink "/proc/$pid/cwd" 2>/dev/null)" in
+            "$RIG"*) kill -9 "$pid" 2>/dev/null || true ;;
+        esac
+    done
     for pid in $(pgrep -f "gamescope --backend headless" || true); do
         case "$(readlink "/proc/$pid/cwd" 2>/dev/null)" in
             "$RIG"*) kill "$pid" 2>/dev/null || true ;;

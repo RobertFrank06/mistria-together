@@ -40,6 +40,16 @@ V, X and Y: `git show 2628117:HANDOFF.md`).
     the announcement scene's quest when the date is past it. Recommendation
     11 in section 3 covers the wider case (mail, date quests, daily flags):
     decide how far to go.
+  - *Once-a-day objects after a rejoin* (`rejoin_daily_flags`): a farmhand
+    who used their espresso machine, left, and came back after the host slept
+    into the next day still cannot use it ("used today"). `used_object_today`
+    is saved with the player and cleared only in `ARI.on_new_day`
+    (`Ari.gml:24`), which a farmhand's game does not run for nights it
+    missed. The same holds for the spouse gift furniture (restoration objects)
+    and the other per-day flags `on_new_day` resets (gossip, arena floor
+    seen). When the snapshot moves a farmhand's game to a later day, clear
+    those flags as `on_new_day` would (or run the per-player half of the
+    morning once); this is the "daily flags" part of recommendation 11.
   - *Tesserae Tree shaken by both players at once* (`tesserae_shared`): 20
     coins instead of 10; one shake alone is shared correctly. The coins are
     dropped by each game. Let only the host's acceptance count: a guest's
@@ -52,6 +62,19 @@ V, X and Y: `git show 2628117:HANDOFF.md`).
     Find what is undefined outside the spell menu (likely the sound chain or
     `obj_ari` state) and make the dev command cast like the menu, or check a
     full cast by hand with the playtest tools.
+  - *Enemy floor reward chest differs between games* (`mine_enemy_floor`,
+    fails about half the time): on a shared enemy floor each game writes the
+    locked reward chest by the ladder itself when the floor starts, with
+    `choose(TreasureChestGold, TreasureChestSilver)` (`DungeonRunner.gml:175`,
+    unseeded), so the host can have a gold chest and the farmhand a silver
+    one at the same root (seen: host gold, farmhand silver at 74,32 on floor
+    86). The rest works: each game runs its own fight, the host's win does
+    not end the farmhand's, and each finishes its own fight.
+    Make the tier the host's: seed the random state before that write from
+    the host's mine seed and floor (as the room build is), or replace a
+    guest's chest with the host's kind when the floor's objects arrive. Then
+    check what opening the chest does for the other player (one shared chest,
+    or one each) and decide which is wanted.
 - **Flaky: `animal_festival_entry`** failed once (2026-12-10) waiting for the
   host to be free: the host was paused with no menu or scene open. Find what
   paused it if it comes back.
@@ -67,11 +90,11 @@ checklist in `AGENTS.md`, and the maintainer's go-ahead.
 Rows `docs/MECHANICS.md` still marks untested (2026-12-11), each needing a
 scenario or a playtest look before the tag. The rows with a real risk come first:
 - date photos hung by a farmhand (may show the wrong photo on other games)
-- fire breath on shared crops, trees and objects (growth: partly tested, section 1)
-- a farmhand rejoining after the host played days alone: mail, date quests and
-  daily flags (the festival quest is tested and missing, section 1)
-- March's 8-heart event played by a farmhand (it breaks one node)
-- mine floor kinds on a shared floor (enemy floors: each player's own monsters and ladder)
+- growth spell on shared crops (partly tested, section 1); fire breath on the
+  farm is tested and OK (`fire_breath_shared`)
+- a farmhand rejoining after the host played days alone: mail and date
+  quests (the festival quest and the daily flags are tested and missing,
+  section 1)
 - secret area chests, fish schools and dive spots (personal, from the scripts)
 - night perks (a known gap; a test only after decision 10)
 - look only: sharing a bed, carrying an animal, the Ocarina statue, spouse gift furniture
@@ -83,18 +106,17 @@ How to check each (written steps, no scenario yet; dev commands from `MtDev.gml`
   the host; expect the same objects in both games (`expect_same_world`).
 - festival join: host on Spring 17 at noon, farmhand joins, walks to town;
   expect the festival built and the farmhand counted at the day's end.
-- enemy floor: Shared mines on, both on one enemy floor; each clears its own
-  monsters; expect both get a ladder and no stuck player.
-- March's 8 hearts: farmhand plays it (scene history + `scene` dev command);
-  expect the picked node gone in both games or in neither.
 - secret chests, fish spots: farmhand and host each open or fish; expect each
   gets their own item and nothing is duplicated in the world.
 - look only (playtest tools): two players in one bed, carrying an animal,
   the Ocarina statue, a spouse gift used by both.
 
-Last full suite: 174/174 on `4965a5c` plus the uncommitted rig fix (72 min,
-2026-12-11). The four scenarios added after it: three fail on the gaps in
-section 1, `growth_spell_shared` passes. Manual `child_farmhand` passes (`2d952ee`).
+Last full suite: 175/178 on `5f3221b` plus the run-order change (68 min,
+2026-12-11). The three failures are the gaps in section 1
+(`festival_join_late`, `festival_rejoin_late`, `tesserae_shared`); nothing
+else failed. Manual `child_farmhand` passes (509 s). The quick tier takes
+about 2.5 min. Most of the remaining time is real nights (about 18 s each in
+46 scenarios) and scenes.
 
 ## 3. Decisions for the maintainer
 

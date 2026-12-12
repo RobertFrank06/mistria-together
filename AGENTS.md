@@ -142,7 +142,8 @@ actual game folder.
      Send plain structs only.
    - Not every GameMaker built-in exists in this runtime, and the compile
      check cannot tell: a missing one only throws when it runs. Known
-     missing: `is_callable`, `filename_dir` (`filename_name` exists).
+     missing: `is_callable`, `filename_dir` (`filename_name` exists),
+     `variable_instance_exists`.
      `file_copy` returns nothing: check the file instead.
    - Enum names must exist (`GroundKind.Soil`, not `Tilled`); a wrong one
      crashes the game at boot. Grep the game scripts before using any enum.

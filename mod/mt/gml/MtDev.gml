@@ -983,6 +983,16 @@ function mt_dev_run(_cmd) {
             var _fgn = _fgi == undefined ? undefined : GRID.node_parent[_fgi];
             _val = { request: (_fgn == undefined || _fgn[$ "production_request"] == undefined) ? "" : item_id_to_string(_fgn.production_request) };
             break;
+        case "use":
+            // The object rooted at x, y of this room, as a player uses it:
+            // `ready` is the game's can_interact; `go` calls its interact.
+            var _uni = mt_sync_find_by_root(GRID, _cmd.x, _cmd.y);
+            if (_uni == undefined) { throw "nothing rooted here"; }
+            var _unn = GRID.node_parent[_uni];
+            var _uok = false;
+            if (_cmd[$ "go"] == true) { _uok = interact(_unn) != false; }
+            _val = { object: object_id_to_string(_unn.object_id), ready: can_interact(_unn), used: _uok };
+            break;
         case "tesserae":
             // The Tesserae Tree rooted at x, y of this room: `grow` makes it
             // ready (day_count 3, as three new days would); `shake` uses it
@@ -1099,6 +1109,22 @@ function mt_dev_run(_cmd) {
             break;
         case "mine":
             enter_dungeon(_cmd.floor);
+            break;
+        case "mine_remake":
+            // Host: make and send the day's itinerary again (the game picks at
+            // most one enemy floor, and not always one); with `enemy`, until
+            // it has one. Returns the enemy floor's index or -1.
+            var _mrf = -1;
+            for (var _mrt = 0; _mrt < 60 && _mrf < 0; _mrt++) {
+                ARI.has_seen_arena_level_today = false;
+                mt_mines_host_make();
+                var _mra = mt_world_state().mine_itin ?? [];
+                for (var _mrk = 0; _mrk < array_length(_mra); _mrk++) {
+                    if (_mra[_mrk].i == DungeonImpl.Enemy) { _mrf = _mrk; break; }
+                }
+                if (_cmd[$ "enemy"] != true) { break; }
+            }
+            _val = { enemy: _mrf };
             break;
         case "mine_side":
             // Enter the mines at `floor` as a player whose Treasure Hunter
@@ -1286,6 +1312,17 @@ function mt_dev_run(_cmd) {
         case "scene_play":
             // Start one of the game's scenes as its trigger would.
             MIST.request_scene(_cmd.id);
+            break;
+        case "scene_skip":
+            // Skip the running scene as the player's skip does (Mist.gml).
+            skip_current_cutscene();
+            break;
+        case "pick":
+            // As a scene's `__pick_node` (Std.gml): pick the node at x, y of
+            // this room with the given pickaxe (default the gold one).
+            var _pkd = new TangoDoppel();
+            pick_node(GRID, _cmd.x, _cmd.y, ITEM_PROTOTYPES[string_to_item_id(_cmd[$ "item"] ?? "pick_axe_gold")], 0, undefined, _pkd);
+            _pkd.resolve();
             break;
         case "scene_flag":
             // As a story scene does: the cutscene pause flag.
@@ -1551,7 +1588,40 @@ function mt_dev_run(_cmd) {
         case "mine_info":
             // The day's dungeon rooms as this game knows them.
             var _mw = mt_world_state();
-            _val = { known: _mw.mine_itin != undefined, rooms: _mw.mine_itin ?? [], enabled: mt_mines_enabled(), setting: _mw.mines };
+            _val = { known: _mw.mine_itin != undefined, rooms: _mw.mine_itin ?? [], enabled: mt_mines_enabled(), setting: _mw.mines, kinds: [] };
+            // Each floor's kind by name (`enemy`, `treasure`, ...).
+            for (var _mk = 0; _mk < array_length(_val.rooms); _mk++) { array_push(_val.kinds, dungeon_impl_to_string(_val.rooms[_mk].i)); }
+            break;
+        case "arena":
+            // This game's enemy floor: its kind, its fight (`none`, `fighting`,
+            // `finished`), the monsters
+            // left. `clear`: remove this game's monsters, as beating them does
+            // for the floor's check (Game.gml: none left ends the fight).
+            // Take the monsters out of play: deactivated instances are not
+            // counted by instance_number (the fight's end check) and run no
+            // code. Destroying them breaks paired monsters
+            // (obj_monster_rock_stack), and at 0 hit points some still hit.
+            if (_cmd[$ "clear"] == true) { instance_deactivate_object(par_monster); }
+            // `heal`: full health, so a player standing still in the fight
+            // is not beaten while the test waits.
+            if (_cmd[$ "heal"] == true) { ARI.set_health(ARI.get_max_health()); }
+            var _dr = DUNGEON_RUNNER;
+            _val = {
+                kind: (_dr == undefined || !is_dungeon_room(room())) ? "" : dungeon_impl_to_string(_dr.current_level().impl),
+                state: _dr == undefined ? "" : (_dr.finished_enemy_floor == EnemyFloorState.Finished ? "finished" : (_dr.finished_enemy_floor == EnemyFloorState.OnGoing ? "fighting" : "none")),
+                monsters: instance_number(par_monster),
+                scene: MIST.is_running(),
+                // Why the fight might not end: the game's pause flags
+                // (Pause.gml) and the player's state (Game.gml checks both).
+                pause: PAUSE_STATUS,
+                normal: instance_exists(obj_ari) ? obj_ari.is_in_normal_state() : false,
+                menus: [],
+            };
+            for (var _amo = 0; _amo < ANCHOR.open_menus.count(); _amo++) { array_push(_val.menus, menu_to_string(ANCHOR.open_menus.get(_amo).type)); }
+            var _apo = ANCHOR.get_menu(Menu.Popup);
+            if (_apo != undefined) {
+                _val.popup = string(_apo[$ "title"] == undefined ? "" : _apo.title[$ "text"]) + " | " + string(_apo[$ "body_text"] == undefined ? "" : _apo.body_text[$ "text"]);
+            }
             break;
         case "corrupt_batch":
             __mt_rt().dev_corrupt_batch = true;
