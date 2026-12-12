@@ -40,6 +40,12 @@ V, X and Y: `git show 2628117:HANDOFF.md`).
     carries only the base animation, and the breath is drawn by the caster's
     own spell state (`AriFsm.gml`, `emit_fire`). Cosmetic: send the active
     spell in `ps` and draw its glow and fire on the other players' copy.
+    Tried (2026-12-12, reverted): `ps` field for the glow and the ghost's
+    `par.blend` set as `emit_fire` does (`obj_ari.gml:1517`); the host's
+    screen showed no glow on the farmhand's copy, and item popups from the
+    burnt objects kept pausing the host, so it was not shown to work. The
+    puffs are `obj_fire_breath` instances with damage: not to be created on
+    a copy. Try again in an empty room with the popups closed.
   - *A cast fishing line is not drawn for the others* (looked at with the
     playtest tools, 2026-12-12): the caster sees the line and the bobber in
     the water, the others see them holding the rod up and nothing in the
