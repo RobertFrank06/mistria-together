@@ -144,3 +144,10 @@ and the dev `give` fills the bar with identical tool icons, so real tilling,
 planting and a full day were not reached. Do that by hand on a real save
 before tagging; the gaps listed above (monsters, pet, mounts, spell glow,
 fishing line, date photos) are what two players will notice first.
+
+Second pass (same day): real swings and tool use for the guest, then tilled,
+planted and watered cells, a night with both players through the real bed and
+summary, and the next morning on both screens. Both screens showed the same
+ground, the crop had grown one day on both, and the guest got "Caught up with
+P1's world" after the night (a toast a guest sees every morning; maybe too
+chatty). Mines and a rejoin were not played by hand (scenarios cover them).
