@@ -2122,7 +2122,13 @@ function mt_sync_dev_command(_cmd) {
             ARI.mana_current = ARI.mana_max;
             var _spc = can_cast_spell(_sp);
             var _spe = "";
-            if (_spc) { try { cast_spell(_sp); } catch (_e) { _spe = string(_e); } }
+            if (_spc) {
+                try { cast_spell(_sp); } catch (_e) {
+                    _spe = string(_e);
+                    // Where it threw, if this runtime gives a trace.
+                    try { _spe += " @ " + string(_e.stacktrace); } catch (_e2) {}
+                }
+            }
             _val = { cast: _spc, error: _spe };
             break;
         case "water":

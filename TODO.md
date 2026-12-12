@@ -29,8 +29,9 @@ V, X and Y: `git show 2628117:HANDOFF.md`).
   other dialogue scenarios pass too. The full suite passed with it and
   `animal_festival_scene` out of manual mode (174/174, 2026-12-11). Keep or
   drop it.
-- **Found by testing (2026-12-11): what has to be done.** Each has a
-  scenario that fails today; fix until it passes, then run the full suite.
+- **Found by testing (2026-12-11): what has to be done.** Each named
+  scenario fails today: fix until it passes, then run the full suite. The
+  items marked "from the code" have none; write one first.
   - *Festival quest for a farmhand who joins late or comes back*
     (`festival_join_late`, `festival_rejoin_late`): on Spring 17 the host has
     `the_spring_festival`, the farmhand does not (new or returning). When a
@@ -56,12 +57,6 @@ V, X and Y: `git show 2628117:HANDOFF.md`).
     shake asks the host (as `bq` does for buildings), or the coins of the
     second shake are dropped as one claimable set. Low priority: both must
     press within the sync delay.
-  - *Growth spell, full cast* (`growth_spell_shared` passes, but only one of
-    four turnips grew): `cast_spell` threw "bad object" partway when the dev
-    command called it (the host's cast too), so the test covers one crop.
-    Find what is undefined outside the spell menu (likely the sound chain or
-    `obj_ari` state) and make the dev command cast like the menu, or check a
-    full cast by hand with the playtest tools.
   - *Enemy floor reward chest differs between games* (`mine_enemy_floor`,
     fails about half the time): on a shared enemy floor each game writes the
     locked reward chest by the ladder itself when the floor starts, with
@@ -114,8 +109,6 @@ checklist in `AGENTS.md`, and the maintainer's go-ahead.
 
 Rows `docs/MECHANICS.md` still marks untested (2026-12-11), each needing a
 scenario or a playtest look before the tag. The rows with a real risk come first:
-- growth spell on shared crops (partly tested, section 1); fire breath on the
-  farm is tested and OK (`fire_breath_shared`)
 - a farmhand rejoining after the host played days alone: mail and date
   quests are not tested, but come from the same missing morning
   (`ARI.inbox.on_new_day`, `NewDay.gml:192`) as the festival quest and the
@@ -126,8 +119,6 @@ scenario or a playtest look before the tag. The rows with a real risk come first
   section 1; one bed for two is covered by every night scenario; spouse gift
   furniture and the espresso machine by `once_a_day_shared_object`)
 
-How to check each (written steps, no scenario yet; dev commands from `MtDev.gml`):
-- growth spell: a full cast by hand (playtest tools), see section 1.
 
 Last full suite: 175/178 on `5f3221b` plus the run-order change (68 min,
 2026-12-11). The three failures are the gaps in section 1
