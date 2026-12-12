@@ -126,7 +126,7 @@ scenario or a playtest look before the tag. The rows with a real risk come first
   Ocarina statue is the object
   `animal_statue_shared` tests; carrying an animal is a gap from the code,
   section 1; one bed for two is covered by every night scenario; spouse gift
-  furniture and the espresso machine by `once_a_day_shared_object`)
+  furniture and the espresso machine by `once_a_day_shared_object`.
 
 
 Last full suite: 175/178 on `5f3221b` plus the run-order change (68 min,
