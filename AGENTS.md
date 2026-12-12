@@ -23,7 +23,7 @@ Finished review notes (N, R, V, X, Y findings) are in git history:
 | --- | --- |
 | up to `1.6.0` | tagged; what each held is in git history (`git log --oneline v1.6.0`) |
 | `1.6.1` | the V findings of the 1.6.0 review and the X fix pass (wire change: `MT_PROTO` 14, new game messages `wg`, `mq`, `mr`, `bq`, `dc` and fields `hk`, `us`, `hp`, snapshot `daycare`; everyone must update); tagged `v1.6.1` |
-| `1.6.2` | Y findings after 1.6.1 and the shared town rank (wire change: `MT_PROTO` 21 (also `hi` fields `gv` `mods`), new game messages `ms`, `pk`, `tq`, `tg`, `bn`, `rg`, `rt`, `dc` decided by the host, `wu` field `sc`, `ft`, `an` fields `bt` `bw` `o`; everyone must update); on `main`, not tagged yet |
+| `1.6.2` | Y findings after 1.6.1 and the shared town rank (wire change: `MT_PROTO` 22 (also `hi` fields `gv` `mods`), new game messages `ch`, `ms`, `pk`, `tq`, `tg`, `bn`, `rg`, `rt`, `dc` decided by the host, `wu` field `sc`, `ft`, `an` fields `bt` `bw` `o`; everyone must update); on `main`, not tagged yet |
 
 ## Release checklist
 
@@ -474,6 +474,7 @@ with the code; `tools/lint-gml.py` checks that every type has a handler.
 | `bq` | guest -> host | yes | 1.6.1 | a guest pressed Build on a construction site with its materials in (`g` grid ref, `b` blueprint id, `x` `y` site top-left); the host re-checks and finishes the building, or answers `bn` |
 | `rg` | guest -> host | yes | 1.6.2 | town rank: `r` = the renown this guest's game gave it today apart from the shipping bin, sent at the summary. The host adds `r`, and ignores it when ranks are separate. A joining farmhand's own rank does not raise the farm (DESIGN section 3; the `top` field was removed in `MT_PROTO` 18) |
 | `rt` | host -> all | yes | 1.6.2 | the farm's town rank `r` (renown with tonight's pending entries); a guest below it is raised with `ARI.modify_renown`. `k` = 1 confirms this guest's `rg` is in it (before that the guest does not catch up). Not sent when ranks are separate |
+| `ch` | any -> all | yes | 1.6.2 | a chat line `m` (up to 80 characters) typed in the Multiplayer panel; shown as a toast and kept (last five) in the panel; one line a second per player |
 | `ms` | any -> all | yes | 1.6.2 | the townspeople this player is engaged or married to (`n` = npc ids), sent when it changes and to a newcomer; the romance choice in a conversation with one of them is locked for the others (`dialogue.romance_prompt_guard`) |
 | `pk` | guest -> host | yes | 1.6.2 | the ranching perks this guest has (`p` = perk ids); while the overnight summary shows, the host also holds the ones any online player has, so the shared animals' night counts them, and gives its own back at the new day (before any save) |
 | `tq` `tg` | guest -> host, host -> guest | yes | 1.6.2 | a guest wants to shake a Tesserae Tree (`g` grid ref, `x` `y` its top-left); the host answers `tg` with `ok` = true if the tree was ready, and marks it used at once. The guest shakes only on `ok`, so one ready tree gives its coins once |

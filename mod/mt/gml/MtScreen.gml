@@ -598,6 +598,10 @@ function mt_host_setup_current() {
 
 // --- the panel (multiplayer key while playing) ----------------------------------------
 
+function mt_chat_open() {
+    mt_text_input("Say something", "", 80, mt_chat_entered);
+}
+
 function mt_panel_open(_unused = 0) {
     var _rt = __mt_rt();
     var _link = mt_menu_link();
@@ -621,6 +625,12 @@ function mt_panel_open(_unused = 0) {
             mt_screen_label(_s, mt_ui_fit(_peer.name, 14) + (_peer.id == _rt.host_id ? " (host)" : "") + (_peer.ping >= 0 ? "  " + string(round(_peer.ping)) + " ms" : ""));
         }
         if (_others > _named) { mt_screen_label(_s, "and " + string(_others - _named) + " more"); }
+        // The last chat lines, and a button to say something.
+        var _chat = mt_chat_log();
+        for (var _c = max(0, array_length(_chat) - 3); _c < array_length(_chat); _c++) {
+            mt_screen_label(_s, mt_ui_fit(_chat[_c].n, 10) + ": " + _chat[_c].m);
+        }
+        mt_screen_button(_s, "Say something", mt_chat_open, [], 0, 1, 34);
         if (mt_is_host()) {
             var _hosts = _link[$ "hosts"];
             if (is_array(_hosts) && array_length(_hosts) > 0) { mt_screen_label(_s, "Join at: " + string(_hosts[0])); }

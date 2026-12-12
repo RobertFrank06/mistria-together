@@ -679,6 +679,7 @@ function mt_progress_on_message(_peer, _t, _d) {
                 break;
             case "an": mt_progress_apply_animal(_d); break;
             case "dc": mt_progress_apply_daycare(_peer, _d); break;
+            case "ch": mt_chat_receive(_peer, _d); break;
             case "ms": if (is_array(_d[$ "n"])) { _peer.taken = _d.n; } break;
             case "pk": if (mt_is_host() && is_array(_d[$ "p"])) { mt_progress_peer_perks()[$ string(_peer.id)] = _d.p; } break;
             case "rg": if (mt_is_host()) { mt_progress_rank_from_guest(_peer, _d); } break;
@@ -918,4 +919,41 @@ function mt_progress_guard_romance(_ctx) {
         mmapi_warn_rate_limited("mt_romance_guard", MT_MOD, "romance guard failed: " + string(_e));
     }
     return true;
+}
+
+
+// --- text chat (decision 6) ---------------------------------------------------------------------
+// A line from the Multiplayer panel (F9): shown to everyone as a toast and kept
+// (the last five) in the panel.
+
+function mt_chat_log() {
+    var _p = mt_progress_state();
+    if (_p[$ "chat"] == undefined) { _p.chat = []; }
+    return _p.chat;
+}
+
+function mt_chat_add(_name, _text) {
+    var _log = mt_chat_log();
+    array_push(_log, { n: _name, m: _text });
+    while (array_length(_log) > 5) { array_delete(_log, 0, 1); }
+    mt_ui_toast(mt_ui_fit(_name, 12) + ": " + _text);
+}
+
+// The panel's text input answered.
+function mt_chat_entered(_text) {
+    _text = string_copy(string_trim(string(_text)), 1, 80);
+    if (_text == "" || !__mt_rt().online) { return; }
+    mt_send(MT_TO_ALL, { t: "ch", m: _text });
+    mt_chat_add("You", _text);
+}
+
+function mt_chat_receive(_peer, _d) {
+    if (!is_string(_d[$ "m"])) { return; }
+    var _rt = __mt_rt();
+    // One line a second from one player at most.
+    if (_rt.frame - (_peer[$ "chat_frame"] ?? -1000) < 60) { return; }
+    _peer.chat_frame = _rt.frame;
+    var _text = string_copy(string_trim(_d.m), 1, 80);
+    if (_text == "") { return; }
+    mt_chat_add(string(_peer.name), _text);
 }

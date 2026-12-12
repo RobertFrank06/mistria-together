@@ -45,7 +45,7 @@ design or by decision, 5 known limits the README names, about 20 gaps (some
 minor), none untested. Questions for the maintainer are the decisions near
 the end and `TODO.md` section 3; what has to be done for each gap found by
 testing is in `TODO.md` section 1. Gaps: monsters, pets and mounts not
-shared or drawn, no text chat, items the game moves aside itself, date photos showing the wrong picture to
+shared or drawn, items the game moves aside itself, date photos showing the wrong picture to
 others. Gaps from a look: a spell's glow and fire
 and a cast fishing line are not drawn for others (cosmetic).
 
@@ -147,7 +147,7 @@ Minecraft from their wikis). "Decision" is the proposed rule for this mod.
 
 | Feature | Stardew | Terraria | Minecraft | This mod today | Decision |
 | --- | --- | --- | --- | --- | --- |
-| Text chat | yes (T), `/emote` | yes, `/me`, team chat | yes, `/me`, `/msg` | none | Worth adding (decision 6, `TODO.md` section 3) |
+| Text chat | yes (T), `/emote` | yes, `/me`, team chat | yes, `/me`, `/msg` | none | OK `chat_line`: a line typed in the F9 panel (**Say something**) reaches everyone as a toast; the panel keeps the last five |
 | Emotes | yes | yes (per-emote commands) | none built in | none; Mistria has no player emotes to send | Not planned; would come with chat |
 | Other players on the map | | | names in the world and the Tab list | name tags in the world; not on the map (`Menu.Map`) | Worth adding: a marker per player on the map. Question for the maintainer |
 | Who is online, ping | the Social tab lists online players | `/playing` | `/list`, Tab | F9 panel: names and ping | OK as it is |
@@ -425,9 +425,8 @@ Decisions (2026-12-11):
 5. **Monsters on a shared mine floor: shared, drops to whoever kills them**,
    as in Stardew's shared floors; Terraria gives each player their own boss
    bag. Today each player has their own (Gap, known).
-6. **Text chat**: all three games have one; this mod does not. A small chat
-   (F9 panel or a key) would help players without voice chat. Not planned
-   until the maintainer asks (`TODO.md` section 3).
+6. **Text chat**: all three games have one. Done: a small chat in the F9
+   panel (`ch`).
 7. **Fish schools, dive spots, "one a day" shop items: each player's own.**
    They cost nothing shared and no item can be taken twice.
 8. **Crafting with a duration (2 hours at the forge, 10 minutes at the
