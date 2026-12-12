@@ -39,11 +39,6 @@ V, X and Y: `git show 2628117:HANDOFF.md`).
     shared, so a photo a farmhand hangs at home is seen by everyone. Low priority:
     either send the photo itself with the object, or show the frame only to
     players who are not its owner.
-  - *A carried animal is not drawn for the others* (from the code, no
-    scenario): `mt_players_local_state` (`MtPlayers.gml:87`) sends no held
-    sprite while `held_animal_render_callback` is set, so the other players
-    see empty hands. Cosmetic, lowest priority: send the animal's kind and
-    variant in `ps` and draw it with the game's own held-animal callback.
   - *A spell's look is not drawn for the others* (looked at with the
     playtest tools, no scenario): during Fire Breath the caster glows and
     breathes fire in their own game, and the others see them standing idle;

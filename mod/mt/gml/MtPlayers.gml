@@ -94,6 +94,28 @@ function mt_players_local_state() {
             fl: _held.flips ? 1 : 0,
         };
     }
+    // A carried animal is drawn by the game's own callback, which only this
+    // game has: send the animal's own sprite as the held sprite, drawn the
+    // same way (same origin, same offsets) on the other players' copy.
+    if (_held != undefined && _par.held_animal_render_callback != undefined) {
+        try {
+            var _asp = undefined;
+            var _aid = ARI.held_animal_id;
+            with (obj_player_animal) {
+                if (me.idx == _aid) { _asp = { s: asset_to_string(sprite_index), i: image_index }; }
+            }
+            if (_asp != undefined) {
+                _state.held = {
+                    s: _asp.s,
+                    i: _asp.i,
+                    xo: _held.x_offset,
+                    fxo: _held.flipped_x_offset,
+                    yo: _held.y_offset,
+                    fl: _held.flips ? 1 : 0,
+                };
+            }
+        } catch (_ea) { mmapi_warn_rate_limited("mt_held_animal", MT_MOD, "could not send the carried animal: " + string(_ea)); }
+    }
     return _state;
 }
 

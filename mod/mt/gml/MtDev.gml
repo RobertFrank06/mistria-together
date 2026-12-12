@@ -260,7 +260,7 @@ function mt_dev_run(_cmd) {
         case "tp":
             // Not ari_teleport_to_room: its animation costs 2 s, twice in
             // almost every scenario. An instant room change does the same.
-            var _trip = TaxiItinerary(location_id_to_gm_room(string_to_location_id(_cmd.room)), undefined);
+            var _trip = TaxiItinerary(location_id_to_gm_room(string_to_location_id(_cmd.room)), _cmd[$ "dyn"]);
             _trip.set_instant(true);
             _trip.set_exact_position(_cmd.x, _cmd.y);
             TAXI.taxi_player(_trip);
@@ -466,6 +466,13 @@ function mt_dev_run(_cmd) {
                 if (_cmd[$ "pet"] == true && _an.can_pet()) { _an.pet(); }
                 array_push(_val.animals, { idx: _an.idx, pat: _an.has_been_pat, eaten: _an.has_eaten, hp: _an.heart_points });
             }
+            break;
+        case "animal_hold":
+            // Pick up the first animal of this room, as its Interact does.
+            if (instance_number(obj_player_animal) == 0) { _val = { held: false }; break; }
+            var _hold = instance_find(obj_player_animal, 0);
+            _hold.fsm.change_state(AnimalState.Held);
+            _val = { held: true, idx: ARI.held_animal_id };
             break;
         case "animal_add":
             _val = mt_dev_animal_add(_cmd[$ "building"] ?? "small_coop");
@@ -2026,6 +2033,7 @@ function mt_dev_tick() {
                     x: _peer.inst.x, y: _peer.inst.y,
                     anim: _peer.inst.mt_anim, cardinal: _peer.inst.cardinal,
                     look: _peer.inst.mt_look_key != "",
+                    held: (_peer.inst.par.held_sprite == undefined) ? "" : asset_to_string(_peer.inst.par.held_sprite.sprite_index),
                 };
             }
             array_push(_peers, {
