@@ -82,6 +82,11 @@ V, X and Y: `git show 2628117:HANDOFF.md`).
     shared, so a photo a farmhand hangs at home is seen by everyone. Low priority:
     either send the photo itself with the object, or show the frame only to
     players who are not its owner.
+  - *A carried animal is not drawn for the others* (from the code, no
+    scenario): `mt_players_local_state` (`MtPlayers.gml:87`) sends no held
+    sprite while `held_animal_render_callback` is set, so the other players
+    see empty hands. Cosmetic, lowest priority: send the animal's kind and
+    variant in `ps` and draw it with the game's own held-animal callback.
 - **Flaky: `animal_festival_entry`** failed once (2026-12-10) waiting for the
   host to be free: the host was paused with no menu or scene open. Find what
   paused it if it comes back.
@@ -104,7 +109,8 @@ scenario or a playtest look before the tag. The rows with a real risk come first
   daily flags, which are tested and missing (section 1, recommendation 11)
 - secret area chests, fish schools and dive spots (personal, from the scripts)
 - night perks (a known gap; a test only after decision 10)
-- look only: carrying an animal, the Ocarina statue (one bed for two is
+- look only: the Ocarina statue (carrying an animal is a gap from the code,
+  section 1; one bed for two is
   covered by every night scenario; spouse gift furniture and the espresso
   machine by `once_a_day_shared_object`)
 
@@ -112,7 +118,7 @@ How to check each (written steps, no scenario yet; dev commands from `MtDev.gml`
 - growth spell: a full cast by hand (playtest tools), see section 1.
 - secret chests, fish spots: farmhand and host each open or fish; expect each
   gets their own item and nothing is duplicated in the world.
-- look only (playtest tools): carrying an animal, the Ocarina statue.
+- look only (playtest tools): the Ocarina statue.
 
 Last full suite: 175/178 on `5f3221b` plus the run-order change (68 min,
 2026-12-11). The three failures are the gaps in section 1
