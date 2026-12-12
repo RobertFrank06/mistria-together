@@ -86,16 +86,14 @@ mods are played by `mod_item_unknown` without a second mod. Jumps,
 tool swings, swimming and being hurt were looked at and are fine; spells
 and the fishing line are gaps in section 1.
 
-Last full suite: 179/185 on `52779a7` (75 min, 2026-12-12). The six
-failures are the gaps in section 1: `festival_join_late`,
-`festival_rejoin_late`, `tesserae_shared`, `mine_enemy_floor` (reward chest),
-`rejoin_daily_flags`, `secret_chest_personal`. Two scenarios failed once
-on the test's own timing, now fixed in the scenarios: `parked_items_overnight`
-counted eggs still flying to the farmhand (2 of 14 runs), and
-`mine_enemy_floor` missed a fight end when the closing scene had already
-started. Added after the run, each failing as expected: `night_perk_farmhand`
-(decision 10), `rejoin_mail` (section 1), `fire_fruit_tree_setting` and
-`mod_item_unknown` (section 3). Manual `child_farmhand`
+Last full suite: 186/189 on `877893b` (2026-12-12). The three failures
+are the scenarios that check a rule the maintainer has not decided yet
+(section 3): `fire_fruit_tree_setting`, `mod_item_unknown`,
+`night_perk_farmhand`. `animal_move_three_players` failed once (a game
+exited while waiting for online, memory) and passed on retry. The gaps that
+were open in section 1 and are fixed: the festival quest, daily flags and
+letters after a rejoin, the Tesserae Tree, the enemy floor chest, secret
+chests. Manual `child_farmhand`
 passes (509 s). The quick tier takes about 2.5 min. Most of the remaining
 time is real nights (about 18 s each in 46 scenarios) and scenes.
 
