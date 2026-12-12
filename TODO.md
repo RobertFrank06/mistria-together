@@ -102,6 +102,12 @@ V, X and Y: `git show 2628117:HANDOFF.md`).
     carries only the base animation, and the breath is drawn by the caster's
     own spell state (`AriFsm.gml`, `emit_fire`). Cosmetic: send the active
     spell in `ps` and draw its glow and fire on the other players' copy.
+  - *A cast fishing line is not drawn for the others* (looked at with the
+    playtest tools, 2026-12-12): the caster sees the line and the bobber in
+    the water, the others see them holding the rod up and nothing in the
+    water. The line and bobber are the caster's own fishing objects
+    (`FishFsm.gml`), which are never sent. Cosmetic: send the bobber's cell
+    while fishing and draw a line and bobber for the other players' copy.
 - **Flaky: `animal_festival_entry`** failed once (2026-12-10) waiting for the
   host to be free: the host was paused with no menu or scene open. Find what
   paused it if it comes back.
@@ -120,8 +126,8 @@ scenario or a playtest look before the tag. The rows with a real risk come first
   quests are not tested, but come from the same missing morning
   (`ARI.inbox.on_new_day`, `NewDay.gml:192`) as the festival quest and the
   daily flags, which are tested and missing (section 1, recommendation 11)
-- look only: swimming, fishing and being hurt as the other players see them
-  (jumps and tool swings looked at and fine, spells a gap in section 1). The
+- look only: nothing left (jumps, tool swings, swimming and being hurt
+  looked at and fine; spells and the fishing line are gaps in section 1). The
   Ocarina statue is the object
   `animal_statue_shared` tests; carrying an animal is a gap from the code,
   section 1; one bed for two is covered by every night scenario; spouse gift

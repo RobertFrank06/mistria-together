@@ -666,6 +666,35 @@ function mt_dev_run(_cmd) {
             ARI.wedding_date = days(get_days(CALENDAR.time) + 1);
             _val = { date: ARI.wedding_date };
             break;
+        case "give":
+            // An item into this player's bag, without toasts or popups.
+            _val = { given: ARI.give_item(string_to_item_id(_cmd.item), _cmd[$ "count"] ?? 1, false, false, false) };
+            break;
+        case "hurt":
+            // The hurt state, as the game's scenes enter it (Std.gml).
+            obj_ari.fsm.change_state(PlayerState.Hurt);
+            _val = { ok: true };
+            break;
+        case "swim":
+            // Into the nearest water cell (within 40 cells) and the swim state,
+            // as landing a jump in water does (AriFsm.gml).
+            var _wcx = obj_ari.x div 8;
+            var _wcy = obj_ari.y div 8;
+            var _wbest = undefined;
+            var _wbd = 1000000;
+            for (var _wy = max(0, _wcy - 40); _wy < min(GRID.dims.y, _wcy + 40); _wy++) {
+                for (var _wx = max(0, _wcx - 40); _wx < min(GRID.dims.x, _wcx + 40); _wx++) {
+                    if (GRID.node_terrain_kind[_wy * GRID.dims.x + _wx] != TerrainKind.Water) { continue; }
+                    var _wd = sqr(_wx - _wcx) + sqr(_wy - _wcy);
+                    if (_wd < _wbd) { _wbd = _wd; _wbest = [_wx, _wy]; }
+                }
+            }
+            if (_wbest == undefined) { _val = { ok: false }; break; }
+            obj_ari.x = _wbest[0] * 8 + 4;
+            obj_ari.y = _wbest[1] * 8 + 4;
+            obj_ari.fsm.change_state(PlayerState.Swim);
+            _val = { ok: true, x: obj_ari.x, y: obj_ari.y };
+            break;
         case "perk":
             // Give this player a perk by name (`close_bond`), as choosing it
             // at Caldarus' statue does (Ari.gml acquire_perk).
