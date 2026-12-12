@@ -38,21 +38,25 @@ Status: **OK** tested and works. **Untested** the mod handles it, no scenario
 proves it. **Gap** does not work as a player would expect, or probably does
 not. **Personal** each player has their own, on purpose (as in Stardew).
 
-## At a glance (2026-12-11)
+## At a glance (2026-12-12)
 
-About 195 rows: about 100 tested and working (OK), about 60 personal by
-design or by decision, 5 known limits the README names, about 15 gaps
-(some minor), about 10 untested from the scripts (listed in `TODO.md`
-section 2). Questions for the maintainer are the decisions near the end and
-`TODO.md` section 3. Gaps: monsters, pets and mounts not shared or drawn,
-two players can marry the same townsperson, fire burns fruit trees on the
-acting player's setting, no text chat, the town rank join rule (code still
-old), items the game moves aside itself, a farmhand's ranching perks not
-counting at night, the game's version and other mods not compared, a
-farmhand who joins on a later day than their save skipping those mornings
-(mail, date quests, a festival's quest), date photos showing the wrong
-picture to others. Untested: the growth and fire
-spells, fish spots, secret chests, date photos hung by a farmhand.
+About 195 rows: about 105 tested and working (OK), about 60 personal by
+design or by decision, 5 known limits the README names, about 20 gaps (some
+minor), a few untested. Questions for the maintainer are the decisions near
+the end and `TODO.md` section 3; what has to be done for each gap found by
+testing is in `TODO.md` section 1. Gaps: monsters, pets and mounts not
+shared or drawn, two players can marry the same townsperson, fire burns
+fruit trees on the acting player's setting, no text chat, the town rank join
+rule (code still old), items the game moves aside itself, a farmhand's
+ranching perks not counting at night, the game's version and other mods not
+compared, a farmhand who joins on a later day than their save skipping those
+mornings (a festival's quest and once-a-day objects tested; mail and date
+quests from the same cause), the Tesserae Tree shaken by two at once, the
+enemy floor's reward chest chosen by each game, the secret area chests
+looted by the first player only, date photos showing the wrong picture to
+others, a carried animal not drawn. Untested: what others see of a player's
+actions other than walking (look only), and the museum's completion (OK
+from the scripts).
 
 How this list was checked (2026-12-11, game v1.0.8), so it need not be
 redone: every `fiddle/` data file; every requirement kind; every location,
