@@ -33,3 +33,12 @@ def run(session):
     until(lambda: seen() != "", "the farmhand to see the host's pet", 15)
     print(f"    the farmhand sees the host's pet as {seen()}")
     expect(guest.cmd(C)["pets"] == 0, "the farmhand's own game still has no pet object")
+    # The coat is a palette: the host's pose names it (`pl` `pli`) and the farmhand's
+    # copy is drawn through a game renderable that applies it.
+    def ghost():
+        p = guest.state().get("peers", [])
+        return (p[0].get("ghost") if p else None) or {}
+
+    until(lambda: ghost().get("petlut", "") != "", "the host's pose to name the pet's coat palette", 15)
+    until(lambda: ghost().get("petr") is True, "the farmhand's copy of the pet to use the coat palette", 15)
+    print(f"    the pet's coat palette: {ghost().get('petlut')}")

@@ -278,6 +278,10 @@ function mt_players_tick() {
             _pose.ps = asset_to_string(_pt.sprite_index);
             _pose.pi = floor(_pt.image_index);
             _pose.pf = _pt.image_xscale < 0 ? -1 : 1;
+            // Its coat is a palette the game applies when drawing: send which.
+            try {
+                if (_pt.sprites.lut != undefined) { _pose.pl = asset_to_string(_pt.sprites.lut); _pose.pli = real(_pt.sprites.lut_index); }
+            } catch (_epl) {}
         }
     } catch (_ep) {}
     var _last = _rt.pose_sent;
@@ -287,7 +291,7 @@ function mt_players_tick() {
         && _last.c == _pose.c && _last.a == _pose.a && _last.m == _pose.m && _last.l == _pose.l && _last.q == _pose.q
         && _last[$ "mf"] == _pose[$ "mf"] && _last[$ "moy"] == _pose[$ "moy"]
         && _last[$ "bx"] == _pose[$ "bx"] && _last[$ "by"] == _pose[$ "by"] && _last[$ "bs"] == _pose[$ "bs"] && _last[$ "bi"] == _pose[$ "bi"] && _last[$ "fg"] == _pose[$ "fg"]
-        && _last[$ "px"] == _pose[$ "px"] && _last[$ "py"] == _pose[$ "py"] && _last[$ "ps"] == _pose[$ "ps"] && _last[$ "pi"] == _pose[$ "pi"]) {
+        && _last[$ "px"] == _pose[$ "px"] && _last[$ "py"] == _pose[$ "py"] && _last[$ "ps"] == _pose[$ "ps"] && _last[$ "pi"] == _pose[$ "pi"] && _last[$ "pl"] == _pose[$ "pl"] && _last[$ "pli"] == _pose[$ "pli"]) {
         return;
     }
     // "h" tells receivers we stood still since the previous pose, so they hold
@@ -342,7 +346,7 @@ function mt_players_on_pose(_peer, _d) {
     if (_n > 0 && _d[$ "h"] == 1) {
         var _prev = _buf[_n - 1];
         if (_s - 1 > _prev.s) {
-            array_push(_buf, { s: _s - 1, x: _prev.x, y: _prev.y, z: _prev.z, c: _prev.c, a: _prev.a, f: _prev.f, m: _prev.m, mf: _prev[$ "mf"], mox: _prev[$ "mox"], moy: _prev[$ "moy"], bx: _prev[$ "bx"], by: _prev[$ "by"], bs: _prev[$ "bs"], bi: _prev[$ "bi"], px: _prev[$ "px"], py: _prev[$ "py"], ps: _prev[$ "ps"], pi: _prev[$ "pi"], pf: _prev[$ "pf"], fg: _prev[$ "fg"] });
+            array_push(_buf, { s: _s - 1, x: _prev.x, y: _prev.y, z: _prev.z, c: _prev.c, a: _prev.a, f: _prev.f, m: _prev.m, mf: _prev[$ "mf"], mox: _prev[$ "mox"], moy: _prev[$ "moy"], bx: _prev[$ "bx"], by: _prev[$ "by"], bs: _prev[$ "bs"], bi: _prev[$ "bi"], px: _prev[$ "px"], py: _prev[$ "py"], ps: _prev[$ "ps"], pi: _prev[$ "pi"], pf: _prev[$ "pf"], pl: _prev[$ "pl"], pli: _prev[$ "pli"], fg: _prev[$ "fg"] });
         }
     }
     array_push(_buf, {
@@ -350,7 +354,7 @@ function mt_players_on_pose(_peer, _d) {
         z: is_numeric(_d[$ "z"]) ? _d.z : 0,
         c: _d[$ "c"], a: _d[$ "a"], f: _d[$ "f"], m: _d[$ "m"], mf: _d[$ "mf"], mox: _d[$ "mox"], moy: _d[$ "moy"],
         bx: _d[$ "bx"], by: _d[$ "by"], bs: _d[$ "bs"], bi: _d[$ "bi"],
-        px: _d[$ "px"], py: _d[$ "py"], ps: _d[$ "ps"], pi: _d[$ "pi"], pf: _d[$ "pf"], fg: _d[$ "fg"],
+        px: _d[$ "px"], py: _d[$ "py"], ps: _d[$ "ps"], pi: _d[$ "pi"], pf: _d[$ "pf"], pl: _d[$ "pl"], pli: _d[$ "pli"], fg: _d[$ "fg"],
     });
     while (array_length(_buf) > 120) { array_delete(_buf, 0, 1); }
     _peer.last_s = _s;
@@ -435,6 +439,42 @@ function mt_ghost_apply_state(_g, _peer) {
     } catch (_e3) { _g.mt_mount = undefined; _g.mt_mount_top = undefined; }
     if (is_numeric(_st[$ "te"])) { _par.tool_effect = _st.te; }
     _par.render_tool_effect = _st[$ "rte"] != 0;
+}
+
+// The other player's pet as a game renderable, so its coat palette applies as
+// on the owner's screen (the player's own object does the same for a mount).
+// Without a palette, or if the renderable cannot be made, mt_ghost_draw draws
+// the plain sprite.
+function mt_ghost_pet_update(_g) {
+    try {
+        var _sm = _g.mt_sample;
+        var _r = _g[$ "mt_pet_r"];
+        var _on = _sm != undefined && is_numeric(_sm[$ "px"]) && is_string(_sm[$ "ps"]) && is_string(_sm[$ "pl"]);
+        if (!_on) {
+            if (_r != undefined) { _r.animation = undefined; }
+            return;
+        }
+        if (_g[$ "mt_pet_bad"] == true) { return; }
+        var _fresh = false;
+        if (_r == undefined) { _r = _g.create_renderable(); _g.mt_pet_r = _r; _fresh = true; }
+        var _lut = string_to_asset(_sm.pl);
+        var _uv = sprite_get_uvs(_lut, 0);
+        _r.set_lut(_lut, 0);
+        _r.set_draw_kind(DrawKind.Animal, _uv[0], _uv[1], real(_sm[$ "pli"] ?? 0));
+        _r.alpha = 0.0;
+        _r.animation = string_to_asset(_sm.ps);
+        _r.animation_frame = is_numeric(_sm[$ "pi"]) ? _sm.pi : 0;
+        _r.x = _sm.px;
+        _r.y = _sm.py;
+        _r.x_scale = (_sm[$ "pf"] ?? 1) < 0 ? -1 : 1;
+        _r.depth = get_instance_depth(_sm.py);
+        _r.depth_sub_offset = 0;
+        if (_fresh) { _r.teleport(); }
+    } catch (_e) {
+        mmapi_warn_rate_limited("mt_pet_r", MT_MOD, "could not draw a pet with its coat: " + string(_e));
+        _g.mt_pet_r = undefined;
+        _g.mt_pet_bad = true;   // do not make a renderable every frame
+    }
 }
 
 function mt_ghost_set_pose(_g, _sample) {
@@ -533,6 +573,7 @@ function mt_ghost_step(_g) {
     _g.z = _nz;
     _g.depth = get_instance_depth(_ny);
     if (_pose != _g.mt_sample) { mt_ghost_set_pose(_g, _pose); }
+    mt_ghost_pet_update(_g);
     // Fire Breath on the other player: the body glow the caster's own game
     // draws (`emit_fire`, `obj_ari.gml`). The puffs themselves are not copied.
     try {
@@ -620,7 +661,7 @@ function mt_ghost_draw(_g, _draw_x, _draw_y) {
     // The other player's pet, if it has one out (the pet is the owner's: this
     // game has no object for it).
     var _smq = _g.mt_sample;
-    if (_smq != undefined && is_numeric(_smq[$ "px"]) && is_string(_smq[$ "ps"])) {
+    if (_smq != undefined && (_g[$ "mt_pet_r"] == undefined || !is_string(_smq[$ "pl"])) && is_numeric(_smq[$ "px"]) && is_string(_smq[$ "ps"])) {
         try {
             draw_sprite_ext(string_to_asset(_smq.ps), is_numeric(_smq[$ "pi"]) ? _smq.pi : 0, _smq.px, _smq.py, _smq[$ "pf"] ?? 1, 1, 0, c_white, 1);
         } catch (_epd) { mmapi_warn_rate_limited("mt_pet_draw", MT_MOD, "could not draw a pet: " + string(_epd)); }

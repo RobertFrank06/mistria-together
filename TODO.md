@@ -74,7 +74,7 @@ V, X and Y: `git show 2628117:HANDOFF.md`).
 
 ## 2. Release 1.6.2
 
-On `main`, not tagged (`MT_PROTO` 28; contents in `AGENTS.md`, version
+On `main`, not tagged (`MT_PROTO` 29; contents in `AGENTS.md`, version
 plan). **Not tagged until every mechanic is checked to work** (maintainer,
 2026-12-11): every `docs/MECHANICS.md` row OK or a gap the maintainer
 accepts, the manual scenarios included, and section 1 done. Then the release
@@ -114,7 +114,7 @@ farmhand save and skip only the world-changing scenes).
 today's behaviour. Change one only when the maintainer asks.
 
 - **The pet** is the host's; farmhands have none and see it drawn beside the
-  host (`pet_host_only`, `pet_seen`), with a slightly different colour.
+  host (`pet_host_only`, `pet_seen`) with the same coat (the pose carries its palette).
 
 ## 5. Small, open on purpose
 
