@@ -109,7 +109,7 @@ def run(session):
         time.sleep(0.3)
     time.sleep(2)
     g = arena(guest)
-    print(f"    farmhand after the host's win: {g}")
+    print(f"    farmhand after the host's win: {g}; kills sent/received host {host.cmd({'cmd': 'mine_info'})['mk_sent']}/{host.cmd({'cmd': 'mine_info'})['mk_recv']}, farmhand {guest.cmd({'cmd': 'mine_info'})['mk_sent']}/{guest.cmd({'cmd': 'mine_info'})['mk_recv']}")
     expect(g["state"] == "fighting" and g["monsters"] > 0 and g["pause"] == 0,
            f"the host's win does not end the farmhand's fight ({g})")
 

@@ -59,8 +59,15 @@ V, X and Y: `git show 2628117:HANDOFF.md`).
 - **Flaky: `mine_enemy_floor`** failed 1 of 5 runs (2026-12-12) at "the
   host's win does not end the farmhand's fight": the farmhand's game showed
   kind "" with the closing scene running (`pause` 1, no monsters), i.e. its
-  fight was already over when the check ran. Look at the scenario's timing
-  if it comes back.
+  fight was already over when the check ran. It came back on 2026-12-13,
+  failing twice in a row in a full run and 2 of 3 solo runs straight after
+  it, then passing 6 of 6 later (kills sent/received were 0/0 in every
+  passing run: `mine_info` now returns `mk_sent` `mk_recv`, and the scenario
+  prints them, so a failing run shows whether `mk` ended the farmhand's
+  fight). Not tied to the monster-kill sharing yet, only suspected because
+  the farmhand's monsters were gone; the first failure in the full run was
+  the farmhand's game paused for 40 s (a popup). Look at the scenario's
+  timing if it comes back.
 - **Flaky: `animal_festival_entry`** failed once (2026-12-10) waiting for the
   host to be free: the host was paused with no menu or scene open. Find what
   paused it if it comes back.
@@ -70,7 +77,7 @@ V, X and Y: `git show 2628117:HANDOFF.md`).
 On `main`, not tagged (`MT_PROTO` 28; contents in `AGENTS.md`, version
 plan). **Not tagged until every mechanic is checked to work** (maintainer,
 2026-12-11): every `docs/MECHANICS.md` row OK or a gap the maintainer
-accepts, the manual scenarios included, and section 1 done. Then the release
+Last full suite: 198/199 on `1d71a0e` (2026-12-13; `mine_enemy_floor` failed twice, see its flaky note below, and passed 6 of 6 afterwards; the run before it was 199/199 on `b449f61`; `animal_move_three_players` also needed a retry),
 checklist in `AGENTS.md`, and the maintainer's go-ahead.
 
 Rows `docs/MECHANICS.md` marks untested: none (2026-12-12). Every row has a

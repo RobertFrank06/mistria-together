@@ -1770,7 +1770,7 @@ function mt_dev_run(_cmd) {
         case "mine_info":
             // The day's dungeon rooms as this game knows them.
             var _mw = mt_world_state();
-            _val = { known: _mw.mine_itin != undefined, rooms: _mw.mine_itin ?? [], enabled: mt_mines_enabled(), setting: _mw.mines, kinds: [] };
+            _val = { mk_sent: mt_mines_state()[$ "mk_sent"] ?? 0, mk_recv: mt_mines_state()[$ "mk_recv"] ?? 0, known: _mw.mine_itin != undefined, rooms: _mw.mine_itin ?? [], enabled: mt_mines_enabled(), setting: _mw.mines, kinds: [] };
             // Each floor's kind by name (`enemy`, `treasure`, ...).
             for (var _mk = 0; _mk < array_length(_val.rooms); _mk++) { array_push(_val.kinds, dungeon_impl_to_string(_val.rooms[_mk].i)); }
             break;
