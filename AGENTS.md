@@ -454,7 +454,7 @@ with the code; `tools/lint-gml.py` checks that every type has a handler.
 | `ps` | any -> all | yes | shipped (+`mn` `mt` in 1.6.2) | held item, tool, attachment; while riding `mn` = the mount's sprite and `mt` = its front part, drawn under and over the rider on the other copy |
 | `tm` | host -> all | yes | shipped, changed in 1 and 8 | calendar, session time, pause, weather; `us` = 1 while the weather comes from a spell, which a guest copies without watering (1.6.1); `fb` = the host's "can burn fruit trees" setting, which a guest takes while in the session (1.6.2) |
 | `wreq` | guest -> host | yes | shipped | ask for a snapshot |
-| `wa` | guest -> host | yes | 1.6 | a snapshot was applied; `ws` = the newest change it held. The host sends every newer change again |
+| `wa` | guest -> host | yes | 1.6 | a snapshot was applied; `ws` = the newest change it held. The host sends every newer change again, and every hung date photo with its picture (`wo` with `dp`; 1.6.2) |
 | `wo` `wd` `wt` | guest -> host -> others | yes | shipped, changed in 1.5 (+`dp` in 1.6.2: a hung date photo's picture, `photo` `npc` `timestamp` `date`) | object put, object removed, soil cells; the host numbers them (`n`), a guest sends the last number it saw (`b`), and a stale change is answered with the host's version |
 | `nr` | any -> host | yes | 2 | ready / not ready / held |
 | `ns` | host -> all | yes | 2 | ready list |

@@ -30,9 +30,9 @@ V, X and Y: `git show 2628117:HANDOFF.md`).
     now carries the picture (`dp`); the receiver finds or adds it in its own
     `DATE_PHOTOS` and points the object at that entry (`date_photo_shared`,
     which points an apiary at a made-up photo because a real one only goes on
-    a wall). Not done: a photo already hung when a player joins comes in the
-    host's snapshot, whose index is the host's own; picking a hung photo up
-    gives an item pointing into the picker's list (the game's own `Pick.gml`).
+    a wall). A photo hung before a player joins is sent again with its picture once
+    their snapshot is applied (`date_photo_join`). Not done: picking a hung photo
+    up gives an item pointing into the picker's list (the game's own `Pick.gml`).
   - *A spell's look is not drawn for the others* (looked at with the
     playtest tools, no scenario): during Fire Breath the caster glows and
     breathes fire in their own game, and the others see them standing idle;

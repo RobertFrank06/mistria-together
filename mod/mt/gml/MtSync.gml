@@ -693,6 +693,31 @@ function mt_sync_grid_ref(_grid) {
     return [_grid.location_id, _grid.dyn_index == undefined ? -1 : _grid.dyn_index];
 }
 
+// The snapshot a newcomer loads holds each hung date photo with the host's
+// list index: send those objects again with their pictures (`dp`).
+function mt_sync_send_photos(_to) {
+    try {
+        var _spots = [LocationId.PlayerHome, LocationId.Farm];
+        for (var _gi = 0; _gi < array_length(_spots); _gi++) {
+        var _grid = GRIDS[_spots[_gi]];
+        if (!mt_sync_grid_shared(_grid)) { continue; }
+        var _w = _grid.dims.x;
+        var _seen = {};
+        for (var _ni = 0; _ni < _w * _grid.dims.y; _ni++) {
+            if (_grid.node_object_id[_ni] == undefined) { continue; }
+            var _p = _grid.node_parent[_ni];
+            if (!is_numeric(_p[$ "date_photo"])) { continue; }
+            var _key = string(_p.top_left_x) + ":" + string(_p.top_left_y);
+            if (_seen[$ _key] != undefined) { continue; }
+            _seen[$ _key] = true;
+            var _data = mt_sync_object_data(_p);
+            if (_data[$ "dp"] == undefined) { continue; }
+            mt_send(_to, { t: "wo", g: mt_sync_grid_ref(_grid), x: _p.top_left_x, y: _p.top_left_y, o: _data.o, iv: _data.iv, dp: _data.dp });
+        }
+        }
+    } catch (_e) { mmapi_warn_rate_limited("mt_photo_join", MT_MOD, "could not send the hung date photos: " + string(_e)); }
+}
+
 function mt_sync_find_grid(_ref) {
     if (!is_array(_ref) || array_length(_ref) < 2) { return undefined; }
     var _loc = _ref[0];
@@ -1607,6 +1632,7 @@ function mt_sync_on_message(_peer, _t, _d) {
             break;
         case "wa":
             if (mt_is_host() && is_numeric(_d[$ "ws"])) { mt_sync_resend(_peer.id, _d.ws); }
+            if (mt_is_host()) { mt_sync_send_photos(_peer.id); }
             break;
         case "wo":
         case "wd":
