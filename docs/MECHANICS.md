@@ -44,7 +44,7 @@ About 195 rows: about 105 tested and working (OK), about 60 personal by
 design or by decision, 5 known limits the README names, about 20 gaps (some
 minor), none untested. Questions for the maintainer are the decisions near
 the end and `TODO.md` section 3; what has to be done for each gap found by
-testing is in `TODO.md` section 1. A date photo card dropped on the ground or left in a chest carries its picture (`dpp` on the item) and the receiver points it at its own list: OK `date_photo_item` (drop) and `date_photo_chest` (a chest). Gap: a card given through another route (a gift in a scene, mail) is not covered. The Fire Breath glow and flame puffs are drawn on the caster's copy (looked at 2026-12-13, `fire_glow_seen`).
+testing is in `TODO.md` section 1. A date photo card dropped on the ground or left in a chest carries its picture (`dpp` on the item) and the receiver points it at its own list: OK `date_photo_item` (drop) and `date_photo_chest` (a chest). The game makes a card only at the end of a date, into the player's own bag (`Dates.gml:296`); no gift scene or mail gives one, so a card reaches another player only by being dropped or put in a chest (both covered). The Fire Breath glow and flame puffs are drawn on the caster's copy (looked at 2026-12-13, `fire_glow_seen`).
 
 How this list was checked (2026-12-11, game v1.0.8), so it need not be
 redone: every `fiddle/` data file; every requirement kind; every location,

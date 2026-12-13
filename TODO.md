@@ -64,6 +64,10 @@ V, X and Y: `git show 2628117:HANDOFF.md`).
   0/0 in the failing run; `mine_info` returns the counters and the scenario
   prints them). The scenario now closes such popups before the check and
   while waiting at the end; 8 of 8 runs passed afterwards.
+- **Flaky: `mines_door_shared`** failed once in the full run of 2026-12-13 at "the farmhand's door is
+  gone the next morning" (the door was gone for the host and still there for the farmhand after the
+  night) and passed 5 of 5 solo runs and on the retry. Artifacts: `failures/mines_door_shared/` of that run.
+  Look at the farmhand's `wd` for the door across the night if it comes back.
 - **Flaky: `animal_festival_entry`** failed once (2026-12-10) waiting for the
   host to be free: the host was paused with no menu or scene open. Find what
   paused it if it comes back.
@@ -84,10 +88,9 @@ tool swings, swimming and being hurt were looked at and are fine; Fire
 Breath's glow and flames and the fishing bobber and thread are now drawn for
 the others (section 1).
 
-Last full suite: 199/199 on `2a338dd` (2026-12-13) (`tools/gametest.py run --retries 1`, 4437 s, 881 assertions): the
-three-player scenarios `animal_move_three_players`, `night_drop_three_players` and `peer_guards`
-failed once each (a command timed out, or the third game exited while going online: memory
-pressure on the 8 GB laptop) and passed on the retry. The earlier 193/193 of 2026-12-12 predates mounts, bobber,
+Last full suite: 200/200 on `c613378` (2026-12-13, 4327 s, 887 assertions, `--retries 1`): `festival_ranking` (a command
+timed out), `mines_door_shared` ("the farmhand's door is gone the next morning" once) and `animal_move_three_players` (a `tp`
+timed out) each failed once and passed on the retry; `mines_door_shared` then passed 5 of 5 solo runs. The earlier 193/193 of 2026-12-12 predates mounts, bobber,
 monster kills, pet, date photos and the spell glow. Section 1 and section 3 are done. Manual `child_farmhand`
 passes (509 s). The quick tier takes about 2.5 min. Most of the remaining
 time is real nights (about 18 s each in 46 scenarios) and scenes.
