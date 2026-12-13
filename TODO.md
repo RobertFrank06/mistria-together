@@ -84,12 +84,11 @@ tool swings, swimming and being hurt were looked at and are fine; Fire
 Breath's glow and flames and the fishing bobber and thread are now drawn for
 the others (section 1).
 
-Last full suite: 198/199 on `1d71a0e` (2026-12-13, about 4300 s): `mine_enemy_floor`
-failed twice in that run (see its flaky note in section 1) and passed 6 of 6
-solo runs afterwards; the run before it was 199/199 on `b449f61`, and
-`animal_move_three_players` also needed a retry. The 193/193 of 2026-12-12 on
-`822bb09` predates mounts, bobber, monster kills, pet, date photos and the
-spell glow. Section 1 and section 3 are done. Manual `child_farmhand`
+Last full suite: 199/199 on `2a338dd` (2026-12-13) (`tools/gametest.py run --retries 1`, 4437 s, 881 assertions): the
+three-player scenarios `animal_move_three_players`, `night_drop_three_players` and `peer_guards`
+failed once each (a command timed out, or the third game exited while going online: memory
+pressure on the 8 GB laptop) and passed on the retry. The earlier 193/193 of 2026-12-12 predates mounts, bobber,
+monster kills, pet, date photos and the spell glow. Section 1 and section 3 are done. Manual `child_farmhand`
 passes (509 s). The quick tier takes about 2.5 min. Most of the remaining
 time is real nights (about 18 s each in 46 scenarios) and scenes.
 
