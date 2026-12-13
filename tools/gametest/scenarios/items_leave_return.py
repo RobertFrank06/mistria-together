@@ -30,3 +30,22 @@ def run(session):
     print("items after return: host", h, "guest", g)
     expect_equal(len(h), 1, f"exactly one item on the host's ground after returning ({h})")
     expect_equal(len(g), 1, f"and one on the guest's ({g})")
+
+    # The same for a farmhand's drop: its game moves the item aside when it
+    # leaves, restores it untagged when it comes back; the host's copy of the
+    # item must stay the only one anywhere.
+    guest.cmd({"cmd": "drop"})
+    until(lambda: len(guest.cmd({"cmd": "items_near"})["items"]) == 2, "the farmhand's drop to appear", 20)
+    until(lambda: len(host.cmd({"cmd": "items_near"})["items"]) == 2, "the host to see it", 20)
+    guest.cmd({"cmd": "tp", "room": "player_home", "x": 100, "y": 100})
+    guest.wait(lambda s: s.get("loc") != farm_loc, "farmhand left the farm", 30)
+    time.sleep(2)
+    guest.cmd({"cmd": "tp", "room": FARM_ROOM, "x": FARM_X, "y": FARM_Y})
+    guest.wait(lambda s: s.get("loc") == farm_loc, "farmhand back on the farm", 30)
+    settle(guest, 30)
+    time.sleep(2)
+    h = host.cmd({"cmd": "items_near"})["items"]
+    g = guest.cmd({"cmd": "items_near"})["items"]
+    print("after the farmhand's return: host", h, "guest", g)
+    expect_equal(len(h), 2, f"two items on the host's ground ({h})")
+    expect_equal(len(g), 2, f"and two on the farmhand's ({g})")

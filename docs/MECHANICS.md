@@ -44,7 +44,7 @@ About 195 rows: about 105 tested and working (OK), about 60 personal by
 design or by decision, 5 known limits the README names, about 20 gaps (some
 minor), none untested. Questions for the maintainer are the decisions near
 the end and `TODO.md` section 3; what has to be done for each gap found by
-testing is in `TODO.md` section 1. Gaps: items the game moves aside itself, date photos showing the wrong picture to
+testing is in `TODO.md` section 1. Gaps: date photos showing the wrong picture to
 others. Gaps from a look: a spell's glow and fire
 is not drawn for others (cosmetic).
 
@@ -202,7 +202,7 @@ Each game reads its own settings file. Most are looks, sound and controls
 | Machines (apiary, terrarium: `factory` objects) | fill, wait, it asks for an item, giving it drops a reward | shared, whoever gives gets the reward | contents and request sync as farm objects; the reward is a loose item | OK `apiary_shared` (contents both ways), `factory_collect_farmhand` (the farmhand gives: the request clears for the host, one reward for both) |
 | Seed maker | a crop in, 1 to 3 seeds drop at once | shared object, the seeds are loose items | nothing kept in the object; the seeds sync as dropped items | OK by the item scenarios (`items_drop_visible`, `items_pickup_once`) |
 | Dropped items | on the ground | one player picks up | host decides | OK `items_pickup_once`, `items_no_duplicate`; also `items_bad_announce`, `items_gone_after_night`, `items_host_away`, `items_leave_return`, `scene_items_survive` |
-| Items the game moves aside itself when a player leaves a room | not tagged by the mod | one copy | can be picked up twice | Gap (known, README) |
+| Items the game moves aside itself when a player leaves a room | the game stores them in `lost_items` and restores them untagged on return | one copy | the mod destroys the untagged copy that sits within 16 px of a tagged one of the same kind (`mt_items_drop_untagged_twins`) | OK `items_leave_return` (the host's and a farmhand's drop; the farmhand's case failed with a 4 px limit and was fixed 2026-12-13) |
 | Items the game leaves in an empty room (`lost_items`: animal products, pet gifts, quest rewards at home, things that break with nobody there, ripe crops picked at a season change) | kept per room, appear when you enter | shared | the host turns its shared rooms' `lost_items` into tracked items (`id`), so whoever enters first finds them; untaken ones go back at day end | OK `animal_products`, `parked_items_overnight` |
 | Rugs, paths | own layer | shared | yes | OK `live_rugs` |
 | Farm expansion | Carpenter, 40,000t | host's | `farm_expanded` in the snapshot; a farmhand blocks the entry again on the snapshot's farm while it is not bought | OK `farm_expansion` (blocked like the host before; open the morning after the host buys it); only the host can buy it (`ryis_guest_locked`) |
