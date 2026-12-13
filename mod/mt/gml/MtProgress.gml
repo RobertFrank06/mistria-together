@@ -680,7 +680,18 @@ function mt_progress_on_message(_peer, _t, _d) {
             case "an": mt_progress_apply_animal(_d); break;
             case "dc": mt_progress_apply_daycare(_peer, _d); break;
             case "ch": mt_chat_receive(_peer, _d); break;
-            case "ms": if (is_array(_d[$ "n"])) { _peer.taken = _d.n; } break;
+            case "ms":
+                if (is_array(_d[$ "n"])) { _peer.taken = _d.n; }
+                if (is_array(_d[$ "o"])) { _peer.taken_off = _d.o; }
+                if (mt_is_host()) {
+                    // The player is back (or new): their own list counts again.
+                    var _lt = mt_progress_state()[$ "left_taken"];
+                    if (_lt != undefined && _lt[$ mt_peer_name(_peer.id)] != undefined) {
+                        struct_remove(_lt, mt_peer_name(_peer.id));
+                        mt_progress_state().taken_sent = "";
+                    }
+                }
+                break;
             case "pk": if (mt_is_host() && is_array(_d[$ "p"])) { mt_progress_peer_perks()[$ string(_peer.id)] = _d.p; } break;
             case "rg": if (mt_is_host()) { mt_progress_rank_from_guest(_peer, _d); } break;
             case "rt":
@@ -897,14 +908,44 @@ function mt_progress_marriage_tick() {
         var _n = NPCS[_i];
         if (_n != undefined && (_n.is_spouse() || _n.is_fiance())) { array_push(_mine, _i); }
     }
-    var _key = json_stringify(_mine);
-    if (_key == (_p[$ "taken_sent"] ?? "[]")) { return; }
+    var _off = mt_is_host() ? mt_progress_left_taken() : [];
+    var _key = json_stringify([_mine, _off]);
+    if (_key == (_p[$ "taken_sent"] ?? "[[],[]]")) { return; }
     _p.taken_sent = _key;
-    mt_send(MT_TO_ALL, { t: "ms", n: _mine });
+    mt_send(MT_TO_ALL, { t: "ms", n: _mine, o: _off });
+}
+
+// Townspeople a player who has since left was engaged or married to (kept by
+// the host for the session, told to the others in `ms` field `o`).
+function mt_progress_left_taken() {
+    var _all = [];
+    var _m = mt_progress_state();
+    var _l = _m[$ "left_taken"];
+    if (_l == undefined) { return _all; }
+    var _names = struct_get_names(_l);
+    for (var _i = 0; _i < array_length(_names); _i++) {
+        var _a = _l[$ _names[_i]];
+        for (var _j = 0; _j < array_length(_a); _j++) {
+            var _dup = false;
+            for (var _k = 0; _k < array_length(_all); _k++) { if (_all[_k] == _a[_j]) { _dup = true; } }
+            if (!_dup) { array_push(_all, _a[_j]); }
+        }
+    }
+    array_sort(_all, true);
+    return _all;
+}
+
+function mt_progress_on_leave(_name, _peer) {
+    if (!mt_is_host() || _peer == undefined) { return; }
+    var _t = _peer[$ "taken"];
+    if (!is_array(_t) || array_length(_t) == 0) { return; }
+    var _p = mt_progress_state();
+    if (_p[$ "left_taken"] == undefined) { _p.left_taken = {}; }
+    _p.left_taken[$ _name] = _t;
 }
 
 function mt_progress_guard_romance(_ctx) {
-    if (!mt_night_active()) { return true; }
+    if (!mt_night_active() && !(__mt_rt().online && array_length(mt_progress_left_taken()) > 0)) { return true; }
     try {
         var _npc = is_struct(_ctx) ? _ctx[$ "npc_id"] : undefined;
         if (_npc == undefined) { return true; }
@@ -914,7 +955,10 @@ function mt_progress_guard_romance(_ctx) {
             if (_peer == undefined) { continue; }
             var _t = _peer[$ "taken"];
             if (is_array(_t) && array_contains(_t, _npc)) { return false; }
+            var _o = _peer[$ "taken_off"];
+            if (is_array(_o) && array_contains(_o, _npc)) { return false; }
         }
+        if (array_contains(mt_progress_left_taken(), _npc)) { return false; }
     } catch (_e) {
         mmapi_warn_rate_limited("mt_romance_guard", MT_MOD, "romance guard failed: " + string(_e));
     }
