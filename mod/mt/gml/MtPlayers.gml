@@ -568,6 +568,10 @@ function mt_ghost_draw(_g, _draw_x, _draw_y) {
     if (_smp != undefined && is_numeric(_smp[$ "bx"]) && is_string(_smp[$ "bs"])) {
         try {
             var _bsp = string_to_asset(_smp.bs);
+            // The line: a thin thread from about the rod tip to the bobber.
+            draw_set_alpha(0.8);
+            draw_line_width_color(_g.x, _g.y + _g.z - 26, _smp.bx, _smp.by - 2, 1, make_color_rgb(235, 235, 235), make_color_rgb(235, 235, 235));
+            draw_set_alpha(1);
             draw_sprite_ext(_bsp, is_numeric(_smp[$ "bi"]) ? _smp.bi : 0, _smp.bx, _smp.by, 1, 1, 0, c_white, 1);
         } catch (_ebd) { mmapi_warn_rate_limited("mt_bobber_draw", MT_MOD, "could not draw a bobber: " + string(_ebd)); }
     }

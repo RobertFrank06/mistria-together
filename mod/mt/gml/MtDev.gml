@@ -689,6 +689,11 @@ function mt_dev_run(_cmd) {
             obj_ari.fsm.change_state(PlayerState.Hurt);
             _val = { ok: true };
             break;
+        case "fish_start":
+            // The rod's use (use_item.gml): enter the Fishing state's windup.
+            obj_ari.fsm.change_state(PlayerState.Fishing);
+            _val = { state: obj_ari.fsm.current_state_id() == PlayerState.Fishing };
+            break;
         case "swim":
             // Into the nearest water cell (within 40 cells) and the swim state,
             // as landing a jump in water does (AriFsm.gml).

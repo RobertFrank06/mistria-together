@@ -49,9 +49,11 @@ V, X and Y: `git show 2628117:HANDOFF.md`).
   - *The cast fishing line* (2026-12-13): the bobber is now drawn for the
     others (pose fields `bx` `by` `bs` `bi`; looked at with the playtest
     tools: the host saw the farmhand's bobber on the water, moving with the
-    cast). The line itself is part of the caster's rod animation; whether
-    the others' copy of the rod animation shows it was not looked at
-    closely. No scenario (a cast needs water and the fishing tutorial
+    cast). A thin white thread from the caster to the bobber is now drawn
+    on the ghost too (`mt_ghost_draw`); written 2026-12-13 but NOT looked
+    at (a Haiku playtest could not start a cast in the rig; the dev command
+    `fish_start` does not enter the Fishing state), so its position may need
+    a tweak. No scenario (a cast needs water and the fishing tutorial
     closed); the bobber's own object is never created on a copy.
 - **Flaky: `mine_enemy_floor`** failed 1 of 5 runs (2026-12-12) at "the
   host's win does not end the farmhand's fight": the farmhand's game showed
