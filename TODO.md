@@ -31,8 +31,9 @@ V, X and Y: `git show 2628117:HANDOFF.md`).
     `DATE_PHOTOS` and points the object at that entry (`date_photo_shared`,
     which points an apiary at a made-up photo because a real one only goes on
     a wall). A photo hung before a player joins is sent again with its picture once
-    their snapshot is applied (`date_photo_join`). Not done: picking a hung photo
-    up gives an item pointing into the picker's list (the game's own `Pick.gml`).
+    their snapshot is applied (`date_photo_join`). Picking a hung photo up is right (the import already pointed it at the
+    picker's own list). Not done: a photo *item* handed to another player
+    (chest, drop) keeps the giver's index, so it can show another picture.
   - *A spell's look is not drawn for the others* (2026-12-13, Fire Breath):
     the pose carries `fg` while the caster's `fire_breath_time` runs and the
     other game sets the copy's `par.blend` as `emit_fire` does
