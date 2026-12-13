@@ -88,9 +88,9 @@ tool swings, swimming and being hurt were looked at and are fine; Fire
 Breath's glow and flames and the fishing bobber and thread are now drawn for
 the others (section 1).
 
-Last full suite: 200/200 on `c613378` (2026-12-13, 4327 s, 887 assertions, `--retries 1`): `festival_ranking` (a command
-timed out), `mines_door_shared` ("the farmhand's door is gone the next morning" once) and `animal_move_three_players` (a `tp`
-timed out) each failed once and passed on the retry; `mines_door_shared` then passed 5 of 5 solo runs. The earlier 193/193 of 2026-12-12 predates mounts, bobber,
+Last full suite: 200/200 on `c4f9e16` (2026-12-13, 4362 s, 892 assertions, `--retries 1`): `festival_ranking` (a command timed out), `items_leave_return` (a farmhand's
+drop was doubled after leave and return: the game's copy lay 22 px from the tracked one, past the 16 px matching radius, now 32), `tesserae_shared` (10 coins seen as 9 once)
+and `animal_move_three_players` (the third game exited) each failed once and passed on the retry. After the radius change `items_leave_return` passed 6 of 6 and the `items` tag 30/30. The earlier 193/193 of 2026-12-12 predates mounts, bobber,
 monster kills, pet, date photos and the spell glow. Section 1 and section 3 are done. Manual `child_farmhand`
 passes (509 s). The quick tier takes about 2.5 min. Most of the remaining
 time is real nights (about 18 s each in 46 scenarios) and scenes.

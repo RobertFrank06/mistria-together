@@ -397,7 +397,7 @@ function mt_items_scene_edge(_cut) {
 
 // The game keeps loose items when a room is left and puts them back, untagged,
 // on entry; the host's list restores the tagged copy. Destroy an untagged
-// item that sits where a tagged one of the same kind lies (within 16 px: the
+// item that sits where a tagged one of the same kind lies (within 32 px: the
 // announced spot is where the drop began, the game keeps where it landed): that is the
 // game's duplicate of it.
 function mt_items_drop_untagged_twins() {
@@ -412,7 +412,7 @@ function mt_items_drop_untagged_twins() {
             if (_j == _i) { continue; }
             var _b = _all[_j];
             if (_it.by_inst[$ string(_b.id)] == undefined) { continue; }
-            if (point_distance(_a.x, _a.y, _b.x, _b.y) < 16 && _a.item_id == _b.item_id) {
+            if (point_distance(_a.x, _a.y, _b.x, _b.y) < 32 && _a.item_id == _b.item_id) {
                 _a.picked_up = true;
                 instance_destroy(_a);
                 break;
