@@ -47,8 +47,11 @@ V, X and Y: `git show 2628117:HANDOFF.md`).
     tools: the host saw the farmhand's bobber on the water, moving with the
     cast). A thin white thread from the caster to the bobber is now drawn
     on the ghost too (`mt_ghost_draw`); written 2026-12-13 but NOT looked
-    at (a Haiku playtest could not start a cast in the rig; the dev command
-    `fish_start` does not enter the Fishing state), so its position may need
+    at (two Haiku playtests could not start a cast in the rig: from dry
+    shore with the rod selected and the fishing tutorial closed, holding or
+    tapping `UseTool`/`UseToolCharged` made no bobber; `fish_start` does not
+    enter the Fishing state either; the next try should read how the Default
+    state starts a rod use), so its position may need
     a tweak. No scenario (a cast needs water and the fishing tutorial
     closed); the bobber's own object is never created on a copy.
 - **Flaky: `mine_enemy_floor`** failed 1 of 5 runs (2026-12-12) at "the
