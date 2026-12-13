@@ -444,8 +444,24 @@ def wait_arrived(game, timeout=30, x=FARM_X, y=FARM_Y):
 def settle(game, timeout=30):
     """Wait until `game` is free to play: in the world, no cutscene or menu
     holding it, no room change running."""
-    game.wait(lambda s: s.get("in_world") and not s.get("paused") and not s.get("traveling"),
-              "free to play", timeout)
+    free = lambda s: s.get("in_world") and not s.get("paused") and not s.get("traveling")
+    # An item popup ("new item", picked up on the way) pauses the game until a
+    # player presses OK: after two seconds of waiting, press it as a player would.
+    deadline = time.time() + timeout
+    last_try = time.time() + 2
+    while time.time() < deadline:
+        if game.proc is not None and game.proc.poll() is not None:
+            raise Failure(f"{game.name} exited while waiting for free to play")
+        if free(game.state()):
+            return
+        if time.time() >= last_try:
+            try:
+                game.cmd({"cmd": "popup_close"})
+            except Failure:
+                pass
+            last_try = time.time() + 1
+        time.sleep(0.1)
+    raise Failure(f"{game.name}: timed out after {timeout}s waiting for free to play")
 
 
 def teleport(games, room, x, y, timeout=30):

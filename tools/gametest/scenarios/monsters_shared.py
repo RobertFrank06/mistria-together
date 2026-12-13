@@ -25,7 +25,7 @@ def run(session):
     host, guest = session.host, session.guests[0]
     h0, f0 = count(host), count(guest)
     print(f"    monsters on floor 1: host {h0}, farmhand {f0}")
-    expect(h0 > 0, "the floor has monsters (retry if the day's floor 1 has none)")
+    expect(h0 >= 2, "the floor has two monsters, one for each player to kill (retry if the day's floor 1 has fewer)")
     expect_equal(f0, h0, "both games built the same monsters")
     k = host.cmd({"cmd": "monster_kill"})
     expect(k["killed"], "the host killed a monster")
