@@ -77,7 +77,7 @@ mods are played by `mod_item_unknown` without a second mod. Jumps,
 tool swings, swimming and being hurt were looked at and are fine; spells
 and the fishing line are gaps in section 1.
 
-Last full suite: 193/193 on `822bb09` (2026-12-12; `animal_move_three_players`,
+Last full suite: 194/194 on `1969183` (2026-12-13, 4177 s; the earlier 193/193 on `822bb09` predates mounts, bobber, monster kills and pet drawing; `animal_move_three_players`,
 `mine_enemy_floor` and `peer_guards` each failed once and passed on retry:
 the first two on memory or timing, see their notes). Section 1 and section 3
 are done. Manual `child_farmhand`
