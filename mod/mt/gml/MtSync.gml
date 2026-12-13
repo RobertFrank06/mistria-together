@@ -829,7 +829,36 @@ function mt_sync_object_data(_node) {
     var _obj = create_grid_object_serialization_data(_node, _invs);
     var _data = { o: _obj, iv: _invs.to_array() };
     mt_sync_restore_unknown(_node, _data);
+    // A hung date photo points into this game's own list of photos: send the
+    // picture itself, the receiver finds or adds it and points at its own entry.
+    try {
+        var _dpi = _node[$ "date_photo"];
+        if (is_numeric(_dpi) && _dpi >= 0 && _dpi < array_length(DATE_PHOTOS)) {
+            var _ph = DATE_PHOTOS[_dpi];
+            if (is_string(_ph.photo) && _ph.photo != "") {
+                _data.dp = { photo: _ph.photo, npc: _ph.npc, timestamp: _ph.timestamp, date: _ph.date };
+            }
+        }
+    } catch (_edp) { mmapi_warn_rate_limited("mt_photo_send", MT_MOD, "could not send a date photo: " + string(_edp)); }
     return _data;
+}
+
+// The receiving half: the object's `date_photo` becomes the index of the same
+// picture in this game's list (added when it is not there yet).
+function mt_sync_import_photo(_obj, _d) {
+    try {
+        var _dp = _d[$ "dp"];
+        if (!is_struct(_dp) || !is_string(_dp[$ "photo"]) || _dp.photo == "") { return; }
+        var _idx = -1;
+        for (var _i = 0; _i < array_length(DATE_PHOTOS); _i++) {
+            if (DATE_PHOTOS[_i].photo == _dp.photo) { _idx = _i; break; }
+        }
+        if (_idx < 0) {
+            array_push(DATE_PHOTOS, { photo: _dp.photo, photo_decompressed: undefined, npc: _dp.npc, timestamp: _dp.timestamp, date: _dp.date });
+            _idx = array_length(DATE_PHOTOS) - 1;
+        }
+        _obj.date_photo = _idx;
+    } catch (_e) { mmapi_warn_rate_limited("mt_photo_recv", MT_MOD, "could not take a date photo: " + string(_e)); }
 }
 
 // Items from a mod this game lacks (decision 7, `mod_item_unknown`): the game
@@ -898,6 +927,7 @@ function mt_sync_emit_object(_grid, _node, _rug = false, _data = undefined, _sig
     }
     if (_sig == undefined) { _sig = json_stringify(_data); }
     var _msg = { t: "wo", g: mt_sync_grid_ref(_grid), x: _node.top_left_x, y: _node.top_left_y, o: _data.o, iv: _data.iv };
+    if (_data[$ "dp"] != undefined) { _msg.dp = _data.dp; }
     if (_rug) { _msg.r = 1; }
     mt_sync_publish(_msg);
     _s.sent += 1;
@@ -1256,6 +1286,7 @@ function mt_sync_apply_object(_d) {
         mt_sync_drain_storage(_grid.node_parent[_existing]);
         erase_object_node(_grid, _existing);
     }
+    mt_sync_import_photo(_obj, _d);
     try { mt_sync_keep_unknown(_d.x, _d.y, _d[$ "iv"]); } catch (_eu) { mmapi_warn_rate_limited("mt_unknown_items", MT_MOD, "could not keep unknown items: " + string(_eu)); }
     _grid.load_objects([_obj], mt_sync_inventories(_d[$ "iv"]));
     // A chest just replaced: the proposal guard must know its rings (1h).
@@ -1515,7 +1546,7 @@ function mt_sync_host_receive(_peer, _t, _d) {
         }
         _msg = { t: _t, g: _d[$ "g"], x: _d[$ "x"], y: _d[$ "y"] };
         if (_d[$ "r"] == 1) { _msg.r = 1; }
-        if (_t == "wo") { _msg.o = _d[$ "o"]; _msg.iv = _d[$ "iv"]; }
+        if (_t == "wo") { _msg.o = _d[$ "o"]; _msg.iv = _d[$ "iv"]; if (_d[$ "dp"] != undefined) { _msg.dp = _d.dp; } }
     }
     _s.order += 1;
     _msg.n = _s.order;

@@ -1219,6 +1219,21 @@ function mt_dev_run(_cmd) {
             if (_fput == undefined) { throw "no free spot for " + string(_cmd.object); }
             _val = { x: _fput[0], y: _fput[1] };
             break;
+        case "photo_make":
+            // A date photo with a made-up picture (enough to test the sync), in this game's list only.
+            array_push(DATE_PHOTOS, { photo: string(_cmd.photo), photo_decompressed: undefined, npc: _cmd[$ "npc"] ?? 0, timestamp: CALENDAR.time, date: _cmd[$ "date"] ?? 0 });
+            _val = { index: array_length(DATE_PHOTOS) - 1 };
+            break;
+        case "photo_hang":
+            // Point the photo object at x, y at an entry of this game's list.
+            GRID.node_parent[mt_dev_object_cell(_cmd.x, _cmd.y)].date_photo = _cmd.index;
+            break;
+        case "photo_at":
+            // The picture the photo object at x, y shows in this game ("" if none).
+            var _pn = GRID.node_parent[mt_dev_object_cell(_cmd.x, _cmd.y)];
+            var _pi = _pn[$ "date_photo"];
+            _val = { photo: (is_numeric(_pi) && _pi >= 0 && _pi < array_length(DATE_PHOTOS)) ? DATE_PHOTOS[_pi].photo : "", index: _pi };
+            break;
         case "twin_add":
             GRID.node_parent[mt_dev_object_cell(_cmd.x, _cmd.y)].inventory.add(ItemId.Turnip, _cmd[$ "count"] ?? 1);
             break;

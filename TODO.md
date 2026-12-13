@@ -26,13 +26,13 @@ V, X and Y: `git show 2628117:HANDOFF.md`).
 - **Found by testing (2026-12-11): what has to be done.** Each named
   scenario fails today: fix until it passes, then run the full suite. The
   items marked "from the code" have none; write one first.
-  - *Date photos hung by a farmhand* (from the scripts, no scenario; rows
-    "Date photos" in `docs/MECHANICS.md`): a placed photo keeps only an index
-    into its owner's `DATE_PHOTOS`, so another player viewing it sees their
-    own photo at that index, or a placeholder; never a crash. The house is
-    shared, so a photo a farmhand hangs at home is seen by everyone. Low priority:
-    either send the photo itself with the object, or show the frame only to
-    players who are not its owner.
+  - *Date photos hung by a farmhand* (2026-12-13): the object message `wo`
+    now carries the picture (`dp`); the receiver finds or adds it in its own
+    `DATE_PHOTOS` and points the object at that entry (`date_photo_shared`,
+    which points an apiary at a made-up photo because a real one only goes on
+    a wall). Not done: a photo already hung when a player joins comes in the
+    host's snapshot, whose index is the host's own; picking a hung photo up
+    gives an item pointing into the picker's list (the game's own `Pick.gml`).
   - *A spell's look is not drawn for the others* (looked at with the
     playtest tools, no scenario): during Fire Breath the caster glows and
     breathes fire in their own game, and the others see them standing idle;
@@ -66,7 +66,7 @@ V, X and Y: `git show 2628117:HANDOFF.md`).
 
 ## 2. Release 1.6.2
 
-On `main`, not tagged (`MT_PROTO` 25; contents in `AGENTS.md`, version
+On `main`, not tagged (`MT_PROTO` 26; contents in `AGENTS.md`, version
 plan). **Not tagged until every mechanic is checked to work** (maintainer,
 2026-12-11): every `docs/MECHANICS.md` row OK or a gap the maintainer
 accepts, the manual scenarios included, and section 1 done. Then the release

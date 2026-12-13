@@ -23,7 +23,7 @@ Finished review notes (N, R, V, X, Y findings) are in git history:
 | --- | --- |
 | up to `1.6.0` | tagged; what each held is in git history (`git log --oneline v1.6.0`) |
 | `1.6.1` | the V findings of the 1.6.0 review and the X fix pass (wire change: `MT_PROTO` 14, new game messages `wg`, `mq`, `mr`, `bq`, `dc` and fields `hk`, `us`, `hp`, snapshot `daycare`; everyone must update); tagged `v1.6.1` |
-| `1.6.2` | Y findings after 1.6.1 and the shared town rank (wire change: `MT_PROTO` 25 (also `ms` field `o`, `hi` fields `gv` `mods`, `ps` fields `mn` `mt` and pose fields `mf` `mox` `moy` for a mount, `bx` `by` `bs` `bi` for a bobber), new game messages `mk`, `ch`, `ms`, `pk`, `tq`, `tg`, `bn`, `rg`, `rt`, `dc` decided by the host, `wu` field `sc`, `ft`, `an` fields `bt` `bw` `o`; everyone must update); on `main`, not tagged yet |
+| `1.6.2` | Y findings after 1.6.1 and the shared town rank (wire change: `MT_PROTO` 26 (also `wo` field `dp`, `ms` field `o`, `hi` fields `gv` `mods`, `ps` fields `mn` `mt` and pose fields `mf` `mox` `moy` for a mount, `bx` `by` `bs` `bi` for a bobber), new game messages `mk`, `ch`, `ms`, `pk`, `tq`, `tg`, `bn`, `rg`, `rt`, `dc` decided by the host, `wu` field `sc`, `ft`, `an` fields `bt` `bw` `o`; everyone must update); on `main`, not tagged yet |
 
 ## Release checklist
 
@@ -455,7 +455,7 @@ with the code; `tools/lint-gml.py` checks that every type has a handler.
 | `tm` | host -> all | yes | shipped, changed in 1 and 8 | calendar, session time, pause, weather; `us` = 1 while the weather comes from a spell, which a guest copies without watering (1.6.1); `fb` = the host's "can burn fruit trees" setting, which a guest takes while in the session (1.6.2) |
 | `wreq` | guest -> host | yes | shipped | ask for a snapshot |
 | `wa` | guest -> host | yes | 1.6 | a snapshot was applied; `ws` = the newest change it held. The host sends every newer change again |
-| `wo` `wd` `wt` | guest -> host -> others | yes | shipped, changed in 1.5 | object put, object removed, soil cells; the host numbers them (`n`), a guest sends the last number it saw (`b`), and a stale change is answered with the host's version |
+| `wo` `wd` `wt` | guest -> host -> others | yes | shipped, changed in 1.5 (+`dp` in 1.6.2: a hung date photo's picture, `photo` `npc` `timestamp` `date`) | object put, object removed, soil cells; the host numbers them (`n`), a guest sends the last number it saw (`b`), and a stale change is answered with the host's version |
 | `nr` | any -> host | yes | 2 | ready / not ready / held |
 | `ns` | host -> all | yes | 2 | ready list |
 | `ng` | host -> all | yes | 2 (+bin in 4) | night starts |
