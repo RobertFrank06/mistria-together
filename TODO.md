@@ -43,19 +43,18 @@ V, X and Y: `git show 2628117:HANDOFF.md`).
     copy glows orange. The flame puffs are drawn on the copy as pictures only (the real
     `obj_fire_breath` has damage and is never made there; looked at: a
     trail of puffs in the facing direction). Other spells' looks are not sent.
-  - *The cast fishing line* (2026-12-13): the bobber is now drawn for the
+  - *The cast fishing line* (2026-12-13): the bobber is drawn for the
     others (pose fields `bx` `by` `bs` `bi`; looked at with the playtest
     tools: the host saw the farmhand's bobber on the water, moving with the
-    cast). A thin white thread from the caster to the bobber is now drawn
-    on the ghost too (`mt_ghost_draw`); written 2026-12-13 but NOT looked
-    at (two Haiku playtests could not start a cast in the rig: from dry
-    shore with the rod selected and the fishing tutorial closed, holding or
-    tapping `UseTool`/`UseToolCharged` made no bobber; a third try with a dev command that entered the Fishing state hung the
-    game, which was removed again; the next try needs a real rod in hand
-    and the tutorial popups closed one by one, then the input the Default
-    state turns into a rod use), so its position may need
-    a tweak. No scenario (a cast needs water and the fishing tutorial
-    closed); the bobber's own object is never created on a copy.
+    cast), and a thin thread from the caster's hands to the bobber is drawn
+    on the ghost. The thread was looked at with a faked pose (dev command
+    `fake_bobber`: three real casts failed in the rig, the player never
+    entered the Fishing state): it runs from the caster to the bobber. Its
+    first version threw (`draw_set_alpha` does not exist here) and took the
+    bobber down with it; the thread now uses a stretched `spr_pixel` in its
+    own guard. Not seen with a real cast. No scenario (a cast needs water
+    and the fishing tutorial closed); the bobber's own object is never
+    created on a copy.
 - **Flaky: `mine_enemy_floor`** failed 1 of 5 runs (2026-12-12) at "the
   host's win does not end the farmhand's fight": the farmhand's game showed
   kind "" with the closing scene running (`pause` 1, no monsters), i.e. its

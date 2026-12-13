@@ -1218,6 +1218,10 @@ function mt_dev_run(_cmd) {
             if (_cmd[$ "set"] != undefined) { ARI.fire_breath_time = _cmd.set; }
             _val = { t: ARI.fire_breath_time, body: ARI.fire_body_alpha };
             break;
+        case "fake_bobber":
+            // Send a bobber at x, y in the pose (no cast); without x: stop sending it.
+            __mt_rt().dev_bobber = (_cmd[$ "x"] == undefined) ? undefined : { x: _cmd.x, y: _cmd.y };
+            break;
         case "photo_make":
             // A date photo with a made-up picture (enough to test the sync), in this game's list only.
             array_push(DATE_PHOTOS, { photo: string(_cmd.photo), photo_decompressed: undefined, npc: _cmd[$ "npc"] ?? 0, timestamp: CALENDAR.time, date: _cmd[$ "date"] ?? 0 });
@@ -2091,6 +2095,7 @@ function mt_dev_tick() {
                     held: (_peer.inst.par.held_sprite == undefined) ? "" : asset_to_string(_peer.inst.par.held_sprite.sprite_index),
                     mount: (_peer.inst.mt_mount == undefined) ? "" : asset_to_string(_peer.inst.mt_mount),
                     glow: _peer.inst.par.blend != undefined,
+                    bob: (_peer.inst.mt_sample == undefined) ? "" : string(_peer.inst.mt_sample[$ "bs"] ?? ""),
                     puffs: array_length(_peer.inst[$ "mt_puffs"] ?? []),
                     pet: (_peer.inst.mt_sample == undefined || !is_string(_peer.inst.mt_sample[$ "ps"])) ? "" : _peer.inst.mt_sample.ps,
                 };

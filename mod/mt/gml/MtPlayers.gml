@@ -260,6 +260,13 @@ function mt_players_tick() {
             _pose.by = round(_bb.y);
             _pose.bs = asset_to_string(_bb.sprite_index);
             _pose.bi = floor(_bb.image_index);
+        } else if (__mt_rt()[$ "dev_bobber"] != undefined) {
+            // Developer shortcut (`fake_bobber`): a bobber at a fixed spot, to look at.
+            var _fb = __mt_rt().dev_bobber;
+            _pose.bx = _fb.x;
+            _pose.by = _fb.y;
+            _pose.bs = "spr_tool_lure_old_cast";
+            _pose.bi = 0;
         }
     } catch (_eb) {}
     // The pet beside its owner: only the owner's game has the object.
@@ -620,10 +627,15 @@ function mt_ghost_draw(_g, _draw_x, _draw_y) {
     if (_smp != undefined && is_numeric(_smp[$ "bx"]) && is_string(_smp[$ "bs"])) {
         try {
             var _bsp = string_to_asset(_smp.bs);
-            // The line: a thin thread from about the rod tip to the bobber.
-            draw_set_alpha(0.8);
-            draw_line_width_color(_g.x, _g.y + _g.z - 26, _smp.bx, _smp.by - 2, 1, make_color_rgb(235, 235, 235), make_color_rgb(235, 235, 235));
-            draw_set_alpha(1);
+            // The line: a thin thread from about the rod tip to the bobber (a
+            // pixel stretched along it; in its own guard so a failure here can
+            // never take the bobber with it).
+            try {
+                var _lx = _g.x;
+                var _ly = _g.y + _g.z - 18;
+                draw_sprite_ext(spr_pixel, 0, _lx, _ly, point_distance(_lx, _ly, _smp.bx, _smp.by - 2), 1,
+                    point_direction(_lx, _ly, _smp.bx, _smp.by - 2), make_color_rgb(235, 235, 235), 0.8);
+            } catch (_eth) { mmapi_warn_rate_limited("mt_thread_draw", MT_MOD, "could not draw a fishing thread: " + string(_eth)); }
             draw_sprite_ext(_bsp, is_numeric(_smp[$ "bi"]) ? _smp.bi : 0, _smp.bx, _smp.by, 1, 1, 0, c_white, 1);
         } catch (_ebd) { mmapi_warn_rate_limited("mt_bobber_draw", MT_MOD, "could not draw a bobber: " + string(_ebd)); }
     }
