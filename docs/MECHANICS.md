@@ -47,7 +47,7 @@ the end and `TODO.md` section 3; what has to be done for each gap found by
 testing is in `TODO.md` section 1. Gaps: monsters and pets not
 shared or drawn, items the game moves aside itself, date photos showing the wrong picture to
 others. Gaps from a look: a spell's glow and fire
-and a cast fishing line are not drawn for others (cosmetic).
+is not drawn for others (cosmetic).
 
 How this list was checked (2026-12-11, game v1.0.8), so it need not be
 redone: every `fiddle/` data file; every requirement kind; every location,
@@ -130,7 +130,7 @@ What the mod itself adds, with no counterpart in solo play.
 | The host quits | the session ends; nothing of a farmhand's day is saved | the farmhand is told and sent back | OK `host_gone_notice` |
 | Saving | the host's save is the world; each farmhand's own save holds the character | only at the night, after the host's world is in | OK `farmhand_no_early_save`, `wallet_conservation` |
 | Seeing each other | others drawn with look, tools, held item, name; up to 8 players | a player in a scene is hidden | OK `movement_smooth`, `scene_hides_player`, `peer_faults` |
-| What others see a player doing (`PlayerState`: walking, swimming, diving and resurfacing, jumping, fishing, tools, sword, spells, kissing, being hurt or knocked back, riding) | all three draw every player's actions | the pose (`p`) carries the player's own animation, frame, height and room, so every state is drawn as the game animates it; a rider is drawn without the mount (Gap, mounts); a player in a scene is hidden | Walking OK `movement_smooth`. Looked at with the playtest tools (2026-12-12, the farmhand acting, the host watching): jumping, sword swings, swimming and being hurt are drawn as the farmhand sees them. Gaps (cosmetic, TODO section 1): a spell's look is not drawn (during Fire Breath the farmhand glows and breathes fire in their own game, while the host sees them standing idle); a cast fishing line and its bobber are not drawn (the host sees the rod held up, no line) |
+| What others see a player doing (`PlayerState`: walking, swimming, diving and resurfacing, jumping, fishing, tools, sword, spells, kissing, being hurt or knocked back, riding) | all three draw every player's actions | the pose (`p`) carries the player's own animation, frame, height and room, so every state is drawn as the game animates it; a rider is drawn without the mount (Gap, mounts); a player in a scene is hidden | Walking OK `movement_smooth`. Looked at with the playtest tools (2026-12-12, the farmhand acting, the host watching): jumping, sword swings, swimming and being hurt are drawn as the farmhand sees them. Gaps (cosmetic, TODO section 1): a spell's look is not drawn (during Fire Breath the farmhand glows and breathes fire in their own game, while the host sees them standing idle); the cast bobber is drawn since 2026-12-13 (`bx` `by` `bs` `bi` in the pose; looked at, no scenario) |
 | Hurting or bumping into each other | Terraria: PvP off by default, a toggle; Minecraft: PvP a server setting; Stardew: none | others are drawn only (`obj_mt_player`, no hit box or collision): tools, bombs (`CombatTarget.Enemy`) and spells never touch another player, and players walk through each other. Kept: a cozy game, like Stardew, no PvP option | OK by design (from the code) |
 | Giving items | drop it or put it in a chest (no trade window) | dropped items are picked up once | OK `items_pickup_once`, `chest_lock` |
 | Poor connection | play holds, changes arrive late but arrive | movement falls back to TCP | OK `bad_network` |

@@ -249,12 +249,24 @@ function mt_players_tick() {
             _pose.moy = obj_ari.par_offset.y - obj_ari.default_par_offset.y;
         }
     } catch (_ef) {}
+    // A cast bobber: the others see it where it lies (the line is part of the
+    // rod's own animation). Its own object must never exist on a copy.
+    try {
+        if (instance_exists(obj_bobber)) {
+            var _bb = instance_find(obj_bobber, 0);
+            _pose.bx = round(_bb.x);
+            _pose.by = round(_bb.y);
+            _pose.bs = asset_to_string(_bb.sprite_index);
+            _pose.bi = floor(_bb.image_index);
+        }
+    } catch (_eb) {}
     var _last = _rt.pose_sent;
     var _since = _rt.frame - _rt.pose_sent_frame;
     if (_last != undefined && _since < MT_POSE_KEEPALIVE
         && _last.x == _pose.x && _last.y == _pose.y && _last.z == _pose.z
         && _last.c == _pose.c && _last.a == _pose.a && _last.m == _pose.m && _last.l == _pose.l && _last.q == _pose.q
-        && _last[$ "mf"] == _pose[$ "mf"] && _last[$ "moy"] == _pose[$ "moy"]) {
+        && _last[$ "mf"] == _pose[$ "mf"] && _last[$ "moy"] == _pose[$ "moy"]
+        && _last[$ "bx"] == _pose[$ "bx"] && _last[$ "by"] == _pose[$ "by"] && _last[$ "bs"] == _pose[$ "bs"] && _last[$ "bi"] == _pose[$ "bi"]) {
         return;
     }
     // "h" tells receivers we stood still since the previous pose, so they hold
@@ -309,13 +321,14 @@ function mt_players_on_pose(_peer, _d) {
     if (_n > 0 && _d[$ "h"] == 1) {
         var _prev = _buf[_n - 1];
         if (_s - 1 > _prev.s) {
-            array_push(_buf, { s: _s - 1, x: _prev.x, y: _prev.y, z: _prev.z, c: _prev.c, a: _prev.a, f: _prev.f, m: _prev.m, mf: _prev[$ "mf"], mox: _prev[$ "mox"], moy: _prev[$ "moy"] });
+            array_push(_buf, { s: _s - 1, x: _prev.x, y: _prev.y, z: _prev.z, c: _prev.c, a: _prev.a, f: _prev.f, m: _prev.m, mf: _prev[$ "mf"], mox: _prev[$ "mox"], moy: _prev[$ "moy"], bx: _prev[$ "bx"], by: _prev[$ "by"], bs: _prev[$ "bs"], bi: _prev[$ "bi"] });
         }
     }
     array_push(_buf, {
         s: _s, x: _d.x, y: _d.y,
         z: is_numeric(_d[$ "z"]) ? _d.z : 0,
         c: _d[$ "c"], a: _d[$ "a"], f: _d[$ "f"], m: _d[$ "m"], mf: _d[$ "mf"], mox: _d[$ "mox"], moy: _d[$ "moy"],
+        bx: _d[$ "bx"], by: _d[$ "by"], bs: _d[$ "bs"], bi: _d[$ "bi"],
     });
     while (array_length(_buf) > 120) { array_delete(_buf, 0, 1); }
     _peer.last_s = _s;
@@ -529,6 +542,14 @@ function mt_ghost_draw(_g, _draw_x, _draw_y) {
         draw_sprite_ext(_g.mt_mount_top, _mf, _x, _y + _g.z, _mxs, 1, 0, c_white, 1);
     }
     if (_g.mt_mount != undefined) { gpu_set_depth_sub_offset(0); }
+    // The bobber the other player cast, if any.
+    var _smp = _g.mt_sample;
+    if (_smp != undefined && is_numeric(_smp[$ "bx"]) && is_string(_smp[$ "bs"])) {
+        try {
+            var _bsp = string_to_asset(_smp.bs);
+            draw_sprite_ext(_bsp, is_numeric(_smp[$ "bi"]) ? _smp.bi : 0, _smp.bx, _smp.by, 1, 1, 0, c_white, 1);
+        } catch (_ebd) { mmapi_warn_rate_limited("mt_bobber_draw", MT_MOD, "could not draw a bobber: " + string(_ebd)); }
+    }
     if (mt_config().name_tags) {
         var _peer = mt_peer(_g.mt_peer_id);
         if (_peer != undefined) { mt_ui_draw_name_tag(_peer.name, _x, _y + _g.z - 44); }

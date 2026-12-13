@@ -46,18 +46,13 @@ V, X and Y: `git show 2628117:HANDOFF.md`).
     burnt objects kept pausing the host, so it was not shown to work. The
     puffs are `obj_fire_breath` instances with damage: not to be created on
     a copy. Try again in an empty room with the popups closed.
-  - *A cast fishing line is not drawn for the others* (looked at with the
-    playtest tools, 2026-12-12): the caster sees the line and the bobber in
-    the water, the others see them holding the rod up and nothing in the
-    water. The line and bobber are the caster's own fishing objects
-    (`FishFsm.gml`), which are never sent. Cosmetic: send the bobber's cell
-    while fishing and draw a line and bobber for the other players' copy.
-    Looked at (2026-12-12): no GML draws a line (no `draw_line` or
-    primitive call in the scripts), so it is probably part of the cast
-    sprites; `obj_bobber` has its own state machine, fish attraction and
-    `FISHING` subscription, so it must not be created on another player's
-    copy. A plain sprite at the bobber's position is the safe way; the line
-    needs the rig to cast one and a screenshot to compare.
+  - *The cast fishing line* (2026-12-13): the bobber is now drawn for the
+    others (pose fields `bx` `by` `bs` `bi`; looked at with the playtest
+    tools: the host saw the farmhand's bobber on the water, moving with the
+    cast). The line itself is part of the caster's rod animation; whether
+    the others' copy of the rod animation shows it was not looked at
+    closely. No scenario (a cast needs water and the fishing tutorial
+    closed); the bobber's own object is never created on a copy.
 - **Flaky: `mine_enemy_floor`** failed 1 of 5 runs (2026-12-12) at "the
   host's win does not end the farmhand's fight": the farmhand's game showed
   kind "" with the closing scene running (`pause` 1, no monsters), i.e. its
