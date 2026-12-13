@@ -44,19 +44,18 @@ V, X and Y: `git show 2628117:HANDOFF.md`).
     `obj_fire_breath` has damage and is never made there; looked at: a
     trail of puffs in the facing direction). Other spells' looks are not sent.
   - *The cast fishing line* (2026-12-13): the bobber is drawn for the
-    others (pose fields `bx` `by` `bs` `bi`; looked at with the playtest
-    tools: the host saw the farmhand's bobber on the water, moving with the
-    cast), and a thin thread from the caster's hands to the bobber is drawn
-    on the ghost. The thread was looked at with a faked pose (dev command
-    `fake_bobber`: three real casts failed in the rig, the player never
-    entered the Fishing state): it runs from the caster to the bobber. Its
-    first version threw (`draw_set_alpha` does not exist here) and took the
-    bobber down with it; the thread now uses a stretched `spr_pixel` in its
-    own guard. Not seen with a real cast: a fourth try (calling the game's `use_item`
-    with the held rod from a dev command, on dry shore, tutorial closed) also
-    started no cast; what the real input does differently is still unknown. No scenario (a cast needs water
-    and the fishing tutorial closed); the bobber's own object is never
-    created on a copy.
+    others (pose fields `bx` `by` `bs` `bi`) and a thin thread from the
+    caster to the bobber is drawn on the ghost. Seen with a real cast in the
+    rig (the working input is a mouse click on the water with the rod
+    selected, not the tool keys: `playtest.py mouse p2 480 400 --screen
+    --click left`): the host's copy of the farmhand shows the thread down to
+    the bobber, like the farmhand's own screen. Its first version threw
+    (`draw_set_alpha` does not exist here) and took the bobber down with it;
+    the thread now uses a stretched `spr_pixel` in its own guard. Left: on
+    the host's copy the rod itself points up and back while the caster's own
+    rod points at the water (the cast animation's rod pose is not copied;
+    cosmetic). No scenario (a cast needs water, the fishing tutorial closed
+    and a mouse click); the bobber's own object is never created on a copy.
 - **Flaky: `mine_enemy_floor`** failed 1 of 5 runs (2026-12-12) at "the
   host's win does not end the farmhand's fight": the farmhand's game showed
   kind "" with the closing scene running (`pause` 1, no monsters), i.e. its

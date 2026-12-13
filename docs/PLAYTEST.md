@@ -95,6 +95,12 @@ where the mouse was put, the journal key opens the journal, screenshots work.
 - It is a step-by-step player, not a live one: each call takes a fraction of
   a second to a few seconds, and the screen is seen in snapshots. Fast combat
   is hard to play this way.
+- To cast a fishing rod: give it (`give` with `fishing_rod_worn`), stand on dry
+  land at the water's edge, close the Fishing tutorial popups (click `Next`
+  until it ends: the button sits at x 485 on the first page and x 561 after),
+  click the rod's toolbar slot with `mouse --screen --click left`, then click
+  the water with `mouse` (the tool keys and the game's own use function from a
+  dev command start no cast).
 - `walk_to` goes in straight lines with simple side-steps: around a building
   or a fence, walk to a point beside it first.
 - Linux only (gamescope, X). It is a test copy of the game with the dev hooks
