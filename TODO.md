@@ -51,10 +51,10 @@ V, X and Y: `git show 2628117:HANDOFF.md`).
     --click left`): the host's copy of the farmhand shows the thread down to
     the bobber, like the farmhand's own screen. Its first version threw
     (`draw_set_alpha` does not exist here) and took the bobber down with it;
-    the thread now uses a stretched `spr_pixel` in its own guard. Left: on
-    the host's copy the rod itself points up and back while the caster's own
-    rod points at the water (the cast animation's rod pose is not copied;
-    cosmetic). No scenario (a cast needs water, the fishing tutorial closed
+    the thread now uses a stretched `spr_pixel` in its own guard. The host's copy first showed
+    the rod pointing up and back (the copy looped the cast animation, the
+    caster's holds its last frame); the copy now holds the last frame of
+    `FishCast` too and the rod points at the water (looked at). No scenario (a cast needs water, the fishing tutorial closed
     and a mouse click); the bobber's own object is never created on a copy.
 - **Flaky: `mine_enemy_floor`** (fixed 2026-12-13, test side): it failed in
   two ways, both a picked-up drop's "new item" popup pausing the farmhand's

@@ -451,6 +451,9 @@ function mt_ghost_set_pose(_g, _sample) {
             _g.mt_anim = _a;
             _par.set_animation(_a);
             if (is_numeric(_sample.f) && _sample.f > 0) { _par.base_to_frame(_a, _sample.f); }
+            // The caster's rod waits on the cast's last frame; a copy that loops
+            // the animation swings the rod back.
+            if (_a == AnimationName.FishCast) { try { _par.set_base_hold_on_last_frame(); } catch (_ehf) {} }
         } else if (is_numeric(_sample.f) && _sample != _g.mt_sample) {
             // Same animation: nudge the frame only when we drifted visibly.
             if (abs(_par.base_current_frame_index() - _sample.f) > 1) { _par.base_to_frame(_a, _sample.f); }
