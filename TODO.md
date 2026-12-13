@@ -77,7 +77,7 @@ Last full suite: 197/197 on `a0d3218` (2026-12-13, 4307 s; the earlier 193/193 o
 
 Last full suite: 194/194 on `1969183` (2026-12-13, 4177 s; the earlier 193/193 on `822bb09` predates mounts, bobber, monster kills and pet drawing; `animal_move_three_players`,
 `mine_enemy_floor` and `peer_guards` each failed once and passed on retry:
-the first two on memory or timing, see their notes). Section 1 and section 3
+Last full suite: 198/198 on `f4274db` (2026-12-13, 4202 s; the earlier 193/193 on `822bb09` predates mounts, bobber, monster kills, pet, photos, glow; `animal_move_three_players`,
 are done. Manual `child_farmhand`
 passes (509 s). The quick tier takes about 2.5 min. Most of the remaining
 time is real nights (about 18 s each in 46 scenarios) and scenes.
