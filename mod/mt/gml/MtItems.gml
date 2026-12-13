@@ -75,7 +75,7 @@ function mt_items_on_dropped(_ctx) {
 
 function mt_items_serialize(_inst) {
     var _out = [];
-    for (var _i = 0; _i < _inst.items.count(); _i++) { array_push(_out, _inst.items.get(_i).serialize()); }
+    for (var _i = 0; _i < _inst.items.count(); _i++) { var _se = _inst.items.get(_i).serialize(); mt_photo_pack_item(_se); array_push(_out, _se); }
     return _out;
 }
 
@@ -120,7 +120,7 @@ function mt_items_on_id(_peer, _d) {
     // otherwise replay it to everybody entering the room all day (X7).
     if (!is_string(_d[$ "gid"]) || !is_numeric(_d[$ "x"]) || !is_numeric(_d[$ "y"]) || !is_array(_d[$ "items"])) { return; }
     try {
-        for (var _v = 0; _v < array_length(_d.items); _v++) { deserialize_live_item(_d.items[_v]); }
+        for (var _v = 0; _v < array_length(_d.items); _v++) { mt_photo_unpack_item(_d.items[_v]); deserialize_live_item(_d.items[_v]); }
     } catch (_e) {
         mmapi_warn_rate_limited("mt_items_bad_id", MT_MOD, "ignored an item announcement it could not read: " + string(_e));
         return;
@@ -135,7 +135,7 @@ function mt_items_spawn(_d) {
     var _grid = mt_sync_find_grid(_d.g);
     if (_grid == undefined) { return; }
     var _items = [];
-    for (var _i = 0; _i < array_length(_d.items); _i++) { array_push(_items, deserialize_live_item(_d.items[_i])); }
+    for (var _i = 0; _i < array_length(_d.items); _i++) { mt_photo_unpack_item(_d.items[_i]); array_push(_items, deserialize_live_item(_d.items[_i])); }
     if (_grid != GRID) {
         // Nobody is here to see it. It is not parked in the room's own
         // `lost_items` (that copy had no id, so it could still be picked up
@@ -475,7 +475,7 @@ function mt_items_adopt_grid(_grid) {
         var _twin = mt_items_live_match(_ref, _e, _used);
         if (_twin != undefined) { _used[$ _twin] = true; continue; }
         var _items = [];
-        for (var _j = 0; _j < _e.items.count(); _j++) { array_push(_items, _e.items.get(_j).serialize()); }
+        for (var _j = 0; _j < _e.items.count(); _j++) { var _se2 = _e.items.get(_j).serialize(); mt_photo_pack_item(_se2); array_push(_items, _se2); }
         _it.counter += 1;
         var _gid = string(__mt_rt().self_id) + "-" + string(_it.sess) + "-" + string(_it.counter);
         var _msg = { t: "id", gid: _gid, g: _ref, x: _e.x, y: _e.y, fx: _e.x, fy: _e.y, items: _items };

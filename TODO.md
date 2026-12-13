@@ -32,8 +32,8 @@ V, X and Y: `git show 2628117:HANDOFF.md`).
     which points an apiary at a made-up photo because a real one only goes on
     a wall). A photo hung before a player joins is sent again with its picture once
     their snapshot is applied (`date_photo_join`). Picking a hung photo up is right (the import already pointed it at the
-    picker's own list). Not done: a photo *item* handed to another player
-    (chest, drop) keeps the giver's index, so it can show another picture.
+    picker's own list). A photo *item* on the ground or in a chest carries its picture too
+    (`dpp`, `date_photo_item` for the drop; the chest path has no scenario).
   - *A spell's look is not drawn for the others* (2026-12-13, Fire Breath):
     the pose carries `fg` while the caster's `fire_breath_time` runs and the
     other game sets the copy's `par.blend` as `emit_fire` does
@@ -67,7 +67,7 @@ V, X and Y: `git show 2628117:HANDOFF.md`).
 
 ## 2. Release 1.6.2
 
-On `main`, not tagged (`MT_PROTO` 27; contents in `AGENTS.md`, version
+On `main`, not tagged (`MT_PROTO` 28; contents in `AGENTS.md`, version
 plan). **Not tagged until every mechanic is checked to work** (maintainer,
 2026-12-11): every `docs/MECHANICS.md` row OK or a gap the maintainer
 accepts, the manual scenarios included, and section 1 done. Then the release

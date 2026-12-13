@@ -1223,6 +1223,23 @@ function mt_dev_run(_cmd) {
             array_push(DATE_PHOTOS, { photo: string(_cmd.photo), photo_decompressed: undefined, npc: _cmd[$ "npc"] ?? 0, timestamp: CALENDAR.time, date: _cmd[$ "date"] ?? 0 });
             _val = { index: array_length(DATE_PHOTOS) - 1 };
             break;
+        case "photo_drop":
+            // A date photo card on the ground a little to the right, showing entry `index` of this game's list.
+            var _pc = new LiveItem(string_to_item_id("date_photo_beach"));
+            _pc.date_photo = _cmd.index;
+            drop_item([_pc], obj_ari.x + 220, obj_ari.y);
+            break;
+        case "photo_items":
+            // The pictures of the date photo cards lying in this room, by this game's own list.
+            var _pl = [];
+            with (obj_item) {
+                for (var _pj = 0; _pj < self.items.count(); _pj++) {
+                    var _pidx = self.items.get(_pj).date_photo;
+                    if (is_numeric(_pidx) && _pidx >= 0 && _pidx < array_length(DATE_PHOTOS)) { array_push(_pl, DATE_PHOTOS[_pidx].photo); }
+                }
+            }
+            _val = { photos: _pl };
+            break;
         case "photo_hang":
             // Point the photo object at x, y at an entry of this game's list.
             GRID.node_parent[mt_dev_object_cell(_cmd.x, _cmd.y)].date_photo = _cmd.index;

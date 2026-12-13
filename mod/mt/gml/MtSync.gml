@@ -865,25 +865,60 @@ function mt_sync_object_data(_node) {
             }
         }
     } catch (_edp) { mmapi_warn_rate_limited("mt_photo_send", MT_MOD, "could not send a date photo: " + string(_edp)); }
+    mt_photo_each_slot_item(_data.iv, mt_photo_pack_item);
     return _data;
 }
 
 // The receiving half: the object's `date_photo` becomes the index of the same
 // picture in this game's list (added when it is not there yet).
+function mt_photo_index(_dp) {
+    if (!is_struct(_dp) || !is_string(_dp[$ "photo"]) || _dp.photo == "") { return undefined; }
+    for (var _i = 0; _i < array_length(DATE_PHOTOS); _i++) {
+        if (DATE_PHOTOS[_i].photo == _dp.photo) { return _i; }
+    }
+    array_push(DATE_PHOTOS, { photo: _dp.photo, photo_decompressed: undefined, npc: _dp.npc, timestamp: _dp.timestamp, date: _dp.date });
+    return array_length(DATE_PHOTOS) - 1;
+}
+
 function mt_sync_import_photo(_obj, _d) {
     try {
-        var _dp = _d[$ "dp"];
-        if (!is_struct(_dp) || !is_string(_dp[$ "photo"]) || _dp.photo == "") { return; }
-        var _idx = -1;
-        for (var _i = 0; _i < array_length(DATE_PHOTOS); _i++) {
-            if (DATE_PHOTOS[_i].photo == _dp.photo) { _idx = _i; break; }
-        }
-        if (_idx < 0) {
-            array_push(DATE_PHOTOS, { photo: _dp.photo, photo_decompressed: undefined, npc: _dp.npc, timestamp: _dp.timestamp, date: _dp.date });
-            _idx = array_length(DATE_PHOTOS) - 1;
-        }
-        _obj.date_photo = _idx;
+        var _idx = mt_photo_index(_d[$ "dp"]);
+        if (_idx != undefined) { _obj.date_photo = _idx; }
     } catch (_e) { mmapi_warn_rate_limited("mt_photo_recv", MT_MOD, "could not take a date photo: " + string(_e)); }
+}
+
+// A date photo *item* (in a chest, on the ground) holds the same kind of index
+// into its owner's list: the serialized item gets the picture (`dpp`) and the
+// receiver points it at its own entry.
+function mt_photo_pack_item(_s) {
+    try {
+        var _i = is_struct(_s) ? _s[$ "date_photo"] : undefined;
+        if (is_numeric(_i) && _i >= 0 && _i < array_length(DATE_PHOTOS)) {
+            var _ph = DATE_PHOTOS[_i];
+            if (is_string(_ph.photo) && _ph.photo != "") { _s.dpp = { photo: _ph.photo, npc: _ph.npc, timestamp: _ph.timestamp, date: _ph.date }; }
+        }
+    } catch (_e) {}
+}
+
+function mt_photo_unpack_item(_s) {
+    try {
+        if (!is_struct(_s) || !is_struct(_s[$ "dpp"])) { return; }
+        var _i = mt_photo_index(_s.dpp);
+        if (_i != undefined) { _s.date_photo = _i; }
+    } catch (_e) {}
+}
+
+// Every serialized item in an object's inventories (`iv`: arrays of slots).
+function mt_photo_each_slot_item(_iv, _fn) {
+    if (!is_array(_iv)) { return; }
+    for (var _a = 0; _a < array_length(_iv); _a++) {
+        var _inv = _iv[_a];
+        if (!is_array(_inv)) { continue; }
+        for (var _b = 0; _b < array_length(_inv); _b++) {
+            var _slot = _inv[_b];
+            if (is_struct(_slot) && is_struct(_slot[$ "item"])) { _fn(_slot.item); }
+        }
+    }
 }
 
 // Items from a mod this game lacks (decision 7, `mod_item_unknown`): the game
@@ -1312,6 +1347,7 @@ function mt_sync_apply_object(_d) {
         erase_object_node(_grid, _existing);
     }
     mt_sync_import_photo(_obj, _d);
+    mt_photo_each_slot_item(_d[$ "iv"], mt_photo_unpack_item);
     try { mt_sync_keep_unknown(_d.x, _d.y, _d[$ "iv"]); } catch (_eu) { mmapi_warn_rate_limited("mt_unknown_items", MT_MOD, "could not keep unknown items: " + string(_eu)); }
     _grid.load_objects([_obj], mt_sync_inventories(_d[$ "iv"]));
     // A chest just replaced: the proposal guard must know its rings (1h).

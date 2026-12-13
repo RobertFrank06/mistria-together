@@ -44,7 +44,7 @@ About 195 rows: about 105 tested and working (OK), about 60 personal by
 design or by decision, 5 known limits the README names, about 20 gaps (some
 minor), none untested. Questions for the maintainer are the decisions near
 the end and `TODO.md` section 3; what has to be done for each gap found by
-testing is in `TODO.md` section 1. Gaps: a date photo item that is passed to another player (chest, drop, gift) still carries its index in the giver's list; a hung photo picked up by the player who sees it is right (the import points it at that player's own list). Gaps from a look: the flame puffs of Fire Breath are not drawn for others (the glow is).
+testing is in `TODO.md` section 1. A date photo card dropped on the ground or left in a chest carries its picture (`dpp` on the item) and the receiver points it at its own list: OK `date_photo_item` (drop; the chest path uses the same helpers but has no scenario). Gap: a card given through another route (a gift in a scene, mail) is not covered. Gaps from a look: the flame puffs of Fire Breath are not drawn for others (the glow is).
 
 How this list was checked (2026-12-11, game v1.0.8), so it need not be
 redone: every `fiddle/` data file; every requirement kind; every location,
