@@ -49,9 +49,10 @@ V, X and Y: `git show 2628117:HANDOFF.md`).
     on the ghost too (`mt_ghost_draw`); written 2026-12-13 but NOT looked
     at (two Haiku playtests could not start a cast in the rig: from dry
     shore with the rod selected and the fishing tutorial closed, holding or
-    tapping `UseTool`/`UseToolCharged` made no bobber; `fish_start` does not
-    enter the Fishing state either; the next try should read how the Default
-    state starts a rod use), so its position may need
+    tapping `UseTool`/`UseToolCharged` made no bobber; a third try with a dev command that entered the Fishing state hung the
+    game, which was removed again; the next try needs a real rod in hand
+    and the tutorial popups closed one by one, then the input the Default
+    state turns into a rod use), so its position may need
     a tweak. No scenario (a cast needs water and the fishing tutorial
     closed); the bobber's own object is never created on a copy.
 - **Flaky: `mine_enemy_floor`** failed 1 of 5 runs (2026-12-12) at "the
