@@ -52,7 +52,9 @@ V, X and Y: `git show 2628117:HANDOFF.md`).
     entered the Fishing state): it runs from the caster to the bobber. Its
     first version threw (`draw_set_alpha` does not exist here) and took the
     bobber down with it; the thread now uses a stretched `spr_pixel` in its
-    own guard. Not seen with a real cast. No scenario (a cast needs water
+    own guard. Not seen with a real cast: a fourth try (calling the game's `use_item`
+    with the held rod from a dev command, on dry shore, tutorial closed) also
+    started no cast; what the real input does differently is still unknown. No scenario (a cast needs water
     and the fishing tutorial closed); the bobber's own object is never
     created on a copy.
 - **Flaky: `mine_enemy_floor`** failed 1 of 5 runs (2026-12-12) at "the
