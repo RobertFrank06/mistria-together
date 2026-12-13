@@ -260,13 +260,25 @@ function mt_players_tick() {
             _pose.bi = floor(_bb.image_index);
         }
     } catch (_eb) {}
+    // The pet beside its owner: only the owner's game has the object.
+    try {
+        if (instance_exists(obj_pet)) {
+            var _pt = instance_find(obj_pet, 0);
+            _pose.px = round(_pt.x);
+            _pose.py = round(_pt.y);
+            _pose.ps = asset_to_string(_pt.sprite_index);
+            _pose.pi = floor(_pt.image_index);
+            _pose.pf = _pt.image_xscale < 0 ? -1 : 1;
+        }
+    } catch (_ep) {}
     var _last = _rt.pose_sent;
     var _since = _rt.frame - _rt.pose_sent_frame;
     if (_last != undefined && _since < MT_POSE_KEEPALIVE
         && _last.x == _pose.x && _last.y == _pose.y && _last.z == _pose.z
         && _last.c == _pose.c && _last.a == _pose.a && _last.m == _pose.m && _last.l == _pose.l && _last.q == _pose.q
         && _last[$ "mf"] == _pose[$ "mf"] && _last[$ "moy"] == _pose[$ "moy"]
-        && _last[$ "bx"] == _pose[$ "bx"] && _last[$ "by"] == _pose[$ "by"] && _last[$ "bs"] == _pose[$ "bs"] && _last[$ "bi"] == _pose[$ "bi"]) {
+        && _last[$ "bx"] == _pose[$ "bx"] && _last[$ "by"] == _pose[$ "by"] && _last[$ "bs"] == _pose[$ "bs"] && _last[$ "bi"] == _pose[$ "bi"]
+        && _last[$ "px"] == _pose[$ "px"] && _last[$ "py"] == _pose[$ "py"] && _last[$ "ps"] == _pose[$ "ps"] && _last[$ "pi"] == _pose[$ "pi"]) {
         return;
     }
     // "h" tells receivers we stood still since the previous pose, so they hold
@@ -321,7 +333,7 @@ function mt_players_on_pose(_peer, _d) {
     if (_n > 0 && _d[$ "h"] == 1) {
         var _prev = _buf[_n - 1];
         if (_s - 1 > _prev.s) {
-            array_push(_buf, { s: _s - 1, x: _prev.x, y: _prev.y, z: _prev.z, c: _prev.c, a: _prev.a, f: _prev.f, m: _prev.m, mf: _prev[$ "mf"], mox: _prev[$ "mox"], moy: _prev[$ "moy"], bx: _prev[$ "bx"], by: _prev[$ "by"], bs: _prev[$ "bs"], bi: _prev[$ "bi"] });
+            array_push(_buf, { s: _s - 1, x: _prev.x, y: _prev.y, z: _prev.z, c: _prev.c, a: _prev.a, f: _prev.f, m: _prev.m, mf: _prev[$ "mf"], mox: _prev[$ "mox"], moy: _prev[$ "moy"], bx: _prev[$ "bx"], by: _prev[$ "by"], bs: _prev[$ "bs"], bi: _prev[$ "bi"], px: _prev[$ "px"], py: _prev[$ "py"], ps: _prev[$ "ps"], pi: _prev[$ "pi"], pf: _prev[$ "pf"] });
         }
     }
     array_push(_buf, {
@@ -329,6 +341,7 @@ function mt_players_on_pose(_peer, _d) {
         z: is_numeric(_d[$ "z"]) ? _d.z : 0,
         c: _d[$ "c"], a: _d[$ "a"], f: _d[$ "f"], m: _d[$ "m"], mf: _d[$ "mf"], mox: _d[$ "mox"], moy: _d[$ "moy"],
         bx: _d[$ "bx"], by: _d[$ "by"], bs: _d[$ "bs"], bi: _d[$ "bi"],
+        px: _d[$ "px"], py: _d[$ "py"], ps: _d[$ "ps"], pi: _d[$ "pi"], pf: _d[$ "pf"],
     });
     while (array_length(_buf) > 120) { array_delete(_buf, 0, 1); }
     _peer.last_s = _s;
@@ -542,6 +555,14 @@ function mt_ghost_draw(_g, _draw_x, _draw_y) {
         draw_sprite_ext(_g.mt_mount_top, _mf, _x, _y + _g.z, _mxs, 1, 0, c_white, 1);
     }
     if (_g.mt_mount != undefined) { gpu_set_depth_sub_offset(0); }
+    // The other player's pet, if it has one out (the pet is the owner's: this
+    // game has no object for it).
+    var _smq = _g.mt_sample;
+    if (_smq != undefined && is_numeric(_smq[$ "px"]) && is_string(_smq[$ "ps"])) {
+        try {
+            draw_sprite_ext(string_to_asset(_smq.ps), is_numeric(_smq[$ "pi"]) ? _smq.pi : 0, _smq.px, _smq.py, _smq[$ "pf"] ?? 1, 1, 0, c_white, 1);
+        } catch (_epd) { mmapi_warn_rate_limited("mt_pet_draw", MT_MOD, "could not draw a pet: " + string(_epd)); }
+    }
     // The bobber the other player cast, if any.
     var _smp = _g.mt_sample;
     if (_smp != undefined && is_numeric(_smp[$ "bx"]) && is_string(_smp[$ "bs"])) {

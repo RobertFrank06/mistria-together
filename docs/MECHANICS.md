@@ -44,8 +44,7 @@ About 195 rows: about 105 tested and working (OK), about 60 personal by
 design or by decision, 5 known limits the README names, about 20 gaps (some
 minor), none untested. Questions for the maintainer are the decisions near
 the end and `TODO.md` section 3; what has to be done for each gap found by
-testing is in `TODO.md` section 1. Gaps: pets not
-shared or drawn, items the game moves aside itself, date photos showing the wrong picture to
+testing is in `TODO.md` section 1. Gaps: items the game moves aside itself, date photos showing the wrong picture to
 others. Gaps from a look: a spell's glow and fire
 is not drawn for others (cosmetic).
 
@@ -324,7 +323,7 @@ in its own copy of town; the clock stays the session's.
 | Bathhouse | restores stamina | personal | personal | Personal |
 | Achievements, almanac | Steam / the player's | personal | personal | Personal |
 | Town farm plots (`NpcFarming.gml`) | townsfolk crops grow each new day | shared | the host's new day; farmhands get town grids in the snapshot | OK `town_after_night` (the town grid is the same after two nights) |
-| Pet | arrives in the story | Stardew: the host's pet | the host's pet; farmhands have none, others' pets are not drawn | Gap (known, README); `pet_host_only`: after a night the farmhand still has no pet |
+| Pet | arrives in the story | Stardew: the host's pet | the host's pet; farmhands have none, and see the host's pet beside the host (position and sprite in the host's pose: `px` `py` `ps` `pi` `pf`) | OK `pet_host_only` (after a night the farmhand still has no pet), `pet_seen` (the farmhand sees the host's pet). Looked at (2026-12-13): the cat is drawn in the host's house; its colour is a little off in the farmhand's game (the palette is not applied). The farmhand cannot pet or feed it |
 | Horse / mount (horse statue; Mistmare, giant chicken) | personal | personal | drawn for the others: the rider's `ps` carries the mount's sprite (`mn`, and `mt` for its front part), the pose its frame and the rider's lift (`mf`, `mox`, `moy`); the other game draws it under the rider with the depth sub-offsets the game uses | OK `mount_not_shared`: the farmhand sees the host in the riding pose on Mistmare, and the mount is gone when the host gets off. Looked at (2026-12-13, playtest): the rider sits on the mount. Checked with Mistmare only; the giant chickens use the same fields |
 | Gold | | separate or shared wallet | host's ledger | OK `wallet_*` scenarios (11); also `money_faint_no_early_pay`, `money_offline_spend_shared`, `money_switch_at_night` |
 | A shared-wallet purchase the balance cannot cover | | Stardew: the shop refuses | refused with a message, but the item is already in the bag: its cost comes out of the buyer's next earnings | Known (README); `wallet_shared_refused_spend` |
@@ -374,7 +373,7 @@ stays the farmhand's own.
 | Apiaries, terrariums | farm objects | shared like machines | OK `apiary_shared`, `factory_collect_farmhand`. (There are no trellis crops in v1.0.8: "trellis" is only a wallpaper.) |
 | Things growing back (grass, debris) | the host's new day | shared | OK `town_after_night`, `host_new_day` |
 | Mist sight (`active_mist_sight`), props | world | not sent | OK `mist_sight_personal`: a perk; each player with it gets their own spot |
-| Pet (`pet` in the world part) | world | the host's pet; farmhands have none | Gap (known; `pet_host_only`) |
+| Pet (`pet` in the world part) | world | the host's pet; farmhands have none, and see it drawn | OK `pet_host_only`, `pet_seen` |
 | Mount | player | personal, drawn for others | OK `mount_not_shared` |
 | Dates, date history, festival date partner | player | personal | OK `date_farmhand` (history personal); festival dance partner not played |
 | Fish schools and dive spots (`obj_fish_school`, `obj_divespot`) | spawned in each game by its own fish spawners | personal: each game has its own; a catch goes to the catcher's bag, so nothing can be taken twice | Personal, as decided (DESIGN decision 7), from the code: they are object instances, not grid objects, and the mod sends only grid changes, so nothing of them reaches another game (no scenario: it could only show that nothing is sent) |

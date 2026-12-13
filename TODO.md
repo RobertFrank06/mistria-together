@@ -102,8 +102,8 @@ farmhand save and skip only the world-changing scenes).
 `docs/MECHANICS.md` keeps these as Gap rows, each with a scenario showing
 today's behaviour. Change one only when the maintainer asks.
 
-- **The pet** is the host's; farmhands have none, others' pets are not drawn
-  (`pet_host_only`).
+- **The pet** is the host's; farmhands have none and see it drawn beside the
+  host (`pet_host_only`, `pet_seen`), with a slightly different colour.
 
 ## 5. Small, open on purpose
 
