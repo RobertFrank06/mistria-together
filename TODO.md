@@ -33,19 +33,15 @@ V, X and Y: `git show 2628117:HANDOFF.md`).
     a wall). A photo hung before a player joins is sent again with its picture once
     their snapshot is applied (`date_photo_join`). Not done: picking a hung photo
     up gives an item pointing into the picker's list (the game's own `Pick.gml`).
-  - *A spell's look is not drawn for the others* (looked at with the
-    playtest tools, no scenario): during Fire Breath the caster glows and
-    breathes fire in their own game, and the others see them standing idle;
-    the fire's effect on objects is shared (`fire_breath_shared`). The pose
-    carries only the base animation, and the breath is drawn by the caster's
-    own spell state (`AriFsm.gml`, `emit_fire`). Cosmetic: send the active
-    spell in `ps` and draw its glow and fire on the other players' copy.
-    Tried (2026-12-12, reverted): `ps` field for the glow and the ghost's
-    `par.blend` set as `emit_fire` does (`obj_ari.gml:1517`); the host's
-    screen showed no glow on the farmhand's copy, and item popups from the
-    burnt objects kept pausing the host, so it was not shown to work. The
-    puffs are `obj_fire_breath` instances with damage: not to be created on
-    a copy. Try again in an empty room with the popups closed.
+  - *A spell's look is not drawn for the others* (2026-12-13, Fire Breath):
+    the pose carries `fg` while the caster's `fire_breath_time` runs and the
+    other game sets the copy's `par.blend` as `emit_fire` does
+    (`fire_glow_seen`: the host's copy of the farmhand has the glow while it
+    lasts and loses it after). The first try failed because `current_time`
+    is not a number in this runtime (the warning showed it). Looked at: the
+    copy's colours turn a little orange, which is subtle; not compared side
+    by side. The flame puffs (`obj_fire_breath`, with damage) are still not
+    drawn on a copy, and other spells' looks are not sent.
   - *The cast fishing line* (2026-12-13): the bobber is now drawn for the
     others (pose fields `bx` `by` `bs` `bi`; looked at with the playtest
     tools: the host saw the farmhand's bobber on the water, moving with the
@@ -66,7 +62,7 @@ V, X and Y: `git show 2628117:HANDOFF.md`).
 
 ## 2. Release 1.6.2
 
-On `main`, not tagged (`MT_PROTO` 26; contents in `AGENTS.md`, version
+On `main`, not tagged (`MT_PROTO` 27; contents in `AGENTS.md`, version
 plan). **Not tagged until every mechanic is checked to work** (maintainer,
 2026-12-11): every `docs/MECHANICS.md` row OK or a gap the maintainer
 accepts, the manual scenarios included, and section 1 done. Then the release

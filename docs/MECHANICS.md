@@ -44,8 +44,7 @@ About 195 rows: about 105 tested and working (OK), about 60 personal by
 design or by decision, 5 known limits the README names, about 20 gaps (some
 minor), none untested. Questions for the maintainer are the decisions near
 the end and `TODO.md` section 3; what has to be done for each gap found by
-testing is in `TODO.md` section 1. Gaps: a picked-up hung date photo points into the picker's list. Gaps from a look: a spell's glow and fire
-is not drawn for others (cosmetic).
+testing is in `TODO.md` section 1. Gaps: a picked-up hung date photo points into the picker's list. Gaps from a look: the flame puffs of Fire Breath are not drawn for others (the glow is).
 
 How this list was checked (2026-12-11, game v1.0.8), so it need not be
 redone: every `fiddle/` data file; every requirement kind; every location,

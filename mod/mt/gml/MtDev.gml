@@ -1219,6 +1219,10 @@ function mt_dev_run(_cmd) {
             if (_fput == undefined) { throw "no free spot for " + string(_cmd.object); }
             _val = { x: _fput[0], y: _fput[1] };
             break;
+        case "fire_time":
+            if (_cmd[$ "set"] != undefined) { ARI.fire_breath_time = _cmd.set; }
+            _val = { t: ARI.fire_breath_time, body: ARI.fire_body_alpha };
+            break;
         case "photo_make":
             // A date photo with a made-up picture (enough to test the sync), in this game's list only.
             array_push(DATE_PHOTOS, { photo: string(_cmd.photo), photo_decompressed: undefined, npc: _cmd[$ "npc"] ?? 0, timestamp: CALENDAR.time, date: _cmd[$ "date"] ?? 0 });
@@ -2074,6 +2078,7 @@ function mt_dev_tick() {
                     look: _peer.inst.mt_look_key != "",
                     held: (_peer.inst.par.held_sprite == undefined) ? "" : asset_to_string(_peer.inst.par.held_sprite.sprite_index),
                     mount: (_peer.inst.mt_mount == undefined) ? "" : asset_to_string(_peer.inst.mt_mount),
+                    glow: _peer.inst.par.blend != undefined,
                     pet: (_peer.inst.mt_sample == undefined || !is_string(_peer.inst.mt_sample[$ "ps"])) ? "" : _peer.inst.mt_sample.ps,
                 };
             }
