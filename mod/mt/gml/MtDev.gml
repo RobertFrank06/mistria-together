@@ -1244,6 +1244,23 @@ function mt_dev_run(_cmd) {
             }
             _val = { photos: _pl };
             break;
+        case "photo_chest_put":
+            // A date photo card (entry `index` of this game's list) into the chest at x, y.
+            var _cpc = new LiveItem(string_to_item_id("date_photo_beach"));
+            _cpc.date_photo = _cmd.index;
+            GRID.node_parent[mt_dev_object_cell(_cmd.x, _cmd.y)].inventory.add(_cpc, 1);
+            break;
+        case "photo_chest_get":
+            // The pictures of the date photo cards in the chest at x, y, by this game's own list.
+            var _cgl = [];
+            var _cgs = GRID.node_parent[mt_dev_object_cell(_cmd.x, _cmd.y)].inventory.slots;
+            for (var _cgk = 0; _cgk < _cgs.count(); _cgk++) {
+                var _cgi = _cgs.get(_cgk).item;
+                var _cgx = (_cgi == undefined) ? undefined : _cgi[$ "date_photo"];
+                if (is_numeric(_cgx) && _cgx >= 0 && _cgx < array_length(DATE_PHOTOS)) { array_push(_cgl, DATE_PHOTOS[_cgx].photo); }
+            }
+            _val = { photos: _cgl };
+            break;
         case "photo_hang":
             // Point the photo object at x, y at an entry of this game's list.
             GRID.node_parent[mt_dev_object_cell(_cmd.x, _cmd.y)].date_photo = _cmd.index;

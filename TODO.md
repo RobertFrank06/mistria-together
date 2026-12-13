@@ -33,7 +33,7 @@ V, X and Y: `git show 2628117:HANDOFF.md`).
     a wall). A photo hung before a player joins is sent again with its picture once
     their snapshot is applied (`date_photo_join`). Picking a hung photo up is right (the import already pointed it at the
     picker's own list). A photo *item* on the ground or in a chest carries its picture too
-    (`dpp`, `date_photo_item` for the drop; the chest path has no scenario).
+    (`dpp`; `date_photo_item` for the drop, `date_photo_chest` for a chest).
   - *A spell's look is not drawn for the others* (2026-12-13, Fire Breath):
     the pose carries `fg` while the caster's `fire_breath_time` runs and the
     other game sets the copy's `par.blend` as `emit_fire` does
