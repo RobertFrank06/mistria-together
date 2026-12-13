@@ -37,6 +37,10 @@ def run(session):
     expect(not h["shook"], f"the host cannot shake it again the same day ({h})")
     until(lambda: coins(host) >= 10, "the host to see the coins", 15)
     time.sleep(3)
+    for g in (host, guest):
+        cs = [i for i in g.cmd({"cmd": "items_near"})["items"] if i["item"] == "tree_coin"]
+        far = max((((i["x"] - x * 8) ** 2 + (i["y"] - y * 8) ** 2) ** 0.5 for i in cs), default=0)
+        print(f"    {g.name}: {len(cs)} coins, {sum(1 for i in cs if not i['gid'])} untagged, farthest {far:.0f} px from the tree cell")
     expect_equal((coins(host), coins(guest)), (10, 10), "10 coins, seen by both")
 
     # Both shake a ready tree at once.

@@ -177,6 +177,10 @@ function mt_items_scan_pickups() {
     var _seen = {};
     for (var _i = 0; _i < array_length(_all); _i++) {
         var _inst = _all[_i];
+        // An item destroyed since the list was made (picked up by the game
+        // itself): reading it throws "expired instance" and would skip the
+        // cleanup below.
+        if (!instance_exists(_inst)) { continue; }
         var _gid = _it.by_inst[$ string(_inst.id)];
         if (_gid == undefined) { continue; }
         var _t = _it.tracked[$ _gid];

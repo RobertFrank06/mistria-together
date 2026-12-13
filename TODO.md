@@ -68,6 +68,12 @@ V, X and Y: `git show 2628117:HANDOFF.md`).
   gone the next morning" (the door was gone for the host and still there for the farmhand after the
   night) and passed 5 of 5 solo runs and on the retry. Artifacts: `failures/mines_door_shared/` of that run.
   Look at the farmhand's `wd` for the door across the night if it comes back.
+- **Flaky: `tesserae_shared`** failed once in the full run of 2026-12-13 at "10 coins, seen by both":
+  both games had 9 (a coin was gone on both, so it went through the host), and the host logged
+  `items scan failed: "expired instance"` at the time (the scan now skips destroyed items). Not
+  reproduced in 14 solo runs; coins land within 38 px of the tree and are all tagged (the scenario
+  prints it), so the 48 px tagging radius and the twin check are not the cause. Look at what removed a
+  coin (the failed run's artifacts were overwritten) if it comes back.
 - **Flaky: `animal_festival_entry`** failed once (2026-12-10) waiting for the
   host to be free: the host was paused with no menu or scene open. Find what
   paused it if it comes back.
