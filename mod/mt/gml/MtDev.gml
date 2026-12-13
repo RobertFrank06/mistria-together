@@ -2045,6 +2045,7 @@ function mt_dev_tick() {
                     anim: _peer.inst.mt_anim, cardinal: _peer.inst.cardinal,
                     look: _peer.inst.mt_look_key != "",
                     held: (_peer.inst.par.held_sprite == undefined) ? "" : asset_to_string(_peer.inst.par.held_sprite.sprite_index),
+                    mount: (_peer.inst.mt_mount == undefined) ? "" : asset_to_string(_peer.inst.mt_mount),
                 };
             }
             array_push(_peers, {

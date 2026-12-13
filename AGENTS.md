@@ -23,7 +23,7 @@ Finished review notes (N, R, V, X, Y findings) are in git history:
 | --- | --- |
 | up to `1.6.0` | tagged; what each held is in git history (`git log --oneline v1.6.0`) |
 | `1.6.1` | the V findings of the 1.6.0 review and the X fix pass (wire change: `MT_PROTO` 14, new game messages `wg`, `mq`, `mr`, `bq`, `dc` and fields `hk`, `us`, `hp`, snapshot `daycare`; everyone must update); tagged `v1.6.1` |
-| `1.6.2` | Y findings after 1.6.1 and the shared town rank (wire change: `MT_PROTO` 22 (also `hi` fields `gv` `mods`), new game messages `ch`, `ms`, `pk`, `tq`, `tg`, `bn`, `rg`, `rt`, `dc` decided by the host, `wu` field `sc`, `ft`, `an` fields `bt` `bw` `o`; everyone must update); on `main`, not tagged yet |
+| `1.6.2` | Y findings after 1.6.1 and the shared town rank (wire change: `MT_PROTO` 23 (also `hi` fields `gv` `mods`, `ps` fields `mn` `mt` and pose fields `mf` `mox` `moy` for a mount), new game messages `ch`, `ms`, `pk`, `tq`, `tg`, `bn`, `rg`, `rt`, `dc` decided by the host, `wu` field `sc`, `ft`, `an` fields `bt` `bw` `o`; everyone must update); on `main`, not tagged yet |
 
 ## Release checklist
 
@@ -450,8 +450,8 @@ with the code; `tools/lint-gml.py` checks that every type has a handler.
 | t | From -> to | Reliable | Phase | Meaning |
 | --- | --- | --- | --- | --- |
 | `hi` | any -> all | yes | shipped (+`fh` in 1.4) | name, farm, appearance; `fh` = the farmhand id (empty for the host); `run` = the sending game process (1.6); `hk` = the host's farm key, pinned by a farmhand (1.6.1); `gv` = the game's version and `mods` = the other MOMI mods and versions (1.6.2): a farmhand leaves on a host with another `gv`, a different `mods` only warns |
-| `p` | any -> all | no | shipped (+`q` in 7) | pose |
-| `ps` | any -> all | yes | shipped | held item, tool, attachment |
+| `p` | any -> all | no | shipped (+`q` in 7, +`mf` `mox` `moy` in 1.6.2) | pose; while riding `mf` = the mount's frame and `mox` `moy` = how much higher the rider sits |
+| `ps` | any -> all | yes | shipped (+`mn` `mt` in 1.6.2) | held item, tool, attachment; while riding `mn` = the mount's sprite and `mt` = its front part, drawn under and over the rider on the other copy |
 | `tm` | host -> all | yes | shipped, changed in 1 and 8 | calendar, session time, pause, weather; `us` = 1 while the weather comes from a spell, which a guest copies without watering (1.6.1); `fb` = the host's "can burn fruit trees" setting, which a guest takes while in the session (1.6.2) |
 | `wreq` | guest -> host | yes | shipped | ask for a snapshot |
 | `wa` | guest -> host | yes | 1.6 | a snapshot was applied; `ws` = the newest change it held. The host sends every newer change again |

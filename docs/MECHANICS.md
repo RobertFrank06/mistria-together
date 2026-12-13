@@ -44,7 +44,7 @@ About 195 rows: about 105 tested and working (OK), about 60 personal by
 design or by decision, 5 known limits the README names, about 20 gaps (some
 minor), none untested. Questions for the maintainer are the decisions near
 the end and `TODO.md` section 3; what has to be done for each gap found by
-testing is in `TODO.md` section 1. Gaps: monsters, pets and mounts not
+testing is in `TODO.md` section 1. Gaps: monsters and pets not
 shared or drawn, items the game moves aside itself, date photos showing the wrong picture to
 others. Gaps from a look: a spell's glow and fire
 and a cast fishing line are not drawn for others (cosmetic).
@@ -325,7 +325,7 @@ in its own copy of town; the clock stays the session's.
 | Achievements, almanac | Steam / the player's | personal | personal | Personal |
 | Town farm plots (`NpcFarming.gml`) | townsfolk crops grow each new day | shared | the host's new day; farmhands get town grids in the snapshot | OK `town_after_night` (the town grid is the same after two nights) |
 | Pet | arrives in the story | Stardew: the host's pet | the host's pet; farmhands have none, others' pets are not drawn | Gap (known, README); `pet_host_only`: after a night the farmhand still has no pet |
-| Horse / mount (horse statue; Mistmare, giant chicken) | personal | personal | not drawn for the others | Gap (known, README); `mount_not_shared`: the host rides, the farmhand sees the host in the riding pose; no game message carries the mount (`p`, `ps`) |
+| Horse / mount (horse statue; Mistmare, giant chicken) | personal | personal | drawn for the others: the rider's `ps` carries the mount's sprite (`mn`, and `mt` for its front part), the pose its frame and the rider's lift (`mf`, `mox`, `moy`); the other game draws it under the rider with the depth sub-offsets the game uses | OK `mount_not_shared`: the farmhand sees the host in the riding pose on Mistmare, and the mount is gone when the host gets off. Looked at (2026-12-13, playtest): the rider sits on the mount. Checked with Mistmare only; the giant chickens use the same fields |
 | Gold | | separate or shared wallet | host's ledger | OK `wallet_*` scenarios (11); also `money_faint_no_early_pay`, `money_offline_spend_shared`, `money_switch_at_night` |
 | A shared-wallet purchase the balance cannot cover | | Stardew: the shop refuses | refused with a message, but the item is already in the bag: its cost comes out of the buyer's next earnings | Known (README); `wallet_shared_refused_spend` |
 | Character look | creation screen | personal | yes | OK `farmhand_customize`, `farmhand_look_kept` |
@@ -375,7 +375,7 @@ stays the farmhand's own.
 | Things growing back (grass, debris) | the host's new day | shared | OK `town_after_night`, `host_new_day` |
 | Mist sight (`active_mist_sight`), props | world | not sent | OK `mist_sight_personal`: a perk; each player with it gets their own spot |
 | Pet (`pet` in the world part) | world | the host's pet; farmhands have none | Gap (known; `pet_host_only`) |
-| Mount | player | personal, not drawn for others | Gap (known; `mount_not_shared`) |
+| Mount | player | personal, drawn for others | OK `mount_not_shared` |
 | Dates, date history, festival date partner | player | personal | OK `date_farmhand` (history personal); festival dance partner not played |
 | Fish schools and dive spots (`obj_fish_school`, `obj_divespot`) | spawned in each game by its own fish spawners | personal: each game has its own; a catch goes to the catcher's bag, so nothing can be taken twice | Personal, as decided (DESIGN decision 7), from the code: they are object instances, not grid objects, and the mod sends only grid changes, so nothing of them reaches another game (no scenario: it could only show that nothing is sent) |
 | Lightning, storms | drawn only (`obj_lightning` destroys itself, touches no object) | nothing to share; the weather is | Nothing to do (`Weather.gml`) |
@@ -417,7 +417,7 @@ Decisions (2026-12-11):
    pets bought from Marnie; Mistria has only the one story pet). Keep the
    Gap row only for drawing others' pets.
 3. **Mounts: each player's own and drawn for the others**, as Stardew's
-   horses are. Today they are not drawn (Gap; `TODO.md` section 4).
+   horses are. Done 2026-12-13 (`mount_not_shared`).
 4. **One townsperson marries one player**, as in Stardew (one player per
    villager; here the first proposal the host records wins). Done: each player sends who they are engaged or married to and
    the romance choice with that townsperson is locked for the others.

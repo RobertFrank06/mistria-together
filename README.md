@@ -29,7 +29,7 @@ It has two parts:
 ## What does not (yet)
 
 - Each player keeps their own inventory, skills, relationships and story progress.
-- Mounts and pets of other players are not drawn. NPCs, wild animals and monsters are simulated by each game on its own.
+- Pets of other players are not drawn; mounts are. NPCs, wild animals and monsters are simulated by each game on its own.
 - A finished building reaches the other players a moment later (they get a fresh copy of the farm), and the host removing one removes it for everyone. Only the host can rename or remove a building; a farmhand who tries is told so.
 - Not everything is shared live yet: some host-owned state (animals' details, house upgrades, decor) and placed objects in a room the other player is not in can still differ until the next morning's snapshot.
 - Only the host can adopt or sell animals, or put up wallpaper and flooring; a farmhand who tries is told so and loses nothing. Everyone can use the daycare. A farmhand who presses Build on a finished construction site asks the host, who builds it; everyone gets the new building a moment later. If the host cannot (the materials are not all in on the host's farm), the farmhand is told.

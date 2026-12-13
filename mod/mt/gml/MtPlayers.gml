@@ -174,6 +174,15 @@ function mt_players_local_state() {
             }
         } catch (_ea) { mmapi_warn_rate_limited("mt_held_animal", MT_MOD, "could not send the carried animal: " + string(_ea)); }
     }
+    // A mount is drawn by the rider's own game (renderables only it has): send
+    // the mount's sprite, and the frame with every pose (`mf`).
+    try {
+        if (obj_ari.is_mounted() && obj_ari.mount_main.animation != undefined) {
+            _state.mn = asset_to_string(obj_ari.mount_main.animation);
+            var _top = obj_ari.mount_top.animation;
+            if (_top != undefined) { _state.mt = asset_to_string(_top); }
+        }
+    } catch (_em) { mmapi_warn_rate_limited("mt_mount_send", MT_MOD, "could not send the mount: " + string(_em)); }
     return _state;
 }
 
@@ -232,11 +241,20 @@ function mt_players_tick() {
         m: mt_players_first_modifier(_par),
         q: has_flag(PAUSE_STATUS, PauseStatus.CUTSCENE) ? 1 : 0,
     };
+    try {
+        if (_state[$ "mn"] != undefined) {
+            // The rider sits higher on the mount: the offset the mount adds.
+            _pose.mf = obj_ari.mount_main.animation_frame;
+            _pose.mox = obj_ari.par_offset.x - obj_ari.default_par_offset.x;
+            _pose.moy = obj_ari.par_offset.y - obj_ari.default_par_offset.y;
+        }
+    } catch (_ef) {}
     var _last = _rt.pose_sent;
     var _since = _rt.frame - _rt.pose_sent_frame;
     if (_last != undefined && _since < MT_POSE_KEEPALIVE
         && _last.x == _pose.x && _last.y == _pose.y && _last.z == _pose.z
-        && _last.c == _pose.c && _last.a == _pose.a && _last.m == _pose.m && _last.l == _pose.l && _last.q == _pose.q) {
+        && _last.c == _pose.c && _last.a == _pose.a && _last.m == _pose.m && _last.l == _pose.l && _last.q == _pose.q
+        && _last[$ "mf"] == _pose[$ "mf"] && _last[$ "moy"] == _pose[$ "moy"]) {
         return;
     }
     // "h" tells receivers we stood still since the previous pose, so they hold
@@ -291,13 +309,13 @@ function mt_players_on_pose(_peer, _d) {
     if (_n > 0 && _d[$ "h"] == 1) {
         var _prev = _buf[_n - 1];
         if (_s - 1 > _prev.s) {
-            array_push(_buf, { s: _s - 1, x: _prev.x, y: _prev.y, z: _prev.z, c: _prev.c, a: _prev.a, f: _prev.f, m: _prev.m });
+            array_push(_buf, { s: _s - 1, x: _prev.x, y: _prev.y, z: _prev.z, c: _prev.c, a: _prev.a, f: _prev.f, m: _prev.m, mf: _prev[$ "mf"], mox: _prev[$ "mox"], moy: _prev[$ "moy"] });
         }
     }
     array_push(_buf, {
         s: _s, x: _d.x, y: _d.y,
         z: is_numeric(_d[$ "z"]) ? _d.z : 0,
-        c: _d[$ "c"], a: _d[$ "a"], f: _d[$ "f"], m: _d[$ "m"],
+        c: _d[$ "c"], a: _d[$ "a"], f: _d[$ "f"], m: _d[$ "m"], mf: _d[$ "mf"], mox: _d[$ "mox"], moy: _d[$ "moy"],
     });
     while (array_length(_buf) > 120) { array_delete(_buf, 0, 1); }
     _peer.last_s = _s;
@@ -376,6 +394,10 @@ function mt_ghost_apply_state(_g, _peer) {
             _par.remove_held_sprite();
         }
     } catch (_e2) { _par.remove_held_sprite(); }
+    try {
+        _g.mt_mount = is_string(_st[$ "mn"]) ? string_to_asset(_st.mn) : undefined;
+        _g.mt_mount_top = is_string(_st[$ "mt"]) ? string_to_asset(_st.mt) : undefined;
+    } catch (_e3) { _g.mt_mount = undefined; _g.mt_mount_top = undefined; }
     if (is_numeric(_st[$ "te"])) { _par.tool_effect = _st.te; }
     _par.render_tool_effect = _st[$ "rte"] != 0;
 }
@@ -487,7 +509,26 @@ function mt_ghost_draw(_g, _draw_x, _draw_y) {
     mt_dev_check_ghost_draw();
     var _x = _draw_x ?? _g.x;
     var _y = _draw_y ?? _g.y;
-    _g.par.draw(_x + _g.par_offset.x, _y + _g.par_offset.y + _g.z, _g.depth);
+    var _mf = (_g.mt_sample != undefined && is_numeric(_g.mt_sample[$ "mf"])) ? _g.mt_sample.mf : 0;
+    var _mxs = _g.cardinal == Cardinal.West ? -1 : 1;
+    // The game orders a rider and its mount with the draw's depth sub-offset
+    // (mount_per_frame: the mount 65, its front part -64, the rider 0 and up).
+    if (_g.mt_mount != undefined) {
+        gpu_set_depth_sub_offset(65);
+        draw_sprite_ext(_g.mt_mount, _mf, _x, _y + _g.z, _mxs, 1, 0, c_white, 1);
+    }
+    var _rox = 0;
+    var _roy = 0;
+    if (_g.mt_mount != undefined && _g.mt_sample != undefined) {
+        if (is_numeric(_g.mt_sample[$ "mox"])) { _rox = _g.mt_sample.mox; }
+        if (is_numeric(_g.mt_sample[$ "moy"])) { _roy = _g.mt_sample.moy; }
+    }
+    _g.par.draw(_x + _g.par_offset.x + _rox, _y + _g.par_offset.y + _roy + _g.z, _g.depth);
+    if (_g.mt_mount_top != undefined) {
+        gpu_set_depth_sub_offset(-64);
+        draw_sprite_ext(_g.mt_mount_top, _mf, _x, _y + _g.z, _mxs, 1, 0, c_white, 1);
+    }
+    if (_g.mt_mount != undefined) { gpu_set_depth_sub_offset(0); }
     if (mt_config().name_tags) {
         var _peer = mt_peer(_g.mt_peer_id);
         if (_peer != undefined) { mt_ui_draw_name_tag(_peer.name, _x, _y + _g.z - 44); }
@@ -519,6 +560,8 @@ object_create(
             self.mt_look_key = "";
             self.mt_state_key = "";
             self.mt_assets = [];
+            self.mt_mount = undefined;
+            self.mt_mount_top = undefined;
             // Failures in a row, counted apart: a step that works must not
             // forgive a draw that does not (N11, R5).
             self.mt_step_errors = 0;

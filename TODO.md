@@ -69,7 +69,7 @@ V, X and Y: `git show 2628117:HANDOFF.md`).
 
 ## 2. Release 1.6.2
 
-On `main`, not tagged (`MT_PROTO` 22; contents in `AGENTS.md`, version
+On `main`, not tagged (`MT_PROTO` 23; contents in `AGENTS.md`, version
 plan). **Not tagged until every mechanic is checked to work** (maintainer,
 2026-12-11): every `docs/MECHANICS.md` row OK or a gap the maintainer
 accepts, the manual scenarios included, and section 1 done. Then the release
@@ -111,8 +111,6 @@ today's behaviour. Change one only when the maintainer asks.
   (`monsters_personal`).
 - **The pet** is the host's; farmhands have none, others' pets are not drawn
   (`pet_host_only`).
-- **Mounts** are personal and not drawn for the other players
-  (`mount_not_shared`).
 
 ## 5. Small, open on purpose
 

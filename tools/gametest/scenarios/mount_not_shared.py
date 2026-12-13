@@ -1,7 +1,7 @@
-"""A mount is personal and not drawn for the others (MECHANICS.md, Horse /
-mount: Gap, known). The host rides on the farm; the farmhand's game shows
-the host in the riding pose, without the mount: no game message carries
-one."""
+"""A mount is the rider's own, and drawn for the others (MECHANICS.md, Horse /
+mount; decision 3). The host rides on the farm: the farmhand's copy of the host
+shows the riding pose and the mount's sprite (`mn` in `ps`, `mf` in the pose).
+The farmhand does not ride."""
 from gametest import expect, until
 
 NAME = "mount_not_shared"
@@ -24,6 +24,10 @@ def run(session):
         return p[0]["ghost"] if p and p[0].get("ghost") else None
 
     until(lambda: (ghost() or {}).get("anim") == ride, "the farmhand sees the riding pose", 10)
+    until(lambda: (ghost() or {}).get("mount"), "the farmhand sees the mount under the host", 10)
     f = guest.cmd({"cmd": "mount"})
     print(f"    host mounted, farmhand sees {ghost()}, farmhand's own mount {f}")
     expect(not f["mounted"], "the farmhand does not ride")
+    host.cmd({"cmd": "key", "key": "Ride", "frames": 2})
+    until(lambda: not host.cmd({"cmd": "mount"})["mounted"], "the host gets off", 10)
+    until(lambda: not (ghost() or {}).get("mount"), "the mount is gone from the farmhand's copy of the host", 10)
