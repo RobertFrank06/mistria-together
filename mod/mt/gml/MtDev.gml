@@ -1574,6 +1574,13 @@ function mt_dev_run(_cmd) {
                 ride_anim: AnimationName.Ride,
             };
             break;
+        case "monster_kill":
+            // This player kills the first monster of the floor, the way the game
+            // does when its health runs out (its destroy event counts the kill).
+            var _mkn = instance_number(par_monster);
+            if (_mkn > 0) { instance_destroy(instance_find(par_monster, 0)); }
+            _val = { killed: _mkn > 0, before: _mkn };
+            break;
         case "pet_monsters":
             // Personal things (MECHANICS.md): this game's pet and monsters.
             // `spawn` = a monster id put next to the player, as the game's
@@ -1583,6 +1590,7 @@ function mt_dev_run(_cmd) {
                 pet_unlocked: PET != undefined && PET.unlocked(),
                 pets: instance_number(obj_pet),
                 monsters: instance_number(par_monster),
+                first: instance_number(par_monster) > 0 ? [instance_find(par_monster, 0).x, instance_find(par_monster, 0).y] : [],
             };
             break;
         case "calendar":

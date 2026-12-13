@@ -64,7 +64,7 @@ V, X and Y: `git show 2628117:HANDOFF.md`).
 
 ## 2. Release 1.6.2
 
-On `main`, not tagged (`MT_PROTO` 23; contents in `AGENTS.md`, version
+On `main`, not tagged (`MT_PROTO` 24; contents in `AGENTS.md`, version
 plan). **Not tagged until every mechanic is checked to work** (maintainer,
 2026-12-11): every `docs/MECHANICS.md` row OK or a gap the maintainer
 accepts, the manual scenarios included, and section 1 done. Then the release
@@ -102,8 +102,6 @@ farmhand save and skip only the world-changing scenes).
 `docs/MECHANICS.md` keeps these as Gap rows, each with a scenario showing
 today's behaviour. Change one only when the maintainer asks.
 
-- **Monsters and their drops** are each player's own in the mines
-  (`monsters_personal`).
 - **The pet** is the host's; farmhands have none, others' pets are not drawn
   (`pet_host_only`).
 

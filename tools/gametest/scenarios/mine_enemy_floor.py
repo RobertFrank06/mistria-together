@@ -1,8 +1,9 @@
 """Enemy floors (DungeonImpl.Enemy): entering one starts a fight; the ladder
 and a locked chest open once no monster is left (Game.gml, the `arena_end`
-scene). Monsters are each player's own, so with Shared mines on each player
-fights their own: the host clearing its monsters must not finish the
-farmhand's fight or leave the farmhand stuck, the farmhand finishes by
+scene). The monsters are the same in both games and a kill counts for both (`mk`),
+but this scenario clears each game's monsters with the dev `arena clear`,
+which does not send kills: the host clearing its monsters must not finish
+the farmhand's fight or leave the farmhand stuck, the farmhand finishes by
 clearing theirs, and the floor's objects (the chest included) stay the same
 in both games (docs/MECHANICS.md, "Mine floor kinds").
 

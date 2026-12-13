@@ -39,6 +39,7 @@ function mt_mines_host_make() {
     // the time one joins (N4).
     if (!mt_is_host() || !mt_world_state().mines) { return; }
     mt_mines_state().removed = {};
+    mt_mines_state().dead = {};
     // A session's first day must not use the default seed: every session would
     // build the same object layout (X34).
     if (mt_world_state().mine_seed == 1) { mt_world_state().mine_seed = irandom(1000000000); }
@@ -90,7 +91,91 @@ function mt_mines_on_message(_peer, _t, _d) {
     if (_t == "mr" && _peer.id == __mt_rt().host_id && is_numeric(_d[$ "f"]) && is_array(_d[$ "l"])) {
         array_push(_m.pending, { f: _d.f, l: _d.l, until: __mt_rt().frame + 600 });
     }
-    if (_t == "mi" && _peer.id == __mt_rt().host_id && is_array(_d[$ "l"])) { mt_world_state().mine_itin = _d.l; }
+    if (_t == "mi" && _peer.id == __mt_rt().host_id && is_array(_d[$ "l"])) {
+        mt_world_state().mine_itin = _d.l;
+        _m.dead = {};    // a new day's mines: nothing is dead yet
+    }
+    if (_t == "mk" && is_numeric(_d[$ "f"]) && is_numeric(_d[$ "i"])) { mt_mines_monster_died(_d.f, _d.i); }
+}
+
+// --- Monsters on a shared floor ------------------------------------------------
+// Each game spawns its floor's monsters while building it from the shared seed,
+// so the same monster has the same place in the order of the floor's monster
+// instances in every game. A kill is sent (`mk`: floor, index) and the others
+// remove that monster without its drops: the drops belong to who killed it.
+// Where the monsters stand is not shared: each game's AI moves its own.
+
+// After the build: number this floor's monsters, drop the ones already dead.
+function mt_mines_tag_monsters() {
+    var _m = mt_mines_state();
+    _m.mons = [];
+    _m.mons_floor = -1;
+    if (!mt_mines_enabled()) { return; }
+    var _ids = [];
+    with (par_monster) { array_push(_ids, id); }
+    array_sort(_ids, true);
+    _m.mons_floor = mt_mines_room();
+    for (var _i = 0; _i < array_length(_ids); _i++) {
+        var _inst = _ids[_i];
+        var _mid = -1;
+        try { _mid = _inst.config.monster_id; } catch (_ec) {}
+        array_push(_m.mons, { inst: _inst, mid: _mid, gone: false });
+    }
+    var _dead = _m.dead[$ string(_m.mons_floor)];
+    if (is_array(_dead)) {
+        for (var _d = 0; _d < array_length(_dead); _d++) { mt_mines_remove_monster(_dead[_d]); }
+    }
+    // Kills counted by the game so far are not this floor's.
+    try {
+        for (var _k = 0; _k < array_length(ARI.monsters_killed); _k++) { _m.killed_seen[$ string(_k)] = ARI.monsters_killed[_k]; }
+    } catch (_ek) {}
+}
+
+// Take one monster off this game's floor without its kill logic or drops.
+function mt_mines_remove_monster(_i) {
+    var _m = mt_mines_state();
+    if (_i < 0 || _i >= array_length(_m.mons)) { return; }
+    var _e = _m.mons[_i];
+    if (_e.gone) { return; }
+    _e.gone = true;
+    if (!instance_exists(_e.inst)) { return; }
+    try {
+        // The floor's score (the ladder shows once enough monsters fell) still counts it.
+        DUNGEON_RUNNER.on_monster_destroy(_e.inst.x div 8, _e.inst.y div 8);
+        _e.inst.skip_destroy_logic = true;
+        instance_destroy(_e.inst);
+    } catch (_er) { mmapi_warn_rate_limited("mt_mines_monster_remove", MT_MOD, "could not remove a monster: " + string(_er)); }
+}
+
+function mt_mines_monster_died(_f, _i) {
+    var _m = mt_mines_state();
+    var _k = string(_f);
+    if (_m.dead[$ _k] == undefined) { _m.dead[$ _k] = []; }
+    var _known = false;
+    for (var _j = 0; _j < array_length(_m.dead[$ _k]); _j++) { if (_m.dead[$ _k][_j] == _i) { _known = true; } }
+    if (!_known && array_length(_m.dead[$ _k]) < 500) { array_push(_m.dead[$ _k], _i); }
+    if (_m.mons_floor == _f && GRID != undefined && GRID.location_id == LocationId.Dungeon) { mt_mines_remove_monster(_i); }
+}
+
+// Each tick: a numbered monster that is gone while the game counted a kill of
+// its kind was killed by this player: tell the others.
+function mt_mines_monsters_tick() {
+    var _m = mt_mines_state();
+    if (_m.mons_floor < 0 || array_length(_m.mons) == 0) { return; }
+    if (GRID == undefined || GRID.location_id != LocationId.Dungeon || mt_mines_room() != _m.mons_floor) { return; }
+    for (var _i = 0; _i < array_length(_m.mons); _i++) {
+        var _e = _m.mons[_i];
+        if (_e.gone || instance_exists(_e.inst)) { continue; }
+        _e.gone = true;
+        var _kk = string(_e.mid);
+        var _now = 0;
+        try { _now = ARI.monsters_killed[_e.mid]; } catch (_en) {}
+        if (_now > (_m.killed_seen[$ _kk] ?? 0)) {
+            _m.killed_seen[$ _kk] = _now;
+            mt_mines_monster_died(_m.mons_floor, _i);
+            mt_send(MT_TO_ALL, { t: "mk", f: _m.mons_floor, i: _i });
+        }
+    }
 }
 
 function mt_mines_on_runner_created(_ctx) {
@@ -123,6 +208,7 @@ function mt_mines_on_build_begin(_ctx) {
 // game's random numbers seeded: go back to real randomness after a while.
 function mt_mines_tick() {
     var _m = mt_mines_state();
+    try { mt_mines_monsters_tick(); } catch (_em) { mmapi_warn_rate_limited("mt_mines_monsters", MT_MOD, "monster kills: " + string(_em)); }
     if (array_length(_m.pending) > 0) { mt_mines_apply_pending(); }
     var _cs = _m[$ "chest_seed_until"];
     if (_cs != undefined) {
@@ -139,6 +225,7 @@ function mt_mines_tick() {
 
 function mt_mines_on_floor_built(_ctx) {
     var _m = mt_mines_state();
+    try { mt_mines_tag_monsters(); } catch (_et) { mmapi_warn_rate_limited("mt_mines_tag", MT_MOD, "could not number the monsters: " + string(_et)); }
     if (mt_mines_enabled()) {
         var _f = mt_mines_room();
         if (mt_is_host()) { array_push(_m.pending, { f: _f, l: _m.removed[$ string(_f)] ?? [], until: __mt_rt().frame + 600 }); }
@@ -178,7 +265,7 @@ function mt_mines_apply_pending() {
 
 function mt_mines_state() {
     var _rt = __mt_rt();
-    if (_rt[$ "mines"] == undefined) { _rt.mines = { seeded: false, removed: {}, pending: [] }; }
+    if (_rt[$ "mines"] == undefined) { _rt.mines = { seeded: false, removed: {}, pending: [], mons: [], mons_floor: -1, killed_seen: {}, dead: {} }; }
     return _rt.mines;
 }
 

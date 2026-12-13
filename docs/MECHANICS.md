@@ -44,7 +44,7 @@ About 195 rows: about 105 tested and working (OK), about 60 personal by
 design or by decision, 5 known limits the README names, about 20 gaps (some
 minor), none untested. Questions for the maintainer are the decisions near
 the end and `TODO.md` section 3; what has to be done for each gap found by
-testing is in `TODO.md` section 1. Gaps: monsters and pets not
+testing is in `TODO.md` section 1. Gaps: pets not
 shared or drawn, items the game moves aside itself, date photos showing the wrong picture to
 others. Gaps from a look: a spell's glow and fire
 is not drawn for others (cosmetic).
@@ -261,7 +261,7 @@ Each game reads its own settings file. Most are looks, sound and controls
 | Floor kinds (`DungeonImpl`: standard, enemy, fountain, interact, ladder choice, offering, treasure, ritual) | the floor's kind comes with its layout | Stardew: one floor, shared | the kind is part of the host's itinerary, so a shared floor has the same kind for both. On an enemy floor the ladder opens when the monsters are cleared, and monsters are each player's own: each player clears their own and gets their own ladder | Enemy floor tested (`mine_enemy_floor`): each game runs its own fight, the host's win does not end the farmhand's, each gets its own ladder. The locked reward chest's tier is seeded from the host's mine seed and floor, so both games have the same chest. Other kinds untested |
 | Rocks | break for ore | shared on a shared floor | yes | OK `mine_rock_shared` |
 | Treasure chests on a floor (wood to gold; ore and extras inside) | opening sets the chest's `is_open` and drops the loot | Stardew: a second player has reported opening a chest another already opened (Steam forum; not a firm rule) | the opened chest syncs like other floor objects | OK `mine_chest_shared` (the host opens it; it is open for the farmhand, so it cannot be looted twice) |
-| Monsters, their drops | | Stardew: shared | each player's own | Gap (known, README); `monsters_personal`: a monster on the host's floor is not in the farmhand's game |
+| Monsters, their drops | | Stardew: shared | the same monsters on a shared floor (built from the host's seed, numbered in spawn order); a kill is sent (`mk`) and the other games remove that monster without its drops, which go to who killed it. Where a monster stands and how it moves is each game's own | OK `monsters_shared` (a kill by either player removes the monster in the other game, once). Not tried by hand with real sword kills, and monsters that appear later (a split, a summon) are each game's own |
 | Treasure rooms, chests, ritual chamber (one a day) | a player's own perk (Treasure Hunter, Lost to History) swaps one floor of their run for the room, under the same floor number | each player's own | shared mines sync by floor number only | OK `mine_treasure_room`: a side room is its own room in shared mines (floor number negated), so the farmhand's treasure room and the host's real floor do not change each other |
 | Elevator, teleport chalice | | | personal | OK for the elevator: it lists floors from the deepest floor reached, which is shared (`progress_mine_depth`); the chalice is an item in the player's own inventory |
 
@@ -424,7 +424,7 @@ Decisions (2026-12-11):
    Players marrying each other (Stardew allows it) is not in this game.
 5. **Monsters on a shared mine floor: shared, drops to whoever kills them**,
    as in Stardew's shared floors; Terraria gives each player their own boss
-   bag. Today each player has their own (Gap, known).
+   bag. Done 2026-12-13 (`mk`, `monsters_shared`): a kill counts for all, the drops go to the killer.
 6. **Text chat**: all three games have one. Done: a small chat in the F9
    panel (`ch`).
 7. **Fish schools, dive spots, "one a day" shop items: each player's own.**
