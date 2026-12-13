@@ -56,18 +56,14 @@ V, X and Y: `git show 2628117:HANDOFF.md`).
     rod points at the water (the cast animation's rod pose is not copied;
     cosmetic). No scenario (a cast needs water, the fishing tutorial closed
     and a mouse click); the bobber's own object is never created on a copy.
-- **Flaky: `mine_enemy_floor`** failed 1 of 5 runs (2026-12-12) at "the
-  host's win does not end the farmhand's fight": the farmhand's game showed
-  kind "" with the closing scene running (`pause` 1, no monsters), i.e. its
-  fight was already over when the check ran. It came back on 2026-12-13,
-  failing twice in a row in a full run and 2 of 3 solo runs straight after
-  it, then passing 6 of 6 later (kills sent/received were 0/0 in every
-  passing run: `mine_info` now returns `mk_sent` `mk_recv`, and the scenario
-  prints them, so a failing run shows whether `mk` ended the farmhand's
-  fight). Not tied to the monster-kill sharing yet, only suspected because
-  the farmhand's monsters were gone; the first failure in the full run was
-  the farmhand's game paused for 40 s (a popup). Look at the scenario's
-  timing if it comes back.
+- **Flaky: `mine_enemy_floor`** (fixed 2026-12-13, test side): it failed in
+  two ways, both a picked-up drop's "new item" popup pausing the farmhand's
+  game while the scenario waited ("the host's win does not end the farmhand's
+  fight" with `pause` 4 and a Stone popup; "free to play" timing out at the
+  end). The monster-kill sharing was not involved (`mk` sent/received were
+  0/0 in the failing run; `mine_info` returns the counters and the scenario
+  prints them). The scenario now closes such popups before the check and
+  while waiting at the end; 8 of 8 runs passed afterwards.
 - **Flaky: `animal_festival_entry`** failed once (2026-12-10) waiting for the
   host to be free: the host was paused with no menu or scene open. Find what
   paused it if it comes back.

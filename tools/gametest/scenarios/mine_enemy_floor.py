@@ -108,6 +108,15 @@ def run(session):
         guest.cmd({"cmd": "popup_close"})
         time.sleep(0.3)
     time.sleep(2)
+    # A drop picked up meanwhile opens a "new item" popup that pauses the
+    # farmhand's game: close such popups until it runs again, as a player would.
+    for _ in range(20):
+        a = arena(guest)
+        if "popup" not in a and a["pause"] == 0:
+            break
+        if "popup" in a:
+            guest.cmd({"cmd": "popup_close"})
+        time.sleep(0.5)
     g = arena(guest)
     print(f"    farmhand after the host's win: {g}; kills sent/received host {host.cmd({'cmd': 'mine_info'})['mk_sent']}/{host.cmd({'cmd': 'mine_info'})['mk_recv']}, farmhand {guest.cmd({'cmd': 'mine_info'})['mk_sent']}/{guest.cmd({'cmd': 'mine_info'})['mk_recv']}")
     expect(g["state"] == "fighting" and g["monsters"] > 0 and g["pause"] == 0,
@@ -120,5 +129,15 @@ def run(session):
     for g in session.all:
         play_through(g)
     for g in session.all:
-        settle(g, 40)
+        # A drop picked up on the way out can open a popup that pauses the
+        # game: close it, as a player would, while waiting.
+        end = time.time() + 40
+        while time.time() < end:
+            st = g.state()
+            if st.get("in_world") and not st.get("paused") and not st.get("traveling"):
+                break
+            if "popup" in arena(g):
+                g.cmd({"cmd": "popup_close"})
+            time.sleep(0.5)
+        settle(g, 10)
     expect_same_world(session.all, "grid", timeout=15)
