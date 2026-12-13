@@ -538,6 +538,31 @@ function mt_ghost_step(_g) {
             _g.par.blend = undefined;
         }
     } catch (_efb) { _g.par.blend = undefined; mmapi_warn_rate_limited("mt_glow", MT_MOD, "could not glow a ghost: " + string(_efb)); }
+    // The flame puffs: pictures only (the real `obj_fire_breath` has damage and
+    // is never made on a copy): a puff leaves the caster every few frames in the
+    // direction it faces, drifts, and goes out.
+    try {
+        var _pf = _g[$ "mt_puffs"];
+        if (_pf == undefined) { _pf = []; _g.mt_puffs = _pf; }
+        if (_g.mt_sample != undefined && _g.mt_sample[$ "fg"] == 1 && _g.mt_sample[$ "c"] != undefined && (__mt_rt().frame mod 4) == 0) {
+            var _pd2 = fiddle_get("player");
+            var _ang = cardinal_to_angle(_g.mt_sample.c);
+            array_push(_pf, {
+                x: _nx + lengthdir_x(_pd2.fire_effect_offset, _ang),
+                y: _ny + lengthdir_y(_pd2.fire_effect_offset, _ang) - 12,
+                dx: lengthdir_x(_pd2.fire_effect_speed, _ang),
+                dy: lengthdir_y(_pd2.fire_effect_speed, _ang),
+                age: 0,
+            });
+        }
+        for (var _pi = array_length(_pf) - 1; _pi >= 0; _pi--) {
+            var _p1 = _pf[_pi];
+            _p1.x += _p1.dx;
+            _p1.y += _p1.dy;
+            _p1.age += 1;
+            if (_p1.age > 30) { array_delete(_pf, _pi, 1); }
+        }
+    } catch (_epf) { _g.mt_puffs = []; mmapi_warn_rate_limited("mt_puffs", MT_MOD, "could not move fire puffs: " + string(_epf)); }
     _g.par.animate(_g.par_anim_spd);
 
     if (_g.shadow_caster != undefined) {
@@ -572,6 +597,16 @@ function mt_ghost_draw(_g, _draw_x, _draw_y) {
         draw_sprite_ext(_g.mt_mount_top, _mf, _x, _y + _g.z, _mxs, 1, 0, c_white, 1);
     }
     if (_g.mt_mount != undefined) { gpu_set_depth_sub_offset(0); }
+    // Fire Breath puffs of the other player (pictures only, see the tick).
+    try {
+        var _pfl = _g[$ "mt_puffs"];
+        if (_pfl != undefined) {
+            for (var _pj = 0; _pj < array_length(_pfl); _pj++) {
+                var _q = _pfl[_pj];
+                draw_sprite_ext(spr_fx_dragons_breath, min(5, floor(_q.age / 5)), _q.x, _q.y, 1, 1, 0, c_white, 1 - _q.age / 40);
+            }
+        }
+    } catch (_epd2) {}
     // The other player's pet, if it has one out (the pet is the owner's: this
     // game has no object for it).
     var _smq = _g.mt_sample;
@@ -625,6 +660,7 @@ object_create(
             self.mt_assets = [];
             self.mt_mount = undefined;
             self.mt_mount_top = undefined;
+            self.mt_puffs = [];
             // Failures in a row, counted apart: a step that works must not
             // forgive a draw that does not (N11, R5).
             self.mt_step_errors = 0;

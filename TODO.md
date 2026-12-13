@@ -40,9 +40,9 @@ V, X and Y: `git show 2628117:HANDOFF.md`).
     (`fire_glow_seen`: the host's copy of the farmhand has the glow while it
     lasts and loses it after). The first try failed because `current_time`
     is not a number in this runtime (the warning showed it). Looked at: the
-    copy's colours turn a little orange, which is subtle; not compared side
-    by side. The flame puffs (`obj_fire_breath`, with damage) are still not
-    drawn on a copy, and other spells' looks are not sent.
+    copy glows orange. The flame puffs are drawn on the copy as pictures only (the real
+    `obj_fire_breath` has damage and is never made there; looked at: a
+    trail of puffs in the facing direction). Other spells' looks are not sent.
   - *The cast fishing line* (2026-12-13): the bobber is now drawn for the
     others (pose fields `bx` `by` `bs` `bi`; looked at with the playtest
     tools: the host saw the farmhand's bobber on the water, moving with the

@@ -2091,6 +2091,7 @@ function mt_dev_tick() {
                     held: (_peer.inst.par.held_sprite == undefined) ? "" : asset_to_string(_peer.inst.par.held_sprite.sprite_index),
                     mount: (_peer.inst.mt_mount == undefined) ? "" : asset_to_string(_peer.inst.mt_mount),
                     glow: _peer.inst.par.blend != undefined,
+                    puffs: array_length(_peer.inst[$ "mt_puffs"] ?? []),
                     pet: (_peer.inst.mt_sample == undefined || !is_string(_peer.inst.mt_sample[$ "ps"])) ? "" : _peer.inst.mt_sample.ps,
                 };
             }
