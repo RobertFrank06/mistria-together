@@ -77,7 +77,7 @@ scenario, a playtest look, or a reason from the code (marked "from the
 code" in section 1: carrying an animal, date photos, fish spots). Other
 mods are played by `mod_item_unknown` without a second mod. Jumps,
 Last full suite: 199/199 on `209426d` (2026-12-13, 4277 s; the earlier 193/193 on `822bb09` predates mounts, bobber, monster kills, pet, photos, glow; `animal_move_three_players`,
-Last full suite: 197/197 on `a0d3218` (2026-12-13, 4307 s; the earlier 193/193 on `822bb09` predates mounts, bobber, monster kills, pet, photos; `animal_move_three_players`,
+Last full suite: 199/199 on `b449f61` (2026-12-13, 4370 s; one assertion failed once and passed on the retry, the scenario was not captured: only the last lines of the run were kept; the earlier 193/193 on `822bb09` predates mounts, bobber, monster kills, pet, photos, glow; `animal_move_three_players`,
 
 Last full suite: 194/194 on `1969183` (2026-12-13, 4177 s; the earlier 193/193 on `822bb09` predates mounts, bobber, monster kills and pet drawing; `animal_move_three_players`,
 `mine_enemy_floor` and `peer_guards` each failed once and passed on retry:
