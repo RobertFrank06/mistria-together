@@ -77,20 +77,23 @@ V, X and Y: `git show 2628117:HANDOFF.md`).
 On `main`, not tagged (`MT_PROTO` 28; contents in `AGENTS.md`, version
 plan). **Not tagged until every mechanic is checked to work** (maintainer,
 2026-12-11): every `docs/MECHANICS.md` row OK or a gap the maintainer
-Last full suite: 198/199 on `1d71a0e` (2026-12-13; `mine_enemy_floor` failed twice, see its flaky note below, and passed 6 of 6 afterwards; the run before it was 199/199 on `b449f61`; `animal_move_three_players` also needed a retry),
+accepts, the manual scenarios included, and section 1 done. Then the release
 checklist in `AGENTS.md`, and the maintainer's go-ahead.
 
 Rows `docs/MECHANICS.md` marks untested: none (2026-12-12). Every row has a
 scenario, a playtest look, or a reason from the code (marked "from the
 code" in section 1: carrying an animal, date photos, fish spots). Other
 mods are played by `mod_item_unknown` without a second mod. Jumps,
-Last full suite: 199/199 on `209426d` (2026-12-13, 4277 s; the earlier 193/193 on `822bb09` predates mounts, bobber, monster kills, pet, photos, glow; `animal_move_three_players`,
-Last full suite: 199/199 on `b449f61` (2026-12-13, 4370 s; one assertion failed once and passed on the retry, the scenario was not captured: only the last lines of the run were kept; the earlier 193/193 on `822bb09` predates mounts, bobber, monster kills, pet, photos, glow; `animal_move_three_players`,
+tool swings, swimming and being hurt were looked at and are fine; Fire
+Breath's glow and flames and the fishing bobber and thread are now drawn for
+the others (section 1).
 
-Last full suite: 194/194 on `1969183` (2026-12-13, 4177 s; the earlier 193/193 on `822bb09` predates mounts, bobber, monster kills and pet drawing; `animal_move_three_players`,
-`mine_enemy_floor` and `peer_guards` each failed once and passed on retry:
-Last full suite: 198/198 on `f4274db` (2026-12-13, 4202 s; the earlier 193/193 on `822bb09` predates mounts, bobber, monster kills, pet, photos, glow; `animal_move_three_players`,
-are done. Manual `child_farmhand`
+Last full suite: 198/199 on `1d71a0e` (2026-12-13, about 4300 s): `mine_enemy_floor`
+failed twice in that run (see its flaky note in section 1) and passed 6 of 6
+solo runs afterwards; the run before it was 199/199 on `b449f61`, and
+`animal_move_three_players` also needed a retry. The 193/193 of 2026-12-12 on
+`822bb09` predates mounts, bobber, monster kills, pet, date photos and the
+spell glow. Section 1 and section 3 are done. Manual `child_farmhand`
 passes (509 s). The quick tier takes about 2.5 min. Most of the remaining
 time is real nights (about 18 s each in 46 scenarios) and scenes.
 
