@@ -80,8 +80,9 @@ V, X and Y: `git show 2628117:HANDOFF.md`).
   run of the seven three-player scenarios): `animal_move_three_players` failed once in each full run, first a `tp` or
   `title_join` timing out after 20 s (a game at 0.02 fps under load), once "p1 exited while waiting for online"; the
   retry always passed. `night_drop_three_players` and `peer_guards` failed in the solo group run with "p3 / p2 exited
-  while waiting" within 15 s: a game process dying when the third game starts, with no mod error in the logs (the
-  kernel kills rig games first when memory runs out). Not a mod fault. `tp` and `title_join` now wait 45 s instead of
+  while waiting" within 15 s: a game process dying when the third game starts, with no mod error in the logs. The
+  kernel log confirms the cause: `Out of memory: Killed process (FieldsOfMistria)` (`journalctl -k`, 2026-12-14
+  03:49; the machine has 7.7 GB and the third game lives in swap). Not a mod fault. `tp` and `title_join` now wait 45 s instead of
   20 s in the shared helpers; the exits need more memory (or `--retries 1`, which the full run uses).
 - **Flaky: `animal_festival_entry`** failed once (2026-12-10) waiting for the
   host to be free: the host was paused with no menu or scene open. Find what
