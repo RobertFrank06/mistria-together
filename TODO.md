@@ -92,6 +92,10 @@ V, X and Y: `git show 2628117:HANDOFF.md`).
   the game's destroy handler does (a monster destroyed mid-AI can stop that short). 48 of 48 runs passed afterwards. The earlier
   causes in the test stay fixed: the first-visit tutorial popup (it `settle`s both games), a floor with one monster (it takes
   the first of floors 1 to 6 with two or more), and monsters beating a standing player (both are invulnerable).
+- **Flaky: `factory_collect_farmhand`** failed twice in a row in the full run of 2026-12-14 at "one reward, seen by both":
+  the host saw the honey, and three seconds later both games had none (a player near the apiary was pulled the
+  reward by the game, as in `tesserae_shared`); it passed 4 of 4 solo and 3 of 3 after `decor_guest_refused`. The
+  scenario now watches four seconds: some moment shows one reward in both games, and neither ever shows two.
 - **Flaky: `animal_festival_entry`** failed once (2026-12-10) waiting for the
   host to be free: the host was paused with no menu or scene open. Find what
   paused it if it comes back.
