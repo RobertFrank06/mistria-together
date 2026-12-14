@@ -414,7 +414,7 @@ class Session:
                 join_farmhand(self, g, f"Guest{i + 1}", addr, max(timeout, 90))
                 dismiss_customization(g)
                 if self.farm_setup:
-                    g.cmd({"cmd": "tp", "room": FARM_ROOM, "x": FARM_X, "y": FARM_Y})
+                    g.cmd({"cmd": "tp", "room": FARM_ROOM, "x": FARM_X, "y": FARM_Y}, timeout=45)
                     # The teleport is a room change: wait for it to finish, or
                     # items dropped meanwhile are swept into lost_items.
                     wait_arrived(g, 30)
@@ -469,7 +469,7 @@ def teleport(games, room, x, y, timeout=30):
     state's `loc` is a location key (a number for a player's house), so the
     arrival is recognised by the position."""
     for g in games:
-        g.cmd({"cmd": "tp", "room": room, "x": x, "y": y})
+        g.cmd({"cmd": "tp", "room": room, "x": x, "y": y}, timeout=45)
     for g in games:
         g.wait(lambda s: abs((s.get("x") or 0) - x) < 4 and abs((s.get("y") or 0) - y) < 4
                and not s.get("traveling"),
@@ -492,7 +492,7 @@ def dismiss_customization(guest, wait=12):
 
 def join_farmhand(session, guest, name, addr="127.0.0.1", timeout=90):
     """Host is hosting; `guest` is at the title: Join as a farmhand."""
-    guest.cmd({"cmd": "title_join", "addr": addr, "name": name})
+    guest.cmd({"cmd": "title_join", "addr": addr, "name": name}, timeout=45)
     guest.wait(lambda s: s.get("in_world"), "guest in the world", timeout)
     guest.wait(lambda s: s.get("online") and (s.get("sync") or {}).get("adopted"),
                "guest online with the host's world", timeout)
@@ -598,7 +598,7 @@ def run_scenario(module, players, keep=False, timeout=90, pool=None):
         if getattr(module, "SETUP", None) == "farm":
             for g, mode in zip(games, modes):
                 if not mode.startswith("title"):
-                    g.cmd({"cmd": "tp", "room": FARM_ROOM, "x": FARM_X, "y": FARM_Y})
+                    g.cmd({"cmd": "tp", "room": FARM_ROOM, "x": FARM_X, "y": FARM_Y}, timeout=45)
             for g, mode in zip(games, modes):
                 if not mode.startswith("title"):
                     wait_arrived(g, timeout)

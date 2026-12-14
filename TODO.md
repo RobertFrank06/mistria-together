@@ -76,6 +76,13 @@ V, X and Y: `git show 2628117:HANDOFF.md`).
   the item, and the next line wrote `kill_timer` on it): fixed with an `instance_exists` check. Moving
   the tree farther away does not work: the farmhand then no longer sees the tree become ready in
   time, since changes far from a player are found by the periodic scan.
+- **Three-player scenarios fail now and then on this 8 GB machine** (2026-12-14, from the logs of five full runs and a
+  run of the seven three-player scenarios): `animal_move_three_players` failed once in each full run, first a `tp` or
+  `title_join` timing out after 20 s (a game at 0.02 fps under load), once "p1 exited while waiting for online"; the
+  retry always passed. `night_drop_three_players` and `peer_guards` failed in the solo group run with "p3 / p2 exited
+  while waiting" within 15 s: a game process dying when the third game starts, with no mod error in the logs (the
+  kernel kills rig games first when memory runs out). Not a mod fault. `tp` and `title_join` now wait 45 s instead of
+  20 s in the shared helpers; the exits need more memory (or `--retries 1`, which the full run uses).
 - **Flaky: `animal_festival_entry`** failed once (2026-12-10) waiting for the
   host to be free: the host was paused with no menu or scene open. Find what
   paused it if it comes back.
