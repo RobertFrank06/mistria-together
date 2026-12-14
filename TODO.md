@@ -84,6 +84,12 @@ V, X and Y: `git show 2628117:HANDOFF.md`).
   kernel log confirms the cause: `Out of memory: Killed process (FieldsOfMistria)` (`journalctl -k`, 2026-12-14
   03:49; the machine has 7.7 GB and the third game lives in swap). Not a mod fault. `tp` and `title_join` now wait 45 s instead of
   20 s in the shared helpers; the exits need more memory (or `--retries 1`, which the full run uses).
+- **Flaky: `monsters_shared`** (fixed 2026-12-14, test side; two failure modes seen): the farmhand's first mine visit opens
+  the "Tutorial: The Mines" popup that pauses its game (a paused game did not take the host's kill within 10 s; the
+  scenario now `settle`s both games, which presses such popups); and the floor had fewer than two monsters (floor 1 has
+  one on some days; the scenario now takes the first of floors 1 to 6 with two or more). Both players are also made
+  invulnerable, as in `mine_enemy_floor`. One failure in the other direction (the farmhand's kill not reaching the host)
+  was seen once and not reproduced in about 45 runs; the scenario prints the kill counters when it happens.
 - **Flaky: `animal_festival_entry`** failed once (2026-12-10) waiting for the
   host to be free: the host was paused with no menu or scene open. Find what
   paused it if it comes back.
