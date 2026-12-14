@@ -96,9 +96,9 @@ tool swings, swimming and being hurt were looked at and are fine; Fire
 Breath's glow and flames and the fishing bobber and thread are now drawn for
 the others (section 1).
 
-Last full suite: 200/200 on `f8d05df` (2026-12-14, 4456 s, 889 assertions, `--retries 1`): `monsters_shared` (the day's floor 1 had one monster, so the
-farmhand had none to kill: the scenario now says it needs two), `parked_items_overnight` (an item popup paused the farmhand: `settle` now presses a popup's OK after two
-seconds, as a player would) and `animal_move_three_players` (a `tp` timed out) each failed once and passed on the retry. After those two changes `--quick` passed 13/13. The earlier 193/193 of 2026-12-12 predates mounts, bobber,
+Last full suite: 200/200 on `6e00509` (2026-12-14, 4228 s, 882 assertions, `--retries 1`): only `animal_move_three_players` failed once (a `title_join`
+timed out: three games on 8 GB) and passed on the retry. It includes the pet palette (`MT_PROTO` 29), the 32 px twin radius, the pickup-scan fix, and the
+scenario fixes for `mine_enemy_floor` (the farmhand was dying), `tesserae_shared`, `monsters_shared` and `parked_items_overnight`. The earlier 193/193 of 2026-12-12 predates mounts, bobber,
 monster kills, pet, date photos and the spell glow. Section 1 and section 3 are done. Manual `child_farmhand`
 passes (509 s). The quick tier takes about 2.5 min. Most of the remaining
 time is real nights (about 18 s each in 46 scenarios) and scenes.
