@@ -111,15 +111,24 @@ function mt_mines_tag_monsters() {
     _m.mons = [];
     _m.mons_floor = -1;
     if (!mt_mines_enabled()) { return; }
-    var _ids = [];
-    with (par_monster) { array_push(_ids, id); }
-    array_sort(_ids, true);
+    // Number them by kind, then position: both games build the floor from the
+    // same seed, so those agree, while instance ids need not (the order the
+    // monsters were created in can differ between games).
+    var _list = [];
+    with (par_monster) {
+        var _kind = -1;
+        try { _kind = config.monster_id; } catch (_ec) {}
+        array_push(_list, { inst: id, mid: _kind, px: round(x), py: round(y) });
+    }
+    array_sort(_list, function(_a, _b) {
+        if (_a.mid != _b.mid) { return _a.mid - _b.mid; }
+        if (_a.px != _b.px) { return _a.px - _b.px; }
+        if (_a.py != _b.py) { return _a.py - _b.py; }
+        return _a.inst - _b.inst;
+    });
     _m.mons_floor = mt_mines_room();
-    for (var _i = 0; _i < array_length(_ids); _i++) {
-        var _inst = _ids[_i];
-        var _mid = -1;
-        try { _mid = _inst.config.monster_id; } catch (_ec) {}
-        array_push(_m.mons, { inst: _inst, mid: _mid, gone: false });
+    for (var _i = 0; _i < array_length(_list); _i++) {
+        array_push(_m.mons, { inst: _list[_i].inst, mid: _list[_i].mid, gone: false });
     }
     var _dead = _m.dead[$ string(_m.mons_floor)];
     if (is_array(_dead)) {
@@ -162,7 +171,16 @@ function mt_mines_monster_died(_f, _i) {
 function mt_mines_monsters_tick() {
     var _m = mt_mines_state();
     if (_m.mons_floor < 0 || array_length(_m.mons) == 0) { return; }
-    if (GRID == undefined || GRID.location_id != LocationId.Dungeon || mt_mines_room() != _m.mons_floor) { return; }
+    if (GRID == undefined || GRID.location_id != LocationId.Dungeon || mt_mines_room() != _m.mons_floor) {
+        // Say so now and then: monsters are numbered for another room than the one this game is in.
+        if (__mt_rt().frame - (_m[$ "skip_logged"] ?? -100000) > 600) {
+            _m.skip_logged = __mt_rt().frame;
+            var _loc = "";
+            try { _loc = (GRID == undefined) ? "no grid" : string(GRID.location_id); } catch (_el) {}
+            mt_log("mines: kills not watched: monsters numbered for room " + string(_m.mons_floor) + ", this game is in room " + string(mt_mines_room()) + " (" + _loc + ")");
+        }
+        return;
+    }
     for (var _i = 0; _i < array_length(_m.mons); _i++) {
         var _e = _m.mons[_i];
         if (_e.gone || instance_exists(_e.inst)) { continue; }
@@ -170,6 +188,12 @@ function mt_mines_monsters_tick() {
         var _kk = string(_e.mid);
         var _now = 0;
         try { _now = ARI.monsters_killed[_e.mid]; } catch (_en) {}
+        if (_now <= (_m.killed_seen[$ _kk] ?? 0)) {
+            // A numbered monster is gone and no kill was counted for its kind:
+            // not shared. Say so (a monster whose kind was unreadable at
+            // numbering, or removed by something else).
+            mt_log("mines: monster " + string(_i) + " (kind " + _kk + ") vanished with no kill counted: now " + string(_now) + ", seen " + string(_m.killed_seen[$ _kk] ?? 0));
+        }
         if (_now > (_m.killed_seen[$ _kk] ?? 0)) {
             _m.killed_seen[$ _kk] = _now;
             mt_mines_monster_died(_m.mons_floor, _i);

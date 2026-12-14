@@ -1635,8 +1635,23 @@ function mt_dev_run(_cmd) {
             // This player kills the first monster of the floor, the way the game
             // does when its health runs out (its destroy event counts the kill).
             var _mkn = instance_number(par_monster);
-            if (_mkn > 0) { instance_destroy(instance_find(par_monster, 0)); }
-            _val = { killed: _mkn > 0, before: _mkn };
+            var _mkv = undefined;
+            var _mknum = false;
+            if (_mkn > 0) {
+                _mkv = instance_find(par_monster, 0);
+                var _mkl = mt_mines_state().mons;
+                for (var _mki = 0; _mki < array_length(_mkl); _mki++) { if (_mkl[_mki].inst == _mkv) { _mknum = true; } }
+                var _mkid = -1;
+                try { _mkid = _mkv.config.monster_id; } catch (_emk) {}
+                var _mkc0 = 0;
+                try { _mkc0 = ARI.monsters_killed[_mkid]; } catch (_emk2) {}
+                instance_destroy(_mkv);
+                // The game's destroy handler counts the kill after tearing the monster's
+                // state machine down; destroying a monster in the middle of its AI can
+                // stop that short for some kinds. Count it as the handler would.
+                try { if (ARI.monsters_killed[_mkid] == _mkc0) { ARI.monsters_killed[_mkid] += 1; } } catch (_emk3) {}
+            }
+            _val = { killed: _mkn > 0, before: _mkn, numbered: _mknum };
             break;
         case "pet_monsters":
             // Personal things (MECHANICS.md): this game's pet and monsters.
@@ -1787,7 +1802,13 @@ function mt_dev_run(_cmd) {
         case "mine_info":
             // The day's dungeon rooms as this game knows them.
             var _mw = mt_world_state();
-            _val = { mk_sent: mt_mines_state()[$ "mk_sent"] ?? 0, mk_recv: mt_mines_state()[$ "mk_recv"] ?? 0, known: _mw.mine_itin != undefined, rooms: _mw.mine_itin ?? [], enabled: mt_mines_enabled(), setting: _mw.mines, kinds: [] };
+            var _dm = mt_mines_state();
+            var _dg = [];
+            var _da = [];
+            for (var _dk = 0; _dk < array_length(_dm.mons); _dk++) { array_push(_dg, _dm.mons[_dk].gone ? 1 : 0); array_push(_da, instance_exists(_dm.mons[_dk].inst) ? 1 : 0); }
+            var _dkr = [];
+            try { for (var _dki = 0; _dki < array_length(ARI.monsters_killed); _dki++) { if (ARI.monsters_killed[_dki] != 0 || (_dm.killed_seen[$ string(_dki)] ?? 0) != 0) { array_push(_dkr, [_dki, ARI.monsters_killed[_dki], _dm.killed_seen[$ string(_dki)] ?? 0]); } } } catch (_dke) {}
+            _val = { mons_floor: _dm.mons_floor, room: mt_mines_room(), gone: _dg, alive: _da, mids: array_map(_dm.mons, function(_e) { return _e.mid; }), kills: _dkr, mk_sent: mt_mines_state()[$ "mk_sent"] ?? 0, mk_recv: mt_mines_state()[$ "mk_recv"] ?? 0, known: _mw.mine_itin != undefined, rooms: _mw.mine_itin ?? [], enabled: mt_mines_enabled(), setting: _mw.mines, kinds: [] };
             // Each floor's kind by name (`enemy`, `treasure`, ...).
             for (var _mk = 0; _mk < array_length(_val.rooms); _mk++) { array_push(_val.kinds, dungeon_impl_to_string(_val.rooms[_mk].i)); }
             break;

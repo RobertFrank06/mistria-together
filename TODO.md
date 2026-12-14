@@ -84,12 +84,14 @@ V, X and Y: `git show 2628117:HANDOFF.md`).
   kernel log confirms the cause: `Out of memory: Killed process (FieldsOfMistria)` (`journalctl -k`, 2026-12-14
   03:49; the machine has 7.7 GB and the third game lives in swap). Not a mod fault. `tp` and `title_join` now wait 45 s instead of
   20 s in the shared helpers; the exits need more memory (or `--retries 1`, which the full run uses).
-- **Flaky: `monsters_shared`** (fixed 2026-12-14, test side; two failure modes seen): the farmhand's first mine visit opens
-  the "Tutorial: The Mines" popup that pauses its game (a paused game did not take the host's kill within 10 s; the
-  scenario now `settle`s both games, which presses such popups); and the floor had fewer than two monsters (floor 1 has
-  one on some days; the scenario now takes the first of floors 1 to 6 with two or more). Both players are also made
-  invulnerable, as in `mine_enemy_floor`. One failure in the other direction (the farmhand's kill not reaching the host)
-  was seen once and not reproduced in about 45 runs; the scenario prints the kill counters when it happens.
+- **`monsters_shared` found a real bug in the monster-kill sharing** (fixed 2026-12-14). It failed about 1 run in 10, in both
+  directions. With the state printed on failure: the two games had numbered the same two monsters in different orders (host
+  kinds `[4, 10]`, farmhand `[10, 4]`), because the numbering followed the instance id, which depends on the order the game made
+  the monsters in. A kill number then meant another monster (or none) in the other game. The numbering is now by kind, then
+  position (both come from the shared seed), and the scenario asserts the two games agree. The dev kill also counts the kill as
+  the game's destroy handler does (a monster destroyed mid-AI can stop that short). 48 of 48 runs passed afterwards. The earlier
+  causes in the test stay fixed: the first-visit tutorial popup (it `settle`s both games), a floor with one monster (it takes
+  the first of floors 1 to 6 with two or more), and monsters beating a standing player (both are invulnerable).
 - **Flaky: `animal_festival_entry`** failed once (2026-12-10) waiting for the
   host to be free: the host was paused with no menu or scene open. Find what
   paused it if it comes back.
