@@ -21,6 +21,7 @@ PLAYERS = 2
 
 
 GAMES = []
+SEEN = set()
 
 
 def arena(g, **kw):
@@ -53,6 +54,17 @@ def play_through(g, seconds=40):
         click(g, 1)
 
 
+def to_fight(g, seconds=40):
+    """Play the opening scene's lines and popups until this game is really
+    fighting (the scene can start a moment after the floor is entered)."""
+    end = time.time() + seconds
+    while time.time() < end:
+        a = arena(g)
+        if a["kind"] == "enemy" and a["state"] == "fighting" and not a["scene"] and "popup" not in a and a["pause"] == 0:
+            return
+        click(g, 0.5)
+
+
 def click(g, seconds):
     """Play through the fight's scene lines on `g` for a while."""
     end = time.time() + seconds
@@ -61,6 +73,9 @@ def click(g, seconds):
         # The farmhand's first visit opens the game's "Tutorial: The Mines"
         # popup, which pauses its game until closed, as a player would.
         if "popup" in a or (a["scene"] and not g.cmd({"cmd": "textbox_next"})["open"]):
+            if "popup" in a and a["popup"] not in SEEN:
+                SEEN.add(a["popup"])
+                print(f"    {g.name} popup closed: {a['popup'][:90]!r}")
             g.cmd({"cmd": "popup_close"})
         time.sleep(0.3)
 
@@ -69,6 +84,7 @@ def run(session):
     session.connect()
     host, guest = session.host, session.guests[0]
     GAMES[:] = session.all
+    print(f"    clock at the start: host {host.cmd({'cmd': 'clock'})['clk']}, farmhand {session.guests[0].cmd({'cmd': 'clock'})['clk']}")
     host.cmd({"cmd": "mines", "on": True})
     for g in session.all:
         g.wait(lambda s: (s.get("progress") or {}).get("mines"), "mines setting known", 20)
@@ -91,7 +107,7 @@ def run(session):
         g.wait(lambda s: s.get("loc") == f"dng:{f}", f"{g.name} on floor {f}", 90)
     # Play the fight's opening lines to their end in both games.
     for g in session.all:
-        play_through(g)
+        to_fight(g)
     a_h, a_g = arena(host), arena(guest)
     print(f"    host {a_h}, farmhand {a_g}")
     expect(a_h["kind"] == "enemy" and a_g["kind"] == "enemy", "both are on the enemy floor")
@@ -107,7 +123,11 @@ def run(session):
             break
         guest.cmd({"cmd": "popup_close"})
         time.sleep(0.3)
-    time.sleep(2)
+    # Keep polling (and so healing) while the monsters attack: an unpolled
+    # pause let them kill the farmhand (the "dying" scene, then the clinic).
+    for _ in range(7):
+        arena(guest)
+        time.sleep(0.3)
     # A drop picked up meanwhile opens a "new item" popup that pauses the
     # farmhand's game: close such popups until it runs again, as a player would.
     for _ in range(20):
@@ -126,6 +146,7 @@ def run(session):
         until(lambda: cleared(guest), "the farmhand's fight to end", 40)
     finally:
         print(f"    farmhand after clearing: {arena(guest)}, host {arena(host)}")
+        print(f"    clock now: host {host.cmd({'cmd': 'clock'})['clk']}, farmhand {guest.cmd({'cmd': 'clock'})['clk']}")
     for g in session.all:
         play_through(g)
     for g in session.all:
@@ -136,8 +157,7 @@ def run(session):
             st = g.state()
             if st.get("in_world") and not st.get("paused") and not st.get("traveling"):
                 break
-            if "popup" in arena(g):
-                g.cmd({"cmd": "popup_close"})
-            time.sleep(0.5)
+            # A popup, or the closing scene's next line (it can start late).
+            click(g, 1)
         settle(g, 10)
     expect_same_world(session.all, "grid", timeout=15)

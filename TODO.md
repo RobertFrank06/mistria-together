@@ -56,17 +56,14 @@ V, X and Y: `git show 2628117:HANDOFF.md`).
     caster's holds its last frame); the copy now holds the last frame of
     `FishCast` too and the rod points at the water (looked at). No scenario (a cast needs water, the fishing tutorial closed
     and a mouse click); the bobber's own object is never created on a copy.
-- **Flaky: `mine_enemy_floor`** (fixed 2026-12-13, test side): it failed in
-  two ways, both a picked-up drop's "new item" popup pausing the farmhand's
-  game while the scenario waited ("the host's win does not end the farmhand's
-  fight" with `pause` 4 and a Stone popup; "free to play" timing out at the
-  end). The monster-kill sharing was not involved (`mk` sent/received were
-  0/0 in the failing run; `mine_info` returns the counters and the scenario
-  prints them). The scenario now closes such popups before the check and
-  while waiting at the end; 8 of 8 runs passed afterwards.
-- **`mine_enemy_floor` still fails about 1 run in 10** (2026-12-14: once in a three-scenario run, 8 of 8 solo runs
-  passed after): the farmhand's fight was already over with the closing scene's textbox open (`monsters` 0, `scene` true), the
-  failure mode above. The scenario prints `mk` sent/received on a failing run; not yet read from one.
+- **Flaky: `mine_enemy_floor`** (fixed 2026-12-14, test side). Three causes, all in the scenario: a picked-up
+  drop's popup paused the farmhand's game (it now closes them), the check ran before the fight's
+  opening scene had started (`to_fight` waits until each game is fighting), and, the one behind
+  most failures, **the farmhand was killed**: the game log showed `Running mist scene: dying...` and
+  the clinic. The dev `arena` heal only healed on a poll and nine monsters beat a standing player
+  between polls; it now also sets the game's own `god_mode`, and the pauses poll. The monster-kill
+  sharing was never involved (`mk` sent/received 0/0 in every failing run; the scenario prints
+  them). 16 of 16 solo runs passed afterwards, and the `mines` tag 11/11.
 - **Flaky: `mines_door_shared`** failed once in the full run of 2026-12-13 at "the farmhand's door is
   gone the next morning" (the door was gone for the host and still there for the farmhand after the
   night) and passed 5 of 5 solo runs and on the retry. Artifacts: `failures/mines_door_shared/` of that run.

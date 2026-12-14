@@ -1803,7 +1803,8 @@ function mt_dev_run(_cmd) {
             if (_cmd[$ "clear"] == true) { instance_deactivate_object(par_monster); }
             // `heal`: full health, so a player standing still in the fight
             // is not beaten while the test waits.
-            if (_cmd[$ "heal"] == true) { ARI.set_health(ARI.get_max_health()); }
+            // `god_mode` is the game's own debug flag: nothing hurts the player.
+            if (_cmd[$ "heal"] == true) { ARI.set_health(ARI.get_max_health()); if (instance_exists(obj_ari)) { obj_ari.god_mode = true; } }
             var _dr = DUNGEON_RUNNER;
             _val = {
                 kind: (_dr == undefined || !is_dungeon_room(room())) ? "" : dungeon_impl_to_string(_dr.current_level().impl),
