@@ -110,9 +110,10 @@ tool swings, swimming and being hurt were looked at and are fine; Fire
 Breath's glow and flames and the fishing bobber and thread are now drawn for
 the others (section 1).
 
-Last full suite: 200/200 on `6e00509` (2026-12-14, 4228 s, 882 assertions, `--retries 1`): only `animal_move_three_players` failed once (a `title_join`
-timed out: three games on 8 GB) and passed on the retry. It includes the pet palette (`MT_PROTO` 29), the 32 px twin radius, the pickup-scan fix, and the
-scenario fixes for `mine_enemy_floor` (the farmhand was dying), `tesserae_shared`, `monsters_shared` and `parked_items_overnight`. The earlier 193/193 of 2026-12-12 predates mounts, bobber,
+Last full suite: 200/200 on `7c497f6` (2026-12-14, 4389 s, 882 assertions, `--retries 1`): the only first-attempt failures were the three-player
+scenarios `animal_move_three_players` (a `title_join` timed out after 45 s), `night_drop_three_players` and `peer_guards` (a game exited while going
+online: the kernel's out-of-memory kill, see the note in section 1); all passed on the retry. Every two-player scenario passed first time, including
+`mine_enemy_floor`, `monsters_shared` and `tesserae_shared`, whose flakes were fixed today. The code includes the pet palette (`MT_PROTO` 29), the 32 px twin radius and the pickup-scan fix. The earlier 193/193 of 2026-12-12 predates mounts, bobber,
 monster kills, pet, date photos and the spell glow. Section 1 and section 3 are done. Manual `child_farmhand`
 passes (509 s). The quick tier takes about 2.5 min. Most of the remaining
 time is real nights (about 18 s each in 46 scenarios) and scenes.
