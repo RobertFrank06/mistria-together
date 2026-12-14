@@ -68,12 +68,14 @@ V, X and Y: `git show 2628117:HANDOFF.md`).
   gone the next morning" (the door was gone for the host and still there for the farmhand after the
   night) and passed 5 of 5 solo runs and on the retry. Artifacts: `failures/mines_door_shared/` of that run.
   Look at the farmhand's `wd` for the door across the night if it comes back.
-- **Flaky: `tesserae_shared`** failed once in the full run of 2026-12-13 at "10 coins, seen by both":
-  both games had 9 (a coin was gone on both, so it went through the host), and the host logged
-  `items scan failed: "expired instance"` at the time (the scan now skips destroyed items). Not
-  reproduced in 14 solo runs; coins land within 38 px of the tree and are all tagged (the scenario
-  prints it), so the 48 px tagging radius and the twin check are not the cause. Look at what removed a
-  coin (the failed run's artifacts were overwritten) if it comes back.
+- **Flaky: `tesserae_shared`** (explained 2026-12-14): the game pulls a loose coin to a player within
+  about 50 px, and the coins scatter about 40 px, so a player standing near the tree collects one
+  coin: both games then count 9 on the ground. That is the game, not a loss. The scenario now accepts
+  9 or 10 if both games agree. The host's `items scan failed: "expired instance"` seen with it was a
+  real bug in `mt_items_scan_pickups` (the host's own claim can be answered at once, destroying
+  the item, and the next line wrote `kill_timer` on it): fixed with an `instance_exists` check. Moving
+  the tree farther away does not work: the farmhand then no longer sees the tree become ready in
+  time, since changes far from a player are found by the periodic scan.
 - **Flaky: `animal_festival_entry`** failed once (2026-12-10) waiting for the
   host to be free: the host was paused with no menu or scene open. Find what
   paused it if it comes back.

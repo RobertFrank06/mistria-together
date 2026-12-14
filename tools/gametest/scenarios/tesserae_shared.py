@@ -41,7 +41,12 @@ def run(session):
         cs = [i for i in g.cmd({"cmd": "items_near"})["items"] if i["item"] == "tree_coin"]
         far = max((((i["x"] - x * 8) ** 2 + (i["y"] - y * 8) ** 2) ** 0.5 for i in cs), default=0)
         print(f"    {g.name}: {len(cs)} coins, {sum(1 for i in cs if not i['gid'])} untagged, farthest {far:.0f} px from the tree cell")
-    expect_equal((coins(host), coins(guest)), (10, 10), "10 coins, seen by both")
+    # A player near the tree is pulled a coin by the game itself (a magnet from
+    # 50 px; the coins scatter about 40 px): that coin is collected, so the count
+    # on the ground is 9 or 10. What matters is that both games see the same coins
+    # and none is doubled.
+    n = (coins(host), coins(guest))
+    expect(n[0] == n[1] and 9 <= n[0] <= 10, f"10 coins (9 if one was collected), seen the same by both ({n})")
 
     # Both shake a ready tree at once.
     host.cmd({"cmd": "items_clear"})

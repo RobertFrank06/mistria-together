@@ -196,7 +196,8 @@ function mt_items_scan_pickups() {
             if (mt_is_host()) { mt_items_host_claim(_gid, __mt_rt().self_id); }
             else { mt_send(MT_TO_HOST, { t: "ic", gid: _gid }); }
         }
-        if (_t.claim == "pending") { _inst.kill_timer = max(_inst.kill_timer, 3); }
+        // The host's answer can come at once and destroy the item (a claim lost).
+        if (_t.claim == "pending" && instance_exists(_inst)) { _inst.kill_timer = max(_inst.kill_timer, 3); }
     }
     var _names = struct_get_names(_it.tracked);
     for (var _n = 0; _n < array_length(_names); _n++) {
