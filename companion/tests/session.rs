@@ -629,3 +629,59 @@ async fn a_frame_arriving_in_pieces_is_not_lost() {
     .await;
     hub.abort();
 }
+
+/// The hello tells the hub whether its datagrams reach us: "no" from the first
+/// one, so poses come over TCP at once, and "yes" as soon as an ack arrives.
+#[tokio::test(flavor = "multi_thread")]
+async fn the_udp_hello_says_whether_the_hub_is_heard() {
+    use mistria_together::proto::{
+        parse_udp, read_frame, udp_packet, write_frame, Frame, Welcome, UDP_ACK, UDP_HELLO,
+    };
+    let port = common::free_port();
+    let listener = tokio::net::TcpListener::bind(("127.0.0.1", port))
+        .await
+        .unwrap();
+    let udp = tokio::net::UdpSocket::bind(("127.0.0.1", port))
+        .await
+        .unwrap();
+    let tcp = tokio::spawn(async move {
+        let (mut s, _) = listener.accept().await.unwrap();
+        assert!(matches!(read_frame(&mut s).await.unwrap(), Frame::Hello(_)));
+        let welcome = Welcome {
+            id: 2,
+            host: 1,
+            udp_token: 5,
+            peers: Vec::new(),
+        };
+        write_frame(&mut s, &Frame::Welcome(welcome)).await.unwrap();
+        // Keep the connection open until the test is over.
+        tokio::time::sleep(Duration::from_secs(20)).await;
+    });
+
+    let dir = tempfile::tempdir().unwrap();
+    let _companion = join(dir.path(), &format!("127.0.0.1:{port}"), None).await;
+    let mut game = FakeGame::new(dir.path().to_path_buf(), "G");
+    let mut buf = [0u8; 2048];
+    let deadline = Instant::now() + Duration::from_secs(10);
+    let from = loop {
+        game.pump();
+        let wait = Duration::from_millis(16);
+        if let Ok(got) = tokio::time::timeout(wait, udp.recv_from(&mut buf)).await {
+            let (n, from) = got.unwrap();
+            let pkt = parse_udp(&buf[..n]).unwrap();
+            assert_eq!((pkt.kind, pkt.body), (UDP_HELLO, &[0u8][..]));
+            break from;
+        }
+        assert!(Instant::now() < deadline, "no hello");
+    };
+    udp.send_to(&udp_packet(5, UDP_ACK, None, &[]), from)
+        .await
+        .unwrap();
+    // Well before the next once-a-second hello.
+    let (n, _) = tokio::time::timeout(Duration::from_millis(500), udp.recv_from(&mut buf))
+        .await
+        .expect("the first ack is answered at once")
+        .unwrap();
+    assert_eq!(parse_udp(&buf[..n]).unwrap().body, &[1]);
+    tcp.abort();
+}

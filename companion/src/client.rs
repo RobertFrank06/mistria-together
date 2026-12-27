@@ -543,6 +543,9 @@ async fn session(
         Err(_) => None,
     };
     let mut udp_acked: Option<Instant> = None;
+    let udp_ok =
+        |acked: Option<Instant>| acked.map(|t| t.elapsed() < UDP_OK_WINDOW).unwrap_or(false);
+    let udp_hello = |heard: bool| udp_packet(welcome.udp_token, UDP_HELLO, None, &[heard as u8]);
     let mut udp_buf = vec![0u8; 2048];
     let mut assembler = Assembler::new();
     let mut blob_id: u32 = 0;
@@ -655,7 +658,13 @@ async fn session(
                 let Some(pkt) = parse_udp(&udp_buf[..n]) else { continue };
                 if pkt.token != welcome.udp_token { continue; }
                 match pkt.kind {
-                    UDP_ACK => udp_acked = Some(Instant::now()),
+                    UDP_ACK => {
+                        // The hub sends TCP until told it is heard: tell it at once.
+                        if !udp_ok(udp_acked) {
+                            let _ = udp.as_ref().unwrap().try_send(&udp_hello(true));
+                        }
+                        udp_acked = Some(Instant::now());
+                    }
                     UDP_RELAY if pkt.body.len() > 1 => {
                         udp_acked = Some(Instant::now());
                         let payload = &pkt.body[1..];
@@ -694,8 +703,7 @@ async fn session(
                         log!("dropped a game message of {} bytes: too large to relay", json.len());
                     }
                     Some(ToNet::Out(OutMsg::Peer { to, unreliable, json })) => {
-                        let udp_ok = udp_acked.map(|t| t.elapsed() < UDP_OK_WINDOW).unwrap_or(false);
-                        if unreliable && udp_ok && json.len() <= MAX_DATAGRAM_PAYLOAD {
+                        if unreliable && udp_ok(udp_acked) && json.len() <= MAX_DATAGRAM_PAYLOAD {
                             let pkt = udp_packet(welcome.udp_token, UDP_RELAY, Some(to), json.as_bytes());
                             let _ = udp.as_ref().unwrap().try_send(&pkt);
                         } else {
@@ -724,7 +732,7 @@ async fn session(
                     break Ended::Lost("the host stopped responding".into());
                 }
                 if let Some(udp) = &udp {
-                    let _ = udp.try_send(&udp_packet(welcome.udp_token, UDP_HELLO, None, &[]));
+                    let _ = udp.try_send(&udp_hello(udp_ok(udp_acked)));
                 }
                 if ticks.is_multiple_of(2) {
                     let ping = Frame::Ping { t: started.elapsed().as_millis() as u64, rtt_ms }.encode();

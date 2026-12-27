@@ -161,7 +161,10 @@ struct OutEntry<'a> {
     d: &'a RawValue,
 }
 
-const GAME_TIMEOUT: Duration = Duration::from_secs(8);
+/// Long, because a game frozen by a disk stall or a dragged window title is not
+/// gone, and dropping a host drops every guest. Quitting to the title is told
+/// by the game (`ready`); only a crash takes this long to notice.
+const GAME_TIMEOUT: Duration = Duration::from_secs(15);
 const SCAN_INTERVAL: Duration = Duration::from_millis(100);
 const LINK_INTERVAL: Duration = Duration::from_millis(250);
 const FLUSH_INTERVAL: Duration = Duration::from_millis(8);
@@ -171,6 +174,8 @@ const IDLE_SLEEP: Duration = Duration::from_millis(100);
 const ACTIVE_WINDOW: Duration = Duration::from_secs(900);
 /// Unread batches the game may have before we start holding messages back.
 const MAX_BACKLOG: u64 = 40;
+/// How often a full backlog is searched for batches read past a leftover.
+const PROBE_INTERVAL: Duration = Duration::from_millis(100);
 
 struct Candidate {
     dir: PathBuf,
@@ -186,6 +191,7 @@ struct Paired {
     out_seq: u64,   // next g_ batch to read
     in_seq: u64,    // next l_ batch to write
     in_oldest: u64, // oldest l_ batch the game may not have read yet
+    probed: Option<Instant>,
 }
 
 pub struct Bridge {
@@ -450,7 +456,10 @@ impl Bridge {
     }
 
     fn scan(&mut self) {
-        let now = Instant::now();
+        self.scan_at(Instant::now());
+    }
+
+    fn scan_at(&mut self, now: Instant) {
         for c in &mut self.candidates {
             let parsed = read_with_retry(&c.dir.join("game.json"))
                 .and_then(|b| serde_json::from_slice::<GameFile>(&b).ok());
@@ -521,6 +530,7 @@ impl Bridge {
                     out_seq: 0,
                     in_seq: 0,
                     in_oldest: 0,
+                    probed: None,
                 });
                 let _ = self.to_net.send(ToNet::Game(Some(info)));
             }
@@ -632,6 +642,23 @@ impl Bridge {
         let name = |seq: u64| format!("l_{}_{}_{}.json", self.epoch, p.info.sid, seq);
         while p.in_oldest < p.in_seq && !p.info.dir.join(name(p.in_oldest)).exists() {
             p.in_oldest += 1;
+        }
+        // The game may fail to delete a batch it has read (antivirus on
+        // Windows). It reads in order, so when a later one is gone, everything
+        // before that was read too.
+        if p.in_seq - p.in_oldest >= MAX_BACKLOG
+            && p.probed.is_none_or(|t| t.elapsed() >= PROBE_INTERVAL)
+        {
+            p.probed = Some(Instant::now());
+            let gone = (p.in_oldest + 1..p.in_seq)
+                .rev()
+                .find(|&n| !p.info.dir.join(name(n)).exists());
+            if let Some(gone) = gone {
+                for n in p.in_oldest..gone {
+                    let _ = fs::remove_file(p.info.dir.join(name(n)));
+                }
+                p.in_oldest = gone + 1;
+            }
         }
         if p.in_seq - p.in_oldest >= MAX_BACKLOG {
             // The game is not reading (loading screen, hitch). Keep reliable
@@ -772,6 +799,84 @@ fn write_report_for_game(ipc: &Path) {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// A bridge paired with a game in `dir`, as after two heartbeats at `now`.
+    fn paired(dir: &Path, now: Instant) -> (Bridge, tokio::sync::mpsc::UnboundedReceiver<ToNet>) {
+        let (to_net, mut net) = tokio::sync::mpsc::unbounded_channel();
+        let mut bridge = Bridge::new(
+            vec![dir.to_path_buf()],
+            to_net,
+            std::sync::mpsc::channel().1,
+            Arc::new(AtomicBool::new(false)),
+            SharedPublished::default(),
+            true,
+        );
+        for hb in 1..=2 {
+            heartbeat(dir, hb);
+            bridge.scan_at(now);
+        }
+        assert!(matches!(net.try_recv(), Ok(ToNet::Game(Some(_)))));
+        (bridge, net)
+    }
+
+    fn heartbeat(dir: &Path, hb: u32) {
+        let body = format!(r#"{{"sid":"s1","hb":{hb},"ready":true}}"#);
+        fs::write(dir.join("game.json"), body).unwrap();
+    }
+
+    /// A stalled disk or a dragged window title freezes a game for many
+    /// seconds; dropping it would end the session for every guest.
+    #[test]
+    fn a_frozen_game_is_not_given_up_at_once() {
+        let dir = tempfile::tempdir().unwrap();
+        let start = Instant::now();
+        let (mut bridge, mut net) = paired(dir.path(), start);
+        bridge.scan_at(start + Duration::from_secs(14));
+        assert!(net.try_recv().is_err(), "a 29 s freeze keeps the session");
+        bridge.scan_at(start + Duration::from_secs(16));
+        assert!(matches!(net.try_recv(), Ok(ToNet::Game(None))));
+    }
+
+    /// Send one message and write it out; the number of the next batch.
+    fn deliver(bridge: &mut Bridge) -> u64 {
+        bridge.pending.push((1, false, "{}".into()));
+        bridge.flush_inbound();
+        bridge.paired.as_ref().unwrap().in_seq
+    }
+
+    fn batch(bridge: &Bridge, seq: u64) -> PathBuf {
+        let p = bridge.paired.as_ref().unwrap();
+        p.info.dir.join(format!("l_{}_s1_{seq}.json", bridge.epoch))
+    }
+
+    /// The game reads in order but may fail to delete a batch (antivirus on
+    /// Windows). That file must not count as unread for ever.
+    #[test]
+    fn a_batch_the_game_could_not_delete_does_not_stop_delivery() {
+        let dir = tempfile::tempdir().unwrap();
+        let (mut bridge, _net) = paired(dir.path(), Instant::now());
+        for n in 0..3 * MAX_BACKLOG {
+            assert_eq!(deliver(&mut bridge), n + 1, "batch {n} was held back");
+            // Consumed, except the first one.
+            if n > 0 {
+                fs::remove_file(batch(&bridge, n)).unwrap();
+            }
+        }
+        assert!(!batch(&bridge, 0).exists(), "the leftover is cleared away");
+    }
+
+    /// With every file still there nothing was read: keep holding back.
+    #[test]
+    fn a_slow_game_is_held_back_and_loses_nothing() {
+        let dir = tempfile::tempdir().unwrap();
+        let (mut bridge, _net) = paired(dir.path(), Instant::now());
+        for _ in 0..2 * MAX_BACKLOG {
+            deliver(&mut bridge);
+        }
+        assert_eq!(bridge.paired.as_ref().unwrap().in_seq, MAX_BACKLOG);
+        assert_eq!(bridge.pending.len() as u64, MAX_BACKLOG);
+        assert!((0..MAX_BACKLOG).all(|n| batch(&bridge, n).exists()));
+    }
 
     /// A companion killed while writing a received file leaves a `.tmp` of up
     /// to 64 MB behind; the next start removes it.

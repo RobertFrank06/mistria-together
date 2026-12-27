@@ -66,6 +66,8 @@ struct Peer {
     udp_token: u64,
     udp_addr: Option<SocketAddr>,
     udp_seen: Instant,
+    /// The peer says it gets our datagrams: hearing it does not prove that.
+    udp_heard: bool,
     rtt_ms: u32,
 }
 
@@ -282,7 +284,8 @@ fn relay_unreliable(state: &mut State, udp: &UdpSocket, from: u8, to: u8, payloa
         };
         match peer.udp_addr {
             Some(addr)
-                if now.duration_since(peer.udp_seen) < UDP_FRESH
+                if peer.udp_heard
+                    && now.duration_since(peer.udp_seen) < UDP_FRESH
                     && payload.len() <= MAX_DATAGRAM_PAYLOAD =>
             {
                 let pkt = udp_packet(peer.udp_token, UDP_RELAY, Some(from), payload);
@@ -331,6 +334,7 @@ async fn udp_loop(udp: Arc<UdpSocket>, state: Shared) {
         peer.udp_seen = Instant::now();
         match pkt.kind {
             UDP_HELLO => {
+                peer.udp_heard = pkt.body.first() != Some(&0);
                 let ack = udp_packet(pkt.token, UDP_ACK, None, &[]);
                 let _ = udp.try_send_to(&ack, addr);
             }
@@ -713,6 +717,7 @@ fn admit(
             udp_token,
             udp_addr: None,
             udp_seen: Instant::now(),
+            udp_heard: true,
             rtt_ms: 0,
         },
     );

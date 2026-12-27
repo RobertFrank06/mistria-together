@@ -325,7 +325,9 @@ pub async fn write_frame<W: AsyncWrite + Unpin>(w: &mut W, frame: &Frame) -> Res
 // UDP datagrams: [magic 4][token 8][kind 1][body]
 // ---------------------------------------------------------------------------
 
-pub const UDP_HELLO: u8 = 1; // client -> hub, no body
+/// client -> hub. Body: `[1]` while the client receives the hub's datagrams,
+/// `[0]` while it does not; older clients send none, which counts as 1.
+pub const UDP_HELLO: u8 = 1;
 pub const UDP_ACK: u8 = 2; // hub -> client, no body
 pub const UDP_RELAY: u8 = 3; // body: [peer u8][payload]
 

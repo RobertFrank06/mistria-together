@@ -3,7 +3,8 @@
 use mistria_together::hub::{Hub, HubConfig};
 use mistria_together::proto::{read_frame, write_frame, Frame, Hello, Role, WIRE_VERSION};
 use std::net::SocketAddr;
-use tokio::net::TcpStream;
+use std::time::Duration;
+use tokio::net::{TcpStream, UdpSocket};
 
 fn hello(role: Role, name: &str, password: Option<&str>, key: Option<&str>) -> Hello {
     Hello {
@@ -304,4 +305,56 @@ async fn a_peer_that_stops_reading_is_dropped() {
     assert!(gone.is_ok(), "the host was told the slow guest left");
     drop(slow);
     drop(host);
+}
+
+/// Where only hub-to-player datagrams are lost, the hub still hears the player.
+/// The player says so in its hello, and then gets poses over TCP.
+#[tokio::test]
+async fn poses_go_over_tcp_to_a_player_who_gets_no_udp() {
+    use mistria_together::proto::{
+        parse_udp, udp_packet, RelayKind, TO_ALL, UDP_ACK, UDP_HELLO, UDP_RELAY,
+    };
+    let (_hub, addr) = start(None).await;
+    let mut host = host_in(addr, None).await;
+    let mut guest = TcpStream::connect(addr).await.unwrap();
+    let h = hello(Role::Guest, "Deaf", None, None);
+    write_frame(&mut guest, &Frame::Hello(h)).await.unwrap();
+    let token = match read_frame(&mut guest).await.unwrap() {
+        Frame::Welcome(w) => w.udp_token,
+        other => panic!("expected a welcome, got {other:?}"),
+    };
+    let udp = UdpSocket::bind("127.0.0.1:0").await.unwrap();
+    udp.connect(addr).await.unwrap();
+
+    // No body is an older companion: UDP, as before.
+    for (body, over_udp) in [(&[0u8][..], false), (&[1], true), (&[], true)] {
+        let mut buf = [0u8; 2048];
+        udp.send(&udp_packet(token, UDP_HELLO, None, body))
+            .await
+            .unwrap();
+        let n = udp.recv(&mut buf).await.unwrap();
+        assert_eq!(parse_udp(&buf[..n]).unwrap().kind, UDP_ACK);
+        let pose = Frame::Relay {
+            peer: TO_ALL,
+            kind: RelayKind::Unreliable,
+            payload: b"{}".to_vec(),
+        };
+        write_frame(&mut host, &pose).await.unwrap();
+        let got = tokio::time::timeout(Duration::from_secs(3), async {
+            tokio::select! {
+                r = udp.recv(&mut buf) => {
+                    r.unwrap();
+                    assert_eq!(buf[12], UDP_RELAY);
+                    true
+                }
+                // Past the hub's ping statistics, which come on their own.
+                _ = async {
+                    while !matches!(read_frame(&mut guest).await.unwrap(), Frame::Relay { .. }) {}
+                } => false,
+            }
+        })
+        .await
+        .expect("the pose arrives");
+        assert_eq!(got, over_udp, "hello body {body:?}");
+    }
 }
