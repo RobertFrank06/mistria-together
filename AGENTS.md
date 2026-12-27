@@ -470,7 +470,7 @@ with the code; `tools/lint-gml.py` checks that every type has a handler.
 | `wu` | host -> all | yes | 5 (+`sc` in 1.6.2) | unlocked world mods; `sc` = the unlock-only story scenes the host has seen (DESIGN section 3) |
 | `wg` | guest -> host | yes | 1.6.1 | world mods this guest unlocked, sent after its first `wu`; the host fulfills them |
 | `mq` `mr` | guest -> host, host -> guest | yes | 1.6.1 | a late arrival asks for the removals on its mine floor; the host answers with their roots; `mr` also has `o` = treasure chests already opened there (`wo` messages) and `d` = the monsters already dead (1.6.2) |
-| `mi` | host -> all | yes | 8 | the day's mine rooms |
+| `mi` | host -> all | yes | 8 | the day's mine rooms; `k` = the host's Treasured perk (`tr`) and Void Sight (`vs`) that morning, with which every game builds the floors (1.6.2) |
 | `mk` | any -> all | yes | 1.6.2 | a monster of a shared mine floor was killed (`f` floor, `i` its number among the floor's monsters, which each game numbers by kind, then position: not by instance id, which differs between games); the others remove it without its drops, and a player who comes to the floor later is told too |
 | `ft` | any -> all | yes | 1.6.2 | the beach fish trap changed (`ts` bait time or -1, `r` rarity or empty); the host also sends it to a newcomer and every morning |
 | `bq` | guest -> host | yes | 1.6.1 | a guest pressed Build on a construction site with its materials in (`g` grid ref, `b` blueprint id, `x` `y` site top-left); the host re-checks and finishes the building, or answers `bn` |

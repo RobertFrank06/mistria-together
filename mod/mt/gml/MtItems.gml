@@ -85,6 +85,13 @@ function mt_items_find(_gid) {
 
 function mt_items_on_dropped(_ctx) {
     mt_items_state().dbg_events += 1;
+    if (mt_sync_cut_off(false)) {
+        // What this player drops while cut off is its own to take back.
+        var _cd = mt_items_state();
+        if (_cd[$ "cut_drops"] == undefined) { _cd.cut_drops = []; }
+        array_push(_cd.cut_drops, { x: _ctx.x, y: _ctx.y });
+        return;
+    }
     if (!mt_items_active()) { return; }
     array_push(mt_items_state().drops, { x: _ctx.x, y: _ctx.y });
 }
@@ -245,7 +252,12 @@ function mt_items_host_claim(_gid, _who) {
         mt_send(MT_TO_ALL, { t: "ix", gid: _gid, by: _who });
     }
     if (_who == _rt.self_id) { mt_items_answer(_gid, _granted); }
-    else if (_granted) { mt_send(_who, { t: "cg", gid: _gid }); }
+    else if (_granted) {
+        mt_send(_who, { t: "cg", gid: _gid });
+        // `ix` goes to the others only: the host's own copy goes here, or it
+        // stays and becomes a second item when the host leaves the room.
+        mt_items_remove(_gid);
+    }
     else { mt_send(_who, { t: "cd", gid: _gid }); }
 }
 
@@ -653,6 +665,30 @@ function mt_items_room_edge() {
     var _last = _it[$ "last_grid"];
     _it.last_grid = GRID;
     return _last != undefined && GRID != undefined && _last != GRID;
+}
+
+// A farmhand cut off from the farm: what lies on the ground is still there for
+// the others, and would come back with the next snapshot. It is not picked up
+// (the game's own waiting time of an item is held), except what the farmhand
+// dropped itself since.
+function mt_items_hold_cut_off() {
+    if (!mt_sync_cut_off(false)) { return; }
+    var _it = mt_items_state();
+    if (_it[$ "cut_own"] == undefined) { _it.cut_own = {}; _it.cut_seen = {}; }
+    var _drops = _it[$ "cut_drops"] ?? [];
+    _it.cut_drops = [];
+    var _all = mt_items_all();
+    for (var _i = 0; _i < array_length(_all); _i++) {
+        var _inst = _all[_i];
+        var _id = string(_inst.id);
+        if (_it.cut_seen[$ _id] == undefined) {
+            _it.cut_seen[$ _id] = true;
+            for (var _d = 0; _d < array_length(_drops); _d++) {
+                if (point_distance(_inst.x, _inst.y, _drops[_d].x, _drops[_d].y) < 48) { _it.cut_own[$ _id] = true; }
+            }
+        }
+        if (_it.cut_own[$ _id] == undefined) { _inst.wait_time = min(_inst.wait_time, -2); }
+    }
 }
 
 function mt_items_tick() {

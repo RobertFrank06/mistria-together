@@ -1316,6 +1316,10 @@ function mt_dev_run(_cmd) {
             // A player's drop: one turnip stack a little to the right.
             drop_item([new LiveItem(ItemId.Turnip)], obj_ari.x + 220, obj_ari.y);
             break;
+        case "mine_look":
+            // What of this player the mine floor builder reads.
+            _val = mt_mines_own_look();
+            break;
         case "mines":
             mt_mines_host_set(_cmd.on == true);
             _val = { on: mt_mines_enabled() };

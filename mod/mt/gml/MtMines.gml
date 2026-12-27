@@ -60,11 +60,45 @@ function mt_mines_host_make() {
             array_push(_arr, { i: _lv.impl, r: string(_lv.gm_room), b: _lv.biome });
         }
         mt_world_state().mine_itin = _arr;
-        mt_send(MT_TO_ALL, { t: "mi", l: _arr });
+        mt_world_state().mine_look = mt_mines_own_look();
+        mt_send(MT_TO_ALL, mt_mines_day_message());
         mt_log("mines: made the day's itinerary (" + string(array_length(_arr)) + " floors)");
     } catch (_e) {
         mmapi_warn_rate_limited("mt_mines_make", MT_MOD, "could not make the mine itinerary: " + string(_e));
     }
+}
+
+// The floor builder reads two things of the player whose game it runs in: the
+// Treasured perk (more chests) and Void Sight (void rocks, herbs and pearls).
+// Players who differ would get different floors, so the day's floors are built
+// with the host's of that morning.
+function mt_mines_own_look() {
+    return { tr: ARI.perk_active(Perk.Treasured) ? 1 : 0, vs: requirements_pass(Requirement.HasVoidSight) ? 1 : 0 };
+}
+
+function mt_mines_day_message() {
+    var _w = mt_world_state();
+    return { t: "mi", l: _w.mine_itin, k: _w[$ "mine_look"] };
+}
+
+function mt_mines_look_hold() {
+    var _m = mt_mines_state();
+    var _k = mt_world_state()[$ "mine_look"];
+    if (_m[$ "look_own"] != undefined || !is_struct(_k)) { return; }
+    _m.look_own = { has: ARI.perks[Perk.Treasured], on: ARI.perks_active[Perk.Treasured], check: REQ_CHECK[Requirement.HasVoidSight] };
+    ARI.perks[Perk.Treasured] = _k[$ "tr"] == 1;
+    ARI.perks_active[Perk.Treasured] = _k[$ "tr"] == 1;
+    REQ_CHECK[Requirement.HasVoidSight] = _k[$ "vs"] == 1 ? function() { return true; } : function() { return false; };
+}
+
+function mt_mines_look_release() {
+    var _m = mt_mines_state();
+    var _o = _m[$ "look_own"];
+    if (_o == undefined) { return; }
+    _m.look_own = undefined;
+    ARI.perks[Perk.Treasured] = _o.has;
+    ARI.perks_active[Perk.Treasured] = _o.on;
+    REQ_CHECK[Requirement.HasVoidSight] = _o.check;
 }
 
 // X41: the host keeps, per floor and day, the objects taken off it. A player
@@ -113,6 +147,7 @@ function mt_mines_on_message(_peer, _t, _d) {
     }
     if (_t == "mi" && _peer.id == __mt_rt().host_id && is_array(_d[$ "l"])) {
         mt_world_state().mine_itin = _d.l;
+        mt_world_state().mine_look = _d[$ "k"];
         _m.dead = {};    // a new day's mines: nothing is dead yet
     }
     if (_t == "mk" && is_numeric(_d[$ "f"]) && is_numeric(_d[$ "i"])) { mt_mines_state().mk_recv = (mt_mines_state()[$ "mk_recv"] ?? 0) + 1; mt_mines_monster_died(_d.f, _d.i); }
@@ -265,12 +300,14 @@ function mt_mines_on_build_begin(_ctx) {
     var _ms = mt_mines_state();
     _ms.seeded = true;
     _ms.seeded_frame = __mt_rt().frame;
+    mt_mines_look_hold();       // given back when built, at the latest in the next tick
 }
 
 // If the floor-built event never follows a seeded build, do not leave the
 // game's random numbers seeded: go back to real randomness after a while.
 function mt_mines_tick() {
     var _m = mt_mines_state();
+    mt_mines_look_release();
     try { mt_mines_monsters_tick(); } catch (_em) { mmapi_warn_rate_limited("mt_mines_monsters", MT_MOD, "monster kills: " + string(_em)); }
     if (array_length(_m.pending) > 0) { mt_mines_apply_pending(); }
     var _cs = _m[$ "chest_seed_until"];
@@ -288,6 +325,7 @@ function mt_mines_tick() {
 
 function mt_mines_on_floor_built(_ctx) {
     var _m = mt_mines_state();
+    mt_mines_look_release();
     try { mt_mines_tag_monsters(); } catch (_et) { mmapi_warn_rate_limited("mt_mines_tag", MT_MOD, "could not number the monsters: " + string(_et)); }
     if (mt_mines_here()) {
         var _f = mt_mines_room();
@@ -354,7 +392,7 @@ function mt_mines_host_set(_on) {
 // Session reset: remember the day's floors.
 function mt_mines_keep(_old) {
     if (_old == undefined || _old[$ "mine_itin"] == undefined || CALENDAR == undefined) { return; }
-    __mt_rt().mine_keep = { fid: mt_farm_tag_id(), cal: CALENDAR.time, seed: _old.mine_seed, itin: _old.mine_itin };
+    __mt_rt().mine_keep = { fid: mt_farm_tag_id(), cal: CALENDAR.time, seed: _old.mine_seed, itin: _old.mine_itin, look: _old[$ "mine_look"] };
 }
 
 function mt_mines_restore() {
@@ -363,7 +401,8 @@ function mt_mines_restore() {
     var _w = mt_world_state();
     _w.mine_seed = _k.seed;
     _w.mine_itin = _k.itin;
-    mt_send(MT_TO_ALL, { t: "mi", l: _k.itin });
+    _w.mine_look = _k.look;
+    mt_send(MT_TO_ALL, mt_mines_day_message());
     mt_log("mines: the day's floors are kept");
     return true;
 }
