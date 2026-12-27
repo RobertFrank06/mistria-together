@@ -569,6 +569,11 @@ function mt_farm_tick_offline() {
         _f.was_joined = true;
         _f.offline_since = -1;
         _f.host_left = false;
+        // Back: a notice that nothing is saved is no longer true.
+        if (_f[$ "offline_popup"] != undefined) {
+            try { if (ANCHOR.get_menu(Menu.Popup) == _f.offline_popup) { _f.offline_popup.close(); } } catch (_ep) {}
+            _f.offline_popup = undefined;
+        }
         return;
     }
     if (_rt.frame < _f.gone_next || ANCHOR.get_menu(Menu.Popup) != undefined) { return; }
@@ -595,6 +600,7 @@ function mt_farm_offline_popup(_text, _can_wait) {
         _p.create_button(mt_menu_text("Back to title"), mt_farm_back_to_title);
         if (_can_wait) { _p.create_button(mt_menu_text("Keep waiting"), mt_farm_keep_waiting); }
         _p.spawn();
+        _f.offline_popup = _can_wait ? _p : undefined;
     } catch (_e) {
         mmapi_warn_rate_limited("mt_farm_offline", MT_MOD, "could not show the offline notice: " + string(_e));
     }

@@ -122,7 +122,7 @@ function mt_dev_reset(_cmd) {
     // registrations, the ipc folder and the title button.
     var _modules = ["farm", "money", "sync", "items", "night", "mines", "progress", "mp",
         "session_password", "host_setup", "join_addr", "ui_page", "ui_input", "report_polls", "menu_opening",
-        "host_error_shown", "flush_fail", "dev_fail_writes", "dev_hold_apply", "dev_corrupt_batch", "dev_apply_throws", "dev_tick_throws", "tick_errors", "dev_ghost_draw_fails", "dev_chest_wait", "game_wake", "dev_lan", "pending_join", "pending_friend_addr", "key_hint", "dev_keys", "dev_gv", "dev_mods"];
+        "host_error_shown", "flush_fail", "dev_fail_writes", "dev_hold_apply", "dev_corrupt_batch", "dev_apply_throws", "dev_tick_throws", "tick_errors", "dev_ghost_draw_fails", "dev_chest_wait", "game_wake", "dev_lan", "pending_join", "pending_friend_addr", "key_hint", "dev_keys", "dev_gv", "dev_mods", "mine_keep"];
     for (var _m = 0; _m < array_length(_modules); _m++) {
         if (struct_exists(_rt, _modules[_m])) { struct_remove(_rt, _modules[_m]); }
     }
@@ -1345,6 +1345,7 @@ function mt_dev_run(_cmd) {
             var _srun = new DungeonRunner(_sit, _cmd.floor);
             var _slv = try_create_side_room(DungeonImpl.Treasure, _cmd.floor, 0);
             if (_slv == undefined) { throw "no treasure room for floor " + string(_cmd.floor); }
+            _srun.mt_shared = mt_world_state().mine_seed;
             _srun.side_levels[_cmd.floor] = _slv;
             var _stx = goto_gm_room(_srun.current_level().gm_room, false);
             _stx.new_dungeon_runner = _srun;
@@ -1842,7 +1843,7 @@ function mt_dev_run(_cmd) {
             for (var _dk = 0; _dk < array_length(_dm.mons); _dk++) { array_push(_dg, _dm.mons[_dk].gone ? 1 : 0); array_push(_da, instance_exists(_dm.mons[_dk].inst) ? 1 : 0); }
             var _dkr = [];
             try { for (var _dki = 0; _dki < array_length(ARI.monsters_killed); _dki++) { if (ARI.monsters_killed[_dki] != 0 || (_dm.killed_seen[$ string(_dki)] ?? 0) != 0) { array_push(_dkr, [_dki, ARI.monsters_killed[_dki], _dm.killed_seen[$ string(_dki)] ?? 0]); } } } catch (_dke) {}
-            _val = { mons_floor: _dm.mons_floor, room: mt_mines_room(), gone: _dg, alive: _da, mids: array_map(_dm.mons, function(_e) { return _e.mid; }), kills: _dkr, mk_sent: mt_mines_state()[$ "mk_sent"] ?? 0, mk_recv: mt_mines_state()[$ "mk_recv"] ?? 0, known: _mw.mine_itin != undefined, rooms: _mw.mine_itin ?? [], enabled: mt_mines_enabled(), setting: _mw.mines, kinds: [] };
+            _val = { shared: mt_mines_here(), need: DUNGEON_RUNNER == undefined ? -1 : DUNGEON_RUNNER.ladder_score_needed, score: DUNGEON_RUNNER == undefined ? -1 : DUNGEON_RUNNER.ladder_score, ladders: instance_number(obj_dungeon_ladder_down), mons_floor: _dm.mons_floor, room: mt_mines_room(), gone: _dg, alive: _da, mids: array_map(_dm.mons, function(_e) { return _e.mid; }), kills: _dkr, mk_sent: mt_mines_state()[$ "mk_sent"] ?? 0, mk_recv: mt_mines_state()[$ "mk_recv"] ?? 0, known: _mw.mine_itin != undefined, rooms: _mw.mine_itin ?? [], enabled: mt_mines_enabled(), setting: _mw.mines, kinds: [] };
             // Each floor's kind by name (`enemy`, `treasure`, ...).
             for (var _mk = 0; _mk < array_length(_val.rooms); _mk++) { array_push(_val.kinds, dungeon_impl_to_string(_val.rooms[_mk].i)); }
             break;

@@ -154,6 +154,18 @@ function mt_progress_guard_menus(_ctx) {
 // guest's copy cannot pass on: the item would be spent and the room back to
 // the host's the next morning (X52).
 function mt_progress_guard_decor(_item) {
+    try {
+        // Planted or placed while cut off, it would be gone with the next snapshot.
+        switch (_item.prototype[$ "use"]) {
+            case ItemUse.PlantSeed: case ItemUse.PlantSapling: case ItemUse.PlantGrass:
+            case ItemUse.PlaceObject: case ItemUse.PlaceTile: case ItemUse.Blueprint:
+            case ItemUse.Bomb: case ItemUse.Wallpaper: case ItemUse.Flooring:
+                if (mt_sync_cut_off()) { return false; }
+                break;
+        }
+    } catch (_eu) {
+        mmapi_warn_rate_limited("mt_cut_guard", MT_MOD, "could not check the item: " + string(_eu));
+    }
     if (!mt_night_active() || mt_is_host()) { return true; }
     try {
         var _pt = _item.prototype;

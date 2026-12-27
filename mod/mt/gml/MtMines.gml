@@ -23,11 +23,19 @@ function mt_mines_room() {
     return _f;
 }
 
-// The host's setting, as known on this machine.
+// The host's setting, as known on this machine. A host alone builds and records
+// the shared floors too: whoever joins later comes to the same ones.
 function mt_mines_enabled() {
     var _rt = __mt_rt();
-    if (!_rt.online || array_length(_rt.peer_ids) == 0) { return false; }
+    if (!_rt.online || (array_length(_rt.peer_ids) == 0 && !mt_is_host())) { return false; }
     return mt_world_state().mines;
+}
+
+// Whether the floor this player is on is one of the day's shared ones. Not a
+// trip begun with the game's own rooms (before joining, or before the switch
+// was turned on): the same number is then another place, and stays private.
+function mt_mines_here() {
+    return mt_mines_enabled() && mt_mines_state()[$ "built_shared"] == true;
 }
 
 // The game picks the dungeon's rooms (its itinerary) with random numbers that
@@ -40,6 +48,7 @@ function mt_mines_host_make() {
     if (!mt_is_host() || !mt_world_state().mines) { return; }
     mt_mines_state().removed = {};
     mt_mines_state().dead = {};
+    mt_mines_state().opened = {};
     // A session's first day must not use the default seed: every session would
     // build the same object layout (X34).
     if (mt_world_state().mine_seed == 1) { mt_world_state().mine_seed = irandom(1000000000); }
@@ -68,6 +77,11 @@ function mt_mines_note_removed(_msg) {
     var _m = mt_mines_state();
     var _k = string(_g[2]);
     if (_msg.t == "wo") {
+        // An opened treasure chest stays open for whoever comes later.
+        if (is_struct(_msg[$ "o"]) && _msg.o[$ "is_open"] == true) {
+            if (_m.opened[$ _k] == undefined) { _m.opened[$ _k] = {}; }
+            _m.opened[$ _k][$ string(_msg.x) + ":" + string(_msg.y)] = _msg;
+        }
         // Something stands at that root again: a late arrival must not erase it.
         var _list = _m.removed[$ _k];
         if (_list != undefined) {
@@ -86,16 +100,31 @@ function mt_mines_note_removed(_msg) {
 function mt_mines_on_message(_peer, _t, _d) {
     var _m = mt_mines_state();
     if (_t == "mq" && mt_is_host() && is_numeric(_d[$ "f"])) {
-        mt_send(_peer.id, { t: "mr", f: _d.f, l: _m.removed[$ string(_d.f)] ?? [] });
+        var _mfk = string(_d.f);
+        mt_send(_peer.id, { t: "mr", f: _d.f, l: _m.removed[$ _mfk] ?? [], o: mt_mines_opened_list(_mfk), d: _m.dead[$ _mfk] ?? [] });
     }
     if (_t == "mr" && _peer.id == __mt_rt().host_id && is_numeric(_d[$ "f"]) && is_array(_d[$ "l"])) {
-        array_push(_m.pending, { f: _d.f, l: _d.l, until: __mt_rt().frame + 600 });
+        array_push(_m.pending, { f: _d.f, l: _d.l, o: is_array(_d[$ "o"]) ? _d.o : [], until: __mt_rt().frame + 600 });
+        // Killed before this player was here to be told.
+        var _gone = is_array(_d[$ "d"]) ? _d.d : [];
+        for (var _gi = 0; _gi < min(500, array_length(_gone)); _gi++) {
+            if (is_numeric(_gone[_gi])) { mt_mines_monster_died(_d.f, _gone[_gi]); }
+        }
     }
     if (_t == "mi" && _peer.id == __mt_rt().host_id && is_array(_d[$ "l"])) {
         mt_world_state().mine_itin = _d.l;
         _m.dead = {};    // a new day's mines: nothing is dead yet
     }
     if (_t == "mk" && is_numeric(_d[$ "f"]) && is_numeric(_d[$ "i"])) { mt_mines_state().mk_recv = (mt_mines_state()[$ "mk_recv"] ?? 0) + 1; mt_mines_monster_died(_d.f, _d.i); }
+}
+
+function mt_mines_opened_list(_k) {
+    var _all = mt_mines_state().opened[$ _k];
+    if (_all == undefined) { return []; }
+    var _names = struct_get_names(_all);
+    var _out = [];
+    for (var _i = 0; _i < array_length(_names); _i++) { array_push(_out, _all[$ _names[_i]]); }
+    return _out;
 }
 
 // --- Monsters on a shared floor ------------------------------------------------
@@ -110,7 +139,7 @@ function mt_mines_tag_monsters() {
     var _m = mt_mines_state();
     _m.mons = [];
     _m.mons_floor = -1;
-    if (!mt_mines_enabled()) { return; }
+    if (!mt_mines_here()) { return; }
     // Number them by kind, then position: both games build the floor from the
     // same seed, so those agree, while instance ids need not (the order the
     // monsters were created in can differ between games).
@@ -130,10 +159,10 @@ function mt_mines_tag_monsters() {
     for (var _i = 0; _i < array_length(_list); _i++) {
         array_push(_m.mons, { inst: _list[_i].inst, mid: _list[_i].mid, gone: false });
     }
-    var _dead = _m.dead[$ string(_m.mons_floor)];
-    if (is_array(_dead)) {
-        for (var _d = 0; _d < array_length(_dead); _d++) { mt_mines_remove_monster(_dead[_d]); }
-    }
+    // The dead ones go in the next tick (mt_mines_monsters_tick): the game sets
+    // up the floor's ladder score right after this, from all its monsters, and
+    // until then still holds the last floor's.
+    _m.dead_due = true;
     // Kills counted by the game so far are not this floor's.
     try {
         for (var _k = 0; _k < array_length(ARI.monsters_killed); _k++) { _m.killed_seen[$ string(_k)] = ARI.monsters_killed[_k]; }
@@ -181,6 +210,11 @@ function mt_mines_monsters_tick() {
         }
         return;
     }
+    if (_m[$ "dead_due"] == true) {
+        _m.dead_due = false;
+        var _dead = _m.dead[$ string(_m.mons_floor)] ?? [];
+        for (var _d = 0; _d < array_length(_dead); _d++) { mt_mines_remove_monster(_dead[_d]); }
+    }
     for (var _i = 0; _i < array_length(_m.mons); _i++) {
         var _e = _m.mons[_i];
         if (_e.gone || instance_exists(_e.inst)) { continue; }
@@ -214,6 +248,7 @@ function mt_mines_on_runner_created(_ctx) {
             _list.push({ impl: _e.i, gm_room: int64(_e.r), biome: _e.b });
         }
         _ctx.runner.itinerary = _list;
+        _ctx.runner.mt_shared = _w.mine_seed;
         mt_log("mines: using the host's itinerary, " + string(array_length(_w.mine_itin)) + " rooms");
     } catch (_e2) {
         mmapi_warn_rate_limited("mt_mines_itinerary", MT_MOD, "could not use the host's mine rooms: " + string(_e2));
@@ -221,7 +256,10 @@ function mt_mines_on_runner_created(_ctx) {
 }
 
 function mt_mines_on_build_begin(_ctx) {
-    if (!mt_mines_enabled()) { return; }
+    var _trip = undefined;
+    try { _trip = _ctx.runner[$ "mt_shared"]; } catch (_er) {}
+    mt_mines_state().built_shared = mt_mines_enabled() && _trip == mt_world_state().mine_seed;
+    if (!mt_mines_here()) { return; }
     var _floor = is_struct(_ctx) && is_numeric(_ctx[$ "floor"]) ? _ctx.floor : mt_mines_floor();
     random_set_seed(mt_world_state().mine_seed + _floor * 7919);
     var _ms = mt_mines_state();
@@ -251,9 +289,9 @@ function mt_mines_tick() {
 function mt_mines_on_floor_built(_ctx) {
     var _m = mt_mines_state();
     try { mt_mines_tag_monsters(); } catch (_et) { mmapi_warn_rate_limited("mt_mines_tag", MT_MOD, "could not number the monsters: " + string(_et)); }
-    if (mt_mines_enabled()) {
+    if (mt_mines_here()) {
         var _f = mt_mines_room();
-        if (mt_is_host()) { array_push(_m.pending, { f: _f, l: _m.removed[$ string(_f)] ?? [], until: __mt_rt().frame + 600 }); }
+        if (mt_is_host()) { array_push(_m.pending, { f: _f, l: _m.removed[$ string(_f)] ?? [], o: mt_mines_opened_list(string(_f)), until: __mt_rt().frame + 600 }); }
         else { mt_send(MT_TO_HOST, { t: "mq", f: _f }); }
     }
     if (!_m.seeded) { return; }
@@ -262,13 +300,16 @@ function mt_mines_on_floor_built(_ctx) {
     // after the build: keep the random numbers seeded until it is written,
     // so both games pick the same chest. Released in mt_mines_tick.
     var _enemy = false;
-    try { _enemy = mt_mines_enabled() && DUNGEON_RUNNER != undefined && DUNGEON_RUNNER.current_level().impl == DungeonImpl.Enemy; } catch (_ee) { _enemy = false; }
+    try { _enemy = mt_mines_here() && DUNGEON_RUNNER != undefined && DUNGEON_RUNNER.current_level().impl == DungeonImpl.Enemy; } catch (_ee) { _enemy = false; }
     if (_enemy) {
         random_set_seed(mt_world_state().mine_seed + mt_mines_floor() * 7919 + 1);
         _m.chest_seed_until = __mt_rt().frame + 180;
         return;
     }
-    randomize();
+    // On any other floor the game now rolls how much must be broken or beaten
+    // for the ladder: the same in every game. Released in the next tick.
+    random_set_seed(mt_world_state().mine_seed + mt_mines_floor() * 7919 + 1);
+    _m.chest_seed_until = __mt_rt().frame + 1;
 }
 
 // Remove what the host says is gone, once the floor is the current grid.
@@ -282,6 +323,10 @@ function mt_mines_apply_pending() {
                 var _c = _e.l[_j];
                 if (is_array(_c) && array_length(_c) == 2) { mt_sync_apply_delete({ g: [LocationId.Dungeon, -1, _e.f], x: _c[0], y: _c[1] }); }
             }
+            var _opened = _e[$ "o"] ?? [];
+            for (var _o = 0; _o < array_length(_opened); _o++) {
+                if (is_struct(_opened[_o])) { mt_sync_apply_change("wo", _opened[_o]); }
+            }
             mt_log("mines: removed " + string(array_length(_e.l)) + " objects already gone on floor " + string(_e.f));
         }
         if (_ready || __mt_rt().frame > _e.until) { array_delete(_m.pending, _i, 1); }
@@ -290,7 +335,7 @@ function mt_mines_apply_pending() {
 
 function mt_mines_state() {
     var _rt = __mt_rt();
-    if (_rt[$ "mines"] == undefined) { _rt.mines = { seeded: false, removed: {}, pending: [], mons: [], mons_floor: -1, killed_seen: {}, dead: {} }; }
+    if (_rt[$ "mines"] == undefined) { _rt.mines = { seeded: false, removed: {}, pending: [], mons: [], mons_floor: -1, killed_seen: {}, dead: {}, opened: {}, built_shared: false }; }
     return _rt.mines;
 }
 
@@ -301,5 +346,24 @@ function mt_mines_host_set(_on) {
     _w.mines = _on;
     mt_farm_state().mines_pref = _on;   // saved in the host tag, restored when hosting again
     _w.time_sent_frame = -100000;
-    if (_on) { mt_mines_host_make(); }
+    // Switched off and on again, or this game's companion restarted: the day's
+    // floors stay as they are, somebody may be standing on one.
+    if (_on && _w.mine_itin == undefined && !mt_mines_restore()) { mt_mines_host_make(); }
+}
+
+// Session reset: remember the day's floors.
+function mt_mines_keep(_old) {
+    if (_old == undefined || _old[$ "mine_itin"] == undefined || CALENDAR == undefined) { return; }
+    __mt_rt().mine_keep = { fid: mt_farm_tag_id(), cal: CALENDAR.time, seed: _old.mine_seed, itin: _old.mine_itin };
+}
+
+function mt_mines_restore() {
+    var _k = __mt_rt()[$ "mine_keep"];
+    if (_k == undefined || !is_string(_k.fid) || _k.fid == "" || _k.fid != mt_farm_tag_id() || _k.cal != CALENDAR.time) { return false; }
+    var _w = mt_world_state();
+    _w.mine_seed = _k.seed;
+    _w.mine_itin = _k.itin;
+    mt_send(MT_TO_ALL, { t: "mi", l: _k.itin });
+    mt_log("mines: the day's floors are kept");
+    return true;
 }

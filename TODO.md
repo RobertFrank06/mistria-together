@@ -25,6 +25,18 @@ V, X and Y: `git show 2628117:HANDOFF.md`).
   steps a second. In simulation a sender at 30 to 45 a second is drawn late and
   unevenly; the fix (measure the sender's pace over the last seconds) works
   there. Check on a real slow machine that the game drops steps before adding it.
+- **Shared mines, perks.** The game reads the player's own Treasured perk and
+  Void Sight while it builds a floor (`build_dungeon_room.gml`): two players
+  who differ in them can get different floors. Send the host's two values in
+  `tm` and use them during the build. Found by reading, not seen yet.
+- **Shared mines, drops.** README and MECHANICS say a monster's drops go to its
+  killer, DESIGN section 7 calls monsters local: check in the game who can pick
+  them up, then make the three agree.
+- **While cut off, loose items** on the ground can still be picked up, and are
+  there again after the reconnect. Chests, tools and planting are held.
+- **A full session (8) and a stalled guest.** It can be told "the session is
+  full" by the hub that has not dropped its old connection yet (15 s against
+  20 s), which counts as final. Needs a companion test with 8 clients.
 - Three-player scenarios need more than 8 GB of memory (the kernel kills the
   third game); `--retries 1` gets past it.
 

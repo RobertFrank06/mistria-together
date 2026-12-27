@@ -118,11 +118,27 @@ function mt_sync_holds_player() {
     return true;
 }
 
+// True while a farmhand whose session dropped still stands on the host's farm.
+// What it takes from there comes back with the next snapshot, and what it puts
+// there is lost: a farmhand is only played while joined (DESIGN section 2).
+function mt_sync_cut_off(_say = true) {
+    var _rt = __mt_rt();
+    if (_rt.online || !mt_farm_is_farmhand() || !mt_farm_state().was_joined || !mt_in_world()) { return false; }
+    // The mines are its own then.
+    if (GRID == undefined || GRID.location_id == LocationId.Dungeon) { return false; }
+    var _s = mt_sync_state();
+    if (_say && _rt.frame - (_s[$ "cut_toast"] ?? -100000) > 180) {
+        _s.cut_toast = _rt.frame;
+        mt_ui_toast("Not connected: the farm is out of reach until you are back");
+    }
+    return true;
+}
+
 // tool.targets filter: a tool swing (axe, hoe, pick) of a held farmhand hits
 // nothing, like an object it may not use yet (X28).
 function mt_sync_filter_tool_targets(_targets, _ctx) {
     try {
-        if (mt_sync_holds_player()) { return EmptyList(); }
+        if (mt_sync_holds_player() || mt_sync_cut_off()) { return EmptyList(); }
     } catch (_e) {
         mmapi_warn_rate_limited("mt_tool_targets", MT_MOD, "tool hold failed: " + string(_e));
     }
@@ -857,7 +873,7 @@ function mt_sync_find_grid(_ref) {
     }
     if (_loc == LocationId.Dungeon) {
         var _fl = array_length(_ref) > 2 ? _ref[2] : undefined;
-        return (mt_mines_enabled() && GRID != undefined && GRID.location_id == LocationId.Dungeon && mt_mines_room() == _fl) ? GRID : undefined;
+        return (mt_mines_here() && GRID != undefined && GRID.location_id == LocationId.Dungeon && mt_mines_room() == _fl) ? GRID : undefined;
     }
     if (_loc < 0 || _loc >= LocationId.LEN || GRIDS == undefined) { return undefined; }
     return GRIDS[_loc];
@@ -865,7 +881,7 @@ function mt_sync_find_grid(_ref) {
 
 // Whether changes to this grid are shared at all.
 function mt_sync_grid_shared(_grid) {
-    return _grid != undefined && (_grid.location_id != LocationId.Dungeon || mt_mines_enabled()) && _grid.is_setup;
+    return _grid != undefined && (_grid.location_id != LocationId.Dungeon || mt_mines_here()) && _grid.is_setup;
 }
 
 function mt_sync_baseline(_grid) {
@@ -1497,6 +1513,8 @@ function mt_sync_apply_object(_d) {
     var _existing = mt_sync_find_by_root(_grid, _d.x, _d.y);
     if (_existing != undefined) {
         mt_sync_drain_storage(_grid.node_parent[_existing]);
+        // Replaced, not broken: it must not count toward a mine floor's ladder.
+        if (_grid.location_id == LocationId.Dungeon) { _grid.node_parent[_existing].ladder_candidate = false; }
         erase_object_node(_grid, _existing);
     }
     mt_sync_import_photo(_obj, _d);
@@ -1873,7 +1891,8 @@ function mt_sync_tick() {
             _s.send_all_at = undefined;
             _s.send_all = true;
         }
-        if (array_length(_rt.peer_ids) > 0) {
+        // On a shared mine floor also alone: who comes later is told what is gone.
+        if (array_length(_rt.peer_ids) > 0 || (GRID != undefined && GRID.location_id == LocationId.Dungeon && mt_mines_here())) {
             mt_sync_scan();
         } else if (_s.grid != undefined) {
             // Nobody to tell: whoever joins gets a snapshot, and the first scan

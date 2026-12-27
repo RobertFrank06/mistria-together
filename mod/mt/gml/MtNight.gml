@@ -64,6 +64,8 @@ function mt_night_active() {
 
 // object.interact override: claim only beds, only while playing together.
 function mt_night_on_interact(_node) {
+    // A bed still ends the day.
+    if (_node.prototype[$ "bed_kind"] == undefined && mt_sync_cut_off()) { return true; }
     if (!mt_night_active()) { return mt_items_on_interact(_node); }
     // X28: not before the host's world is in.
     if (mt_sync_holds_player()) { return true; }

@@ -27,6 +27,7 @@ function mt_world_reset() {
     // Give a guest back its own day length.
     if (_old != undefined && _old[$ "own_mpd"] != undefined) { MINUTES_PER_DAY = _old.own_mpd; }
     if (_old != undefined && _old[$ "own_fbt"] != undefined) { try { SETTINGS.set("can_burn_fruit_trees", _old.own_fbt); } catch (_ef) {} }
+    try { mt_mines_keep(_old); } catch (_ek) {}
     _rt.world = {
         time_sent_frame: -100000,
         time_sent_key: "",
