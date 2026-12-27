@@ -7,8 +7,8 @@ V, X and Y: `git show 2628117:HANDOFF.md`).
 
 - One item is one commit (or a few); the commit message names it.
 - Scenario first: write the test, see it fail for the expected reason, then
-  fix, then run the affected tag (`tools/gametest.py run --tag <area>`). Run
-  before a release see the checklist in `AGENTS.md`.
+  fix, then run the affected tag (`tools/gametest.py run --tag <area>`).
+  Before a release, see the checklist in `AGENTS.md`.
 - Rules go in `DESIGN.md`, game facts and the message table in `AGENTS.md`,
   the state of each game system in `docs/MECHANICS.md`, open work here.
 - When an item is done, delete it here and update its row in
