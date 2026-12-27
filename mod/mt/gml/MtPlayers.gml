@@ -302,7 +302,7 @@ function mt_players_tick() {
         && _last[$ "px"] == _pose[$ "px"] && _last[$ "py"] == _pose[$ "py"] && _last[$ "ps"] == _pose[$ "ps"] && _last[$ "pi"] == _pose[$ "pi"] && _last[$ "pl"] == _pose[$ "pl"] && _last[$ "pli"] == _pose[$ "pli"]) {
         if ((_rt[$ "pose_resends"] ?? 0) < MT_STOP_RESENDS) {
             _rt.pose_resends += 1;
-            mt_send(MT_TO_ALL, _pose, true);
+            mt_players_send_pose(_pose, false);
         }
         return;
     }
@@ -312,7 +312,26 @@ function mt_players_tick() {
     if (_last != undefined && _since > _cfg.send_interval * 2) { _pose.h = 1; }
     _rt.pose_sent = _pose;
     _rt.pose_sent_frame = _rt.frame;
-    mt_send(MT_TO_ALL, _pose, true);
+    mt_players_send_pose(_pose, _last == undefined || _last.l != _pose.l || _last.q != _pose.q);
+}
+
+// Every step goes to the players in the same place, who draw it. The others only
+// need to know where this player is: they get one every half second, and at once
+// when that changes. With eight players about, most of the host's upload is poses.
+function mt_players_send_pose(_pose, _moved_on) {
+    var _rt = __mt_rt();
+    var _near = [];
+    for (var _i = 0; _i < array_length(_rt.peer_ids); _i++) {
+        var _peer = mt_peer(_rt.peer_ids[_i]);
+        // Not heard of yet: it may be here.
+        if (_peer != undefined && (_peer.last_s < 0 || _peer.loc == _pose.l)) { array_push(_near, _peer.id); }
+    }
+    if (_moved_on || array_length(_near) == array_length(_rt.peer_ids) || _rt.frame - (_rt[$ "pose_all_frame"] ?? -100000) >= MT_POSE_KEEPALIVE) {
+        _rt.pose_all_frame = _rt.frame;
+        mt_send(MT_TO_ALL, _pose, true);
+        return;
+    }
+    for (var _n = 0; _n < array_length(_near); _n++) { mt_send(_near[_n], _pose, true); }
 }
 
 // ---------------------------------------------------------------------------

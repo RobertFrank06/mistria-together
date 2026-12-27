@@ -123,7 +123,7 @@ function mt_dev_reset(_cmd) {
     // registrations, the ipc folder and the title button.
     var _modules = ["farm", "money", "sync", "items", "night", "mines", "progress", "mp",
         "session_password", "host_setup", "join_addr", "ui_page", "ui_input", "report_polls", "menu_opening",
-        "host_error_shown", "flush_fail", "dev_fail_writes", "dev_hold_apply", "dev_corrupt_batch", "dev_apply_throws", "dev_tick_throws", "tick_errors", "dev_ghost_draw_fails", "dev_chest_wait", "game_wake", "dev_lan", "pending_join", "pending_friend_addr", "key_hint", "dev_keys", "dev_gv", "dev_mods", "mine_keep", "heard_frame", "batch_tries"];
+        "host_error_shown", "flush_fail", "dev_fail_writes", "dev_hold_apply", "dev_corrupt_batch", "dev_apply_throws", "dev_tick_throws", "tick_errors", "dev_ghost_draw_fails", "dev_chest_wait", "game_wake", "dev_lan", "pending_join", "pending_friend_addr", "key_hint", "dev_keys", "dev_gv", "dev_mods", "mine_keep", "heard_frame", "batch_tries", "pose_all_frame"];
     for (var _m = 0; _m < array_length(_modules); _m++) {
         if (struct_exists(_rt, _modules[_m])) { struct_remove(_rt, _modules[_m]); }
     }
@@ -616,7 +616,7 @@ function mt_dev_run(_cmd) {
                 outfit: ANCHOR.get_menu(Menu.Customization) != undefined, spouse: _sp == undefined ? "" : npc_id_to_string(_sp) };
             break;
         case "quest_start":
-            if (!QUEST_LOG.active.contains_key(_cmd.id)) { QUEST_LOG.start(_cmd.id); }
+            if (!QUEST_LOG.active.contains_key(_cmd.id)) { QUEST_LOG.start(_cmd.id, _cmd[$ "stage"] ?? 0); }
             break;
         case "ring_in_chest":
             // An engagement ring into the chest rooted at x, y of this room.
@@ -2470,6 +2470,72 @@ function mt_sync_dev_command(_cmd) {
             break;
         case "put":
             GRID.write_node(_x, _y, string_to_object_id(_cmd.object));
+            break;
+        case "market":
+            // The Saturday market today: open, and how many stalls.
+            var _mkn = 0;
+            for (var _mki = 0; _mki < NpcId.LEN; _mki++) { if (SATURDAY_MARKET.stalls[_mki]) { _mkn += 1; } }
+            // What the Inn sells, by item.
+            var _mks = INN_STOCK.fold(List(), function(_a, _v) { _a.copy_from(_v.items); return _a; }).to_array();
+            for (var _mkj = 0; _mkj < array_length(_mks); _mkj++) { _mks[_mkj] = item_id_to_string(_mks[_mkj].item_id); }
+            array_sort(_mks, true);
+            _val = { active: SATURDAY_MARKET.active, stalls: _mkn, day: CALENDAR.day_type() == Day.Saturday, inn: _mks };
+            break;
+        case "weather_now":
+            _val = { w: WEATHER.weather, spell: WEATHER.under_spell == true };
+            break;
+        case "quest_done":
+            QUEST_LOG.complete(_cmd.id);
+            break;
+        case "quest_boxes":
+            // Every quest box in the world; `open` interacts with the first, `take` removes it.
+            _val = { boxes: [] };
+            for (var _qbl = 0; _qbl < LocationId.LEN; _qbl++) {
+                var _qbg = GRIDS[_qbl];
+                if (_qbg == undefined || _qbl == LocationId.Dungeon) { continue; }
+                for (var _qbi = 0; _qbi < _qbg.node_len; _qbi++) {
+                    if (_qbg.node_object_id[_qbi] != ObjectId.TurnInBox) { continue; }
+                    var _qbn = _qbg.node_parent[_qbi];
+                    if (_qbn.top_left_x != _qbi % _qbg.dims.x || _qbn.top_left_y != _qbi div _qbg.dims.x) { continue; }
+                    array_push(_val.boxes, { room: location_id_to_string(_qbl), x: _qbn.top_left_x, y: _qbn.top_left_y, quest: _qbn[$ "quest_id"], here: _qbg == GRID });
+                    if (_cmd[$ "open"] == true && _qbg == GRID) { interact(_qbn); }
+                    if (_cmd[$ "take"] == true) { erase_object_node(_qbg, _qbi); }
+                }
+            }
+            break;
+        case "never_joined":
+            mt_farm_state().was_joined = false;
+            mt_sync_state().adopted = false;
+            break;
+        case "farm_fill":
+            // A developed farm: `n` objects on free cells, every `chests`th a full chest.
+            var _ffn = 0;
+            var _ffc = 0;
+            for (var _ffy = 6; _ffy < GRID.dims.y - 6 && _ffn < _cmd.n; _ffy += 2) {
+                for (var _ffx = 6; _ffx < GRID.dims.x - 6 && _ffn < _cmd.n; _ffx += 2) {
+                    var _ffok = abs(_ffx * OBJECT_CELL_SIZE - obj_ari.x) + abs(_ffy * OBJECT_CELL_SIZE - obj_ari.y) > 40;
+                    for (var _ffo = 0; _ffo < 4 && _ffok; _ffo++) {
+                        if (GRID.node_object_id[GRID.node_index_for_cell(_ffx + _ffo % 2, _ffy + _ffo div 2)] != undefined) { _ffok = false; }
+                    }
+                    if (!_ffok) { continue; }
+                    var _ffchest = _ffn % _cmd.chests == 0;
+                    var _ffid = string_to_object_id(_ffchest ? _cmd.chest : _cmd.object);
+                    GRID.write_node(_ffx, _ffy, _ffid);
+                    if (GRID.node_object_id[GRID.node_index_for_cell(_ffx, _ffy)] != _ffid) { continue; }
+                    _ffn += 1;
+                    if (_ffchest) {
+                        _ffc += 1;
+                        var _ffinv = GRID.node_parent[GRID.node_index_for_cell(_ffx, _ffy)].inventory;
+                        for (var _ffi = 0; _ffi < 25; _ffi++) { _ffinv.add(100 + _ffi, 3); }
+                    }
+                }
+            }
+            _val = { objects: _ffn, chests: _ffc };
+            break;
+        case "sync_times":
+            var _sty = mt_sync_state();
+            _val = { enter: _sty[$ "enter_us"], worst: _sty[$ "scan_worst_us"], snap: _sty[$ "job_worst_us"], apply: _sty[$ "apply_us"], bytes: _sty[$ "job_bytes"] };
+            if (_cmd[$ "clear"] == true) { _sty.scan_worst_us = 0; }
             break;
         case "erase":
             erase_object_node(GRID, mt_dev_object_cell(_x, _y));

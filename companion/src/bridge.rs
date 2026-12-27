@@ -699,7 +699,10 @@ impl Bridge {
 
     fn write_link(&mut self) {
         self.hb += 1;
-        let hosting = self.published.lock().unwrap().mode == "host";
+        let (hosting, relay) = {
+            let p = self.published.lock().unwrap();
+            (p.mode == "host", p.addr.clone())
+        };
         if !hosting {
             self.host_addrs.clear();
             self.host_addrs_at = None;
@@ -708,7 +711,12 @@ impl Bridge {
             .map(|t| t.elapsed() > Duration::from_secs(5))
             .unwrap_or(true)
         {
-            self.host_addrs = host_addresses();
+            // Through a relay, the farm is at the relay's address, not here.
+            self.host_addrs = if relay.is_empty() {
+                host_addresses()
+            } else {
+                vec![format!("{relay} (relay)")]
+            };
             self.host_addrs_at = Some(Instant::now());
         }
         let body = {
@@ -759,18 +767,32 @@ fn local_addr_towards(probe: &str) -> Option<std::net::IpAddr> {
         .filter(|ip| !ip.is_unspecified() && !ip.is_loopback())
 }
 
-/// Addresses other players can try: Tailscale first, then the local network.
+/// This computer's address in a VPN whose addresses all start with `octet`.
+fn vpn_addr(octet: u8) -> Option<std::net::IpAddr> {
+    local_addr_towards(&format!("{octet}.0.0.1:9"))
+        .filter(|ip| matches!(ip, std::net::IpAddr::V4(v4) if v4.octets()[0] == octet))
+}
+
+/// Addresses other players can try: VPNs first, then the local network.
 pub fn host_addresses() -> Vec<String> {
     let tail = local_addr_towards("100.100.100.100:9").filter(|ip| match ip {
         std::net::IpAddr::V4(v4) => v4.octets()[0] == 100 && (64..128).contains(&v4.octets()[1]),
         _ => false,
     });
+    let hamachi = vpn_addr(25);
+    let radmin = vpn_addr(26);
     let lan = local_addr_towards("192.0.2.1:9");
     let mut out = Vec::new();
     if let Some(ip) = tail {
         out.push(format!("{ip} (Tailscale)"));
     }
-    if let Some(ip) = lan.filter(|ip| Some(*ip) != tail) {
+    if let Some(ip) = hamachi {
+        out.push(format!("{ip} (Hamachi)"));
+    }
+    if let Some(ip) = radmin {
+        out.push(format!("{ip} (Radmin VPN)"));
+    }
+    if let Some(ip) = lan.filter(|ip| ![tail, hamachi, radmin].contains(&Some(*ip))) {
         out.push(format!("{ip} (same network)"));
     }
     out

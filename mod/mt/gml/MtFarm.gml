@@ -240,6 +240,17 @@ function mt_farm_arm_poll() {
         .append(LinkId.Function, mt_farm_poll, [_j.nonce]);
 }
 
+// What a player can do about an address that does not answer.
+function mt_farm_explain_error(_addr, _err) {
+    if (string_pos("cannot resolve", _err) > 0) {
+        return "No computer called " + _addr + " was found. Check the spelling, or use the IP address.";
+    }
+    if (string_pos("cannot reach", _err) > 0 || string_pos("no answer", _err) > 0 || string_pos("no reply", _err) > 0) {
+        return "Cannot reach " + _addr + ". Is the host playing the farm and hosting it, and is the address right? The host's firewall must let Mistria Together through (port 7777, TCP and UDP), and over the internet the router too.";
+    }
+    return "Cannot join " + _addr + ": " + _err;
+}
+
 function mt_farm_poll(_nonce) {
     var _f = mt_farm_state();
     var _j = _f.join;
@@ -264,7 +275,7 @@ function mt_farm_poll(_nonce) {
                     mt_popup("wrong_password", "Multiplayer", "Wrong password for " + _j.addr + ". Choose the farm again to type it.", [["OK"]]);
                     return;
                 }
-                mt_menu_notice("Multiplayer", "Cannot join " + _j.addr + ": " + _err);
+                mt_menu_notice("Multiplayer", mt_farm_explain_error(_j.addr, _err));
                 return;
             }
         }
@@ -288,7 +299,7 @@ function mt_farm_on_info(_j, _info) {
     // Check the host before anything is created: version, password and room.
     var _hp = _info[$ "game_proto"];
     if (is_numeric(_hp) && _hp != MT_PROTO) {
-        mt_menu_notice("Multiplayer", "The host runs version " + string(_info[$ "mod_version"] ?? "?") + " of Mistria Together and you run " + MT_VERSION + ". Everyone needs the same version.");
+        mt_menu_notice("Multiplayer", "The host runs version " + string(_info[$ "mod_version"] ?? "?") + " of Mistria Together and you run " + MT_VERSION + ". Everyone needs the same version. To update: run the new package's installer, press Install in MOMI, then start the game again.");
         return;
     }
     if (is_numeric(_info[$ "players"]) && _info.players >= 8) {
@@ -582,13 +593,25 @@ function mt_farm_tick_offline() {
         _f.gone_next = _rt.frame + 600;
         return;
     }
-    // Still joining for the first time, or the player chose to go offline.
-    if (!_f.was_joined || _rt[$ "menu_mode"] == "off") { _f.offline_since = -1; return; }
+    if (_rt[$ "menu_mode"] == "off") { _f.offline_since = -1; _f.first_since = -1; return; }     // the player's choice
+    if (!_f.was_joined) {
+        // Joining for the first time: this is not the host's farm yet. Parts of
+        // it arriving count as progress, however slow the line.
+        if ((_f[$ "first_since"] ?? -1) < 0 || _rt.frame - (mt_sync_state()[$ "coming_frame"] ?? -100000) < 300) { _f.first_since = _rt.frame; }
+        if (_rt.frame - _f.first_since < (_rt.online ? 90 : 30) * 60) { return; }
+        mt_farm_offline_popup(_rt.link_alive ? "Could not get the host's farm yet. Nothing you do now is saved." : mt_farm_helper_text(), true);
+        _f.gone_next = _rt.frame + 2 * 60 * 60;
+        return;
+    }
     if (_rt.online) { _f.offline_since = -1; return; }      // back, waiting for the world
     if (_f.offline_since < 0) { _f.offline_since = _rt.frame; }
     if (!_f.host_left && _rt.frame - _f.offline_since < 30 * 60) { return; }
-    mt_farm_offline_popup("The host is gone. Nothing you do now is saved.", true);
+    mt_farm_offline_popup(_rt.link_alive ? "The host is gone. Nothing you do now is saved." : mt_farm_helper_text(), true);
     _f.gone_next = _rt.frame + 2 * 60 * 60;     // ask again after two minutes of waiting
+}
+
+function mt_farm_helper_text() {
+    return "The Mistria Together helper on this computer stopped. Run its installer to start it again. Nothing you do now is saved.";
 }
 
 function mt_farm_offline_popup(_text, _can_wait) {

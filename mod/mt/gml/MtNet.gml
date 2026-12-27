@@ -88,7 +88,7 @@ function mt_net_reset(_reason) {
         if (_farm.was_joined && !_farm.host_left && _rt[$ "menu_mode"] != "off" && _reason != "left the game") {
             mt_ui_toast("Connection lost, trying again. The farm is out of reach until then.");
         } else {
-            mt_ui_toast("Disconnected: " + string(_reason));
+            mt_ui_toast(_reason == "companion stopped" ? "The Mistria Together helper stopped: run its installer to play together again." : "Disconnected: " + string(_reason));
         }
     }
 }
@@ -150,7 +150,9 @@ function mt_net_dispatch_system(_t, _d) {
                 // For internet play: the address friends type (also in the panel).
                 var _hl = mt_menu_link();
                 var _hosts = _hl == undefined ? undefined : _hl[$ "hosts"];
-                if (is_array(_hosts) && array_length(_hosts) > 0) { mt_ui_toast("Friends can join at " + string(_hosts[0])); }
+                if (is_array(_hosts)) {
+                    for (var _hi = 0; _hi < min(3, array_length(_hosts)); _hi++) { mt_ui_toast("Friends can join at " + string(_hosts[_hi])); }
+                }
             } else {
                 mt_ui_toast("Joined " + mt_peer_name(_rt.host_id) + "'s farm");
             }

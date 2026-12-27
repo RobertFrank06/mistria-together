@@ -59,6 +59,8 @@ Everyone who plays needs both parts, in the same version.
    - **macOS:** if it "cannot be opened" or "cannot be verified", open **System Settings > Privacy & Security** and choose **Open Anyway** (on older versions: right-click the program and choose **Open**), then run it again.
 4. Open MOMI and press Install. MOMI needs the extracted folder with `manifest.toml` directly inside `mt`; the optional ZIP is for manual distribution only. Remove any other multiplayer mod first.
 
+**Updating:** do steps 2 to 4 again with the new package (run it, then press Install in MOMI), and restart the game. Everyone who plays together needs to update.
+
 To undo the companion setup, run `mistria-together uninstall` from a terminal in the extracted package folder (`./mistria-together uninstall` on Linux and macOS). This removes its background startup and installed companion; remove the mod through MOMI separately.
 
 ## Play
@@ -109,8 +111,8 @@ Other options: `--data-dir <folder>` if the game's data folder is not found auto
 
 - **"The Mistria Together helper is not running" in game:** run the installer once, or start `mistria-together`. The background companion writes `companion.log` in its install folder (with `--instance`, `companion_<name>.log`). If it runs but says *waiting for the game*, it is looking in the wrong place: pass `--data-dir`. For the background companion, run `mistria-together install --data-dir <folder>` once; the folder is remembered.
 - **A farm on the same network is not listed under Nearby:** a firewall may be dropping the discovery broadcast. Allow incoming UDP 7778 on the joining computer, or add the host by address with **Add friend**.
-- **Guest cannot connect:** the host's port 7777 must be reachable over TCP and UDP. Tailscale avoids the question entirely. If only UDP is blocked the session still works, movement just rides on TCP.
-- **"mod version mismatch":** everyone needs the same release of both parts.
+- **"Cannot reach ..." when joining:** the host must be in the farm and hosting it, and the host's port 7777 must be reachable over TCP and UDP. On Windows, allow Mistria Together in the firewall, for public networks too if that is what your network or VPN is set to. With a VPN, use the host's address in that VPN (the `F9` panel lists the ones it can find; ZeroTier and others show it in their own window). Tailscale avoids the question entirely. If only UDP is blocked the session still works, movement just rides on TCP.
+- **"The host runs version ... and you run ..."** or **"mod version mismatch":** everyone needs the same release of both parts; see *Updating* above.
 - Logs: **Copy logs for a bug report** in the in-game `F9` panel (or `mistria-together logs`) collects everything into one ZIP. By hand: `companion.log` in the companion's install folder, and `mod_data/mistria_together/logs/mistria_together.log`.
 
 ## How it works

@@ -246,7 +246,7 @@ function mt_menu_on_disconnect() {
         var _n = array_length(_rt.peer_ids);
         _text = "This ends the session for " + string(_n) + (_n == 1 ? " player." : " players.");
     }
-    var _what = mt_is_host() ? "Stop hosting" : "Leave";
+    var _what = mt_is_host() || _rt[$ "menu_mode"] == "host" ? "Stop hosting" : "Leave";
     mt_popup("disconnect_confirm", _what, _text, [["Cancel"], [_what, mt_menu_do_disconnect]]);
 }
 

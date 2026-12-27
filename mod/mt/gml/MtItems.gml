@@ -366,16 +366,61 @@ function mt_items_chest_key(_node) {
     return json_stringify(mt_sync_grid_ref(GRID)) + "@" + string(_node.top_left_x) + ":" + string(_node.top_left_y);
 }
 
+// Objects that hold items and open the storage menu: chests, the shipping bin,
+// apiaries and other factories, the animals' feeder.
+function mt_items_is_storage(_node) {
+    if (_node[$ "inventory"] == undefined) { return false; }
+    return _node.prototype[$ "interaction_chest"] != undefined || _node.prototype[$ "factory"] != undefined || _node.object_id == ObjectId.AutoFeeder;
+}
+
+// The box of a quest this player does not have at that stage: the game looks the
+// quest up to build the menu, and stops when it is not there.
+function mt_items_foreign_quest_box(_node) {
+    if (_node.object_id != ObjectId.TurnInBox || _node[$ "building_box"] != undefined) { return false; }
+    var _q = _node[$ "quest_id"];
+    if (_q == undefined || !QUEST_LOG.active.contains_key(_q)) { return true; }
+    var _active = QUEST_LOG.active.get(_q);
+    return _active.quest.tasks.get(_active.current_stage).requirements[Requirement.SuppliedItems] == undefined;
+}
+
+// Each player has the town's repair quests for themselves, but the box stands in
+// the shared world: the first to hand in takes it away. Whoever still needs it
+// gets it back, or the journal looks into a box that is not there.
+function mt_items_quest_boxes() {
+    var _names = QUEST_LOG.active.keys();
+    for (var _i = 0; _i < array_length(_names); _i++) {
+        var _active = QUEST_LOG.active.get(_names[_i]);
+        var _task = _active.quest.tasks.get(_active.current_stage);
+        var _req = _task == undefined ? undefined : _task.requirements[Requirement.SuppliedItems];
+        if (_req == undefined) { continue; }
+        for (var _j = 0; _j < array_length(_req); _j++) {
+            if (_req[_j].type != SupplyType.Chest) { continue; }
+            var _point = trellis_point_location_position(_req[_j].point);
+            var _grid = GRIDS[_point.location_id];
+            var _ni = _grid.node_index_for_cell(_point.pos.x div 8, _point.pos.y div 8);
+            if (_grid.node_object_id[_ni] == ObjectId.TurnInBox) { continue; }
+            var _box = _grid.write_node(_point.pos.x div 8, _point.pos.y div 8, ObjectId.TurnInBox);
+            if (_box != undefined) { _box.quest_id = _names[_i]; mt_log("quest box of " + string(_names[_i]) + " put back"); }
+        }
+    }
+}
+
 // object.interact: storage chests and the shipping bin are used by one player at a time.
 function mt_items_on_interact(_node) {
+    try {
+        if (mt_items_foreign_quest_box(_node)) {
+            mt_ui_toast("This box belongs to a quest you do not have.");
+            return true;
+        }
+    } catch (_eq) { mmapi_warn_rate_limited("mt_quest_box", MT_MOD, "could not check the quest box: " + string(_eq)); }
     if (!mt_night_active()) {
         // Nobody to lock it against yet; see mt_items_lock_open_chest.
-        if (_node.prototype[$ "interaction_chest"] != undefined) { mt_items_state().solo_node = _node; }
+        if (mt_items_is_storage(_node)) { mt_items_state().solo_node = _node; }
         return undefined;
     }
     try {
         if (_node.object_id == ObjectId.TesseraeTree) { return mt_items_tree_interact(_node); }
-        if (_node.prototype.interaction_chest == undefined || !mt_sync_grid_shared(GRID)) { return undefined; }
+        if (!mt_items_is_storage(_node) || !mt_sync_grid_shared(GRID)) { return undefined; }
         var _it = mt_items_state();
         var _key = mt_items_chest_key(_node);
         if (_it.ok_key == _key) { _it.ok_key = ""; _it.held = _key; _it.held_node = _node; return undefined; }
@@ -818,6 +863,10 @@ function mt_items_tick() {
         struct_remove(_st, "cut_drops");
         struct_remove(_st, "cut_own");
         struct_remove(_st, "cut_seen");
+    }
+    if (__mt_rt().frame % 60 == 41 && mt_sync_state().adopted != false) {
+        try { mt_items_quest_boxes(); }
+        catch (_eb) { mmapi_warn_rate_limited("mt_quest_boxes", MT_MOD, "could not look after the quest boxes: " + string(_eb)); }
     }
     try { mt_items_note_room(); }
     catch (_e7) { mmapi_warn_rate_limited("mt_items_room", MT_MOD, "could not follow the room's items: " + string(_e7)); }

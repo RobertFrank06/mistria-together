@@ -542,6 +542,9 @@ function mt_money_on_message(_peer, _t, _d) {
             // Any player can send this: ignore anything that is not a sane amount.
             if (!is_numeric(_d[$ "a"]) || abs(_d.a) > 100000000 || _d.a != floor(_d.a)) { break; }
             var _amt = _d.a;
+            // Told again even if another player's change cancels this one out:
+            // the sender has already changed its own copy.
+            _m.balance_sent = undefined;
             // X1: a refused spend left the goods with the buyer. It is a debt,
             // taken from what that player earns next in the shared wallet.
             // Kept by farmhand, not by player number: a number changes on a

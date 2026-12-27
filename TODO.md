@@ -37,13 +37,15 @@ V, X and Y: `git show 2628117:HANDOFF.md`).
 - **Both drop at the summary (relay).** If the host's connection drops too while
   everyone sits at the summary and all return before anyone goes on, the night is
   announced a second time with an empty bin. Narrow; found by reading.
-- **Museum set finished while cut off.** The donation arrives after the return,
-  but the others do not get the set's reward. Found by reading.
 - **Lost answer.** A Tesserae Tree's answer lost in a drop uses the tree up without
   coins; a lost `rg` leaves that day's renown out of the farm's rank.
-- **Eight players, weak upload.** Poses go to everybody 20 times a second, also to
-  players in other places: an estimated 2 Mbit/s of upload for the host with eight
-  players walking. Not measured.
+- **Town repairs together.** Each player has the repair quests for themselves but
+  the donation box is shared; a box handed in by another player is put back empty
+  for whoever still has the quest (`quest_box_shared`). Sharing the quests
+  themselves would need a rule in `DESIGN.md`. Decide.
+- **Loading a world freezes a farmhand.** 0.5-0.6 s on a big farm (1400 objects, 60
+  chests), each morning and when a building is finished; the host writes its farm in
+  90 ms (`spike_big_farm`). Slicing the load would show a half-loaded world.
 - **World transfer before small messages.** On a slow line chat, pickups and chests
   wait for a world being sent. Sending them first would let a change overtake the
   snapshot that lacks it (animals, museum have no `ws` check): needs care.

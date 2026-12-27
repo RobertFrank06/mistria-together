@@ -304,6 +304,46 @@ function mt_progress_guard_ryis(_inst) {
     }
 }
 
+// Every animal as this game has it, for the host to tell later what changed since
+// a world was sent (mt_progress_animals_catch_up).
+function mt_progress_animals_now() {
+    var _places = mt_progress_animal_places();
+    var _out = {};
+    var _list = get_all_animals();
+    for (var _i = 0; _i < _list.count(); _i++) {
+        var _a = _list.get(_i);
+        var _key = string(_a.idx);
+        _out[$ _key] = { i: _a.idx, pat: _a.has_been_pat ? 1 : 0, eaten: _a.has_eaten ? 1 : 0, hp: _a.heart_points, w: _places[$ _key],
+            o: _a.is_home() ? 0 : 1, bt: _a[$ "ate_breeding_treat"] == true ? 1 : 0, bw: is_numeric(_a[$ "breeding_with"]) ? _a.breeding_with : -1 };
+    }
+    var _names = struct_get_names(_places);
+    for (var _n = 0; _n < array_length(_names); _n++) {
+        if (_out[$ _names[_n]] == undefined) { _out[$ _names[_n]] = { i: real(_names[_n]), pat: 0, eaten: 0, hp: 0, w: _places[$ _names[_n]], o: 0, bt: 0, bw: -1 }; }
+    }
+    return _out;
+}
+
+// Host: a world was sent to a player who loaded it only now. Pets, feeds and moves
+// since then went to the world it replaced: tell them again.
+function mt_progress_animals_catch_up(_to, _base) {
+    var _now = mt_progress_animals_now();
+    var _keys = struct_get_names(_now);
+    for (var _k = 0; _k < array_length(_keys); _k++) {
+        var _n = _now[$ _keys[_k]];
+        var _b = _base[$ _keys[_k]];
+        if (_b == undefined) { continue; }
+        if (is_numeric(_n.w) && _n.w != _b.w) { mt_send(_to, { t: "dc", i: _n.i, w: _n.w }); }
+        if (_n.pat > _b.pat || _n.eaten > _b.eaten) {
+            var _msg = { t: "an", i: _n.i, pat: _n.pat, eaten: _n.eaten };
+            // Added only where the flag is new: not to a world that has it already.
+            if (_n.hp > _b.hp) { _msg.hp = _n.hp - _b.hp; }
+            mt_send(_to, _msg);
+        }
+        if (_n.o != _b.o && _n.i != ARI.held_animal_id) { mt_send(_to, { t: "an", i: _n.i, o: _n.o }); }
+        if (_n.bt > _b.bt) { mt_send(_to, { t: "an", i: _n.i, bt: 1, bw: _n.bw }); }
+    }
+}
+
 function mt_progress_apply_animal(_d) {
     var _a = find_animal(_d.i);
     if (_a == undefined) { return; }
@@ -534,9 +574,14 @@ function mt_progress_fulfill_mod(_i) {
 
 function mt_progress_apply_unlocks(_list) {
     if (!is_array(_list)) { return; }
+    var _market = requirements_pass(Requirement.SaturdayMarketUnlocked);
     for (var _k = 0; _k < array_length(_list); _k++) {
         var _i = _list[_k];
         if (is_numeric(_i) && _i >= 0 && _i < WorldMod.LEN && !world_mod_enabled(_i)) { mt_progress_fulfill_mod(_i); }
+    }
+    // A farmhand who joins on a Saturday learns only here that there is a market.
+    if (!_market && !mt_is_host() && CURRENT_LOCATION_ID != LocationId.Town && requirements_pass(Requirement.SaturdayMarketUnlocked)) {
+        SATURDAY_MARKET.on_new_day(undefined);
     }
 }
 
@@ -620,24 +665,39 @@ function mt_progress_tick() {
         try { mt_progress_fish_trap_tick(); }
         catch (_ef) { mmapi_warn_rate_limited("mt_fish_trap", MT_MOD, "fish trap scan failed: " + string(_ef)); }
     }
-    if (!mt_night_active() || _rt.frame % 60 != 7) { return; }
+    if (!mt_night_active()) { return; }
+    // Once a second each, not all in the same frame.
+    var _turn = _rt.frame % 60;
+    if (_turn != 7 && _turn != 22 && _turn != 37 && _turn != 52) { return; }
     try {
+        if (_turn == 22) { mt_progress_daycare_scan(); return; }
+        if (_turn == 37) {
+            mt_progress_rank_tick();
+            mt_progress_perks_tick();
+            mt_progress_marriage_tick();
+            return;
+        }
+        if (_turn == 52) { mt_progress_unlocks_tick(); return; }
         if (MAXIMUM_REACHED_DUNGEON_LEVEL > _p.depth_sent) {
             _p.depth_sent = MAXIMUM_REACHED_DUNGEON_LEVEL;
             mt_send(MT_TO_ALL, { t: "md", l: MAXIMUM_REACHED_DUNGEON_LEVEL });
         }
         mt_progress_animals_scan();
-        mt_progress_daycare_scan();
-        mt_progress_rank_tick();
-        mt_progress_perks_tick();
-        mt_progress_marriage_tick();
         // The museum only grows: a guest that donated while it was offline
         // tells everybody once the world is in place (X35).
         if (!mt_is_host() && !(_p[$ "museum_sent"] ?? false) && mt_sync_state().adopted) {
             _p.museum_sent = true;
             var _mine = mt_progress_museum_list();
-            if (array_length(_mine) > 0) { mt_send(MT_TO_ALL, { t: "mu", l: _mine }); }
+            if (array_length(_mine) > 0) { mt_send(MT_TO_ALL, { t: "mu", l: _mine, r: 1 }); }      // new to them: given while cut off, so a finished set rewards them
         }
+    } catch (_e) {
+        mmapi_warn_rate_limited("mt_progress", MT_MOD, "progress scan failed: " + string(_e));
+    }
+}
+
+// Repairs, bridges and other world mods, both ways.
+function mt_progress_unlocks_tick() {
+    var _p = mt_progress_state();
         if (!mt_is_host()) {
             // X36: a repair or bridge a guest paid for goes to the host, which
             // takes the union and tells everybody.
@@ -662,9 +722,6 @@ function mt_progress_tick() {
                 mt_send(MT_TO_ALL, { t: "wu", l: _u, sc: _sc });
             }
         }
-    } catch (_e) {
-        mmapi_warn_rate_limited("mt_progress", MT_MOD, "progress scan failed: " + string(_e));
-    }
 }
 
 // Host: a newcomer (and every morning) gets the whole picture.

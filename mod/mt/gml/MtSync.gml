@@ -210,10 +210,18 @@ function mt_sync_send_snapshot(_to) {
     }
     var _dyn_count = DYNAMIC_GRIDS == undefined ? 0 : DYNAMIC_GRIDS.count();
     for (var _d = 0; _d < _dyn_count; _d++) { array_push(_rooms, { loc: -1, dyn: _d }); }
+    var _ws = mt_sync_order_in_world(_s);
+    // The animals as they are now, for whoever loads this world later. The oldest
+    // of worlds with the same number: it tells rather too much than too little.
+    try {
+        var _bases = _s[$ "animal_bases"];
+        if (_bases == undefined || _bases.cal != CALENDAR.time) { _bases = { cal: CALENDAR.time, at: {} }; _s.animal_bases = _bases; }
+        if (_bases.at[$ string(_ws)] == undefined) { _bases.at[$ string(_ws)] = mt_progress_animals_now(); }
+    } catch (_ea) { mmapi_warn_rate_limited("mt_animal_base", MT_MOD, "could not note the animals: " + string(_ea)); }
     _s.job = {
         to: _to,
         n: _s.snap_seq,
-        ws: mt_sync_order_in_world(_s), // changes up to this number are already in here
+        ws: _ws, // changes up to this number are already in here
         cal: CALENDAR.time,
         rooms: _rooms,
         next: 0,
@@ -675,6 +683,7 @@ function mt_sync_apply_snapshot(_snap, _terrain_buffer) {
     _s.grid = undefined;    // re-baseline change detection against the new grid
     mt_log("applied world snapshot (" + string(_applied) + "/" + string(array_length(_locations)) + " locations) in "
         + string(round((get_timer() - _started) / 1000)) + " ms");
+    _os.apply_us = get_timer() - _started;
 }
 
 // A snapshot could not be applied (in part, or it threw half way): the world
@@ -709,6 +718,9 @@ function mt_sync_catch_up_morning(_days_before = undefined) {
         CALENDAR.time = _final;
     }
     try { ARI.inbox.on_new_day(); } catch (_e3) { mmapi_warn_rate_limited("mt_catch_up_inbox", MT_MOD, "mailbox catch-up failed: " + string(_e3)); }
+    // The Saturday market and the Inn's menu belong to the day too.
+    try { SATURDAY_MARKET.on_new_day(undefined); INN_STOCK = create_store_stock(Store.Inn); }
+    catch (_e5) { mmapi_warn_rate_limited("mt_catch_up_stores", MT_MOD, "market catch-up failed: " + string(_e5)); }
     mt_log("snapshot moved this game to a later day: ran the morning's player steps once");
 }
 
@@ -1268,6 +1280,7 @@ function mt_sync_scan_cell(_s, _grid, _ni, _xx, _yy) {
             if (_sig != undefined) {
                 _s.sigs[$ _new_key] = _sig;
                 _s.sig_frame[$ _new_key] = __mt_rt().frame;
+                mt_sync_far_update(_s, _grid, _grid.node_parent[_ni], _sig);
             }
         }
     }
@@ -1287,13 +1300,13 @@ function mt_sync_scan_cell(_s, _grid, _ni, _xx, _yy) {
 
 // Objects next to the player can change without moving (a tree losing
 // hit points, a chest gaining items): compare their serialized form.
-function mt_sync_scan_signatures(_s, _grid, _cx, _cy, _radius) {
+function mt_sync_scan_signatures(_s, _grid, _cx, _cy, _radius, _from_y, _to_y) {
     var _frame = __mt_rt().frame;
     var _w = _grid.dims.x;
     var _x0 = max(0, _cx - _radius);
-    var _y0 = max(0, _cy - _radius);
+    var _y0 = max(0, _cy - _radius, _from_y);
     var _x1 = min(_w - 1, _cx + _radius);
-    var _y1 = min(_grid.dims.y - 1, _cy + _radius);
+    var _y1 = min(_grid.dims.y - 1, _cy + _radius, _to_y);
     var _seen = {};
     for (var _yy = _y0; _yy <= _y1; _yy++) {
         for (var _xx = _x0; _xx <= _x1; _xx++) {
@@ -1326,7 +1339,7 @@ function mt_sync_check_signature(_s, _grid, _p, _key, _frame) {
         if (_last != undefined && _frame - _last < 30) { return; }
         _s.sig_frame[$ _key] = _frame;
         _s.sigs[$ _key] = mt_sync_emit_object(_grid, _p, false, _data, _sig) ?? _sig;
-        mt_sync_far_update(_s, _grid, _p, _sig);
+        mt_sync_far_update(_s, _grid, _p, _s.sigs[$ _key]);
     }
 }
 
@@ -1378,7 +1391,15 @@ function mt_sync_prime_storage(_s, _grid) {
         if (!mt_sync_object_synced(_node.object_id)) { continue; }
         if (mt_sync_node_in_grid(_grid, _node)) {
             var _key = string(_node.top_left_x) + ":" + string(_node.top_left_y);
-            if (_s.sigs[$ _key] == undefined) { mt_sync_check_signature(_s, _grid, _node, _key, __mt_rt().frame); }
+            if (_s.sigs[$ _key] != undefined) { continue; }
+            // Known from before, also while the player was elsewhere: reading every
+            // chest again cost several frames on a big farm. What changed since is
+            // found by the chest scan, one after the other.
+            var _fk = mt_sync_far_key(_grid, _node);
+            if (_s[$ "far_sigs"] == undefined) { _s.far_sigs = {}; }
+            if (_s.far_sigs[$ _fk] != undefined) { _s.sigs[$ _key] = _s.far_sigs[$ _fk]; continue; }
+            mt_sync_check_signature(_s, _grid, _node, _key, __mt_rt().frame);
+            if (_s.sigs[$ _key] != undefined) { _s.far_sigs[$ _fk] = _s.sigs[$ _key]; }
             continue;
         }
         for (var _g = 0; _g < array_length(_grids); _g++) {
@@ -1418,8 +1439,10 @@ function mt_sync_scan() {
         return;
     }
     if (_s.grid != _grid || _s.oid == undefined || array_length(_s.oid) != _grid.node_len) {
+        var _t0 = get_timer();
         mt_sync_baseline(_grid);
         mt_sync_prime_storage(_s, _grid);
+        _s.enter_us = get_timer() - _t0;
         return;
     }
     var _started = get_timer();
@@ -1441,8 +1464,11 @@ function mt_sync_scan() {
         }
         // What is within the player's reach is looked at every time: that is
         // what they hit, load or harvest.
-        mt_sync_scan_signatures(_s, _grid, _cx, _cy,
-            _rt.frame % (MT_SYNC_NEAR_INTERVAL * MT_SYNC_SIG_INTERVAL) == 0 ? MT_SYNC_NEAR_RADIUS : MT_SYNC_REACH_RADIUS);
+        mt_sync_scan_signatures(_s, _grid, _cx, _cy, MT_SYNC_REACH_RADIUS, _cy - MT_SYNC_REACH_RADIUS, _cy + MT_SYNC_REACH_RADIUS);
+        // The rest a few rows at a time, not all in one frame.
+        var _rows = ceil((2 * MT_SYNC_NEAR_RADIUS + 1) / MT_SYNC_SIG_INTERVAL);
+        var _from = _cy - MT_SYNC_NEAR_RADIUS + ((_rt.frame div MT_SYNC_NEAR_INTERVAL) % MT_SYNC_SIG_INTERVAL) * _rows;
+        mt_sync_scan_signatures(_s, _grid, _cx, _cy, MT_SYNC_NEAR_RADIUS, _from, _from + _rows - 1);
     } else {
         if (_rt.frame % 5 == 1) { mt_sync_scan_storage(_s, _grid); }
         var _n = _grid.node_len;
@@ -1464,7 +1490,9 @@ function mt_sync_scan() {
         mt_sync_publish({ t: "wt", g: mt_sync_grid_ref(_grid), c: _cells });
         _s.sent += 1;
     }
-    _s.scan_us = _s.scan_us * 0.95 + (get_timer() - _started) * 0.05;
+    var _scan_us = get_timer() - _started;
+    _s.scan_us = _s.scan_us * 0.95 + _scan_us * 0.05;
+    _s.scan_worst_us = max(_s[$ "scan_worst_us"] ?? 0, _scan_us);
 }
 
 // ---------------------------------------------------------------------------
@@ -1904,6 +1932,10 @@ function mt_sync_on_message(_peer, _t, _d) {
         case "wa":
             if (mt_is_host() && is_numeric(_d[$ "ws"])) { mt_sync_resend(_peer.id, _d.ws); }
             if (mt_is_host()) { mt_sync_send_photos(_peer.id); }
+            if (mt_is_host() && _s[$ "animal_bases"] != undefined && _s.animal_bases.cal == CALENDAR.time) {
+                var _base = _s.animal_bases.at[$ string(_d[$ "ws"])];
+                if (_base != undefined) { mt_progress_animals_catch_up(_peer.id, _base); }
+            }
             break;
         case "wo":
         case "wd":

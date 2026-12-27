@@ -633,7 +633,9 @@ function mt_panel_open(_unused = 0) {
         mt_screen_button(_s, "Say something", mt_chat_open, [], 0, 1, 34);
         if (mt_is_host()) {
             var _hosts = _link[$ "hosts"];
-            if (is_array(_hosts) && array_length(_hosts) > 0) { mt_screen_label(_s, "Join at: " + string(_hosts[0])); }
+            if (is_array(_hosts)) {
+                for (var _hi = 0; _hi < min(3, array_length(_hosts)); _hi++) { mt_screen_label(_s, "Join at: " + string(_hosts[_hi])); }
+            }
             var _paused = mt_world_state().st_paused;
             mt_screen_button(_s, _paused ? "Resume game" : "Pause game", mt_menu_toggle_pause, [], 0, 2);
             mt_screen_button(_s, "Mines: " + (mt_world_state().mines ? "On" : "Off"), mt_menu_toggle_mines, [!mt_world_state().mines], 1, 2);
@@ -653,7 +655,11 @@ function mt_panel_open(_unused = 0) {
     } else {
         var _detail = is_string(_link[$ "detail"]) ? _link.detail : "";
         mt_screen_label(_s, _mode == "host" ? "Starting to host..." : "Connecting to " + mt_ui_fit(string(_link[$ "addr"]), 18) + "...");
-        if (_detail != "" && _link[$ "state"] == "error") { mt_screen_label(_s, _detail); }
+        if (_detail != "" && _link[$ "state"] == "error") {
+            // The whole text does not fit in a line of the panel.
+            var _far = string_pos("cannot reach", _detail) > 0 || string_pos("no answer", _detail) > 0;
+            mt_screen_label(_s, _far ? "No answer yet, still trying." : _detail);
+        }
     }
     mt_screen_button(_s, "Copy logs for a bug report", mt_menu_copy_logs, [], 0, 1, 34);
     if (_mode != "off" || _rt.online) {

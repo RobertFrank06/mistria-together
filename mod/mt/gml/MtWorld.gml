@@ -239,7 +239,8 @@ function mt_world_on_time(_peer, _d) {
     if (WEATHER != undefined) {
         try {
             if (is_array(_d[$ "fc"])) { WEATHER.forecast = _d.fc; }
-            if (_d[$ "w"] != undefined && _d.w != WEATHER.weather) {
+            // A farmhand's own Summon Rain lasts until it leaves the room, as alone.
+            if (_d[$ "w"] != undefined && _d.w != WEATHER.weather && WEATHER.under_spell != true) {
                 if (_d[$ "us"] == 1) {
                     // The host's Summon Rain waters where the host stands only;
                     // do not let set_weather water this farm too (X48).
