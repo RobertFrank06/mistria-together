@@ -975,8 +975,8 @@ function mt_dev_run(_cmd) {
             break;
         case "twin_chest":
             // A chest on the first free cell of this room, away from the player.
-            var _px = floor(obj_ari.x / OBJECT_CELL_SIZE);
-            var _py = floor(obj_ari.y / OBJECT_CELL_SIZE);
+            var _px = floor(obj_ari.x / MT_CELL);
+            var _py = floor(obj_ari.y / MT_CELL);
             var _put = undefined;
             for (var _ty = 2; _ty < GRID.dims.y - 2 && _put == undefined; _ty++) {
                 for (var _tx = 2; _tx < GRID.dims.x - 2 && _put == undefined; _tx++) {
@@ -1047,8 +1047,8 @@ function mt_dev_run(_cmd) {
             if (_fpb == undefined || _fpb[$ "child_grid"] == undefined) { throw "no feeder platform here"; }
             // Stand beside it, as a player filling it does (`walk_only`: only
             // that, so the sync scan sees the empty platform first).
-            obj_ari.x = (_fpb.top_left_x + 1) * OBJECT_CELL_SIZE;
-            obj_ari.y = (_fpb.top_left_y + 4) * OBJECT_CELL_SIZE;
+            obj_ari.x = (_fpb.top_left_x + 1) * MT_CELL;
+            obj_ari.y = (_fpb.top_left_y + 4) * MT_CELL;
             if (_cmd[$ "walk_only"] == true) { _val = { stock: -1 }; break; }
             var _fpn = undefined;
             for (var _fpy = 0; _fpy < _fpb.child_grid.dims.y && _fpn == undefined; _fpy++) {
@@ -1138,8 +1138,8 @@ function mt_dev_run(_cmd) {
             // A Clod Bomb thrown onto cell x, y, as AriFsm's throw makes one
             // (obj_player_bomb; it explodes after 120 frames and breaks grid
             // objects within 32 px).
-            var _bx = _cmd.x * OBJECT_CELL_SIZE + 8;
-            var _by = _cmd.y * OBJECT_CELL_SIZE + 8;
+            var _bx = _cmd.x * MT_CELL + 8;
+            var _by = _cmd.y * MT_CELL + 8;
             var _bomb = instance_create_layer(_bx, _by, "Instances", obj_player_bomb);
             _bomb.final_x = _bx;
             _bomb.final_y = _by;
@@ -1239,8 +1239,8 @@ function mt_dev_run(_cmd) {
             // At least 10 cells (80 px) away: the game pulls loose items
             // toward the player from 50 px, and a reward dropped closer was
             // sometimes picked up before a scenario could count it.
-            var _fpx = floor(obj_ari.x / OBJECT_CELL_SIZE);
-            var _fpy = floor(obj_ari.y / OBJECT_CELL_SIZE);
+            var _fpx = floor(obj_ari.x / MT_CELL);
+            var _fpy = floor(obj_ari.y / MT_CELL);
             var _foid = string_to_object_id(_cmd.object);
             var _fput = undefined;
             for (var _fy = _fpy - 20; _fy < _fpy + 20 && _fput == undefined; _fy += 2) {
@@ -1870,7 +1870,7 @@ function mt_dev_run(_cmd) {
                 x: _bx, y: _by, in_grid: _in_grid, bins: shipping_bins().count(), storage: STORAGE_NODES.count(),
                 cat: string(object_id_to_object_category(_bn.object_id)), synced: mt_sync_object_synced(_bn.object_id),
                 known: _bs.sigs[$ (string(_bx) + ":" + string(_by))] != undefined, grid_shared: mt_sync_grid_shared(GRID),
-                tracking: _bs.grid == GRID, player: [floor(obj_ari.x / OBJECT_CELL_SIZE), floor(obj_ari.y / OBJECT_CELL_SIZE)],
+                tracking: _bs.grid == GRID, player: [floor(obj_ari.x / MT_CELL), floor(obj_ari.y / MT_CELL)],
                 adopted: _bs.adopted, sent: _bs.sent, received: _bs.received,
             };
             break;
@@ -2421,8 +2421,8 @@ function mt_dev_object_cell(_x, _y) {
 
 function mt_sync_dev_command(_cmd) {
     var _val = undefined;
-    var _cx = floor(obj_ari.x / OBJECT_CELL_SIZE);
-    var _cy = floor(obj_ari.y / OBJECT_CELL_SIZE);
+    var _cx = floor(obj_ari.x / MT_CELL);
+    var _cy = floor(obj_ari.y / MT_CELL);
     var _x = (_cmd[$ "x"] ?? (_cx + 2));
     var _y = (_cmd[$ "y"] ?? (_cy + 2));
     switch (_cmd[$ "cmd"]) {
@@ -2549,7 +2549,7 @@ function mt_sync_dev_command(_cmd) {
             var _ffc = 0;
             for (var _ffy = 6; _ffy < GRID.dims.y - 6 && _ffn < _cmd.n; _ffy += 2) {
                 for (var _ffx = 6; _ffx < GRID.dims.x - 6 && _ffn < _cmd.n; _ffx += 2) {
-                    var _ffok = abs(_ffx * OBJECT_CELL_SIZE - obj_ari.x) + abs(_ffy * OBJECT_CELL_SIZE - obj_ari.y) > 40;
+                    var _ffok = abs(_ffx * MT_CELL - obj_ari.x) + abs(_ffy * MT_CELL - obj_ari.y) > 40;
                     for (var _ffo = 0; _ffo < 4 && _ffok; _ffo++) {
                         if (GRID.node_object_id[GRID.node_index_for_cell(_ffx + _ffo % 2, _ffy + _ffo div 2)] != undefined) { _ffok = false; }
                     }
@@ -2679,8 +2679,8 @@ function mt_sync_dev_command(_cmd) {
 function mt_sync_digest(_scope = "near", _radius = 14) {
     var _out = [];
     if (GRID == undefined || !instance_exists(obj_ari)) { return _out; }
-    var _cx = floor(obj_ari.x / OBJECT_CELL_SIZE);
-    var _cy = floor(obj_ari.y / OBJECT_CELL_SIZE);
+    var _cx = floor(obj_ari.x / MT_CELL);
+    var _cy = floor(obj_ari.y / MT_CELL);
     var _x0 = 0; var _y0 = 0; var _x1 = GRID.dims.x - 1; var _y1 = GRID.dims.y - 1;
     if (_scope != "grid") {
         _x0 = max(0, _cx - _radius); _x1 = min(_x1, _cx + _radius);

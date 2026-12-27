@@ -358,3 +358,22 @@ async fn poses_go_over_tcp_to_a_player_who_gets_no_udp() {
         assert_eq!(got, over_udp, "hello body {body:?}");
     }
 }
+
+/// Hosting again right after stopping: what still holds the port for a moment
+/// must not make the new session fail.
+#[tokio::test(flavor = "multi_thread")]
+async fn hosting_waits_for_a_port_that_is_being_released() {
+    let held = tokio::net::UdpSocket::bind("127.0.0.1:0").await.unwrap();
+    let addr = held.local_addr().unwrap();
+    let release = tokio::spawn(async move {
+        tokio::time::sleep(Duration::from_millis(500)).await;
+        drop(held);
+    });
+    let cfg = HubConfig {
+        password: None,
+        host_key: None,
+    };
+    let hub = Hub::start(addr, cfg).await.expect("the port came free");
+    assert_eq!(hub.tcp_addr, addr);
+    release.await.unwrap();
+}

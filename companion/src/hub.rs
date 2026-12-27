@@ -133,13 +133,22 @@ impl Hub {
                 }
             }
         } else {
-            let listener = TcpListener::bind(bind)
-                .await
-                .map_err(|e| anyhow!("cannot listen on {bind}: {e}"))?;
-            let tcp_addr = listener.local_addr()?;
-            let udp = UdpSocket::bind(tcp_addr)
-                .await
-                .map_err(|e| anyhow!("cannot bind UDP {tcp_addr}: {e}"))?;
+            // A session that was just stopped can hold the port a moment longer
+            // (its connections are still ending), so a taken port is tried
+            // again for a while.
+            let give_up = Instant::now() + PORT_WAIT;
+            let (listener, tcp_addr, udp) = loop {
+                match bind_pair(bind).await {
+                    Ok(pair) => break pair,
+                    Err((e, _))
+                        if e.kind() == std::io::ErrorKind::AddrInUse
+                            && Instant::now() < give_up =>
+                    {
+                        tokio::time::sleep(Duration::from_millis(100)).await;
+                    }
+                    Err((e, what)) => return Err(anyhow!("{what} {bind}: {e}")),
+                }
+            };
             bound = Some((listener, tcp_addr, udp));
         }
         let (listener, tcp_addr, udp) = bound.expect("a bind attempt either succeeded or returned");
@@ -220,6 +229,22 @@ impl Drop for Hub {
     fn drop(&mut self) {
         self.stop();
     }
+}
+
+/// How long a new session waits for a port that is taken.
+const PORT_WAIT: Duration = Duration::from_secs(3);
+
+/// TCP and UDP on the same address; the error says which one failed.
+async fn bind_pair(
+    bind: SocketAddr,
+) -> std::result::Result<(TcpListener, SocketAddr, UdpSocket), (std::io::Error, &'static str)> {
+    let tcp = |e| (e, "cannot listen on");
+    let listener = TcpListener::bind(bind).await.map_err(tcp)?;
+    let addr = listener.local_addr().map_err(tcp)?;
+    let udp = UdpSocket::bind(addr)
+        .await
+        .map_err(|e| (e, "cannot bind UDP"))?;
+    Ok((listener, addr, udp))
 }
 
 fn random_token() -> u64 {
@@ -600,6 +625,8 @@ async fn serve(
     }
 
     remove_peer(&state, id, "left");
+    // Not held through the grace period below: the player may host again now.
+    drop(udp);
     // Dropping the peer dropped its sender; the writer drains and exits.
     if !writer_done {
         // A writer stuck on a socket nobody reads would hold its queue for

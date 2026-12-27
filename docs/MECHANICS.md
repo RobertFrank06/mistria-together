@@ -149,7 +149,7 @@ Minecraft from their wikis). "Decision" is the proposed rule for this mod.
 | Other players on the map | | | names in the world and the Tab list | name tags in the world; not on the map (`Menu.Map`) | Worth adding: a marker per player on the map. Question for the maintainer |
 | Who is online, ping | the Social tab lists online players | `/playing` | `/list`, Tab | F9 panel: names and ping | OK as it is |
 | Kick, ban | host: `/kick`, `/ban` | server console | operators | none; only the password keeps people out, and the hub drops a player who stops reading | Worth adding: the host can kick from the F9 panel (a ban = a password change today). Question for the maintainer |
-| Inviting friends | Steam/GOG invites, invite code | Steam invites, IP | LAN list, IP, Realms | LAN list (Nearby), saved friends, address, relay | OK; Steam invites need the Steam API, out of scope |
+| Inviting friends | Steam/GOG invites, invite code | Steam invites, IP | LAN list, IP, Realms | LAN list (Nearby), saved friends, address, relay | Planned: Steam invites as the main way in (`DESIGN.md` section 14, `TODO.md` section 1); today LAN list, address and relay |
 | The host leaves | the farm closes for farmhands | the session ends | LAN world closes; servers stay | the session ends, the farmhand is told nothing of its day is saved (`host_gone_notice`) | OK, as Stardew |
 | Playing while the host is offline | no | no (Host & Play) | only on servers | no: a farmhand save cannot load alone | OK, as Stardew (DESIGN: the host's save is the world) |
 | Dedicated server | community only | yes | yes | a relay passes traffic, but the world still runs in the host's game | OK; a world server would need the game itself, out of scope |

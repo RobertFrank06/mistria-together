@@ -9,6 +9,8 @@
 // and the companion does all of the networking.
 
 #macro MT_MOD "mistria_together"
+// Pixels in a grid cell. The game's own name for it (OBJECT_CELL_SIZE) is gone in 1.0.9.
+#macro MT_CELL 8
 #macro MT_VERSION "1.6.2"
 // Bumped whenever game-to-game messages change shape. Peers with a different
 // value are refused by the companion before they ever reach the game.

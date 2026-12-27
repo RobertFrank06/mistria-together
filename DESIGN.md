@@ -22,7 +22,8 @@ mines) the rule is restated here in Mistria's terms.
 
 - Public matchmaking, lobbies, or dedicated servers that run without a player.
 - Merging two existing saves, or moving a farm from one host to another.
-- Verified identity (Steam accounts). Player and friend names are labels.
+- Verified identity. Player and friend names are labels. A Steam account is
+  used to reach a friend (section 14), not to decide who owns a farmhand.
 - Transport encryption. Players are told to use a trusted network or VPN.
 - Discovery across VPNs or the internet.
 - Player-versus-player combat.
@@ -256,6 +257,9 @@ navigable without leaving the screen.
   the farm has none), players online out of 8, and a lock mark for a password. The bottom button
   is **Add friend** (name and address; a hostname or address also works
   as a one-off join). The relay is chosen in Host settings.
+- **Planned, with Steam (section 14):** Steam friends who are hosting come first
+  in the Join tab, the host's panel gets **Invite friends**, and Steam's own
+  "Join Game" works. Addresses stay below as the backup.
 - Choosing a farm: a locked farm asks for its password then and there. Then
   the farmhand step: **Continue as <name>** for an existing farmhand of that
   farm, or **Create farmhand** (name, then the game's character creation).
@@ -343,6 +347,26 @@ navigable without leaving the screen.
 
 ## 14. Connections
 
+Three ways in, in this order. Steam is **decided but not built**: until it is,
+the other two are all there is.
+
+1. **Steam (planned, the main way).** The host opens a farm and invites a friend,
+   or the friend picks "Join Game" on the host's name, as in Terraria. Traffic
+   goes through Valve's network: no port forwarding, no address to share, no
+   server to run. It is spoken by the companion, not by code put inside the
+   game or in place of the game's Steam library. If Steam does not allow that
+   from a second program, this decision is looked at again before anything is
+   added to the game's process.
+2. **Direct (the backup).** Nearby farms and a hostname or address, on a home
+   network, a VPN or a forwarded port. It must always work without Steam.
+3. **Relay (for servers).** The standalone session server, for a machine that is
+   always on and for players without Steam. It is not needed to play with
+   friends, and gets fixes but no new features of its own. The project runs no
+   public relay.
+
+All three carry the same frames to the same hub, so the rules of a session never
+depend on how a player got in.
+
 - Nearby discovery uses local IPv4 UDP broadcasts. It does not cross VPNs.
 - Friends are local entries: a label and a hostname or address.
 - The host's session can be reached directly, or through a standalone relay
@@ -372,6 +396,7 @@ and an installer for each operating system.
 | 2026-12-02 | Menus follow Terraria's structure: Join and Host tabs, host settings before Play, no permanent HUD, personal preferences in the game's Settings | Fewer steps, hosting picks the farm directly, and the settings players never needed are out of sight |
 | 2026-12-10 | Town rank is shared by default, with a separate setting; most progress is shared, settings to keep parts apart can follow | The rank opens town upgrades, which are world progress |
 | 2026-12-11 | A farmhand joining with a higher rank does not raise the farm's rank | World progress belongs to the world, as in Terraria: a character does not bring another world's progress |
+| 2026-12-27 | Steam becomes the main way to join, direct addresses the backup, the relay only for servers and players without Steam | Friends join without port forwarding, addresses or a server, and Valve's network carries the traffic |
 | 2026-11-14 | A player whose day ends early waits at the overnight summary | Every day-ending path in the game runs through the same function, which the mod cannot cancel; holding the summary is the one point all paths share |
 
 ## 17. References

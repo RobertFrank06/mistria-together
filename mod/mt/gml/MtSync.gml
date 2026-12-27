@@ -773,7 +773,7 @@ function mt_sync_free_spot(_grid, _x, _y) {
         for (var _dy = -_r; _dy <= _r; _dy += 8) {
             for (var _dx = -_r; _dx <= _r; _dx += 8) {
                 if (_r > 0 && abs(_dx) != _r && abs(_dy) != _r) { continue; }
-                var _ni = _grid.try_node_index_for_cell((_x + _dx) div OBJECT_CELL_SIZE, (_y + _dy) div OBJECT_CELL_SIZE);
+                var _ni = _grid.try_node_index_for_cell((_x + _dx) div MT_CELL, (_y + _dy) div MT_CELL);
                 if (_ni == undefined) { continue; }
                 if (_grid.node_object_id[_ni] == undefined) { return { x: _x + _dx, y: _y + _dy }; }
             }
@@ -1499,8 +1499,8 @@ function mt_sync_scan() {
     var _h = _grid.dims.y;
 
     if (_rt.frame % MT_SYNC_NEAR_INTERVAL == 0) {
-        var _cx = floor(obj_ari.x / OBJECT_CELL_SIZE);
-        var _cy = floor(obj_ari.y / OBJECT_CELL_SIZE);
+        var _cx = floor(obj_ari.x / MT_CELL);
+        var _cy = floor(obj_ari.y / MT_CELL);
         var _x0 = max(0, _cx - MT_SYNC_NEAR_RADIUS);
         var _y0 = max(0, _cy - MT_SYNC_NEAR_RADIUS);
         var _x1 = min(_w - 1, _cx + MT_SYNC_NEAR_RADIUS);
