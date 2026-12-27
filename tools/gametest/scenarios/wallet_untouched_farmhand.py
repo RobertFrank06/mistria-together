@@ -7,6 +7,7 @@ from gametest.scenarios._wallet import gold, ledger, wait_gold
 NAME = "wallet_untouched_farmhand"
 TAGS = ("wallet",)
 PLAYERS = 2
+HOSTING = {"wallet": "separate"}
 SETUP = "farm"
 
 

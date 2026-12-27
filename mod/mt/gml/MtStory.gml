@@ -1,0 +1,369 @@
+// Mistria Together - MtStory.gml: the town's life together.
+// SPDX-License-Identifier: GPL-3.0-or-later
+//
+// Three things that follow the farm (DESIGN section 3):
+// - Villagers: every game runs them by the shared clock, and with the host's
+//   schedule for each (`vs`), so they are in the same place.
+// - Quests: the story's, the town's and the request board's have one progress.
+//   A quest that moves on in one game moves on in all (`qs`), each player gets
+//   its items; gold and renown are counted once when they are shared. The
+//   board itself is the host's (`rb`). Heart quests, festivals and the fishing
+//   and bug challenges stay each player's own.
+// - The story: whoever comes to a story scene first starts it for everyone
+//   (`st`). It plays in each game with that player's own character. A newcomer
+//   takes over where the farm is (`qa`), without the scenes and rewards before.
+
+function mt_story_state() {
+    var _rt = __mt_rt();
+    if (_rt[$ "story"] == undefined) {
+        _rt.story = { due: [], quests: [], known: undefined, waiting: undefined, ready: false, running: "", idle: 0,
+            schedules: undefined, tried: {}, sent_vs: "", sent_rb: "", sent_fa: "" };
+    }
+    return _rt.story;
+}
+
+function mt_story_reset() { __mt_rt().story = undefined; }
+
+// The scenes everyone sees. Left out: the opening, the pet's (the host's pet)
+// and the arena's (part of a mine floor).
+function mt_story_scenes() {
+    static _list = ["adeline_quest_board", "farm_introduction", "find_the_weathervane", "find_the_weathervane_setup",
+        "cop_some_ore", "do_a_bro_a_favor", "jos_cooking_class", "somethings_bugging_me", "stinky_stamina_potion", "tea_with_hayden",
+        "crafting_tutorial", "museum_donation_wanted", "reveal_mistmare", "the_unusual_tree_pt_1", "the_unusual_tree_pt_2", "unlock_pq_ne",
+        "break_earth_seal", "break_fire_seal", "break_water_seal", "break_ruins_seal_pt_1", "break_ruins_seal_pt_2", "break_ruins_seal_pt_3",
+        "caldarus_recovery", "delivering_the_sealing_scroll", "procuring_the_sealing_scroll",
+        "dragon_tablet_pt_1", "dragon_tablet_pt_2", "dragon_tablet_pt_3", "dragon_tablet_pt_4",
+        "earth_seal", "fire_seal", "water_seal", "post_earth_seal", "post_water_seal", "priestess_quarters_pt_1", "priestess_quarters_pt_2",
+        "stone_refinery_pt_1", "stone_refinery_pt_2", "translating_the_earth_tablet", "translating_the_fire_tablet", "translating_the_water_tablet",
+        "unlocking_the_mines_pt_1", "unlocking_the_mines_pt_2",
+        "apiaries_and_terrariums", "lost_and_found", "mistril_rank", "repair_haydens_barn_pt_1", "repair_haydens_barn_pt_2",
+        "repair_the_beach_bridge_pt_1", "repair_the_beach_bridge_pt_2", "repair_the_bell_tower_pt_1", "repair_the_bell_tower_pt_2",
+        "repair_the_bridge_pt_1", "repair_the_bridge_pt_2", "repair_the_general_store_pt_1", "repair_the_general_store_pt_2",
+        "repair_the_inn_pt_1", "repair_the_inn_pt_2", "repair_the_mill_pt_1", "repair_the_mill_pt_2", "repair_the_summit_stairs",
+        "replenishing_mistrias_food_reserves_1", "replenishing_mistrias_food_reserves_2_pt_1", "replenishing_mistrias_food_reserves_2_pt_2",
+        "upgrade_the_carpenters_shop_pt_1", "upgrade_the_carpenters_shop_pt_2", "upgrade_the_saturday_market", "upgrade_the_saturday_market_plaza"];
+    return _list;
+}
+
+function mt_story_seen_list() {
+    var _all = mt_story_scenes();
+    var _out = [];
+    for (var _i = 0; _i < array_length(_all); _i++) {
+        if (MIST.scene_history.contains(_all[_i])) { array_push(_out, _all[_i]); }
+    }
+    return _out;
+}
+
+// A scene of the farm's past: seen, with what the player keeps
+// of it, a spell and the mana for it.
+function mt_story_mark_seen(_id) {
+    if (!is_string(_id) || !array_contains(mt_story_scenes(), _id) || MIST.scene_history.contains(_id)) { return; }
+    var _s = mt_story_state();
+    if (_s.running == _id || array_contains(_s.due, _id)) { return; }       // it plays here too
+    MIST.scene_history.insert(_id);
+    T2R.write("cutscene_seen_" + _id, 1.0);
+    if (_id == "the_unusual_tree_pt_2") { T2R.write("caldarus_has_met", true); }
+    var _c = CUTSCENES.get(_id);
+    if (_c == undefined) { return; }
+    if (_c.spell_to_unlock != undefined) { ARI.learn_spell(_c.spell_to_unlock); }
+    if (_c.mana_to_set != undefined && ARI.mana_max < _c.mana_to_set) {
+        ARI.mana_max = _c.mana_to_set;
+        ARI.set_mana(_c.mana_to_set);
+    }
+}
+
+// --- each frame --------------------------------------------------------------
+
+function mt_story_tick() {
+    var _rt = __mt_rt();
+    if (!_rt.online || !mt_in_world() || MIST == undefined || QUEST_LOG == undefined) { return; }
+    var _s = mt_story_state();
+    if (!_s.ready) {
+        if (mt_is_host()) { _s.ready = true; }
+        else if (_s.waiting != undefined && mt_sync_state().adopted && !MIST.is_running()) {
+            mt_story_take_over(_s.waiting);
+            _s.waiting = undefined;
+            _s.ready = true;
+        }
+        if (!_s.ready) { return; }
+        _s.known = mt_story_quest_map();
+    }
+    mt_story_scene_tick(_s);
+    if (_rt.frame % 20 == 9 && _s.idle > 20) { mt_story_quest_tick(_s); }
+    if (_rt.frame % 60 == 14) { mt_story_town_tick(_s); }
+}
+
+// --- scenes ------------------------------------------------------------------
+
+function mt_story_scene_tick(_s) {
+    if (MIST.is_running()) {
+        _s.idle = 0;
+        var _id = MIST.active_cutscene == undefined ? "" : MIST.active_cutscene.id;
+        if (_id == _s.running) { return; }
+        _s.running = _id;
+        // A scene of the night plays in every game by itself.
+        if (array_contains(mt_story_scenes(), _id) && _s[$ "joined"] != _id && !MIST.active_cutscene.when_sleeping) {
+            mt_send(MT_TO_ALL, { t: "st", i: _id });
+        }
+        for (var _i = array_length(_s.due) - 1; _i >= 0; _i--) { if (_s.due[_i] == _id) { array_delete(_s.due, _i, 1); } }
+        return;
+    }
+    _s.running = "";
+    _s.idle += 1;
+    if (array_length(_s.due) == 0) { return; }
+    // Going to bed: it plays the next morning, so nobody misses what it gives.
+    if (ARI.end_of_day_status != undefined) { return; }
+    // When the player is free. Not out of the mines: the trip would be lost.
+    if (_s.idle < 30 || !instance_exists(obj_ari) || TAXI.is_traveling() || game_paused() || ANCHOR.get_menu(Menu.Textbox) != undefined
+        || ANCHOR.get_menu(Menu.Popup) != undefined || GRID == undefined) { return; }
+    if (GRID.location_id == LocationId.Dungeon) {
+        if (_s[$ "told"] != _s.due[0]) {
+            _s.told = _s.due[0];
+            mt_ui_toast("A story scene is waiting: it plays when you leave the mines");
+        }
+        return;
+    }
+    var _next = _s.due[0];
+    array_delete(_s.due, 0, 1);
+    _s.joined = _next;
+    _s.idle = 0;
+    MIST.request_scene(_next);
+}
+
+// --- quests --------------------------------------------------------------------
+
+function mt_story_quest_shared(_q) {
+    var _quest = QUESTS.get(_q);
+    if (_quest == undefined) { return false; }
+    if (_quest.category != QuestCategory.Story && _quest.category != QuestCategory.Crown && _quest.category != QuestCategory.Fetch) { return false; }
+    return string_pos("festival", _q) == 0;
+}
+
+// { quest: stage, or -1 once done }.
+function mt_story_quest_map() {
+    var _out = {};
+    var _a = QUEST_LOG.active.keys();
+    for (var _i = 0; _i < array_length(_a); _i++) {
+        if (mt_story_quest_shared(_a[_i])) { _out[$ _a[_i]] = QUEST_LOG.active.get(_a[_i]).current_stage; }
+    }
+    var _d = QUEST_LOG.completed.keys();
+    for (var _k = 0; _k < array_length(_d); _k++) {
+        if (mt_story_quest_shared(_d[_k]) && _out[$ _d[_k]] == undefined) { _out[$ _d[_k]] = -1; }
+    }
+    return _out;
+}
+
+function mt_story_quest_tick(_s) {
+    // What the others did, once no scene that does the same is on its way here.
+    if (array_length(_s.due) == 0 && array_length(_s.quests) > 0) {
+        var _todo = _s.quests;
+        _s.quests = [];
+        for (var _i = 0; _i < array_length(_todo); _i++) {
+            try { mt_story_quest_set(_todo[_i].q, _todo[_i].s, true); }
+            catch (_e) { mmapi_warn_rate_limited("mt_story_quest", MT_MOD, "quest " + string(_todo[_i].q) + ": " + string(_e)); }
+            // Not this player's doing: not sent on.
+            _s.known[$ _todo[_i].q] = mt_story_quest_map()[$ _todo[_i].q];
+        }
+    }
+    var _now = mt_story_quest_map();
+    var _names = struct_get_names(_now);
+    for (var _n = 0; _n < array_length(_names); _n++) {
+        var _name = _names[_n];
+        if (_now[$ _name] != _s.known[$ _name]) { mt_send(MT_TO_ALL, { t: "qs", q: _name, s: _now[$ _name] }); }
+    }
+    _s.known = _now;
+    if (mt_is_host()) {
+        var _board = REQUEST_BOARD == undefined ? [] : REQUEST_BOARD.to_array();
+        var _key = json_stringify(_board);
+        if (_key != _s.sent_rb) {
+            _s.sent_rb = _key;
+            mt_send(MT_TO_ALL, { t: "rb", l: _board });
+        }
+    }
+}
+
+function mt_story_off_board(_q) {
+    if (REQUEST_BOARD == undefined) { return; }
+    var _n = REQUEST_BOARD.find_lazy(_q);
+    if (_n != undefined) { REQUEST_BOARD.remove(_n); }
+}
+
+// Bring a quest to a stage (-1 = done). Never back. With `_reward`, this player
+// gets what the stages passed give, except what the farm has once: gold in a
+// shared purse, renown in a shared rank, and the next quest (it is told itself).
+function mt_story_quest_set(_q, _stage, _reward) {
+    if (!mt_story_quest_shared(_q) || QUEST_LOG.completed.contains(_q)) { return; }
+    var _quest = QUESTS.get(_q);
+    var _active = QUEST_LOG.active.get(_q);
+    var _name = local_get(_quest.name);
+    if (_active != undefined && _stage >= 0 && _active.current_stage >= _stage) { return; }
+    var _was = _active == undefined ? 0 : _active.current_stage;
+    var _fresh = _active == undefined;
+    var _to = _stage < 0 ? _quest.tasks.count() : min(_stage, _quest.tasks.count() - 1);
+    if (_fresh) { _active = new ActiveQuest(_quest, _q, _to); }
+    _active.current_stage = _to;
+    if (_reward) {
+        for (var _i = _was; _i < _to; _i++) { grant_quest_rewards(mt_story_rewards(_quest.tasks.get(_i).reward_list)); }
+    }
+    mt_story_off_board(_q);
+    if (_stage < 0) {
+        QUEST_LOG.active.insert(_q, _active);
+        var _before = ARI.pending_renown_entries.count();
+        QUEST_LOG.complete(_q);
+        if (mt_story_rank_shared() || !_reward) {
+            while (ARI.pending_renown_entries.count() > _before) { ARI.pending_renown_entries.pop(); }
+        }
+        if (_reward) {
+            grant_quest_rewards(mt_story_rewards(_quest.reward_list));
+            mt_ui_toast("Quest done together: " + _name);
+        }
+        return;
+    }
+    T2R.write(format("quest_{}_in_progress", _q), true);
+    T2R.write(format("quest_{}_complete", _q), false);
+    if (_fresh) { T2R.write("quest_last_started_at_time", CLOCK.time); }
+    QUEST_LOG.active.insert(_q, _active);
+    mt_items_quest_boxes();         // a box that came with the world gets its quest's name first
+    _active.initialize_requirements_on_task(_to);
+    if (_reward) { mt_ui_toast((_fresh ? "New quest: " : "Quest goes on: ") + _name); }
+}
+
+// Whether the farm has one town rank (a guest knows it from the host).
+function mt_story_rank_shared() {
+    return mt_is_host() ? mt_progress_rank_shared() : mt_story_state()[$ "one_rank"] != false;
+}
+
+function mt_story_rewards(_list) {
+    var _out = List();
+    for (var _i = 0; _i < _list.count(); _i++) {
+        var _r = _list.get(_i);
+        if (_r.type == QuestRewardType.Quest) { continue; }
+        if (_r.type == QuestRewardType.Gold && mt_money_shared()) { continue; }
+        if (_r.type == QuestRewardType.Renown && mt_story_rank_shared()) { continue; }
+        _out.push(_r);
+    }
+    return _out;
+}
+
+// --- a newcomer ------------------------------------------------------------------
+
+function mt_story_facts() {
+    var _names = ["caldarus_is_human", "caldarus_seridia_town", "caldarus_home"];
+    var _out = {};
+    for (var _i = 0; _i < array_length(_names); _i++) {
+        var _v = T2R.read(_names[_i]);
+        if (_v != undefined) { _out[$ _names[_i]] = _v; }
+    }
+    return _out;
+}
+
+function mt_story_apply_facts(_f) {
+    if (!is_struct(_f)) { return; }
+    var _names = ["caldarus_is_human", "caldarus_seridia_town", "caldarus_home"];
+    for (var _i = 0; _i < array_length(_names); _i++) {
+        var _v = _f[$ _names[_i]];
+        if (_v != undefined && T2R.read(_names[_i]) != _v) { T2R.write(_names[_i], _v); }
+    }
+}
+
+// Host: where the farm is.
+function mt_story_send_all(_to) {
+    if (!mt_is_host() || MIST == undefined || QUEST_LOG == undefined) { return; }
+    var _s = mt_story_state();
+    mt_send(_to, { t: "qa", q: mt_story_quest_map(), sc: mt_story_seen_list(), f: mt_story_facts(), e: global.__story_enabled ? 1 : 0, r: mt_progress_rank_shared() ? 1 : 0,
+        b: REQUEST_BOARD == undefined ? [] : REQUEST_BOARD.to_array() });
+    mt_send(_to, { t: "vs", c: CALENDAR.time, l: mt_story_schedules() });
+}
+
+function mt_story_take_over(_d) {
+    mt_story_state().one_rank = _d[$ "r"] == 1;
+    var _sc = is_array(_d[$ "sc"]) ? _d.sc : [];
+    for (var _i = 0; _i < array_length(_sc); _i++) { mt_story_mark_seen(_sc[_i]); }
+    // The opening is the host's.
+    var _own = ["prologue", "day_zero"];
+    for (var _o = 0; _o < array_length(_own); _o++) { if (!MIST.scene_history.contains(_own[_o])) { MIST.scene_history.insert(_own[_o]); } }
+    var _q = is_struct(_d[$ "q"]) ? _d.q : {};
+    var _names = struct_get_names(_q);
+    for (var _n = 0; _n < array_length(_names); _n++) {
+        try { if (is_numeric(_q[$ _names[_n]])) { mt_story_quest_set(_names[_n], _q[$ _names[_n]], false); } }
+        catch (_e) { mmapi_warn_rate_limited("mt_story_join", MT_MOD, "quest " + string(_names[_n]) + ": " + string(_e)); }
+    }
+    mt_story_apply_facts(_d[$ "f"]);
+    mt_story_apply_board(_d[$ "b"]);
+    var _f = mt_farm_state();
+    if (_f[$ "story_prev"] == undefined) { _f.story_prev = global.__story_enabled; }
+    global.__story_enabled = _d[$ "e"] == 1;
+    mt_log("story: taken over from the host, " + string(array_length(_sc)) + " scenes, " + string(array_length(_names)) + " quests");
+}
+
+function mt_story_apply_board(_l) {
+    if (!is_array(_l)) { return; }
+    var _out = List();
+    for (var _i = 0; _i < min(200, array_length(_l)); _i++) {
+        var _q = _l[_i];
+        if (is_string(_q) && QUESTS.get(_q) != undefined && !QUEST_LOG.completed.contains(_q) && !QUEST_LOG.active.contains_key(_q)) { _out.push(_q); }
+    }
+    REQUEST_BOARD = _out;
+}
+
+// --- villagers ---------------------------------------------------------------------
+
+// The host's schedule of each villager who lives in town.
+function mt_story_schedules() {
+    var _out = {};
+    for (var _i = 0; _i < NpcId.LEN; _i++) {
+        if (NPCS[_i].is_roommate()) { continue; }
+        var _name = T2R.schedule_name(_i);
+        if (is_string(_name)) { _out[$ string(_i)] = _name; }
+    }
+    return _out;
+}
+
+function mt_story_town_tick(_s) {
+    // The pet is the host's: its first scene, a dream, is never this night's here.
+    // (Having seen the second one is what makes a pet, so it cannot count as seen.)
+    if (!mt_is_host() && !MIST.scenes_played_today.contains("pet_dream")) { MIST.scenes_played_today.insert("pet_dream"); }
+    if (MIST.is_running() || !mt_night_active() || ARI.end_of_day_status != undefined) { return; }
+    if (mt_is_host()) {
+        var _l = mt_story_schedules();
+        var _key = string(CALENDAR.time) + json_stringify(_l);
+        if (_key != _s.sent_vs) {
+            _s.sent_vs = _key;
+            mt_send(MT_TO_ALL, { t: "vs", c: CALENDAR.time, l: _l });
+        }
+        var _f = mt_story_facts();
+        var _fk = json_stringify(_f);
+        if (_fk != _s.sent_fa) {
+            _s.sent_fa = _fk;
+            mt_send(MT_TO_ALL, { t: "sf", f: _f });
+        }
+        return;
+    }
+    if (_s.schedules == undefined || _s.schedules.c != CALENDAR.time) { return; }
+    for (var _i = 0; _i < NpcId.LEN; _i++) {
+        var _want = _s.schedules.l[$ string(_i)];
+        var _npc = NPCS[_i];
+        if (!is_string(_want) || _npc.is_roommate() || _npc.swap_schedule_request != undefined || T2R.schedule_name(_i) == _want) { continue; }
+        // Once per day and schedule: one this game cannot take is left alone.
+        var _tk = string(_i) + ":" + string(CALENDAR.time) + ":" + _want;
+        if (_s.tried[$ _tk] == true) { continue; }
+        _s.tried[$ _tk] = true;
+        // The game makes the change once the villager is out of sight.
+        _npc.swap_schedule_request = { schedule_name: _want, finish: false };
+    }
+}
+
+// --- messages ------------------------------------------------------------------------
+
+function mt_story_on_message(_peer, _t, _d) {
+    var _s = mt_story_state();
+    var _from_host = _peer.id == __mt_rt().host_id;
+    if (_t == "st" && is_string(_d[$ "i"]) && array_contains(mt_story_scenes(), _d.i)) {
+        if (_s.ready && MIST != undefined && !MIST.scene_history.contains(_d.i) && _s.running != _d.i && !array_contains(_s.due, _d.i)) { array_push(_s.due, _d.i); }
+    }
+    if (_t == "qs" && is_string(_d[$ "q"]) && is_numeric(_d[$ "s"]) && _s.ready) { array_push(_s.quests, { q: _d.q, s: _d.s }); }
+    if (_t == "qa" && _from_host && !_s.ready) { _s.waiting = _d; }
+    if (_t == "rb" && _from_host && _s.ready) { mt_story_apply_board(_d[$ "l"]); }
+    if (_t == "sf" && _from_host && _s.ready) { mt_story_apply_facts(_d[$ "f"]); }
+    if (_t == "vs" && _from_host && is_struct(_d[$ "l"]) && is_numeric(_d[$ "c"])) { _s.schedules = { c: _d.c, l: _d.l }; }
+}

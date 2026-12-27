@@ -4,7 +4,7 @@
 // Title screen: one Multiplayer window with a Join and a Host tab over one
 // scrolling list. Join lists Steam friends who have a farm open, farms on the
 // local network and saved servers; Host lists the player's own farms, each with
-// Host settings (password, wallet, shared mines, town rank) before Play.
+// Host settings (password, money) before Play.
 // While playing: the multiplayer key opens a small panel (players, invite,
 // chat, pause, Farm settings, Leave / Stop hosting). Personal preferences and
 // the bug report are in the game's own Settings screen, in a Multiplayer section.
@@ -43,6 +43,17 @@ function mt_text_input(_title, _prefill, _max, _callback, _args = []) {
     return _p;
 }
 
+// Buttons that only lead away are beige, so that the pink ones stand out.
+function mt_button_quiet(_b) {
+    _b.set_sprites_from_key("spr_ui_main_menu_button");
+    _b.text_label.enabled_lut = CommonLutIndex.BlackOnBeige;
+    return _b;
+}
+
+function mt_label_is_quiet(_label) {
+    return _label == "Back" || _label == "Close" || _label == "Cancel";
+}
+
 // A text popup with buttons. `_buttons` is an array of [label, callback, args].
 // The first button is also what Escape does.
 function mt_popup(_id, _title, _text, _buttons) {
@@ -52,6 +63,7 @@ function mt_popup(_id, _title, _text, _buttons) {
     for (var _i = 0; _i < array_length(_buttons); _i++) {
         var _b = _buttons[_i];
         var _node = _p.create_button(mt_menu_text(_b[0]), array_length(_b) > 1 ? _b[1] : undefined, array_length(_b) > 2 ? _b[2] : [], undefined, undefined, false);
+        if (mt_label_is_quiet(_b[0])) { mt_button_quiet(_node); }
         mt_ui_page_add(_b[0], _node);
         array_push(_nodes, _node);
     }
@@ -97,6 +109,7 @@ function mt_screen_button(_s, _label, _callback, _args = [], _col = 0, _cols = 1
         .set_x(_x)
         .set_width(_w)
         .remove_glyph();
+    if (mt_label_is_quiet(_label)) { mt_button_quiet(_b); }
     mt_ui_page_add(_label, _b);
     if (_col == _cols - 1) {
         _s.popup.pilot.request_newline();
@@ -110,7 +123,7 @@ function mt_screen_label(_s, _text, _heading = false) {
     ANCHOR.text(_s.popup.backplate)
         .set_align(Align.Center, Align.TopIn)
         .set_y(_s.y)
-        .set_lut(COMMON_LUT, _heading ? CommonLutIndex.Header : CommonLutIndex.Dark)
+        .set_lut(COMMON_LUT, _heading ? CommonLutIndex.Header : CommonLutIndex.Standard)
         .set_text_align(TextAlign.Center)
         .set_key(mt_menu_text(mt_ui_fit(_text, floor(_s.width / 5))));
     _s.y += 15;
@@ -131,7 +144,7 @@ function mt_window(_id, _title) {
     _p.backplate.set_width(MT_WINDOW_WIDTH);
     _p.add_title(mt_menu_text(_title));
     _p.header.set_width(130).set_y(-10);
-    _p.backplate.set_height(MT_WINDOW_HEIGHT).set_y(floor(MT_WINDOW_HEIGHT / 2) - 115);
+    _p.backplate.set_height(MT_WINDOW_HEIGHT + 32).set_y(floor((MT_WINDOW_HEIGHT + 32) / 2) - 115);
     _p.mt_placed = true;
     _p.title.set_think_callback(mt_menu_list_think, [_p]);
     _p.spawn();
@@ -149,19 +162,25 @@ function mt_window_list(_s) {
 
 function mt_window_button(_s, _label, _callback, _args, _col, _cols) {
     var _b = mt_screen_button(_s, _label, _callback, _args, _col, _cols);
-    _b.set_y(MT_WINDOW_HEIGHT + 6);
+    _b.set_y(MT_WINDOW_HEIGHT - 1);
     return _b;
 }
 
 function mt_window_heading(_s, _icon, _text) {
-    _s.list.new_header(_icon, mt_menu_text(_text));
+    var _head = _s.list.new_header(_icon, mt_menu_text(_text));
+    // The game puts the text right after the icon: a narrower icon is centred in
+    // the width of the widest, so that all headings start at the same place.
+    var _room = max(0, sprite_get_width(spr_ui_generic_relationship_icon) - sprite_get_width(_icon));
+    var _left = floor(_room / 2);
+    _head.icon_node.add_x(_left);
+    _head.icon_node.children[0].add_x(_room - _left);
     array_push(__mt_rt().ui_page.items, { label: "text:" + _text, node: undefined });
 }
 
 function mt_window_note(_s, _text) {
     ANCHOR.text(_s.list.new_element(24))
         .set_align(Align.Center, Align.Middle)
-        .set_lut(COMMON_LUT, CommonLutIndex.Gray)
+        .set_lut(COMMON_LUT, CommonLutIndex.DarkPurple)
         .set_text(_text);
     array_push(__mt_rt().ui_page.items, { label: "text:" + _text, node: undefined });
 }
@@ -224,12 +243,12 @@ function mt_mp_open(_tab = "join", _scroll = 0) {
     if (_rt.dir == undefined) { mt_ipc_init(); }
     var _s = mt_window("mp_" + _tab, "Multiplayer");
     _rt.mp = { tab: _tab, list: undefined };
-    // The open tab is bright, the other one faded; the rig sees the brackets.
+    // The open tab is pink, the other one beige; the rig sees the brackets.
     var _join = mt_screen_button(_s, _tab == "join" ? "[ Join ]" : "Join", mt_mp_open, ["join"], 0, 2);
     var _host = mt_screen_button(_s, _tab == "host" ? "[ Host ]" : "Host", mt_mp_open, ["host"], 1, 2);
     _join.text_label.set_text("Join");
     _host.text_label.set_text("Host");
-    (_tab == "join" ? _host : _join).set_alpha(0.5);
+    mt_button_quiet(_tab == "join" ? _host : _join);
     _rt.mp.list = mt_window_list(_s);
     if (_tab == "host") { mt_mp_host_tab(_s); } else { mt_mp_join_tab(_s); }
     if (_scroll > 0) { _s.list.scroll_by_amount(_scroll); }
@@ -515,9 +534,9 @@ function mt_mp_farm_card(_s, _h, _index) {
         .set_text(string_upper(string_copy(_name, 1, 1)) + string_delete(_name, 1, 1) + " " + string(get_days(_h.calendar_time) + 1) + ", year " + string(get_years(_h.calendar_time) + 1));
 }
 
-// A new farm starts with the game's own opening; it is hosted from inside.
+// A new farm starts with the game's own opening; it is hosted by itself after it.
 function mt_mp_new_farm(_unused = 0) {
-    mt_popup("new_farm", "New farm", "Start a new game? Once you are on your farm, press " + string(mt_config().menu_key) + " and choose Host this farm.", [
+    mt_popup("new_farm", "New farm", "Start a new farm? Your friends can join as soon as the opening is over.", [
         ["Back", mt_mp_open, ["host"]],
         ["Start", mt_mp_new_game],
     ]);
@@ -526,7 +545,25 @@ function mt_mp_new_farm(_unused = 0) {
 function mt_mp_new_game(_unused = 0) {
     var _b = __mt_rt()[$ "new_game_button"];
     if (_b == undefined || _b.freed) { return; }
+    __mt_rt().host_new = 0;
     ANCHOR.tap_node(_b);
+}
+
+// A farm started from the Host tab opens for friends once the opening is over: the
+// player woke up at home (day_zero), or nothing has played for ten seconds.
+function mt_host_tick_new() {
+    var _rt = __mt_rt();
+    if (_rt[$ "host_new"] == undefined) { return; }
+    if (_rt.menu_mode != "off" || mt_farm_is_farmhand()) { _rt.host_new = undefined; return; }
+    var _home = CURRENT_LOCATION_ID == LocationId.Farm || CURRENT_LOCATION_ID == LocationId.PlayerHome;
+    if (!_home || MIST.is_running() || TAXI.is_traveling() || ANCHOR.get_menu(Menu.Customization) != undefined) {
+        _rt.host_new = 0;
+        return;
+    }
+    _rt.host_new += 1;
+    if (_rt.host_new < (MIST.scene_history.contains("day_zero") ? 60 : 600)) { return; }
+    _rt.host_new = undefined;
+    mt_host_begin(mt_host_setup_current());
 }
 
 // Host settings are stored with the farm (its host tag) and prefilled next
@@ -540,8 +577,9 @@ function mt_host_setup_for(_ident, _farm_name, _host_name, _path = undefined) {
         farm_name: string(_farm_name),
         host_name: string(_host_name),
         password: is_string(_t[$ "password"]) ? _t.password : "",
-        wallet: (_t[$ "wallet_next"] ?? _t[$ "wallet"]) == "shared" ? "shared" : "separate",
-        mines: _t[$ "mines"] == true,
+        // A farm hosted for the first time shares its gold; later its own choice counts.
+        wallet: (_t[$ "wallet_next"] ?? _t[$ "wallet"] ?? "shared") == "shared" ? "shared" : "separate",
+        mines: _t[$ "mines_own"] != true,
         rank: _t[$ "rank"] == "separate" ? "separate" : "shared",
         tag: _tag,
     };
@@ -566,14 +604,20 @@ function mt_host_password_here(_saved) {
     return (is_string(_kept) && _kept != "") ? _kept : _saved;
 }
 
+// Has the loaded farm been hosted before (so that its wallet is a choice)?
+function mt_host_was_hosted() {
+    var _t = mt_farm_state().tag;
+    return is_struct(_t) && _t[$ "role"] == "host";
+}
+
 // Inside a solo game: host the farm that is loaded (from the F9 panel).
 function mt_host_settings_here(_unused = 0) {
     var _rt = __mt_rt();
     _rt.host_setup = mt_host_setup_for(Game.unique_identifier, ARI.farm_name, ARI.name);
     _rt.host_setup.index = -1;
     // The running game is the record: its wallet and mines, not the file's.
-    _rt.host_setup.wallet = mt_money_state().mode;
-    _rt.host_setup.mines = mt_farm_state()[$ "mines_pref"] == true;
+    if (mt_host_was_hosted()) { _rt.host_setup.wallet = mt_money_state().mode; }
+    _rt.host_setup.mines = mt_farm_state()[$ "mines_pref"] != false;
     _rt.host_setup.rank = mt_farm_state()[$ "rank_separate"] == true ? "separate" : "shared";
     _rt.host_setup.password = mt_host_password_here(_rt.host_setup.password);
     mt_host_settings();
@@ -584,9 +628,9 @@ function mt_host_settings() {
     var _cfg = mt_config();
     var _s = mt_screen("host_settings", "Host " + mt_ui_fit(_hs.farm_name, 18));
     mt_screen_button(_s, "Password: " + (_hs.password == "" ? "None" : "Set"), mt_host_set_password);
-    mt_screen_button(_s, "Wallet: " + _hs.wallet, mt_host_toggle, ["wallet"]);
-    mt_screen_button(_s, "Shared mines: " + (_hs.mines ? "On" : "Off"), mt_host_toggle, ["mines"]);
-    mt_screen_button(_s, "Town rank: " + _hs.rank, mt_host_toggle, ["rank"]);
+    mt_screen_button(_s, "Money: " + _hs.wallet, mt_host_toggle, ["wallet"]);
+    // Only for a farm that chose separate ranks in an older version.
+    if (_hs.rank == "separate") { mt_screen_button(_s, "Town rank: separate", mt_host_toggle, ["rank"]); }
     // Set in the settings file; shown here so that it can be switched off.
     if (_cfg.relay != "") { mt_screen_button(_s, "Relay: " + _cfg.relay, mt_host_set_relay, [], 0, 1, 34); }
     mt_screen_button(_s, "Back", _hs.index >= 0 ? mt_mp_open : undefined, _hs.index >= 0 ? ["host"] : [], 0, 2);
@@ -597,7 +641,6 @@ function mt_host_settings() {
 function mt_host_toggle(_what) {
     var _hs = __mt_rt().host_setup;
     if (_what == "wallet") { _hs.wallet = _hs.wallet == "shared" ? "separate" : "shared"; }
-    if (_what == "mines") { _hs.mines = !_hs.mines; }
     if (_what == "rank") { _hs.rank = _hs.rank == "shared" ? "separate" : "shared"; }
     mt_host_settings();
 }
@@ -707,7 +750,7 @@ function mt_host_begin(_hs) {
     }
     _rt.session_password = _hs.password;
     if (mt_in_world()) {
-        if (_hs.wallet != mt_money_state().mode) { mt_money_switch(_hs.wallet); }
+        if (_hs.wallet != mt_money_state().mode) { mt_money_switch(_hs.wallet, mt_host_was_hosted()); }
         mt_farm_state().mines_pref = _hs.mines;
         mt_farm_state().rank_separate = _hs.rank == "separate";
         var _f = mt_farm_state();
@@ -733,8 +776,8 @@ function mt_host_apply_next() {
 function mt_host_setup_current() {
     var _hs = mt_host_setup_for(Game.unique_identifier, ARI.farm_name, ARI.name);
     _hs.index = -1;
-    _hs.wallet = mt_money_state().mode;
-    _hs.mines = mt_farm_state()[$ "mines_pref"] == true;
+    if (mt_host_was_hosted()) { _hs.wallet = mt_money_state().mode; }
+    _hs.mines = mt_farm_state()[$ "mines_pref"] != false;
     _hs.rank = mt_farm_state()[$ "rank_separate"] == true ? "separate" : "shared";
     _hs.password = mt_host_password_here(_hs.password);
     return _hs;
@@ -816,11 +859,10 @@ function mt_farm_settings_open(_unused = 0) {
     var _s = mt_screen("farm_settings", "Farm settings");
     var _wm = mt_money_state();
     var _target = (_wm.pending != "" ? _wm.pending : _wm.mode) == "shared" ? "separate" : "shared";
-    mt_screen_button(_s, "Wallet: " + _wm.mode + (_wm.pending != "" ? " (" + _wm.pending + " tomorrow)" : ""), mt_menu_wallet_confirm, [_target], 0, 1, 36);
-    var _mines = mt_world_state().mines;
-    mt_screen_button(_s, "Shared mines: " + (_mines ? "On" : "Off"), mt_menu_toggle_mines, [!_mines]);
-    var _sep = mt_farm_state()[$ "rank_separate"] == true;
-    mt_screen_button(_s, "Town rank: " + (_sep ? "separate" : "shared"), mt_menu_toggle_rank, [!_sep], 0, 1, 36);
+    mt_screen_button(_s, "Money: " + _wm.mode + (_wm.pending != "" ? " (" + _wm.pending + " tomorrow)" : ""), mt_menu_wallet_confirm, [_target], 0, 1, 36);
+    if (mt_farm_state()[$ "rank_separate"] == true) {
+        mt_screen_button(_s, "Town rank: separate", mt_menu_toggle_rank, [false], 0, 1, 36);
+    }
     var _hosts = _link != undefined ? _link[$ "hosts"] : undefined;
     if (is_array(_hosts) && array_length(_hosts) > 0) {
         mt_screen_label(_s, "Your address, for Add server", true);

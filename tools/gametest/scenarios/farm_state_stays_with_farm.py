@@ -13,11 +13,11 @@ def settings(game):
 
 def run(session):
     game = session.host
-    game.cmd({"cmd": "session_host", "wallet": "shared", "mines": True})
+    game.cmd({"cmd": "session_host", "wallet": "shared", "mines": False})
     game.wait(lambda s: s.get("online"), "host online", 40)
     game.cmd({"cmd": "wallet", "mode": "separate"})   # asked for, for tomorrow
     before = settings(game)
-    expect_equal((before["wallet"], before["pending"], before["mines"]), ("shared", "separate", True),
+    expect_equal((before["wallet"], before["pending"], before["mines"]), ("shared", "separate", False),
                  "the first farm has its own settings")
     game.cmd({"cmd": "session_off"})
     game.cmd({"cmd": "quit_to_title"})
@@ -25,7 +25,7 @@ def run(session):
     game.cmd({"cmd": "title_new"})
     game.wait(lambda s: s.get("in_world"), "in the new farm", 90)
     after = settings(game)
-    expect_equal(after["wallet"], "separate", "a new farm starts with separate wallets")
+    expect_equal(after["wallet"], "separate", "a farm never hosted has no shared wallet yet")
     expect_equal(after["pending"], "", "with no wallet change queued")
-    expect_equal(after["mines"], False, "and shared mines off")
+    expect_equal(after["mines"], True, "and shared mines")
     expect_equal(after["farmhands"], 0, "and no farmhands in its ledger")

@@ -25,6 +25,7 @@ Finished review notes (N, R, V, X, Y findings) are in git history:
 | `1.6.1` | the V findings of the 1.6.0 review and the X fix pass (wire change: `MT_PROTO` 14, new game messages `wg`, `mq`, `mr`, `bq`, `dc` and fields `hk`, `us`, `hp`, snapshot `daycare`; everyone must update); tagged `v1.6.1` |
 | `1.6.2` | Y findings after 1.6.1 and the shared town rank (wire change: `MT_PROTO` 30 (also `hi` field `pl` and `gr` field `pd` for an unpaid shipping share, also item field `dpp`, `wo` field `dp`, `ms` field `o`, `hi` fields `gv` `mods`, `ps` fields `mn` `mt` and pose fields `mf` `mox` `moy` for a mount, `bx` `by` `bs` `bi` for a bobber, `fg` for Fire Breath, `pl` `pli` for a pet's coat), new game messages `mk`, `ch`, `ms`, `pk`, `tq`, `tg`, `bn`, `rg`, `rt`, `dc` decided by the host, `wu` field `sc`, `ft`, `an` fields `bt` `bw` `o`; everyone must update); tagged `v1.6.2` |
 | `1.6.3` | Steam stays open while the game is at the title (in `1.6.2` it closed after 15 s: no friends list, no joining) and is let go after the game closes (`supervise` in `main.rs`), a won mine fight stays won for the day, other players drawn 2 frames sooner (setting `draw_delay` replaces `smoothing_frames`), animals moved right after a world loads (no wire change: plays with `1.6.2`); tagged `v1.6.3` |
+| `1.7.0` | money, mines and town rank shared by default, animals traded and the house decorated by anyone, a new farm made in the Host tab is hosted by itself, simpler menus, the story and town quests played together, villagers and monsters in the same place (wire change: `MT_PROTO` 31, new game messages `aa` `ar` `ax` `de` `st` `qs` `qa` `rb` `sf` `vs` `mv` `mo` `mh` `pp`; everyone must update); on `main`, not tagged yet |
 
 ## Release checklist
 
@@ -253,7 +254,8 @@ files are read-only until you `chmod -R u+rwX` them.
 - Each scenario file defines `NAME`, `TAGS` (its area: `night`, `wallet`,
   `items`, `mines`, `farmhand`, `clock`, `menu`, `progress`, `scene`, `sync`,
   `smoke`, `unit`, `spike`, `fuzz`), optional `QUICK = True` (in the quick tier),
-  `PLAYERS`, optional `SETUP = "farm"`, optional `MODES`, optional
+  `PLAYERS`, optional `SETUP = "farm"`, optional `MODES`, optional `HOSTING` (settings to host with, for example
+  `{"wallet": "separate", "mines": False}`; the default shares both), optional
   `CUSTOMIZE = True` (new farmhands get the character-creation screen; it is
   skipped otherwise), optional `THROWS = True` (it makes a step of the mod fail on
   purpose; any other scenario fails if a step did), and `def run(session)`. Helpers live in
@@ -498,6 +500,18 @@ with the code; `tools/lint-gml.py` checks that every type has a handler.
 | `ms` | any -> all | yes | 1.6.2 | the townspeople this player is engaged or married to (`n` = npc ids), sent when it changes and to a newcomer; the host adds `o` = those of players who have left; the romance choice in a conversation with one of them is locked for the others (`dialogue.romance_prompt_guard`) |
 | `pk` | guest -> host | yes | 1.6.2 | the ranching perks this guest has (`p` = perk ids); while the overnight summary shows, the host also holds the ones any online player has, so the shared animals' night counts them, and gives its own back at the new day (before any save) |
 | `tq` `tg` | guest -> host, host -> guest | yes | 1.6.2 | a guest wants to shake a Tesserae Tree (`g` grid ref, `x` `y` its top-left); the host answers `tg` with `ok` = true if the tree was ready, and marks it used at once. The guest shakes only on `ok`, so one ready tree gives its coins once |
+| `aa` `ar` | guest -> host -> others, host -> all | yes | 1.7 | an animal was bought (`a` its save data, `w` its building's `dyn_index`, -1 daycare) or sold (`i` its idx) |
+| `ax` | host -> guest | yes | 1.7 | no room for the animal `i` this guest bought: it is taken back and paid back |
+| `de` | guest -> host -> others, host -> all | yes | 1.7 | the wallpaper `w` and flooring `f` of the house room `r` |
+| `st` | any -> all | yes | 1.7 | a story scene began (`i`): play it too, when free |
+| `qs` | any -> all | yes | 1.7 | a shared quest `q` is at stage `s` (-1 = done) |
+| `qa` | host -> guest | yes | 1.7 | where the farm is: quests `q`, seen scenes `sc`, story facts `f`, story on `e`, one town rank `r`, the board `b`. Taken once, when joining |
+| `rb` `sf` | host -> all | yes | 1.7 | the request board; the story facts about Caldarus and Seridia |
+| `vs` | host -> all | yes | 1.7 | the villagers' schedules (`l` by npc id) of day `c` |
+| `mv` | any -> players on the floor | no | 1.7 | monsters this game thinks for: `[number, epoch, x, y, z, sprite, frame, direction, receiver status, health]`; `f` floor, `s` the frame |
+| `mo` | any -> all | yes | 1.7 | monster `i` is player `o`'s from now on (`e` = epoch, the higher one counts) |
+| `mh` | any -> all | yes | 1.7 | monster `i` lost `d` health; never to death, that is `mk` |
+| `pp` | any -> pet's owner | yes | 1.7 | the player petted the owner's pet; its hearts count once a day |
 | `bn` | host -> guest | yes | 1.6.2 | the host could not finish a guest's building; `r` = the reason (`materials missing`, `no site`, ...) |
 | `dc` | guest -> host -> others, host -> all | yes | 1.6.1, changed in 1.6.2 | an animal moved: `i` animal idx, `w` where (-1 daycare, else the building's `dyn_index`); receivers move it the game's way. A guest's carries `f` (where it was); the host applies it only from there and if it fits, passes it on, or answers the guest with where the animal is |
 

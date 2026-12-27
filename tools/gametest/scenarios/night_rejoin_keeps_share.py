@@ -10,6 +10,7 @@ from gametest.scenarios._wallet import bin_baselined, bin_same, gold, ledger, se
 NAME = "night_rejoin_keeps_share"
 TAGS = ("wallet", "night")
 PLAYERS = 2
+HOSTING = {"wallet": "separate"}
 SETUP = "farm"
 
 

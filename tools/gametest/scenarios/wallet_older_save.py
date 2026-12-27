@@ -9,6 +9,7 @@ from gametest.scenarios._wallet import gold, setup_golds
 NAME = "wallet_older_save"
 TAGS = ("wallet",)
 PLAYERS = 2
+HOSTING = {"wallet": "separate"}
 SETUP = "farm"
 
 

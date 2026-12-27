@@ -48,7 +48,7 @@ function mt_world_reset() {
 
 function mt_world_on_online() {
     // A host that had shared mines switched on gets them back with the session.
-    if (mt_is_host() && mt_farm_state()[$ "mines_pref"] == true) { mt_mines_host_set(true); }
+    if (mt_is_host() && mt_farm_state()[$ "mines_pref"] != false) { mt_mines_host_set(true); }
     mt_sync_on_online();
 }
 
@@ -149,6 +149,7 @@ function mt_world_tick() {
     try { mt_world_tick_clock(); } catch (_e) { mt_tick_error("clock", _e); }
     try { mt_money_tick(); } catch (_e) { mt_tick_error("money", _e); }
     try { mt_mines_tick(); } catch (_e) { mt_tick_error("mines", _e); }
+    try { mt_story_tick(); } catch (_e) { mt_tick_error("story", _e); }
     try { mt_progress_tick(); } catch (_e) { mt_tick_error("progress", _e); }
     try { mt_items_tick(); } catch (_e) { mt_tick_error("items", _e); }
     try { mt_sync_tick(); } catch (_e) { mt_tick_error("sync", _e); }
@@ -259,6 +260,14 @@ function mt_world_on_message(_peer, _t, _d) {
         mt_world_on_time(_peer, _d);
         return;
     }
+    if (_t == "st" || _t == "qs" || _t == "qa" || _t == "rb" || _t == "sf" || _t == "vs") {
+        try { mt_story_on_message(_peer, _t, _d); } catch (_est) { mmapi_warn_rate_limited("mt_story_msg", MT_MOD, "could not apply " + _t + ": " + string(_est)); }
+        return;
+    }
+    if (_t == "mv" || _t == "mo" || _t == "mh") {
+        try { mt_monsters_on_message(_peer, _t, _d); } catch (_emo) { mmapi_warn_rate_limited("mt_monsters_msg", MT_MOD, "could not apply " + _t + ": " + string(_emo)); }
+        return;
+    }
     if (_t == "mi" || _t == "mq" || _t == "mr" || _t == "mk") {
         mt_mines_on_message(_peer, _t, _d);
         return;
@@ -267,8 +276,12 @@ function mt_world_on_message(_peer, _t, _d) {
         mt_items_on_message(_peer, _t, _d);
         return;
     }
-    if (_t == "mu" || _t == "md" || _t == "an" || _t == "wu" || _t == "wg" || _t == "bq" || _t == "bn" || _t == "dc" || _t == "ft" || _t == "rg" || _t == "rt" || _t == "pk" || _t == "ms" || _t == "ch") {
+    if (_t == "mu" || _t == "md" || _t == "an" || _t == "wu" || _t == "wg" || _t == "bq" || _t == "bn" || _t == "dc" || _t == "ft" || _t == "rg" || _t == "rt" || _t == "pk" || _t == "ms" || _t == "ch" || _t == "pp") {
         mt_progress_on_message(_peer, _t, _d);
+        return;
+    }
+    if (_t == "aa" || _t == "ar" || _t == "ax" || _t == "de") {
+        mt_ranch_on_message(_peer, _t, _d);
         return;
     }
     if (_t == "gd" || _t == "gx" || _t == "gb" || _t == "gm" || _t == "gr") {

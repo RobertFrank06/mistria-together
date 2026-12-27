@@ -16,6 +16,7 @@ function mt_progress_state() {
 function mt_progress_reset() {
     try { mt_progress_perks_release(); } catch (_e) {}
     __mt_rt().progress = undefined;
+    mt_story_reset();
 }
 
 // --- museum -------------------------------------------------------------------------------
@@ -147,28 +148,23 @@ function mt_progress_animals_scan() {
     }
 }
 
-// ui.menu_opened: adopting and selling animals change the host's buildings, which
-// a guest cannot change for the farm: the gold would be spent or earned for
-// nothing and the animal come back the next morning (X46).
+// ui.menu_opened: an animal bought or sold while cut off from the host would be
+// undone by the next snapshot, but not its gold.
 function mt_progress_guard_menus(_ctx) {
-    if (!mt_night_active() || mt_is_host()) { return; }
+    if (mt_is_host()) { return; }
     try {
         var _m = ANCHOR.get_menu(Menu.Adoption);
         if (_m == undefined) { _m = ANCHOR.get_menu(Menu.SellAnimals); }
-        if (_m == undefined) { return; }
-        _m.close();
-        mt_ui_toast("Only the host can adopt or sell animals");
+        if (_m != undefined && mt_sync_cut_off()) { _m.close(); }
     } catch (_e) {
         mmapi_warn_rate_limited("mt_animal_guard", MT_MOD, "could not close the animal menu: " + string(_e));
     }
 }
 
-// items.use_guard: wallpaper and flooring change the host's house, which a
-// guest's copy cannot pass on: the item would be spent and the room back to
-// the host's the next morning (X52).
+// items.use_guard: planted or placed while cut off, it would be gone with the next
+// snapshot.
 function mt_progress_guard_decor(_item) {
     try {
-        // Planted or placed while cut off, it would be gone with the next snapshot.
         switch (_item.prototype[$ "use"]) {
             case ItemUse.PlantSeed: case ItemUse.PlantSapling: case ItemUse.PlantGrass:
             case ItemUse.PlaceObject: case ItemUse.PlaceTile: case ItemUse.Blueprint:
@@ -178,16 +174,6 @@ function mt_progress_guard_decor(_item) {
         }
     } catch (_eu) {
         mmapi_warn_rate_limited("mt_cut_guard", MT_MOD, "could not check the item: " + string(_eu));
-    }
-    if (!mt_night_active() || mt_is_host()) { return true; }
-    try {
-        var _pt = _item.prototype;
-        if (_pt[$ "wallpaper"] != undefined || _pt[$ "flooring"] != undefined) {
-            mt_ui_toast("Only the host can redecorate the house");
-            return false;
-        }
-    } catch (_e) {
-        mmapi_warn_rate_limited("mt_decor_guard", MT_MOD, "could not check the item: " + string(_e));
     }
     return true;
 }
@@ -420,6 +406,7 @@ function mt_progress_daycare_scan() {
         _p.places_applied = _s.applied;
         return;
     }
+    mt_ranch_scan(_p.places, _now);
     var _keys = struct_get_names(_now);
     for (var _k = 0; _k < array_length(_keys); _k++) {
         var _was = _p.places[$ _keys[_k]];
@@ -517,35 +504,15 @@ function mt_progress_heart_scenes() {
     return ["eiland_eight_hearts", "balor_eight_hearts"];
 }
 
-// Story scenes that only open something for the player who saw them
-// (DESIGN section 3). The host sends the ones it has seen; a farmhand marks
-// them as seen without playing them.
-function mt_progress_unlock_scenes() {
-    return ["the_unusual_tree_pt_1", "the_unusual_tree_pt_2", "unlocking_the_mines_pt_2", "lost_and_found",
-        "translating_the_water_tablet", "translating_the_earth_tablet", "translating_the_fire_tablet"];
-}
-
-function mt_progress_seen_unlock_scenes() {
-    var _all = mt_progress_unlock_scenes();
-    var _out = [];
-    for (var _i = 0; _i < array_length(_all); _i++) {
-        if (MIST.scene_history.contains(_all[_i])) { array_push(_out, _all[_i]); }
-    }
-    return _out;
-}
+// The story scenes the host has seen: a farmhand that missed them marks them as
+// seen without playing them (MtStory.gml).
+function mt_progress_seen_unlock_scenes() { return mt_story_seen_list(); }
 
 function mt_progress_apply_scenes(_list) {
     if (!is_array(_list) || mt_is_host()) { return; }
-    var _all = mt_progress_unlock_scenes();
     for (var _k = 0; _k < array_length(_list); _k++) {
-        var _id = _list[_k];
-        if (!is_string(_id) || !array_contains(_all, _id) || MIST.scene_history.contains(_id)) { continue; }
-        try {
-            MIST.scene_history.insert(_id);
-            if (_id == "the_unusual_tree_pt_2") { T2R.write("caldarus_has_met", true); }
-        } catch (_e) {
-            mmapi_warn_rate_limited("mt_unlock_scene", MT_MOD, "could not mark scene " + _id + ": " + string(_e));
-        }
+        try { mt_story_mark_seen(_list[_k]); }
+        catch (_e) { mmapi_warn_rate_limited("mt_unlock_scene", MT_MOD, "could not mark scene " + string(_list[_k]) + ": " + string(_e)); }
     }
 }
 
@@ -719,7 +686,7 @@ function mt_progress_tick() {
     var _turn = _rt.frame % 60;
     if (_turn != 7 && _turn != 22 && _turn != 37 && _turn != 52) { return; }
     try {
-        if (_turn == 22) { mt_progress_daycare_scan(); return; }
+        if (_turn == 22) { mt_progress_daycare_scan(); mt_ranch_decor_scan(); return; }
         if (_turn == 37) {
             mt_progress_rank_tick();
             mt_progress_perks_tick();
@@ -781,6 +748,7 @@ function mt_progress_send_all(_to) {
         mt_send(_to, { t: "md", l: MAXIMUM_REACHED_DUNGEON_LEVEL });
         mt_send(_to, { t: "wu", l: mt_progress_unlocked_list(), sc: mt_progress_seen_unlock_scenes() });
         mt_send(_to, mt_progress_fish_trap_msg());
+        mt_story_send_all(_to);
         if (mt_progress_rank_shared()) { mt_send(_to, { t: "rt", r: mt_progress_rank_effective() }); }
     } catch (_e) {
         mmapi_warn_rate_limited("mt_progress_all", MT_MOD, "progress snapshot failed: " + string(_e));
@@ -822,6 +790,7 @@ function mt_progress_on_message(_peer, _t, _d) {
             case "an": mt_progress_apply_animal(_d); break;
             case "dc": mt_progress_apply_daycare(_peer, _d); break;
             case "ch": mt_chat_receive(_peer, _d); break;
+            case "pp": mt_pet_stroked(); break;
             case "ms":
                 if (is_array(_d[$ "n"])) { _peer.taken = _d.n; }
                 if (is_array(_d[$ "o"])) { _peer.taken_off = _d.o; }

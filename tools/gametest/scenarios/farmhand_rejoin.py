@@ -5,12 +5,13 @@ NAME = "farmhand_rejoin"
 TAGS = ("farmhand",)
 QUICK = True
 PLAYERS = 2
+HOSTING = {"wallet": "separate"}
 MODES = ["new", "title"]
 
 
 def run(session):
     host, guest = session.host, session.guests[0]
-    host.cmd({"cmd": "session_host"})
+    host.cmd({"cmd": "session_host", **session.hosting})
     host.wait(lambda s: s.get("online"), "host online", 40)
     join_farmhand(session, guest, "Mia")
     guest.cmd({"cmd": "gold", "set": 777})

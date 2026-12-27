@@ -6,6 +6,7 @@ NAME = "wallet_shared_spend"
 TAGS = ("wallet",)
 QUICK = True
 PLAYERS = 2
+HOSTING = {"wallet": "separate"}
 SETUP = "farm"
 
 

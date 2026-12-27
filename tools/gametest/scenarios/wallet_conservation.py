@@ -6,6 +6,7 @@ from gametest.scenarios._wallet import gold, held_gold, ledger, total_gold, wait
 NAME = "wallet_conservation"
 TAGS = ("wallet",)
 PLAYERS = 2
+HOSTING = {"wallet": "separate"}
 SETUP = "farm"
 
 
@@ -72,7 +73,7 @@ def run(session):
         g.wait(lambda s: s.get("title"), "back at the title", 60)
     host.cmd({"cmd": "title_load"})
     host.wait(lambda s: s.get("in_world"), "host loaded its farm", 60)
-    host.cmd({"cmd": "session_host"})
+    host.cmd({"cmd": "session_host", **session.hosting})
     host.wait(lambda s: s.get("online"), "host online again", 40)
     guest.cmd({"cmd": "title_join", "addr": "127.0.0.1", "name": ""})
     guest.wait(lambda s: s.get("in_world") and s.get("online") and (s.get("sync") or {}).get("adopted"),

@@ -10,6 +10,7 @@ NAME = "money_bin_split"
 TAGS = ("wallet",)
 QUICK = True
 PLAYERS = 2
+HOSTING = {"wallet": "separate"}
 SETUP = "farm"
 
 

@@ -1,10 +1,10 @@
-// Mistria Together - MtMines.gml: shared mine floors (experimental).
+// Mistria Together - MtMines.gml: shared mine floors.
 // SPDX-License-Identifier: GPL-3.0-or-later
 //
-// Behind a host setting. While on, players on the same floor share the layout
+// On unless the host's save says otherwise (`mines_own`). Players on the same floor share the layout
 // (every game seeds the floor's generation from a session seed + the floor
-// number) and the breakable objects on it. Monsters and their drops stay
-// local. The game's own random numbers are restored right after the floor is
+// number) and the breakable objects on it. A monster's drops stay
+// with who killed it. The game's own random numbers are restored right after the floor is
 // built so play is not predictable.
 
 function mt_mines_floor() {
@@ -172,7 +172,7 @@ function mt_mines_opened_list(_k) {
 // so the same monster has the same place in the order of the floor's monster
 // instances in every game. A kill is sent (`mk`: floor, index) and the others
 // remove that monster without its drops: the drops belong to who killed it.
-// Where the monsters stand is not shared: each game's AI moves its own.
+// Where the monsters stand: MtMonsters.gml.
 
 // After the build: number this floor's monsters, drop the ones already dead.
 function mt_mines_tag_monsters() {
@@ -336,6 +336,7 @@ function mt_mines_tick() {
     mt_mines_look_release();
     try { mt_mines_arena_tick(); } catch (_ea) { mmapi_warn_rate_limited("mt_mines_arena", MT_MOD, "mine fight: " + string(_ea)); }
     try { mt_mines_monsters_tick(); } catch (_em) { mmapi_warn_rate_limited("mt_mines_monsters", MT_MOD, "monster kills: " + string(_em)); }
+    try { mt_monsters_tick(); } catch (_eo) { mmapi_warn_rate_limited("mt_monsters", MT_MOD, "monsters together: " + string(_eo)); }
     if (array_length(_m.pending) > 0) { mt_mines_apply_pending(); }
     var _cs = _m[$ "chest_seed_until"];
     if (_cs != undefined) {

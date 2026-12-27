@@ -16,6 +16,9 @@ V, X and Y: `git show 2628117:HANDOFF.md`).
 
 ## 1. Next
 
+- **After sharing the story and the town (1.7.0):** play the main story through with
+  two people; the rig only checks single scenes. Left over: what a monster throws
+  is seen by one player only, the mimic and rock stack are each game's own.
 - **Join through Steam** (`DESIGN.md` section 14). Built: the tunnel, friends in
   the Join tab, invitations, "Join Game" while the game runs (`steam_menu` and
   `companion/tests/tunnel.rs`, both with a stand-in for Steam). Steam does accept
@@ -94,7 +97,7 @@ V, X and Y: `git show 2628117:HANDOFF.md`).
 
 1.6.2 and 1.6.3 were released on 2026-12-27 on the maintainer's word, before the two checks at the top of
 section 1: a real session between two Steam accounts, and a week played by hand. Do
-those first; fixes go into `1.6.4`.
+those first; fixes go into `1.7.0`.
 
 ## 3. Decided (maintainer, 2026-12-12: apply the recommendations)
 
@@ -106,15 +109,14 @@ warn and unknown items are kept (`mod_item_unknown`), 11 the morning's
 player steps on a later day, the town rank join change
 (`town_rank_join`). Accepted as they are: 4 date photos (cosmetic, in the
 README), 8 the shipping bin's even split. Later, not planned: 9 players on
-the map and a host kick, 10 X50 option (b) (keep story mode on in the
-farmhand save and skip only the world-changing scenes).
+the map and a host kick. 10 (the story for farmhands) is done in 1.7.0.
 
 ## 4. Known limits (README), not planned
 
 `docs/MECHANICS.md` keeps these as Gap rows, each with a scenario showing
 today's behaviour. Change one only when the maintainer asks.
 
-- **The pet** is the host's; farmhands have none and see it drawn beside the
+- **The pet** is the host's; farmhands have none, see it and can pet it beside the
   host (`pet_host_only`, `pet_seen`) with the same coat (the pose carries its palette).
 
 ## 5. Small, open on purpose

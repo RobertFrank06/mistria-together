@@ -8,6 +8,7 @@ from gametest.scenarios._wallet import gold, setup_golds, wait_gold, expect_ledg
 NAME = "money_offline_spend_shared"
 TAGS = ("wallet",)
 PLAYERS = 2
+HOSTING = {"wallet": "separate"}
 SETUP = "farm"
 
 

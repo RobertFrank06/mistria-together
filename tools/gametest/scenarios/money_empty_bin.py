@@ -10,6 +10,7 @@ from gametest.scenarios._wallet import expect_ledger_matches
 NAME = "money_empty_bin"
 TAGS = ("wallet",)
 PLAYERS = 2
+HOSTING = {"wallet": "separate"}
 SETUP = "farm"
 
 

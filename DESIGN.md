@@ -80,16 +80,18 @@ game touches it.
 | Shared (host-owned world) | Personal (each character) |
 | --- | --- |
 | Every location's grid: soil, crops, trees, rocks, forage, furniture, placed objects | Inventory, equipment, tools |
-| Buildings and their interiors | Gold, in separate-wallet mode (each player's own; recorded in the host's ledger, section 6) |
+| Buildings and their interiors | Gold, only if the host chose separate money (recorded in the host's ledger, section 6) |
 | Farm animals and their care state (fed, petted, produce, let out or in) | Essence, mana |
 | Chest contents and the shipping bin | Skills, experience, perks, spells, recipes |
 | Calendar, clock, weather and forecast | Relationships with townspeople, marriage, children |
-| Farm expansion and the host's house upgrades, the beach fish trap | Quests and request-board progress |
+| Farm expansion and the host's house upgrades, the beach fish trap | Heart quests, festivals, the fishing and bug challenges |
 | Museum collection | Mail, cosmetics, mount, pet |
-| Deepest mine floor reached | Story scenes and heart events seen |
+| Deepest mine floor reached | Heart events seen, dates, weddings |
 | World and area unlocks (bridges, repaired places, opened regions) | Health and stamina |
-| Gold, in shared-wallet mode | Town rank, in separate-rank mode |
+| Gold, by default; the mines' floors, by default | Town rank, in farms that chose it before 1.7 |
 | Town rank (renown), by default | |
+| The main story; the story's, the town's and the request board's quests | |
+| Where the villagers and the mines' monsters stand | |
 
 Rules that follow from the table:
 
@@ -99,28 +101,28 @@ Rules that follow from the table:
   player who was online when it was earned, each in their own inventory or
   mail.
 - Everyone lives in the host's house: farmhands get no cabin of their own, and a farmhand's spouse and children move into the host's house (maintainer's decision, 2026-12-10).
-- Buildings belong to the host's save: only the host finishes, removes or renames one, adopts or sells animals, or redecorates the house. A farmhand who tries is told so and loses nothing. A guest can still place a blueprint and fill its box, which sync like other objects; a guest's "Build" asks the host, which finishes it (X46, X47, X52, X54, X55).
+- Buildings belong to the host's save: only the host finishes, removes or renames one, or upgrades the house. Anyone buys and sells animals and changes wallpaper and flooring (maintainer, 2026-12-27): a guest's change goes to the host, which passes it on; an animal bought for a coop that has just filled up is given back with its price. A farmhand who tries is told so and loses nothing. A guest can still place a blueprint and fill its box, which sync like other objects; a guest's "Build" asks the host, which finishes it (X46, X47, X52, X54, X55).
 - The daycare is shared like the animals: anyone may send an animal there or take it back, and the move is replayed on every game (`dc`, X43). The host decides when two moves of one animal cross: a guest's move counts only if the host still has the animal where the guest had it (Y2).
 - World and area unlocks follow the farm: the host's are sent to everyone, and one a guest makes goes to the host (X36), which tells the rest. The host trusts a guest's list as it trusts its other changes. The two areas that hang on a romance heart event (the Dragonsworn Glade, Balor's room) are the exception: they open for a farmhand only when it has seen the scene itself (X51).
   A farmhand starts
   without the prologue and sees the world as the host has opened it.
-  Story mode stays off for a farmhand for good, so the story's own scenes that
-  are gated on it (the pet's arrival, the journal tutorial, the Mistril
-  trophy) never play for a farmhand; the host's save has them (X50, decided:
-  written down, not changed).
-- Some things open by a story scene the player has seen, not by a world mod
-  (`seen_cutscene` in `fiddle/requirements.toml`): essence and Caldarus'
-  statue (`the_unusual_tree_pt_1`, `_pt_2`), the mines' request board
-  entries (`unlocking_the_mines_pt_2`), the Lost and Found (`lost_and_found`)
-  and the three tablets (`translating_the_*_tablet`). They follow the farm
-  like world unlocks: the host sends which of these scenes it has seen (`wu`
-  field `sc`), and a farmhand marks them as seen without playing them, so no
-  quest, letter or item of theirs starts from it. Seeing the statue's scene
-  also counts as having met Caldarus. The list is fixed in the mod
-  (`mt_progress_unlock_scenes`); a scene outside it is never sent.
+  The opening and the pet's scenes stay the host's.
+- **The story is played together** (maintainer, 2026-12-27; replaces X50). Whoever
+  comes to a story scene first starts it for everyone; it plays in each game with
+  that player's own character, and each may skip it. A player in the mines sees
+  it on leaving them, or the next morning. The list of scenes is fixed in the mod (`mt_story_scenes`).
+- **Quests of the story, the town and the request board have one progress.** What
+  one player starts, moves on or finishes counts for all. Items asked for are
+  taken from who hands them in; every player online gets the reward's items,
+  gold and renown count once where they are shared. The board is the host's.
+- A newcomer takes over where the farm is: old scenes count as seen (with the
+  spell one teaches), quests stand where they stand, without the old rewards.
+- **Villagers** follow the host's schedules in every game, so they are in the same
+  place, give or take a few steps. A player's own spouse is theirs.
 - Town rank follows the farm like other progress (maintainer's decision,
-  2026-12-10). The host chooses **shared** (default) or **separate**; separate
-  is each player's own rank, as in solo.
+  2026-12-10). Farms that chose **separate** ranks before 1.7 keep them until the
+  host presses the button (it shows only there); separate is each player's own rank,
+  as in solo.
   Shared: the farm has one rank, held by the host. Each night a farmhand
   reports the renown its game gave it that day apart from the shipping bin
   (museum donations, quests); the host adds it to its own in the morning and
@@ -186,7 +188,7 @@ Rules that follow from the table:
 This follows Stardew Valley: a farm has either separate or shared gold, and
 all of it is recorded in the host's save.
 
-- The host chooses the wallet mode: **separate** (default) or **shared**.
+- The host chooses the wallet mode: **shared** (default for a farm hosted for the first time) or **separate**.
   A change takes effect the next morning.
 - The host's save holds the ledger: the wallet mode, the shared balance, and
   one balance per farmhand of the farm (keyed by farmhand id). A farmhand's
@@ -235,8 +237,13 @@ all of it is recorded in the host's save.
 - Players on the same mine floor share the same layout and see each other.
   Rocks and other breakable objects on a shared floor are shared.
 - The deepest floor reached is shared.
-- Monsters and their drops are local to each player. This is a stated
-  limitation, not a goal.
+- Floors are shared by default and no menu switches that off; the host's save tag can
+  (`mines_own`), for tests and for trouble.
+- Monsters are the same for everyone, stand in the same place, and a kill counts
+  for all. One player's game thinks for each: the nearest player's, or whoever
+  hit it last, so that is who it goes for. The other games move it along. Its
+  drops go to who killed it. What it throws is seen only by whom it is after;
+  the mimic and the rock stack are still run by each game itself.
 
 ## 9. Not synchronized
 
@@ -274,11 +281,11 @@ navigable without leaving the screen.
   belongs to one farm.
 - **Host tab:** the player's own farms (never farmhand saves), shown like the
   game's Load menu: farm, character, date. Choosing one opens
-  **Host settings**: **Password** (none / set), **Wallet** (separate /
-  shared), **Shared mines** (off / on), **Town rank** (shared / separate), with **Back** and **Play**. Play
+  **Host settings**: **Password** (none / set) and **Money** (shared /
+  separate), with **Back** and **Play**. Play
   loads the farm and starts hosting. These settings are stored with that
   farm and prefilled next time. **New** starts the game's own New Game; that farm
-  is hosted from inside, after the opening.
+  is hosted by itself as soon as the opening is over, as in Terraria.
 
 **While playing**
 
@@ -290,14 +297,14 @@ navigable without leaving the screen.
 - The multiplayer key (default F9) opens a small panel: who is online (with
   ping), the last chat lines, **Say something**, and **Leave** / **Stop hosting**
   with a confirmation. The host also gets **Invite friends**, **Pause game** and
-  **Farm settings** (wallet, mines, town rank, the addresses for the backup way).
+  **Farm settings** (money, the addresses for the backup way).
 
 **Settings**
 
 - Personal preferences live in the game's own Settings screen, in a
   **Multiplayer** section: show player names, the multiplayer key,
   and (while playing) the logs for a bug report.
-  Session settings (password, wallet, mines) belong to hosting a farm, not to
+  Session settings (password, money) belong to hosting a farm, not to
   Settings. Tuning values (movement smoothing, send rate, keep running
   unfocused) stay in the config file only.
 
@@ -408,6 +415,8 @@ and an installer for each operating system.
 | 2026-12-27 | Steam becomes the main way to join, direct addresses the backup, the relay only for servers and players without Steam | Friends join without port forwarding, addresses or a server, and Valve's network carries the traffic |
 | 2026-11-14 | A player whose day ends early waits at the overnight summary | Every day-ending path in the game runs through the same function, which the mod cannot cancel; holding the summary is the one point all paths share |
 | 2026-12-27 | The menus shrink to what Steam joining needs: a Terraria-like window with Friends, Local and Servers; the relay leaves the menus; the host's rarer controls move to Farm settings | Too much was on screen for what most players do: pick a friend's farm |
+| 2026-12-27 | Share by default: money, mines and town rank; anyone trades animals and decorates. The menus keep only password and money | Co-op players expect one farm; the options were guesses nobody asked for. Others come back when players ask |
+| 2026-12-27 | The main story and the town's quests together, villagers and mine monsters in the same place for everyone | Maintainer's direction: only the character and its relationships stay personal |
 
 ## 17. References
 

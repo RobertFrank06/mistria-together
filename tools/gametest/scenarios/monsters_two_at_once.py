@@ -18,7 +18,7 @@ def count(g):
 def run(session):
     session.connect()
     host, guest = session.host, session.guests[0]
-    for floor in (2, 3, 4, 6, 7, 8, 9):
+    for floor in (2, 3, 4, 6, 7, 8):     # 9 is the tenth: the game talks there on the first visit
         enter(session, [floor, floor])
         for g in session.all:
             settle(g, 30)

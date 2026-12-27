@@ -215,8 +215,8 @@ function mt_sync_send_snapshot(_to) {
     // of worlds with the same number: it tells rather too much than too little.
     try {
         var _bases = _s[$ "animal_bases"];
-        if (_bases == undefined || _bases.cal != CALENDAR.time) { _bases = { cal: CALENDAR.time, at: {} }; _s.animal_bases = _bases; }
-        if (_bases.at[$ string(_ws)] == undefined) { _bases.at[$ string(_ws)] = mt_progress_animals_now(); }
+        if (_bases == undefined || _bases.cal != CALENDAR.time) { _bases = { cal: CALENDAR.time, at: {}, decor: {} }; _s.animal_bases = _bases; }
+        if (_bases.at[$ string(_ws)] == undefined) { _bases.at[$ string(_ws)] = mt_progress_animals_now(); _bases.decor[$ string(_ws)] = mt_ranch_decor_now(); }
     } catch (_ea) { mmapi_warn_rate_limited("mt_animal_base", MT_MOD, "could not note the animals: " + string(_ea)); }
     _s.job = {
         to: _to,
@@ -848,6 +848,18 @@ function mt_sync_try_apply_pending() {
         if (_buffer != undefined) { buffer_delete(_buffer); }
         return;
     }
+    // A world from before the night this player just slept through: it came during a
+    // scene that lasted the whole day (a wedding). Loading it would bring that day
+    // back, scene and all. The host's morning is on its way. (Three times at most,
+    // so a game that is a day ahead for another reason still gets the host's day.)
+    if (_s.adopted && mt_night_state().morning != undefined && is_numeric(_snap[$ "cal"]) && _snap.cal < CALENDAR.time && (_s[$ "old_worlds"] ?? 0) < 3) {
+        _s.old_worlds = (_s[$ "old_worlds"] ?? 0) + 1;
+        if (_buffer != undefined) { buffer_delete(_buffer); }
+        mt_log("left out a world of a day that is over");
+        _s.want_snapshot = true;
+        return;
+    }
+    _s.old_worlds = 0;
     var _first = !_s.adopted;
     var _before = _s.applied;
     var _snapno = _p[$ "snap"];
@@ -2062,7 +2074,10 @@ function mt_sync_on_message(_peer, _t, _d) {
             if (mt_is_host()) { mt_sync_send_photos(_peer.id); }
             if (mt_is_host() && _s[$ "animal_bases"] != undefined && _s.animal_bases.cal == CALENDAR.time) {
                 var _base = _s.animal_bases.at[$ string(_d[$ "ws"])];
-                if (_base != undefined) { mt_progress_animals_catch_up(_peer.id, _base); }
+                if (_base != undefined) {
+                    mt_ranch_catch_up(_peer.id, _base, _s.animal_bases.decor[$ string(_d.ws)]);
+                    mt_progress_animals_catch_up(_peer.id, _base);
+                }
             }
             break;
         case "wo":

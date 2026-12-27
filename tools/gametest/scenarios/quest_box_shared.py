@@ -1,9 +1,7 @@
-"""The box of a town-repair quest stands in the shared world, the quest is each
-player's own. A player without the quest gets a notice instead of a broken menu, and
-one who still needs the box has it again after another player handed in."""
-import time
-
-from gametest import expect, expect_equal, teleport, until
+"""The box of a town-repair quest is everyone's, as the quest is: the farmhand can
+open the box of a quest the host started, and once one player has handed in,
+quest and box are done for both."""
+from gametest import expect_equal, teleport, until
 
 NAME = "quest_box_shared"
 TAGS = ("progress", "items")
@@ -24,29 +22,16 @@ def run(session):
     session.connect()
     host, guest = session.host, session.guests[0]
     host.cmd({"cmd": "quest_start", "id": QUEST, "stage": 1})
+    until(lambda: guest.cmd({"cmd": "quest", "id": QUEST})["active"], "the farmhand to have the quest", 20)
+    until(lambda: len(boxes(guest)) == 1 and len(boxes(host)) == 1, "one box in both games", 30)
     box = boxes(host)[0]
     teleport(session.all, box["room"], box["x"] * 8 + 12, box["y"] * 8 + 28)
-    guest.cmd({"cmd": "resync"})     # the box came to a room nobody was in: with the next world
-    until(lambda: len(boxes(guest)) == 1, "the farmhand to see the host's box", 30)
     guest.cmd({"cmd": "quest_boxes", "open": True})
-    time.sleep(3)
-    state = items(guest)
-    expect(not state["menu"], "no half-built menu for the farmhand")
-    expect_equal(items(host)["locks"], [], "and no lock left on the box")
-    # Now the farmhand has the quest too, and the host hands in.
-    guest.cmd({"cmd": "quest_start", "id": QUEST, "stage": 1})
-    time.sleep(1)
+    until(lambda: items(guest)["menu"], "the farmhand can open the box", 15)
+    until(lambda: guest.cmd({"cmd": "chest_close"}) is None or not items(guest)["menu"], "it closes", 15)
+    until(lambda: items(host)["locks"] == [], "no lock left on the box", 15)
     host.cmd({"cmd": "quest_done", "id": QUEST})
     host.cmd({"cmd": "quest_boxes", "take": True})
-    time.sleep(6)
-    expect_equal(len(boxes(guest)), 1, "the farmhand still has a box for its quest")
-    guest.cmd({"cmd": "quest_boxes", "open": True})
-    until(lambda: items(guest)["menu"], "and can open it", 15)
-    until(lambda: guest.cmd({"cmd": "chest_close"}) is None or not items(guest)["menu"], "it closes", 15)
-    # The other way round: the farmhand hands in, the host still needs the box.
-    host.cmd({"cmd": "quest_start", "id": QUEST, "stage": 1})
-    time.sleep(1)
-    guest.cmd({"cmd": "quest_done", "id": QUEST})
-    guest.cmd({"cmd": "quest_boxes", "take": True})
-    time.sleep(6)
-    expect_equal(len(boxes(host)), 1, "the host still has a box for its quest")
+    until(lambda: guest.cmd({"cmd": "quest", "id": QUEST})["done"], "the quest to be done for the farmhand", 20)
+    until(lambda: len(boxes(guest)) == 0, "and the box gone", 20)
+    expect_equal(len(boxes(host)), 0, "for both")

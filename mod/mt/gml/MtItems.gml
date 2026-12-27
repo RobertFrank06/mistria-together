@@ -410,7 +410,13 @@ function mt_items_foreign_quest_box(_node) {
 // Two quests can use the same cell, and players can be at different ones: each
 // game names the box after its own quest (never sent, mt_sync_object_data). The
 // name has to be there before the stage starts, or the game stops with an error.
-function mt_items_quest_boxes() {
+// `_look`: the check of every second, which puts a box back that stays away. Not
+// at once: whoever handed in takes the box away first, and the word that the
+// quest is done for everyone comes a moment later (MtStory.gml).
+function mt_items_quest_boxes(_look = false) {
+    var _it = mt_items_state();
+    var _story = mt_story_state();
+    if (_it[$ "box_gone"] == undefined) { _it.box_gone = {}; }
     var _names = QUEST_LOG.active.keys();
     var _claimed = {};
     for (var _ahead = 0; _ahead <= 1; _ahead++) {
@@ -430,9 +436,13 @@ function mt_items_quest_boxes() {
                 var _ni = _grid.node_index_for_cell(_point.pos.x div 8, _point.pos.y div 8);
                 if (_grid.node_object_id[_ni] == ObjectId.TurnInBox) {
                     _grid.node_parent[_ni].quest_id = _names[_i];
+                    _it.box_gone[$ _cell] = 0;
                     continue;
                 }
-                if (_ahead == 1) { continue; }
+                if (_ahead == 1 || !_look || array_length(_story.due) > 0 || array_length(_story.quests) > 0) { continue; }
+                _it.box_gone[$ _cell] = (_it.box_gone[$ _cell] ?? 0) + 1;
+                if (_it.box_gone[$ _cell] < 4) { continue; }
+                _it.box_gone[$ _cell] = 0;
                 var _box = _grid.write_node(_point.pos.x div 8, _point.pos.y div 8, ObjectId.TurnInBox);
                 if (_box != undefined) { _box.quest_id = _names[_i]; mt_log("quest box of " + string(_names[_i]) + " put back"); }
             }
@@ -925,7 +935,7 @@ function mt_items_tick() {
     catch (_eas) { mmapi_warn_rate_limited("mt_items_after_save", MT_MOD, "could not tidy up after a save: " + string(_eas)); }
     // Also with nobody else here: they may have handed in before they left.
     if (__mt_rt().frame % 60 == 41 && (!mt_farm_is_farmhand() || mt_sync_state().adopted)) {
-        try { mt_items_quest_boxes(); }
+        try { mt_items_quest_boxes(true); }
         catch (_eb) { mmapi_warn_rate_limited("mt_quest_boxes", MT_MOD, "could not look after the quest boxes: " + string(_eb)); }
     }
     if (!mt_night_active()) { return; }

@@ -209,12 +209,6 @@ function mt_menu_report_poll(_gen) {
     new_chain().join(LinkId.Timer, 15).append(LinkId.Function, mt_menu_report_poll, [_gen]);
 }
 
-function mt_menu_toggle_mines(_on) {
-    mt_mines_host_set(_on);
-    mt_ui_toast("Shared mines " + (_on ? "on" : "off") + " (applies to the next trip into the mines)");
-    mt_farm_settings_open();
-}
-
 // Shared town rank on or off (DESIGN.md section 3); a shared rank raises the
 // lower players at once. Remembered with the farm.
 function mt_menu_toggle_rank(_separate) {
@@ -225,7 +219,7 @@ function mt_menu_toggle_rank(_separate) {
 
 // Asks before switching: the change only takes effect the next morning.
 function mt_menu_wallet_confirm(_target) {
-    mt_popup("wallet_confirm", "Wallet", "Switch to the " + _target + " wallet? It takes effect tomorrow morning.", [
+    mt_popup("wallet_confirm", "Money", (_target == "shared" ? "Put everyone's gold together?" : "Split the gold evenly between all players?") + " It happens tomorrow morning.", [
         ["Cancel", mt_farm_settings_open], ["Switch", mt_menu_request_wallet, [_target]],
     ]);
 }
@@ -286,6 +280,7 @@ function mt_menu_title_setup() {
         mt_warn("title setup failed: " + string(_e));
     }
     var _rtl = __mt_rt();
+    _rtl.host_new = undefined;
     _rtl.steam_loop = (_rtl[$ "steam_loop"] ?? 0) + 1;
     mt_steam_title_loop(_rtl.steam_loop);
     mt_menu_free_title_button();

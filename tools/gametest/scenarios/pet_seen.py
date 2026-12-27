@@ -33,6 +33,11 @@ def run(session):
     until(lambda: seen() != "", "the farmhand to see the host's pet", 15)
     print(f"    the farmhand sees the host's pet as {seen()}")
     expect(guest.cmd(C)["pets"] == 0, "the farmhand's own game still has no pet object")
+    # And can pet it: the host's game does it, so it counts for the pet.
+    expect(not host.cmd(C)["patted"], "nobody has petted it today")
+    t = guest.cmd({"cmd": "pet_touch"})
+    expect(t["can"] and t["found"], f"the farmhand's button finds the pet ({t})")
+    until(lambda: host.cmd(C)["patted"], "the pet to be petted in the host's game", 10)
     # The coat is a palette: the host's pose names it (`pl` `pli`) and the farmhand's
     # copy is drawn through a game renderable that applies it.
     def ghost():

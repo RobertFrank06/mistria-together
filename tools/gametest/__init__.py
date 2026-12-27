@@ -397,8 +397,9 @@ def sha256(path):
 
 
 class Session:
-    def __init__(self, games, farm_setup=False):
+    def __init__(self, games, farm_setup=False, hosting=None):
         self.farm_setup = farm_setup
+        self.hosting = hosting or {}     # the scenario's HOSTING: settings other than the defaults
         self.all = games
         self.host = games[0]
         self.guests = games[1:]
@@ -411,7 +412,7 @@ class Session:
         t0 = time.time()
         if addr == "127.0.0.1" and os.environ.get("MT_RIG_LAG"):
             addr = f"127.0.0.1:{lag_proxy().port}"
-        self.host.cmd({"cmd": "session_host"})
+        self.host.cmd({"cmd": "session_host", **self.hosting})
         self.host.wait(lambda s: s.get("online"), "host online", timeout)
         for i, g in enumerate(self.guests):
             if g.state().get("title"):
@@ -632,7 +633,7 @@ def run_scenario(module, players, keep=False, timeout=90, pool=None):
                 if not mode.startswith("title"):
                     wait_arrived(g, timeout)
         PHASES["setup"] = time.time() - started
-        module.run(Session(games, getattr(module, "SETUP", None) == "farm"))
+        module.run(Session(games, getattr(module, "SETUP", None) == "farm", getattr(module, "HOSTING", None)))
         if not getattr(module, "THROWS", False):
             expect_no_tick_errors(games)
         ok = True

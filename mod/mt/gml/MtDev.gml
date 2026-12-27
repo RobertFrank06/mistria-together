@@ -125,8 +125,8 @@ function mt_dev_reset(_cmd) {
 
     // Everything the mod keeps per run. What stays: hook and hotkey
     // registrations, the ipc folder and the title button.
-    var _modules = ["farm", "money", "sync", "items", "night", "mines", "progress", "mp",
-        "session_password", "host_setup", "join_addr", "ui_page", "ui_input", "report_polls", "menu_opening",
+    var _modules = ["farm", "money", "sync", "items", "night", "mines", "progress", "story", "mp",
+        "session_password", "host_setup", "host_new", "join_addr", "ui_page", "ui_input", "report_polls", "menu_opening",
         "host_error_shown", "flush_fail", "dev_fail_writes", "dev_fail_control", "control_wait", "dev_hold_apply", "dev_corrupt_batch", "dev_apply_throws", "dev_tick_throws", "tick_errors", "dev_ghost_draw_fails", "dev_chest_wait", "game_wake", "dev_lan", "dev_steam", "steam_join_seen", "pending_join", "pending_friend_addr", "key_hint", "dev_keys", "dev_gv", "dev_mods", "mine_keep", "arena_won", "heard_frame", "batch_tries", "pose_all_frame", "money_seq"];
     for (var _m = 0; _m < array_length(_modules); _m++) {
         if (struct_exists(_rt, _modules[_m])) { struct_remove(_rt, _modules[_m]); }
@@ -410,7 +410,7 @@ function mt_dev_run(_cmd) {
             // What would be saved with the loaded farm.
             var _fsm = mt_money_state();
             _val = { wallet: _fsm.mode, pending: _fsm.pending, ledger: _fsm.ledger, farmhands: array_length(struct_get_names(_fsm.ledger)),
-                     mines: mt_farm_state()[$ "mines_pref"] == true, paid_day: _fsm.paid_day };
+                     mines: mt_farm_state()[$ "mines_pref"] != false, paid_day: _fsm.paid_day };
             break;
         case "exit_unsaved":
             // To the title as a crash would leave things: nothing is saved.
@@ -1595,6 +1595,29 @@ function mt_dev_run(_cmd) {
                 }
             } catch (_tie) { throw "josephine, " + _tis + ": " + string(_tie); }
             break;
+        case "monsters":
+            // The numbered monsters of this floor: where they stand and whose they are.
+            // `hit` + `d`: this player's blow takes d health; `near`: stand beside that one.
+            var _mol = mt_mines_state().mons;
+            if (is_numeric(_cmd[$ "hit"])) { _mol[_cmd.hit].inst.hit_points -= _cmd[$ "d"] ?? 1; }
+            if (is_numeric(_cmd[$ "near"])) { obj_ari.x = _mol[_cmd.near].inst.x + 20; obj_ari.y = _mol[_cmd.near].inst.y; }
+            _val = { me: __mt_rt().self_id, l: [] };
+            for (var _moi = 0; _moi < array_length(_mol); _moi++) {
+                var _mo = _mol[_moi];
+                if (_mo.gone || !instance_exists(_mo.inst)) { continue; }
+                array_push(_val.l, { i: _moi, x: _mo.inst.x, y: _mo.inst.y, hp: _mo.inst.hit_points, ow: _mo[$ "ow"] ?? -1, share: _mo[$ "share"] == true, rest: _mo[$ "rest"] == true, state: _mo.inst.fsm.current_state_id() });
+            }
+            break;
+        case "villagers":
+            // Everyone's schedule and place. `set`: give villager `npc` that schedule.
+            if (_cmd[$ "set"] != undefined) { NPCS[_cmd.npc].swap_schedule_request = { schedule_name: _cmd.set, finish: false }; }
+            _val = { sched: mt_story_schedules(), at: {} };
+            for (var _vi = 0; _vi < NpcId.LEN; _vi++) { _val.at[$ string(_vi)] = string(location_id_to_string(NPCS[_vi].location_position.location_id)); }
+            break;
+        case "story_state":
+            var _sst = mt_story_state();
+            _val = { ready: _sst.ready, due: _sst.due, running: _sst.running, enabled: global.__story_enabled, quests: mt_story_quest_map(), board: REQUEST_BOARD.to_array(), seen: mt_story_seen_list() };
+            break;
         case "scene_play":
             // Start one of the game's scenes as its trigger would.
             MIST.request_scene(_cmd.id);
@@ -1805,6 +1828,17 @@ function mt_dev_run(_cmd) {
             }
             _val = { killed: _mkn > 0, before: _mkn, numbered: _mknum };
             break;
+        case "pet_touch":
+            // Pet the other player's pet as the button does.
+            var _ptc = instance_exists(obj_mt_pet) ? instance_find(obj_mt_pet, 0) : undefined;
+            if (_ptc == undefined) { throw "no pet of another player here"; }
+            obj_ari.x = _ptc.x + 10;
+            obj_ari.y = _ptc.y;
+            obj_ari.cardinal = Cardinal.West;
+            _val = { can: _ptc.has_potential_interactions(), found: find_nearest_interactable(ds_list_create(), obj_ari) == _ptc.id };
+            var _ptf = _ptc.attempt_interact(true);
+            if (_ptf != undefined) { _ptf(); }
+            break;
         case "pet_monsters":
             // Personal things (MECHANICS.md): this game's pet and monsters.
             // `spawn` = a monster id put next to the player, as the game's
@@ -1812,6 +1846,7 @@ function mt_dev_run(_cmd) {
             if (is_numeric(_cmd[$ "spawn"]) && instance_exists(obj_ari)) { spawn_monster(obj_ari.x + 48, obj_ari.y, _cmd.spawn); }
             _val = {
                 pet_unlocked: PET != undefined && PET.unlocked(),
+                patted: PET != undefined && PET.has_been_pat,
                 pets: instance_number(obj_pet),
                 monsters: instance_number(par_monster),
                 first: instance_number(par_monster) > 0 ? [instance_find(par_monster, 0).x, instance_find(par_monster, 0).y] : [],
@@ -2116,6 +2151,18 @@ function mt_dev_run(_cmd) {
             var _hkt = is_struct(_hkf.tag) ? _hkf.tag : _hkf.pending;
             if (_cmd[$ "set"] != undefined && is_struct(_hkt)) { _hkt.hk = _cmd.set; }
             _val = { key: is_struct(_hkt) ? string(_hkt[$ "hk"] ?? "") : "" };
+            break;
+        case "opening_skip":
+            // Skips the running scene, or closes what waits for the player (the opening).
+            _val = { scene: false, location: "", creation: false };
+            // Between the title and the world half of this does not exist yet.
+            try {
+                _val.creation = ANCHOR.get_menu(Menu.Customization) != undefined;
+                _val.scene = MIST.is_running();
+                if (_val.scene && !MIST.skip_in_progress) { skip_current_cutscene(); }
+                if (_val.creation && _cmd[$ "start"] == true) { ANCHOR.tap_node(ANCHOR.get_menu(Menu.Customization).continue_button); }
+                _val.location = string(location_id_to_string(GRID.location_id));
+            } catch (_es) { _val.error = string(_es); }
             break;
         case "session_off":
             mt_menu_set("off");
@@ -2491,13 +2538,47 @@ function mt_sync_dev_command(_cmd) {
             // Would the game let this player pick a romance choice with Juniper?
             _val = { allowed: mmapi_check_guards("dialogue.romance_prompt_guard", { npc_id: NpcId.Juniper }) != false };
             break;
-        case "wallpaper_guard":
-            // Would the game let this player use a wallpaper item? (X52)
-            var _wpi = undefined;
-            for (var _wi = 0; _wi < array_length(ITEM_PROTOTYPES) && _wpi == undefined; _wi++) {
-                if (ITEM_PROTOTYPES[_wi].wallpaper != undefined) { _wpi = ITEM_PROTOTYPES[_wi].item_id; }
+        case "decor":
+            // The wallpaper of the room this player is in, and with `use` a new one is
+            // put up as the item does (AriFsm.gml).
+            var _dk = location_id_to_string(_cmd[$ "room"] ?? CURRENT_LOCATION_ID);
+            if (_cmd[$ "use"] == true) {
+                for (var _wi = 0; _wi < array_length(ITEM_PROTOTYPES); _wi++) {
+                    var _wp = ITEM_PROTOTYPES[_wi];
+                    if (_wp.wallpaper == undefined || _wp.wallpaper == DECOR.wallpapers[$ _dk].wallpaper) { continue; }
+                    if (mmapi_check_guards("items.use_guard", new LiveItem(_wp.item_id)) == false) { throw "decor: not allowed"; }
+                    DECOR.apply_wallpaper(_wp.wallpaper, _wp.door_mold, true, undefined);
+                    break;
+                }
             }
-            _val = { allowed: mmapi_check_guards("items.use_guard", new LiveItem(_wpi)) != false };
+            _val = { room: _dk, wallpaper: DECOR.wallpapers[$ _dk].wallpaper };
+            break;
+        case "adopt":
+            // Buy a hen as the adoption menu's last step does; into `w` even when full.
+            ANCHOR.spawn_menu(Menu.Adoption);
+            var _adm = ANCHOR.get_menu(Menu.Adoption);
+            var _adb = find_animal(_cmd.like, true).stable.building.dyn_index;
+            var _adl = find_animal(_cmd.like, true);
+            var _adc = mt_ranch_price(_adl);
+            var _ado = get_all_animals();
+            _adm.adopt_animal_to_building(_adb, _adl.kind, Sex.Female, _adl.variant, _adc, _cmd.name);
+            _adm.close();
+            _val = { cost: _adc, before: _ado.count() };
+            break;
+        case "animal_list":
+            var _all = get_all_animals(true);
+            _val = { list: [] };
+            for (var _ali = 0; _ali < _all.count(); _ali++) {
+                var _aa = _all.get(_ali);
+                array_push(_val.list, { idx: _aa.idx, name: string(_aa.name), w: mt_progress_animal_place(_aa), room: _aa[$ "stable"] == undefined ? -1 : _aa.stable.availability() });
+            }
+            break;
+        case "animal_sell":
+            // As the sell menu's Yes does (SellAnimalsMenu.gml).
+            var _sa = find_animal(_cmd.idx);
+            _sa.stable.deregister(_sa);
+            if (_sa[$ "instance"] != undefined) { instance_destroy(_sa.instance); }
+            ARI.modify_gold(_sa.sell_value());
             break;
         case "ryis_make":
             // A ledger of Ryis' (X47): the hook for new instances fires on it.
@@ -2568,6 +2649,8 @@ function mt_sync_dev_command(_cmd) {
             _val = { w: WEATHER.weather, spell: WEATHER.under_spell == true };
             break;
         case "quest_done":
+            // Handed in: every stage is behind it.
+            if (QUEST_LOG.active.contains_key(_cmd.id)) { QUEST_LOG.active.get(_cmd.id).current_stage = QUEST_LOG.active.get(_cmd.id).quest.tasks.count(); }
             QUEST_LOG.complete(_cmd.id);
             break;
         case "quest_score":

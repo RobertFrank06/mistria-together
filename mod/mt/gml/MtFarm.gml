@@ -117,7 +117,7 @@ function mt_farm_save_collect() {
             // The host's tag is a snapshot of the current state, not of the loaded file.
             _f.tag.wallet = mt_money_state().mode;
             _f.tag.farmhands = mt_money_state().ledger;
-            _f.tag.mines = _f[$ "mines_pref"] == true;
+            _f.tag.mines_own = _f[$ "mines_pref"] == false;
             _f.tag.rank = _f[$ "rank_separate"] == true ? "separate" : "shared";
             _f.tag.farm_name = string(ARI.farm_name);
             _f.tag.host_name = string(ARI.name);
@@ -164,7 +164,7 @@ function mt_farm_use_file(_tag, _path) {
 function mt_farm_ensure_host_tag() {
     var _f = mt_farm_state();
     if (is_struct(_f.tag) || is_struct(_f.pending) || ARI == undefined) { return; }
-    _f.tag = { v: 1, role: "host", farm_id: mt_farm_id(), farm_name: string(ARI.farm_name), host_name: string(ARI.name), wallet: mt_money_state().mode, farmhands: mt_money_state().ledger, mines: _f[$ "mines_pref"] == true, rank: _f[$ "rank_separate"] == true ? "separate" : "shared", password: _f[$ "host_password"] ?? "" };
+    _f.tag = { v: 1, role: "host", farm_id: mt_farm_id(), farm_name: string(ARI.farm_name), host_name: string(ARI.name), wallet: mt_money_state().mode, farmhands: mt_money_state().ledger, mines_own: _f[$ "mines_pref"] == false, rank: _f[$ "rank_separate"] == true ? "separate" : "shared", password: _f[$ "host_password"] ?? "" };
 }
 
 function mt_farm_save_apply(_data) {
@@ -192,7 +192,8 @@ function mt_farm_save_apply(_data) {
     if (is_struct(_f.tag) && _f.tag[$ "personal"] != undefined) { struct_remove(_f.tag, "personal"); }
     _f.pending = undefined;
     // The host's shared-mines switch comes back with its farm.
-    _f.mines_pref = _host_tag && _t[$ "mines"] == true;
+    // (`mines_own`: the older `mines` was off unless switched on, nobody's choice.)
+    _f.mines_pref = !(_host_tag && _t[$ "mines_own"] == true);
     // The town rank is shared unless the host chose separate ranks.
     _f.rank_separate = _host_tag && _t[$ "rank"] == "separate";
 }
@@ -578,7 +579,7 @@ function mt_farm_on_title() {
     _f.gone_next = 0;
     // What belongs to one farm must not reach the next one played in this run:
     // a New Game loads no sidecar that would overwrite it (S1).
-    _f.mines_pref = false;
+    _f.mines_pref = true;
     _f.rank_separate = false;
     _f.host_password = "";
     struct_remove(__mt_rt(), "money");

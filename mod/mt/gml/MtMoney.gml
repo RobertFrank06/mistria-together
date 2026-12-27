@@ -270,7 +270,7 @@ function mt_money_pay_share() {
     }
     _m.paying = false;
     mt_ui_toast(_m.mode == "shared"
-        ? "Shipping: " + string(_bin) + "g added to the shared wallet"
+        ? "Shipping: " + string(_bin) + "g added to the farm's gold"
         : "Shipping: " + string(_bin) + "g, your share " + string(_share) + "g");
 }
 
@@ -291,7 +291,7 @@ function mt_money_request_mode(_mode) {
     if (!mt_is_host()) { return; }
     var _m = mt_money_state();
     _m.pending = (_mode == _m.mode) ? "" : _mode;
-    mt_ui_toast(_m.pending == "" ? "Wallet stays " + _m.mode : "Wallet becomes " + _mode + " tomorrow morning");
+    mt_ui_toast(_m.pending == "" ? "Money stays " + _m.mode : "Money becomes " + _mode + " tomorrow morning");
 }
 
 // Host: switch now (used at the morning, and by tests). Every farmhand of the
@@ -310,7 +310,7 @@ function mt_money_is_online(_fh) {
 
 // The switch itself, also used before hosting starts (Host settings), when no
 // farmhand is online: the ledger still includes every farmhand of the farm.
-function mt_money_switch(_mode) {
+function mt_money_switch(_mode, _say = true) {
     var _rt = __mt_rt();
     var _m = mt_money_state();
     if (_mode == _m.mode || ARI == undefined) { return; }
@@ -359,7 +359,7 @@ function mt_money_switch(_mode) {
     }
     _m.paying = false;
     _m.pending = "";
-    mt_ui_toast("Wallet is now " + _m.mode);
+    if (_say) { mt_ui_toast(_m.mode == "shared" ? "Money is now shared" : "Money is now separate"); }
 }
 
 // Guest: the host told us the mode and our gold (on joining, or a switch).
@@ -574,7 +574,7 @@ function mt_money_on_message(_peer, _t, _d) {
             }
             break;
         case "gx":
-            if (_peer.id == _rt.host_id) { mt_ui_toast("Not enough gold in the shared wallet: the cost comes out of your next earnings"); }
+            if (_peer.id == _rt.host_id) { mt_ui_toast("Not enough shared gold: the cost comes out of your next earnings"); }
             break;
         case "gb":      // host -> all: the shared balance
             if (_peer.id != _rt.host_id || _m.mode != "shared" || !is_numeric(_d[$ "b"])) { break; }

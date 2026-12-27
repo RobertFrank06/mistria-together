@@ -16,6 +16,7 @@
 //     separately and reliably, only when it changes.
 
 #macro obj_mt_player object("obj_mt_player")
+#macro obj_mt_pet object("obj_mt_pet")
 #macro MT_POSE_KEEPALIVE 30
 #macro MT_TELEPORT_DISTANCE 56
 // How far past the newest pose a walking player is drawn on, in frames, while
@@ -498,6 +499,7 @@ function mt_players_create_ghost(_peer) {
 }
 
 function mt_players_destroy_ghost(_peer) {
+    if (_peer.inst != undefined && instance_exists(_peer.inst)) { mt_ghost_pet_untouch(_peer.inst); }
     if (_peer.inst != undefined && instance_exists(_peer.inst)) { instance_destroy(_peer.inst); }
     _peer.inst = undefined;
 }
@@ -567,6 +569,43 @@ function mt_ghost_apply_state(_g, _peer) {
     _par.render_tool_effect = _st[$ "rte"] != 0;
 }
 
+// Something to pet where the other player's pet stands. The pet itself is only
+// an image here: its owner's game is told (`pp`) and does the petting.
+function mt_ghost_pet_touch(_g, _sm) {
+    var _t = _g[$ "mt_pet_touch"];
+    if (_t == undefined || !instance_exists(_t)) {
+        _t = instance_create_depth(_g[$ "mt_pet_x"] ?? _sm.px, _g[$ "mt_pet_y"] ?? _sm.py, 0, obj_mt_pet);
+        _g.mt_pet_touch = _t;
+    }
+    _t.mt_owner = _g.mt_peer_id;
+    _t.x = _g[$ "mt_pet_x"] ?? _sm.px;
+    _t.y = _g[$ "mt_pet_y"] ?? _sm.py;
+    _t.depth = get_instance_depth(_t.y);
+    _t.mask_index = string_to_asset(_sm.ps);
+}
+
+function mt_ghost_pet_untouch(_g) {
+    var _t = _g[$ "mt_pet_touch"];
+    if (_t != undefined && instance_exists(_t)) { instance_destroy(_t); }
+    _g.mt_pet_touch = undefined;
+}
+
+function mt_pet_stroke(_t) {
+    obj_ari.enter_action_animation(_t.x, _t.y);
+    _t.bark_emitter.emit(BarkId.Heart, BarkType.Thought);
+    mt_send(_t.mt_owner, { t: "pp" });
+}
+
+// The owner's game: somebody petted the pet. Its heart points count once a day.
+function mt_pet_stroked() {
+    if (PET == undefined || !PET.unlocked()) { return; }
+    if (instance_exists(obj_pet)) {
+        var _i = instance_find(obj_pet, 0);
+        _i.on_pet();
+        _i.bark_emitter.emit(BarkId.Heart, BarkType.Thought);
+    } else { PET.pet(); }
+}
+
 // The other player's pet as a game renderable, so its coat palette applies as
 // on the owner's screen (the player's own object does the same for a mount).
 // Without a palette, or if the renderable cannot be made, mt_ghost_draw draws
@@ -579,8 +618,10 @@ function mt_ghost_pet_update(_g) {
         var _on = !(_op != undefined && _op.hidden) && _sm != undefined && is_numeric(_sm[$ "px"]) && is_string(_sm[$ "ps"]) && is_string(_sm[$ "pl"]);
         if (!_on) {
             if (_r != undefined) { _r.animation = undefined; }
+            mt_ghost_pet_untouch(_g);
             return;
         }
+        mt_ghost_pet_touch(_g, _sm);
         if (_g[$ "mt_pet_bad"] == true) { return; }
         var _fresh = false;
         if (_r == undefined) { _r = _g.create_renderable(); _g.mt_pet_r = _r; _fresh = true; }
@@ -849,6 +890,23 @@ function mt_ghost_draw(_g, _draw_x, _draw_y) {
         if (_peer != undefined) { mt_ui_draw_name_tag(_peer.name, _x, _y + _g.z + _roy - 44); }
     }
 }
+
+object_create(
+    "obj_mt_pet",
+    object_reserve("par_interactable"),
+    {
+        sprite_index: undefined,
+        create: function() {
+            event_inherit(ObjectEvent.Create);
+            self.mt_owner = -1;
+            self.bark_emitter = new BarkEmitter(self, 0, -20);
+            self.register_interaction(InputId.SecondaryInteract, "misc_local/pet", function() { mt_pet_stroke(self); }, function() {
+                return ARI.held_animal_id == undefined && SCREEN_FADER.is_in() && obj_ari.fsm.current_state_id() != PlayerState.Swim && !obj_ari.is_mounted();
+            });
+        },
+        draw: function(draw_x, draw_y, alpha) {},
+    }
+);
 
 object_create(
     "obj_mt_player",

@@ -11,6 +11,7 @@ from gametest.scenarios._wallet import expect_ledger_matches, gold, setup_golds,
 NAME = "lag_silent_outage"
 TAGS = ("wallet", "items", "farmhand", "sync")
 PLAYERS = 2
+HOSTING = {"wallet": "separate"}
 SETUP = "farm"
 
 

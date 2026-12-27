@@ -9,6 +9,7 @@ from gametest.scenarios._night import cal, finish_night, go_home
 NAME = "night_drop_at_summary"
 TAGS = ("night", "wallet")
 PLAYERS = 2
+HOSTING = {"wallet": "separate"}
 SETUP = "farm"
 
 

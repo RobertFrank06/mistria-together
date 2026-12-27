@@ -30,6 +30,9 @@ def run(session):
     time.sleep(3)   # the guest's title screen is up too
     host.cmd({"cmd": "ui_open", "page": "panel"})
     shot("panel_host")
+    host.cmd({"cmd": "ui_tap", "label": "Farm settings"})
+    shot("farm_settings")
+    host.cmd({"cmd": "ui_tap", "label": "Back"})
     host.cmd({"cmd": "ui_tap", "label": "Close"})
     guest.cmd({"cmd": "friend_add", "name": "Mia's place", "addr": "10.0.0.5"})
     guest.cmd({"cmd": "ui_open", "page": "join"})

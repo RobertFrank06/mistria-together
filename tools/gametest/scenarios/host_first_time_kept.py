@@ -1,5 +1,5 @@
 """A farm hosted for the first time from inside a solo game keeps its host
-record (wallet, mines, password) when hosting stops before the next save, and
+record (wallet, password; shared mines are the default and need none) when hosting stops before the next save, and
 hosting again offers the same password."""
 import json
 
@@ -26,7 +26,7 @@ def run(session):
     until(path.exists, "the farm's record beside the save", 10)
     tag = json.loads(path.read_text())
     expect_equal((tag.get("role"), tag.get("wallet"), tag.get("mines"), tag.get("password")),
-                 ("host", "shared", True, "pw"), "the save made after stopping has the host record")
+                 ("host", "shared", None, "pw"), "the save made after stopping has the host record")
 
     game.cmd({"cmd": "ui_open", "page": "panel"})
     until(lambda: game.cmd({"cmd": "ui_page"}).get("id") == "panel", "the panel", 15)

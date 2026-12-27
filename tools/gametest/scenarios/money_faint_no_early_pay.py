@@ -9,6 +9,7 @@ from gametest.scenarios._wallet import bin_baselined, bin_same, expect_ledger_ma
 NAME = "money_faint_no_early_pay"
 TAGS = ("wallet",)
 PLAYERS = 2
+HOSTING = {"wallet": "separate"}
 SETUP = "farm"
 
 
