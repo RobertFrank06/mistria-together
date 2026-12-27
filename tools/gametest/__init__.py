@@ -407,6 +407,8 @@ class Session:
         world is refused by the mod, so it is only joined by the old path to
         let scenarios test that refusal."""
         t0 = time.time()
+        if addr == "127.0.0.1" and os.environ.get("MT_RIG_LAG"):
+            addr = f"127.0.0.1:{lag_proxy().port}"
         self.host.cmd({"cmd": "session_host"})
         self.host.wait(lambda s: s.get("online"), "host online", timeout)
         for i, g in enumerate(self.guests):
@@ -426,6 +428,19 @@ class Session:
             g.wait(lambda s: (s.get("sync") or {}).get("adopted"), "host world adopted", timeout)
         PHASES["connect"] = time.time() - t0
         expect(True, f"connected: {[g.name for g in self.all]}")
+
+
+LAG = None
+
+
+def lag_proxy():
+    """MT_RIG_LAG="delay,jitter,loss" (seconds, seconds, share): `connect` goes
+    through a poor connection. One relay for this worker, until it ends."""
+    global LAG
+    if LAG is None:
+        from gametest.lagproxy import LagProxy
+        LAG = LagProxy(int(RIG_PORT), *map(float, os.environ["MT_RIG_LAG"].split(","))).__enter__()
+    return LAG
 
 
 def animals_ready(games, timeout=10):

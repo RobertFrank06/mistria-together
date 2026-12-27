@@ -232,6 +232,11 @@ files are read-only until you `chmod -R u+rwX` them.
 - The runner refuses to start while a rig companion or game from an earlier,
   killed run is still running (a leftover game makes the next boots swap and
   time out); `rig.sh stop` removes them.
+- `MT_RIG_LAG=0.08,0.08,0.05` puts a poor internet connection between the
+  games in `connect()` (one-way delay and jitter in seconds, share of packets
+  lost; `tools/gametest/lagproxy.py`). Scenarios that measure time closely can
+  fail with it. `lag_play_together` always uses one; `spike_lag` (by name)
+  measures how smoothly the other player is drawn over five connections.
 - `MT_RIG_PHASES=1` prints each scenario's setup and connect time and each
   game's memory, and why a pooled game was replaced. The engine's own
   `--fps` option does not speed runs up much (two games share the CPU) and
