@@ -127,7 +127,7 @@ function mt_dev_reset(_cmd) {
     // registrations, the ipc folder and the title button.
     var _modules = ["farm", "money", "sync", "items", "night", "mines", "progress", "mp",
         "session_password", "host_setup", "join_addr", "ui_page", "ui_input", "report_polls", "menu_opening",
-        "host_error_shown", "flush_fail", "dev_fail_writes", "dev_hold_apply", "dev_corrupt_batch", "dev_apply_throws", "dev_tick_throws", "tick_errors", "dev_ghost_draw_fails", "dev_chest_wait", "game_wake", "dev_lan", "dev_steam", "steam_join_seen", "pending_join", "pending_friend_addr", "key_hint", "dev_keys", "dev_gv", "dev_mods", "mine_keep", "heard_frame", "batch_tries", "pose_all_frame", "money_seq"];
+        "host_error_shown", "flush_fail", "dev_fail_writes", "dev_fail_control", "control_wait", "dev_hold_apply", "dev_corrupt_batch", "dev_apply_throws", "dev_tick_throws", "tick_errors", "dev_ghost_draw_fails", "dev_chest_wait", "game_wake", "dev_lan", "dev_steam", "steam_join_seen", "pending_join", "pending_friend_addr", "key_hint", "dev_keys", "dev_gv", "dev_mods", "mine_keep", "heard_frame", "batch_tries", "pose_all_frame", "money_seq"];
     for (var _m = 0; _m < array_length(_modules); _m++) {
         if (struct_exists(_rt, _modules[_m])) { struct_remove(_rt, _modules[_m]); }
     }
@@ -217,7 +217,7 @@ function mt_dev_reset_wake() {
 // Test rig: message batches fail to write (dev command ipc_fail, N6).
 function mt_dev_fails_write(_name) {
     var _rt = __mt_rt();
-    if ((_rt[$ "dev_fail_writes"] ?? 0) <= 0 || string_copy(_name, 1, 2) != "g_") { return false; }
+    if ((_rt[$ "dev_fail_writes"] ?? 0) <= 0 || string_copy(_name, 1, 2) != (_rt[$ "dev_fail_control"] == true ? "co" : "g_")) { return false; }
     _rt.dev_fail_writes -= 1;
     return true;
 }
@@ -387,7 +387,12 @@ function mt_dev_run(_cmd) {
         case "title_load":
             // What the normal load menu does: continue the newest save.
             var _tl = Setup.save_manager.get_saves_ordered();
-            var _tb = Setup.save_manager.manifest.get(_tl[0]);
+            // Or the one whose file name holds `file`.
+            var _tw = _tl[0];
+            for (var _ti = 0; _ti < array_length(_tl); _ti++) {
+                if (_cmd[$ "file"] != undefined && string_pos(_cmd.file, string(_tl[_ti])) > 0) { _tw = _tl[_ti]; }
+            }
+            var _tb = Setup.save_manager.manifest.get(_tw);
             var _ts = LoadState.Load(_tb);
             patch_save(_ts.loader);
             mt_farm_close_title();
@@ -404,14 +409,14 @@ function mt_dev_run(_cmd) {
         case "farm_settings":
             // What would be saved with the loaded farm.
             var _fsm = mt_money_state();
-            _val = { wallet: _fsm.mode, pending: _fsm.pending, farmhands: array_length(struct_get_names(_fsm.ledger)),
+            _val = { wallet: _fsm.mode, pending: _fsm.pending, ledger: _fsm.ledger, farmhands: array_length(struct_get_names(_fsm.ledger)),
                      mines: mt_farm_state()[$ "mines_pref"] == true, paid_day: _fsm.paid_day };
             break;
         case "quit_to_title":
             Game.exit_to_menu();
             break;
         case "save":
-            var _sp = exact_save_path(Game.unique_identifier, false);
+            var _sp = exact_save_path(Game.unique_identifier, _cmd[$ "manual"] != undefined, _cmd[$ "manual"]);
             ARI.save_position = player_wake_position();
             save_game(_sp);
             _val = { path: _sp, exists: file_exists(_sp) };
@@ -721,6 +726,12 @@ function mt_dev_run(_cmd) {
         case "give":
             // An item into this player's bag, without toasts or popups.
             _val = { given: ARI.give_item(string_to_item_id(_cmd.item), _cmd[$ "count"] ?? 1, false, false, false) };
+            // `hold`: and into the hand.
+            for (var _ghi = 0; _cmd[$ "hold"] == true && _ghi < ARI.inventory.slots.count(); _ghi++) {
+                var _ghs = ARI.inventory.slots.get(_ghi);
+                if (_ghs.item != undefined && _ghs.item.item_id == string_to_item_id(_cmd.item)) { ARI.held_item_index = _ghi; }
+            }
+            if (_cmd[$ "hold"] == true) { _val.held = ARI.held_item() != undefined; _val.slot = ARI.held_item_index; }
             break;
         case "bag_count":
             _val = { n: 0 };
@@ -2054,6 +2065,7 @@ function mt_dev_run(_cmd) {
         case "ipc_fail":
             // The next N message-batch writes fail (N6).
             __mt_rt().dev_fail_writes = _cmd[$ "count"] ?? 90;
+            __mt_rt().dev_fail_control = _cmd[$ "control"] == true;
             break;
         case "copy_logs":
             mt_menu_copy_logs();
@@ -2250,7 +2262,10 @@ function mt_dev_tick() {
     if (array_length(_rt.peer_ids) > 0) {
         var _tp = _rt.peers[$ string(_rt.peer_ids[0])];
         if (_tp != undefined && _tp.inst != undefined && instance_exists(_tp.inst)) {
-            array_push(_dev.trace, [_rt.frame, _tp.inst.x, _tp.inst.y, _tp.inst.mt_anim, array_length(_tp.buf)]);
+            array_push(_dev.trace, [_rt.frame, _tp.inst.x, _tp.inst.y, _tp.inst.mt_anim, array_length(_tp.buf),
+                _tp.state != undefined ? string(_tp.state[$ "att"]) : "",
+                instance_exists(obj_ari) ? obj_ari.par.base_animation() : undefined,
+                instance_exists(obj_ari) ? string(mt_players_tool_name(obj_ari.par)) : "-1"]);
             while (array_length(_dev.trace) > 400) { array_delete(_dev.trace, 0, 1); }
         }
     }

@@ -17,3 +17,21 @@ async fn second_companion_on_same_folder_is_refused() {
     // The lock is released with the first companion.
     Companion::start(opts).await.unwrap();
 }
+
+#[tokio::test]
+async fn a_folder_that_appears_later_is_locked_too() {
+    let root = tempfile::tempdir().unwrap();
+    let dir = root.path().join("data/mod_data/mistria_together/ipc");
+    let opts = Options {
+        mode: Mode::Menu,
+        password: None,
+        ipc_dirs: vec![dir.clone()],
+        rescan: None,
+    };
+    let _first = Companion::start(opts.clone()).await.unwrap();
+    // The game's first run makes the folder.
+    std::fs::create_dir_all(&dir).unwrap();
+    std::thread::sleep(std::time::Duration::from_secs(1));
+    let second = Companion::start(opts).await;
+    assert!(second.is_err(), "second companion must be refused");
+}

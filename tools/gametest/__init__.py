@@ -552,6 +552,18 @@ class Pool:
 PHASES = {}  # seconds per phase of the running scenario (MT_RIG_PHASES=1 prints them)
 
 
+def expect_no_tick_errors(games):
+    """A step of the mod that failed is caught, so that play goes on: a scenario
+    that does not cause it on purpose (THROWS = True) fails for it."""
+    for g in games:
+        try:
+            errors = {k: n for k, n in (g.state().get("tick_errors") or {}).items() if k != "dev"}
+        except Exception:
+            continue    # it quit
+        if errors:
+            raise AssertionError(f"{g.name}: steps of the mod failed: {errors} (see its log)")
+
+
 def run_scenario(module, players, keep=False, timeout=90, pool=None):
     """Start fresh instances, run one scenario, always clean up. Returns
     True (pass), False (fail) or "skip" (nothing could be tested)."""
@@ -621,6 +633,8 @@ def run_scenario(module, players, keep=False, timeout=90, pool=None):
                     wait_arrived(g, timeout)
         PHASES["setup"] = time.time() - started
         module.run(Session(games, getattr(module, "SETUP", None) == "farm"))
+        if not getattr(module, "THROWS", False):
+            expect_no_tick_errors(games)
         ok = True
     except Skip as e:
         print(f"    SKIP: {e}")

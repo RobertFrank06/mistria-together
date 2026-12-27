@@ -75,6 +75,7 @@ function mt_farm_prune_backups(_save_name, _new_backup) {
         while (array_length(_list) > 3) {
             var _old = _dir + "/" + string(_list[0]);
             if (file_exists(_old)) { file_delete(_old); }
+            if (file_exists(_old + ".tag.json")) { file_delete(_old + ".tag.json"); }
             mt_log("removed old save backup " + _old);
             array_delete(_list, 0, 1);
         }
@@ -120,10 +121,41 @@ function mt_farm_save_collect() {
             _f.tag.rank = _f[$ "rank_separate"] == true ? "separate" : "shared";
             _f.tag.farm_name = string(ARI.farm_name);
             _f.tag.host_name = string(ARI.name);
+            mt_farm_note_file(_f.tag);
         }
         return _f.tag;
     }
     return undefined;
+}
+
+// All saves of a farm share this one tag. Each save file has its own entry with the
+// gold that belongs to it, or loading an older one would mix two days' gold.
+function mt_farm_note_file(_tag) {
+    try {
+        if (Game.last_serde_path == undefined) { return; }
+        var _now = filename_name(Game.last_serde_path);
+        var _old = is_struct(_tag[$ "files"]) ? _tag.files : {};
+        var _files = {};
+        var _names = struct_get_names(_old);
+        for (var _i = 0; _i < array_length(_names); _i++) {
+            // Without those whose save was deleted.
+            if (file_exists(CONFIG_DIRECTORY + "/saves/" + _names[_i])) { _files[$ _names[_i]] = _old[$ _names[_i]]; }
+        }
+        // A copy: the ledger goes on changing after this save.
+        _files[$ _now] = json_parse(json_stringify({ wallet: _tag.wallet, farmhands: _tag.farmhands }));
+        _tag.files = _files;
+    } catch (_e) {
+        mmapi_warn_rate_limited("mt_farm_files", MT_MOD, "could not note the save's gold: " + string(_e));
+    }
+}
+
+// The tag with the wallet and ledger of the save file at `_path`.
+function mt_farm_use_file(_tag, _path) {
+    if (!is_struct(_tag) || _tag[$ "role"] != "host" || !is_struct(_tag[$ "files"]) || _path == undefined) { return; }
+    var _e = _tag.files[$ filename_name(_path)];
+    if (!is_struct(_e) || !is_struct(_e[$ "farmhands"])) { return; }
+    _tag.wallet = _e[$ "wallet"] == "shared" ? "shared" : "separate";
+    _tag.farmhands = json_parse(json_stringify(_e.farmhands));
 }
 
 // A farm hosted for the first time has no tag yet. It is made as soon as the
@@ -148,6 +180,8 @@ function mt_farm_save_apply(_data) {
         _f.tag = _f.pending;
     }
     var _t = _f.tag;
+    try { mt_farm_use_file(_t, Game.last_serde_path); }
+    catch (_ef) { mt_warn("could not read the save's own gold: " + string(_ef)); }
     var _host_tag = is_struct(_t) && _t[$ "role"] == "host";
     // The host's wallet mode comes back with its farm.
     var _m = mt_money_state();
@@ -220,7 +254,7 @@ function mt_farm_begin_join(_addr, _name = "", _auto = false, _adopt = false) {
     // The answer carries this back: link.json may still hold the previous one.
     var _nonce = irandom(999999999);
     _f.join.nonce = _nonce;
-    mt_ipc_write("control.json", json_stringify({
+    mt_ipc_write_control(json_stringify({
         seq: _rt.control_seq, nonce: _nonce,
         mode: "query", addr: _addr, port: mt_default_port(), password: mt_join_password(_addr),
     }));
@@ -454,6 +488,15 @@ function mt_farm_adopt_save(_addr, _info, _path) {
                 return;
             }
             mt_log("backed up " + _src + " to " + _dest + " before adopting it as a farmhand save");
+            // A farm once hosted here: its farmhands' gold and its key are in the tag.
+            var _tag = mt_farm_read_tag(_info.farm_id);
+            if (is_struct(_tag)) {
+                save_text_file(_dest + ".tag.json", json_stringify(_tag));
+                if (!file_exists(_dest + ".tag.json")) {
+                    mt_menu_notice("Multiplayer", "Could not back up the save, so nothing was changed.");
+                    return;
+                }
+            }
             mt_farm_prune_backups(filename_name(_src), filename_name(_dest));
         }
     } catch (_e) {

@@ -6,6 +6,7 @@ import time
 from gametest import expect, until
 
 NAME = "world_apply_throws"
+THROWS = True
 TAGS = ("farmhand", "sync")
 PLAYERS = 2
 MODES = ["new", "title"]

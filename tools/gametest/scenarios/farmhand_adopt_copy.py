@@ -59,7 +59,8 @@ def run(session):
     guest.cmd({"cmd": "quit_to_title"})
     guest.wait(lambda s: s.get("title"), "guest back at the title", 60)
     tag.write_text(json.dumps({"v": 1, "role": "host", "farm_id": str(ident), "farm_name": "Copy", "host_name": "Mia",
-                               "wallet": "separate", "mines": False}))
+                               "wallet": "separate", "mines": False,
+                               "hk": "key", "farmhands": {"f1": {"gold": 700, "name": "Bo"}}}))
     time.sleep(1)
     guest.cmd({"cmd": "title_join", "addr": "127.0.0.1", "name": "Mia", "adopt": True})
     guest.wait(lambda s: s.get("in_world"), "guest in the world (host-tagged copy)", 90)
@@ -68,6 +69,10 @@ def run(session):
     guest.cmd({"cmd": "save"})
     until(lambda: role(tag) == "farmhand", "the host-tagged copy to be marked", 20)
     expect(json.loads(tag.read_text()).get("role") == "farmhand", "the host-tagged copy is a farmhand now")
+    # The farm it once hosted can be put back: its farmhands' gold and key.
+    tags = [json.loads(t.read_text()) for t in (mod_data / "backups").glob("adopted_*.tag.json")]
+    expect(any(t.get("hk") == "key" and t["farmhands"]["f1"]["gold"] == 700 for t in tags),
+           f"the host tag is backed up next to the save ({len(tags)})")
     # W3: adopted copies are tracked for pruning (newest 3 kept per save).
     index = json.loads((mod_data / "backups" / "index.json").read_text())
     tracked = [n for names in index.values() for n in names]

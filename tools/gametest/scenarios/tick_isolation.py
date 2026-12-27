@@ -9,6 +9,7 @@ import time
 from gametest import expect, until
 
 NAME = "tick_isolation"
+THROWS = True
 TAGS = ("sync",)
 PLAYERS = 2
 MODES = ["new", "title"]

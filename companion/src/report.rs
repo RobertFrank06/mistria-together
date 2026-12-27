@@ -168,14 +168,11 @@ fn output_dir() -> Result<PathBuf> {
     Ok(home)
 }
 
-fn add_file(zip: &mut Zip, name: &str, path: &Path) -> Result<bool> {
-    match std::fs::read(path) {
-        Ok(bytes) => {
-            zip.add(name, &bytes)?;
-            Ok(true)
-        }
-        Err(_) => Ok(false),
+fn add_file(zip: &mut Zip, name: &str, path: &Path, homes: &[String]) -> Result<()> {
+    if let Ok(bytes) = std::fs::read(path) {
+        add_text(zip, name, &String::from_utf8_lossy(&bytes), homes)?;
     }
+    Ok(())
 }
 
 /// A companion's log, current or previous: one pair per `--instance`.
@@ -183,21 +180,62 @@ fn is_companion_log(name: &str) -> bool {
     name.starts_with("companion") && (name.ends_with(".log") || name.ends_with(".log.old"))
 }
 
-/// Write the report for the given game data folders (the folders that hold
-/// `mod_data`). Returns the ZIP's path.
-/// A folder as the report names it: the home folder (it often carries the
-/// user's name) is written as `~` (X15).
-fn tilde(path: &str, home: Option<&str>) -> String {
-    match home {
-        Some(h) if !h.is_empty() && path.starts_with(h) => format!("~{}", &path[h.len()..]),
-        _ => path.to_string(),
+/// The text with every spelling of a home folder written as `~`: it often
+/// carries the user's name (X15). Both slash forms, also JSON-escaped, and
+/// any case with `no_case` (Windows).
+fn redact_home(text: &str, homes: &[String], no_case: bool) -> String {
+    let mut needles = Vec::new();
+    for home in homes {
+        let home = home.trim_end_matches(['/', '\\']);
+        if home.len() < 2 {
+            continue;
+        }
+        let back = home.replace('/', "\\");
+        needles.push(back.replace('\\', "\\\\"));
+        needles.push(home.replace('\\', "/"));
+        needles.push(back);
     }
+    let same = |a: char, b: char| a == b || (no_case && a.to_lowercase().eq(b.to_lowercase()));
+    // The length of `needle` at the start of `rest`, if it is a whole folder
+    // name there (`/home/ann` is not in `/home/annette`).
+    let matches = |rest: &str, needle: &str| {
+        let mut chars = rest.chars();
+        let mut len = 0;
+        for n in needle.chars() {
+            let c = chars.next().filter(|&c| same(c, n))?;
+            len += c.len_utf8();
+        }
+        let longer = chars
+            .next()
+            .is_some_and(|c| c.is_alphanumeric() || c == '_' || c == '-');
+        (!longer).then_some(len)
+    };
+    let mut out = String::with_capacity(text.len());
+    let mut rest = text;
+    while let Some(c) = rest.chars().next() {
+        if let Some(len) = needles.iter().find_map(|n| matches(rest, n)) {
+            out.push('~');
+            rest = &rest[len..];
+        } else {
+            out.push(c);
+            rest = &rest[c.len_utf8()..];
+        }
+    }
+    out
 }
 
+/// Add one text file to the report, without the home folder in it.
+fn add_text(zip: &mut Zip, name: &str, text: &str, homes: &[String]) -> Result<()> {
+    zip.add(name, redact_home(text, homes, cfg!(windows)).as_bytes())
+}
+
+/// Write the report for the given game data folders (the folders that hold
+/// `mod_data`). Returns the ZIP's path.
 pub fn write(data_dirs: &[PathBuf], instance: Option<&str>) -> Result<PathBuf> {
-    let home = std::env::var("HOME")
-        .or_else(|_| std::env::var("USERPROFILE"))
-        .ok();
+    let homes: Vec<String> = ["HOME", "USERPROFILE"]
+        .iter()
+        .filter_map(|v| std::env::var(v).ok())
+        .collect();
     let mut zip = Zip::new();
     let mut found = Vec::new();
     let secs = std::time::SystemTime::now()
@@ -215,26 +253,24 @@ pub fn write(data_dirs: &[PathBuf], instance: Option<&str>) -> Result<PathBuf> {
         } else {
             "game/".into()
         };
-        found.push(tilde(&data.display().to_string(), home.as_deref()));
+        found.push(data.display().to_string());
         if let Ok(entries) = std::fs::read_dir(root.join("logs")) {
             for e in entries.flatten() {
                 let p = e.path();
                 if p.is_file() {
                     let name = format!("{prefix}logs/{}", e.file_name().to_string_lossy());
-                    add_file(&mut zip, &name, &p)?;
+                    add_file(&mut zip, &name, &p, &homes)?;
                 }
             }
         }
         if let Ok(text) = std::fs::read_to_string(root.join(format!("{MOD_NAME}.json"))) {
-            zip.add(
-                &format!("{prefix}{MOD_NAME}.json"),
-                sanitize(&text).as_bytes(),
-            )?;
+            let name = format!("{prefix}{MOD_NAME}.json");
+            add_text(&mut zip, &name, &sanitize(&text), &homes)?;
         }
         let ipc = crate::paths::ipc_dir(data, instance);
         for f in ["link.json", "game.json"] {
             if let Ok(text) = std::fs::read_to_string(ipc.join(f)) {
-                zip.add(&format!("{prefix}{f}"), sanitize(&text).as_bytes())?;
+                add_text(&mut zip, &format!("{prefix}{f}"), &sanitize(&text), &homes)?;
             }
         }
     }
@@ -248,7 +284,7 @@ pub fn write(data_dirs: &[PathBuf], instance: Option<&str>) -> Result<PathBuf> {
             .collect();
         logs.sort();
         for f in logs {
-            add_file(&mut zip, &format!("companion/{f}"), &dir.join(&f))?;
+            add_file(&mut zip, &format!("companion/{f}"), &dir.join(&f), &homes)?;
         }
     }
     let info = format!(
@@ -269,7 +305,7 @@ pub fn write(data_dirs: &[PathBuf], instance: Option<&str>) -> Result<PathBuf> {
             found.join(", ")
         },
     );
-    zip.add("versions.txt", info.as_bytes())?;
+    add_text(&mut zip, "versions.txt", &info, &homes)?;
 
     let path = output_dir()?.join(format!("mistria-together-logs-{secs}.zip"));
     std::fs::write(&path, zip.finish())?;
@@ -278,17 +314,27 @@ pub fn write(data_dirs: &[PathBuf], instance: Option<&str>) -> Result<PathBuf> {
 
 #[cfg(test)]
 mod tests {
+    use super::*;
+
     #[test]
     fn the_home_folder_is_not_named() {
+        let unix = ["/home/ann".to_string()];
         assert_eq!(
-            super::tilde("/home/ann/.local/share/x", Some("/home/ann")),
-            "~/.local/share/x"
+            redact_home("in /home/ann/x, /home/annette, /home/ann", &unix, false),
+            "in ~/x, /home/annette, ~"
         );
-        assert_eq!(super::tilde("/srv/x", Some("/home/ann")), "/srv/x");
-        assert_eq!(super::tilde("/home/ann", None), "/home/ann");
+        assert_eq!(redact_home("/home/Ann/x", &unix, false), "/home/Ann/x");
+        let windows = ["C:\\Users\\Jörg".to_string()];
+        assert_eq!(
+            redact_home(
+                r"c:\users\JÖRG\a C:/Users/Jörg/b C:\\Users\\Jörg\\c",
+                &windows,
+                true
+            ),
+            r"~\a ~/b ~\\c"
+        );
+        assert_eq!(redact_home("/srv/x", &["/".to_string()], false), "/srv/x");
     }
-
-    use super::*;
 
     #[test]
     fn passwords_are_removed_at_any_depth() {

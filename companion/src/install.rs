@@ -211,10 +211,11 @@ fn copy_self(dir: &Path) -> Result<PathBuf> {
     // Stage beside the destination. On Windows rename cannot replace an
     // existing destination, so move it aside and restore it on failure.
     let tmp = dir.join(format!("{}.new", exe_name()));
-    let old = dir.join(format!("{}.old", exe_name()));
+    let mut old = dir.join(format!("{}.old", exe_name()));
     std::fs::copy(&me, &tmp).with_context(|| format!("cannot copy to {}", tmp.display()))?;
-    if old.exists() {
-        std::fs::remove_file(&old)?;
+    if old.exists() && std::fs::remove_file(&old).is_err() {
+        // Still running (a relay, on Windows): use another name.
+        old = dir.join(format!("{}.{}.old", exe_name(), std::process::id()));
     }
     if dest.exists() {
         std::fs::rename(&dest, &old)
@@ -227,9 +228,8 @@ fn copy_self(dir: &Path) -> Result<PathBuf> {
         let _ = std::fs::remove_file(&tmp);
         return Err(error).with_context(|| format!("cannot replace {}", dest.display()));
     }
-    if old.exists() {
-        std::fs::remove_file(old)?;
-    }
+    // Fails on Windows while a relay still runs from it.
+    let _ = std::fs::remove_file(old);
     // The copy keeps the download's quarantine mark, and macOS would then
     // refuse to start it at login without a word. The player has already
     // allowed this program: it is the one running.
@@ -244,7 +244,6 @@ fn copy_self(dir: &Path) -> Result<PathBuf> {
 /// True for the argv of a plain companion daemon: `mistria-together ... daemon`
 /// without `--instance` or `--data-dir` (either may come before or after
 /// `daemon`). Those daemons are extra instances or the test rig's: left alone.
-#[cfg(any(target_os = "linux", test))]
 fn is_plain_daemon_argv(argv: &[String]) -> bool {
     let Some(first) = argv.first() else {
         return false;
@@ -288,6 +287,47 @@ fn stop_plain_daemons() {
         if is_plain_daemon_argv(&argv) {
             run(Command::new("kill").arg(pid.to_string()));
         }
+    }
+}
+
+/// From lines of "<pid> <command line>", the plain daemons to stop (never a
+/// relay or `me`).
+fn windows_daemon_pids(list: &str, me: u32) -> Vec<u32> {
+    list.lines()
+        .filter_map(|line| {
+            let (pid, command) = line.trim().split_once(' ')?;
+            let pid: u32 = pid.parse().ok()?;
+            // Split at spaces outside quotes.
+            let mut quoted = false;
+            let argv: Vec<String> = command
+                .split(|c| {
+                    quoted ^= c == '"';
+                    c == ' ' && !quoted
+                })
+                .map(|a| a.replace('"', ""))
+                .filter(|a| !a.is_empty())
+                .collect();
+            (pid != me && is_plain_daemon_argv(&argv)).then_some(pid)
+        })
+        .collect()
+}
+
+/// `stop_plain_daemons` for Windows (compiled everywhere, so it is checked).
+fn stop_windows_daemons() {
+    let query = format!(
+        "Get-CimInstance Win32_Process -Filter \"Name='{}'\" | ForEach-Object {{ [Console]::WriteLine(\"$($_.ProcessId) $($_.CommandLine)\") }}",
+        exe_name()
+    );
+    let Ok(out) = Command::new("powershell")
+        .args(["-NoProfile", "-NonInteractive", "-Command", &query])
+        .stdin(Stdio::null())
+        .output()
+    else {
+        return;
+    };
+    let list = String::from_utf8_lossy(&out.stdout);
+    for pid in windows_daemon_pids(&list, std::process::id()) {
+        run(Command::new("taskkill").args(["/F", "/PID", &pid.to_string()]));
     }
 }
 
@@ -379,14 +419,8 @@ fn autostart(exe: &Path, enable: bool, report: &mut Vec<String>) -> Result<()> {
     const RUN_KEY: &str = "HKCU\\Software\\Microsoft\\Windows\\CurrentVersion\\Run";
     let dir = exe.parent().unwrap();
     let vbs = dir.join("start-hidden.vbs");
-    // Stop a copy that is already running (but not this process).
-    run(Command::new("taskkill").args([
-        "/F",
-        "/IM",
-        exe_name(),
-        "/FI",
-        &format!("PID ne {}", std::process::id()),
-    ]));
+    // Stop a daemon that is already running.
+    stop_windows_daemons();
     if !enable {
         run(Command::new("reg").args(["delete", RUN_KEY, "/v", "MistriaTogether", "/f"]));
         let _ = std::fs::remove_file(&vbs);
@@ -442,8 +476,13 @@ const DATA_DIR_FILE: &str = "data-dir.txt";
 /// Remember a `--data-dir` given to `install`, for the background companion
 /// (which is started without arguments).
 pub fn save_data_dir(dir: &Path) -> Result<()> {
-    let install = install_dir()?;
-    std::fs::create_dir_all(&install)?;
+    save_data_dir_in(&install_dir()?, dir)
+}
+
+fn save_data_dir_in(install: &Path, dir: &Path) -> Result<()> {
+    std::fs::create_dir_all(install)?;
+    // The background copy starts in another working directory.
+    let dir = std::path::absolute(dir)?;
     std::fs::write(install.join(DATA_DIR_FILE), dir.display().to_string())?;
     Ok(())
 }
@@ -458,16 +497,9 @@ pub fn saved_data_dir() -> Option<PathBuf> {
 pub fn install() -> Result<Vec<String>> {
     let mut report = Vec::new();
     let dir = install_dir()?;
-    #[cfg(windows)]
-    {
+    if cfg!(windows) {
         // A running copy keeps its file locked on Windows.
-        run(Command::new("taskkill").args([
-            "/F",
-            "/IM",
-            exe_name(),
-            "/FI",
-            &format!("PID ne {}", std::process::id()),
-        ]));
+        stop_windows_daemons();
         std::thread::sleep(std::time::Duration::from_millis(400));
     }
     let exe = copy_self(&dir)?;
@@ -577,6 +609,20 @@ mod tests {
 
     use super::*;
 
+    #[test]
+    fn only_windows_daemons_are_stopped() {
+        let list = concat!(
+            "10 \"C:\\Users\\A B\\AppData\\Local\\MistriaTogether\\mistria-together.exe\" daemon\r\n",
+            "11 mistria-together.exe relay --port 7777\r\n",
+            "12 \"C:\\x\\mistria-together.exe\" daemon --instance two\r\n",
+            "13 \"C:\\x daemon\\mistria-together.exe\" relay\r\n",
+            "14 mistria-together.exe  daemon\r\n",
+            "15 mistria-together.exe daemon\r\n",
+            "16 \r\n",
+        );
+        assert_eq!(windows_daemon_pids(list, 15), [10, 14]);
+    }
+
     #[cfg(target_os = "linux")]
     #[test]
     fn paths_are_escaped_for_service_files() {
@@ -589,6 +635,14 @@ mod tests {
     #[test]
     fn paths_are_escaped_for_plists() {
         assert_eq!(xml_escape("/a&b<c>"), "/a&amp;b&lt;c&gt;");
+    }
+
+    #[test]
+    fn a_relative_data_dir_is_saved_as_absolute() {
+        let install = tempfile::tempdir().unwrap();
+        save_data_dir_in(install.path(), Path::new("rel")).unwrap();
+        let saved = std::fs::read_to_string(install.path().join(DATA_DIR_FILE)).unwrap();
+        assert!(Path::new(&saved).is_absolute(), "{saved}");
     }
 
     #[test]

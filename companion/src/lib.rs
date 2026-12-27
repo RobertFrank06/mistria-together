@@ -206,8 +206,6 @@ pub struct Companion {
     lan: tokio::task::JoinHandle<()>,
     steam: tokio::task::JoinHandle<()>,
     bridge: Option<std::thread::JoinHandle<()>>,
-    /// Exclusive locks on the exchange folders; released when dropped.
-    _locks: Vec<std::fs::File>,
 }
 
 /// Take an exclusive lock on one exchange folder, so two companions never write
@@ -232,15 +230,10 @@ pub(crate) fn lock_dir(dir: &std::path::Path) -> Result<Option<std::fs::File>> {
     }
 }
 
-/// A lock per existing exchange folder.
-fn lock_dirs(dirs: &[PathBuf]) -> Result<Vec<std::fs::File>> {
-    let mut locks = Vec::new();
-    for dir in dirs {
-        if let Some(f) = lock_dir(dir)? {
-            locks.push(f);
-        }
-    }
-    Ok(locks)
+/// A lock per existing exchange folder (`None`: the bridge locks it when it
+/// appears).
+fn lock_dirs(dirs: &[PathBuf]) -> Result<Vec<Option<std::fs::File>>> {
+    dirs.iter().map(|dir| lock_dir(dir)).collect()
 }
 
 impl Companion {
@@ -292,7 +285,8 @@ impl Companion {
             published.clone(),
             adopt,
         )
-        .with_rescan(opts.rescan.clone());
+        .with_rescan(opts.rescan.clone())
+        .with_locks(locks);
         let bridge = std::thread::Builder::new()
             .name("bridge".into())
             .spawn(move || bridge.run())?;
@@ -317,7 +311,6 @@ impl Companion {
             lan,
             steam,
             bridge: Some(bridge),
-            _locks: locks,
         })
     }
 

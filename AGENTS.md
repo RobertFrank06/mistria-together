@@ -251,7 +251,8 @@ files are read-only until you `chmod -R u+rwX` them.
   `smoke`, `unit`, `spike`, `fuzz`), optional `QUICK = True` (in the quick tier),
   `PLAYERS`, optional `SETUP = "farm"`, optional `MODES`, optional
   `CUSTOMIZE = True` (new farmhands get the character-creation screen; it is
-  skipped otherwise), and `def run(session)`. Helpers live in
+  skipped otherwise), optional `THROWS = True` (it makes a step of the mod fail on
+  purpose; any other scenario fails if a step did), and `def run(session)`. Helpers live in
   `tools/gametest/__init__.py`: `Game.cmd/state/wait`, `session.connect()`
   (the host hosts, guests join as farmhands from the title), `join_farmhand`,
   `until`, `expect`, `expect_equal`, `expect_same_world`.
@@ -465,7 +466,7 @@ with the code; `tools/lint-gml.py` checks that every type has a handler.
 | --- | --- | --- | --- | --- |
 | `hi` | any -> all | yes | shipped (+`fh` in 1.4) | name, farm, appearance; `fh` = the farmhand id (empty for the host); `run` = the sending game process (1.6); `hk` = the host's farm key, pinned by a farmhand (1.6.1); `gv` = the game's version and `mods` = the other MOMI mods and versions (1.6.2): a farmhand leaves on a host with another `gv`, a different `mods` only warns; `pl` = 1 while this game still has a shipping share to pay itself (1.6.2) |
 | `p` | any -> all | no | shipped (+`q` in 7, +`mf` `mox` `moy` `bx` `by` `bs` `bi` `px` `py` `ps` `pi` `pf` in 1.6.2) | pose; every step to players in the same place, to the others twice a second and on a room change (1.6.2); while riding `mf` = the mount's frame and `mox` `moy` = how much higher the rider sits; while a bobber is cast `bx` `by` = where it lies, `bs` `bi` = its sprite and frame; `ah` = 1 while its animation waits on the last frame, `az` = 1 while it stands still (1.6.2); with `h`, `hn` = the sender's `send_interval`; `fg` = 1 while the sender breathes fire (the others glow its copy); `px` `py` `ps` `pi` `pf` = the sender's pet (position, sprite, frame, facing) when it has one out, `pl` `pli` = its coat palette (sprite and index), which the other game applies through a renderable |
-| `ps` | any -> all | yes | shipped (+`mn` `mt` in 1.6.2) | held item, tool, attachment; while riding `mn` = the mount's sprite and `mt` = its front part, drawn under and over the rider on the other copy |
+| `ps` | any -> all | yes | shipped (+`mn` `mt` `s` in 1.6.2) | held item, tool, attachment; `s` = the frame it changed, drawn with the pose of that frame; while riding `mn` = the mount's sprite and `mt` = its front part, drawn under and over the rider on the other copy |
 | `tm` | host -> all | yes | shipped, changed in 1 and 8 | calendar, session time, pause, weather; `us` = 1 while the weather comes from a spell, which a guest copies without watering (1.6.1); `fb` = the host's "can burn fruit trees" setting, which a guest takes while in the session (1.6.2) |
 | `wreq` | guest -> host | yes | shipped | ask for a snapshot |
 | `wa` | guest -> host | yes | 1.6 | a snapshot was applied; `ws` = the newest change it held. The host sends every newer change again, and every hung date photo with its picture (`wo` with `dp`; 1.6.2) |

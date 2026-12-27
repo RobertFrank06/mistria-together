@@ -143,10 +143,18 @@ function mt_players_first_modifier(_par) {
 }
 
 // Slow-changing visual state: attachment (tool in hand), held item, tool glow.
+// The tool in a character's hand, -1 for none. Its name since game 1.0.9, a struct
+// with the name in it before.
+function mt_players_tool_name(_par) {
+    var _at = _par.attachment;
+    if (_at == undefined) { return -1; }
+    return is_struct(_at) ? _at.name : _at;
+}
+
 function mt_players_local_state() {
     var _par = obj_ari.par;
     var _state = { t: "ps", att: -1, held: 0, te: _par.tool_effect, rte: _par.render_tool_effect ? 1 : 0 };
-    if (_par.attachment != undefined) { _state.att = _par.attachment.name; }
+    _state.att = mt_players_tool_name(_par);
     var _held = _par.held_sprite;
     if (_held != undefined && _par.held_animal_render_callback == undefined) {
         _state.held = {
@@ -229,6 +237,7 @@ function mt_players_tick() {
     var _state_key = json_stringify(_state);
     if (_state_key != _rt.state_sent_key) {
         _rt.state_sent_key = _state_key;
+        _state.s = _rt.frame;   // drawn together with the pose of this moment
         mt_send(MT_TO_ALL, _state);
     }
 
@@ -361,9 +370,35 @@ function mt_players_on_hello(_peer, _d) {
 }
 
 function mt_players_on_state(_peer, _d) {
+    // Poses are drawn a little late, and what the player holds has to change in the
+    // same moment, or a tool is gone before its swing ends.
+    var _wait = _peer[$ "states"] ?? [];
+    var _on = _peer.inst != undefined && instance_exists(_peer.inst);
+    if (_on && is_numeric(_d[$ "s"]) && _peer.inst.mt_play >= 0 && array_length(_wait) < 16) {
+        array_push(_wait, _d);
+        _peer.states = _wait;
+        return;
+    }
+    _peer.states = [];
+    mt_players_use_state(_peer, _d);
+}
+
+function mt_players_use_state(_peer, _d) {
     _peer.state = _d;
     _peer.state_key = json_stringify(_d);
     if (_peer.inst != undefined && instance_exists(_peer.inst)) { mt_ghost_apply_state(_peer.inst, _peer); }
+}
+
+// Those whose moment has come. One from far ahead (the other game started anew, or
+// was paused) is not waited for.
+function mt_players_due_states(_peer, _play) {
+    var _wait = _peer[$ "states"];
+    if (_wait == undefined) { return; }
+    while (array_length(_wait) > 0 && (_wait[0].s <= _play || _wait[0].s - _play > 90)) {
+        var _d = _wait[0];
+        array_delete(_wait, 0, 1);
+        mt_players_use_state(_peer, _d);
+    }
 }
 
 function mt_players_sample(_d, _s) {
@@ -452,6 +487,12 @@ function mt_players_create_ghost(_peer) {
     _inst.mt_peer_id = _peer.id;
     _peer.inst = _inst;
     mt_ghost_apply_look(_inst, _peer);
+    // A new copy starts with the newest there is.
+    var _wait = _peer[$ "states"];
+    if (_wait != undefined && array_length(_wait) > 0) {
+        _peer.states = [];
+        mt_players_use_state(_peer, _wait[array_length(_wait) - 1]);
+    }
     mt_ghost_apply_state(_inst, _peer);
     return _inst;
 }
@@ -682,6 +723,8 @@ function mt_ghost_step(_g) {
             _py = _b[$ "py"];
         }
     }
+    // With the pose that is drawn; without a new one (the player stands) by the time.
+    mt_players_due_states(_peer, _n >= 2 ? _pose.s : _play);
     _g.mt_pet_x = _px;
     _g.mt_pet_y = _py;
     _g.x = _nx;
@@ -803,7 +846,7 @@ function mt_ghost_draw(_g, _draw_x, _draw_y) {
     }
     if (mt_config().name_tags) {
         var _peer = mt_peer(_g.mt_peer_id);
-        if (_peer != undefined) { mt_ui_draw_name_tag(_peer.name, _x, _y + _g.z - 44); }
+        if (_peer != undefined) { mt_ui_draw_name_tag(_peer.name, _x, _y + _g.z + _roy - 44); }
     }
 }
 

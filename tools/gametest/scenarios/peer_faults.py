@@ -3,6 +3,7 @@ damaged message batch restarts the session instead of leaving a gap."""
 from gametest import expect, expect_same_world, until
 
 NAME = "peer_faults"
+THROWS = True
 TAGS = ("sync",)
 PLAYERS = 2
 SETUP = "farm"

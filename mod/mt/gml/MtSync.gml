@@ -226,6 +226,7 @@ function mt_sync_send_snapshot(_to) {
         rooms: _rooms,
         next: 0,
         dyn_count: _dyn_count,
+        dyn_here: mt_sync_interiors(),
         locations: [],          // JSON text of each part
         dyn: [],
         has_terrain: false,
@@ -233,6 +234,14 @@ function mt_sync_send_snapshot(_to) {
         total_us: 0,
         worst_us: 0,
     };
+}
+
+// How many buildings have an inside now (a removed one leaves an empty place).
+function mt_sync_interiors() {
+    var _n = 0;
+    if (DYNAMIC_GRIDS == undefined) { return 0; }
+    for (var _i = 0; _i < DYNAMIC_GRIDS.count(); _i++) { if (DYNAMIC_GRIDS.try_get(_i) != undefined) { _n += 1; } }
+    return _n;
 }
 
 function mt_sync_job_drop() {
@@ -257,7 +266,7 @@ function mt_sync_job_step() {
     }
     // Another day, or a building came or went: the parts would not fit together.
     var _dyn_now = DYNAMIC_GRIDS == undefined ? 0 : DYNAMIC_GRIDS.count();
-    if (_job.cal != CALENDAR.time || _job.dyn_count != _dyn_now) {
+    if (_job.cal != CALENDAR.time || _job.dyn_count != _dyn_now || _job.dyn_here != mt_sync_interiors()) {
         mt_sync_send_snapshot(_job.to);
         return;
     }
@@ -1586,7 +1595,7 @@ function mt_sync_defer(_t, _d) {
     for (var _i = array_length(_list) - 1; _i >= 0; _i--) {
         if (_list[_i].key == _key) { array_delete(_list, _i, 1); }
     }
-    if (array_length(_list) < 64) { array_push(_list, { key: _key, t: _t, d: _d, left: 1800, defer: true }); }
+    if (array_length(_list) < 1024) { array_push(_list, { key: _key, t: _t, d: _d, left: 1800, defer: true }); }
     _s.retry = _list;
 }
 

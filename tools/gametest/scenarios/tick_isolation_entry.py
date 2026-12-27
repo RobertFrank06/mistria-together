@@ -5,6 +5,7 @@ log line comes from the guard."""
 from gametest import expect, until
 
 NAME = "tick_isolation_entry"
+THROWS = True
 TAGS = ("sync",)
 PLAYERS = 2
 MODES = ["new", "title"]

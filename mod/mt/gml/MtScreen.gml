@@ -531,8 +531,9 @@ function mt_mp_new_game(_unused = 0) {
 
 // Host settings are stored with the farm (its host tag) and prefilled next
 // time. `_rt.host_setup` holds them while the screen is open.
-function mt_host_setup_for(_ident, _farm_name, _host_name) {
+function mt_host_setup_for(_ident, _farm_name, _host_name, _path = undefined) {
     var _tag = mt_farm_read_tag(_ident);
+    mt_farm_use_file(_tag, _path);
     var _t = (is_struct(_tag) && _tag[$ "role"] == "host") ? _tag : {};
     return {
         ident: _ident,
@@ -551,7 +552,7 @@ function mt_host_settings_open(_index) {
     if (_index < 0 || _index >= array_length(_farms)) { return; }
     var _h = _farms[_index];
     var _rt = __mt_rt();
-    _rt.host_setup = mt_host_setup_for(_h.load_bundle.game_ident, _h.farm_name, _h.name);
+    _rt.host_setup = mt_host_setup_for(_h.load_bundle.game_ident, _h.farm_name, _h.name, _h.load_bundle.loader.save_path);
     _rt.host_setup.index = _index;
     mt_host_settings();
 }
@@ -891,7 +892,7 @@ function mt_steam_invite_open(_page = 0) {
 function mt_steam_invite(_addr, _name) {
     var _rt = __mt_rt();
     _rt.control_seq += 1;
-    mt_ipc_write("control.json", json_stringify({
+    mt_ipc_write_control(json_stringify({
         seq: _rt.control_seq, nonce: irandom(999999999), mode: "invite", addr: _addr,
     }));
     mt_ui_toast("Invited " + mt_ui_fit(_name, 20));

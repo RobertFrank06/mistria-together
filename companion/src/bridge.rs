@@ -221,6 +221,41 @@ struct Candidate {
     last_change: Option<Instant>,
     seen: bool,
     info: Option<GameInfo>,
+    /// Our lock on the folder; without it the folder is not touched.
+    lock: Option<std::fs::File>,
+    /// Another companion holds it (logged once).
+    held: bool,
+}
+
+impl Candidate {
+    fn new(dir: PathBuf) -> Candidate {
+        Candidate {
+            dir,
+            last_hb: -1.0,
+            last_sid: String::new(),
+            last_change: None,
+            seen: false,
+            info: None,
+            lock: None,
+            held: false,
+        }
+    }
+
+    /// Lock the folder once it exists. True while it is ours.
+    fn claim(&mut self) -> bool {
+        if self.lock.is_none() {
+            match crate::lock_dir(&self.dir) {
+                Ok(lock) => self.lock = lock,
+                Err(e) => {
+                    if !self.held {
+                        log!("not watching {}: {e}", self.dir.display());
+                    }
+                    self.held = true;
+                }
+            }
+        }
+        self.lock.is_some()
+    }
 }
 
 struct Paired {
@@ -257,8 +292,6 @@ pub struct Bridge {
     /// only); the value is the `--instance` name.
     rescan: Option<Option<String>>,
     last_rescan: Instant,
-    /// Locks on folders found after start (X18); released with the bridge.
-    late_locks: Vec<std::fs::File>,
 }
 
 fn write_atomic(dir: &Path, name: &str, bytes: &[u8]) -> std::io::Result<()> {
@@ -315,17 +348,7 @@ impl Bridge {
     ) -> Bridge {
         let count = ipc_dirs.len();
         Bridge {
-            candidates: ipc_dirs
-                .into_iter()
-                .map(|dir| Candidate {
-                    dir,
-                    last_hb: -1.0,
-                    last_sid: String::new(),
-                    last_change: None,
-                    seen: false,
-                    info: None,
-                })
-                .collect(),
+            candidates: ipc_dirs.into_iter().map(Candidate::new).collect(),
             epoch: new_epoch(),
             hb: 0,
             paired: None,
@@ -344,8 +367,15 @@ impl Bridge {
             host_addrs_at: None,
             rescan: None,
             last_rescan: Instant::now(),
-            late_locks: Vec::new(),
         }
+    }
+
+    /// Hand over the locks taken at start, one per folder.
+    pub(crate) fn with_locks(mut self, locks: Vec<Option<std::fs::File>>) -> Bridge {
+        for (c, lock) in self.candidates.iter_mut().zip(locks) {
+            c.lock = lock;
+        }
+        self
     }
 
     /// Enable re-scanning for game folders that appear after start.
@@ -365,27 +395,11 @@ impl Bridge {
         }
         self.last_rescan = Instant::now();
         for dir in crate::paths::ipc_dirs(None, instance.as_deref()) {
-            if self.candidates.iter().any(|c| c.dir == dir) {
+            if !dir.is_dir() || self.candidates.iter().any(|c| c.dir == dir) {
                 continue;
             }
-            // Another companion may already serve it: leave that one alone.
-            match crate::lock_dir(&dir) {
-                Ok(Some(f)) => self.late_locks.push(f),
-                Ok(None) => continue,
-                Err(e) => {
-                    log!("not watching {}: {e}", dir.display());
-                    continue;
-                }
-            }
             log!("also watching {}", dir.display());
-            self.candidates.push(Candidate {
-                dir,
-                last_hb: -1.0,
-                last_sid: String::new(),
-                last_change: None,
-                seen: false,
-                info: None,
-            });
+            self.candidates.push(Candidate::new(dir));
             self.control_seen.push(None);
         }
     }
@@ -436,7 +450,7 @@ impl Bridge {
     }
 
     fn remove_link(&mut self) {
-        for c in &self.candidates {
+        for c in self.candidates.iter().filter(|c| c.lock.is_some()) {
             let _ = fs::remove_file(c.dir.join("link.json"));
         }
         self.link_written = false;
@@ -445,7 +459,10 @@ impl Bridge {
     /// The in-game menu writes `control.json`; it works on the title screen
     /// too, where the game sends no heartbeat.
     fn read_control(&mut self, first: bool) {
-        for (i, c) in self.candidates.iter().enumerate() {
+        for (i, c) in self.candidates.iter_mut().enumerate() {
+            if !c.claim() {
+                continue;
+            }
             let path = c.dir.join("control.json");
             let Some(bytes) = read_with_retry(&path) else {
                 continue;
@@ -466,9 +483,11 @@ impl Bridge {
     }
 
     /// Remove batches left over from an earlier run.
-    fn clean_all(&self) {
-        for c in &self.candidates {
-            Self::clean_dir(&c.dir);
+    fn clean_all(&mut self) {
+        for c in &mut self.candidates {
+            if c.claim() {
+                Self::clean_dir(&c.dir);
+            }
         }
     }
 
@@ -498,6 +517,9 @@ impl Bridge {
 
     fn scan_at(&mut self, now: Instant) {
         for c in &mut self.candidates {
+            if !c.claim() {
+                continue;
+            }
             let parsed = read_with_retry(&c.dir.join("game.json"))
                 .and_then(|b| serde_json::from_slice::<GameFile>(&b).ok());
             let Some(g) = parsed else {
@@ -776,7 +798,7 @@ impl Bridge {
             .to_string()
         };
         self.link_written = true;
-        for c in &self.candidates {
+        for c in &mut self.candidates {
             // Only where the mod has been (or the game data dir exists): never
             // create save directories for a game that is not installed here.
             if (c.dir.exists()
@@ -787,6 +809,7 @@ impl Bridge {
                     .map(|p| p.exists())
                     .unwrap_or(false))
                 && fs::create_dir_all(&c.dir).is_ok()
+                && c.claim()
             {
                 let _ = write_atomic(&c.dir, "link.json", body.as_bytes());
             }
@@ -1038,5 +1061,35 @@ mod tests {
         bridge.scan();
         assert!(matches!(net.try_recv(), Ok(ToNet::Game(Some(_)))));
         assert_ne!(bridge.epoch, epoch);
+    }
+
+    /// A folder that appears later and belongs to another companion is not
+    /// read, written or cleaned up.
+    #[test]
+    fn a_folder_another_companion_holds_is_left_alone() {
+        let root = tempfile::tempdir().unwrap();
+        let dir = root.path().join("ipc");
+        let (to_net, mut net) = tokio::sync::mpsc::unbounded_channel();
+        let mut bridge = Bridge::new(
+            vec![dir.clone()],
+            to_net,
+            std::sync::mpsc::channel().1,
+            Arc::new(AtomicBool::new(false)),
+            SharedPublished::default(),
+            true,
+        );
+        fs::create_dir_all(&dir).unwrap();
+        let _other = crate::lock_dir(&dir).unwrap().unwrap();
+        fs::write(dir.join("link.json"), "theirs").unwrap();
+        fs::write(dir.join("control.json"), r#"{"seq":1,"mode":"off"}"#).unwrap();
+        for hb in 1..=2 {
+            heartbeat(&dir, hb);
+            bridge.scan();
+        }
+        bridge.read_control(false);
+        assert!(net.try_recv().is_err(), "their game and menu are not ours");
+        bridge.write_link();
+        bridge.remove_link();
+        assert_eq!(fs::read_to_string(dir.join("link.json")).unwrap(), "theirs");
     }
 }

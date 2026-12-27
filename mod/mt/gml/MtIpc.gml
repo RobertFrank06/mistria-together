@@ -89,6 +89,29 @@ function mt_ipc_new_identity(_why) {
     mt_ipc_write_game(true);
 }
 
+// What the player chose (host, join, leave) must arrive: a write that failed, for
+// example while a virus scanner holds the file, is tried again (mt_ipc_control_retry).
+function mt_ipc_write_control(_text) {
+    var _rt = __mt_rt();
+    _rt.control_wait = mt_ipc_write("control.json", _text) ? undefined : _text;
+    if (_rt.control_wait != undefined) { mt_ipc_control_later(); }
+}
+
+// A chain, not the tick, which does not run at the title.
+function mt_ipc_control_later() {
+    var _rt = __mt_rt();
+    _rt.control_turn = (_rt[$ "control_turn"] ?? 0) + 1;
+    new_chain()
+        .join(LinkId.Timer, 15)
+        .append(LinkId.Function, mt_ipc_control_retry, [_rt.control_turn]);
+}
+
+function mt_ipc_control_retry(_turn) {
+    var _rt = __mt_rt();
+    if (_rt[$ "control_wait"] == undefined || _rt.control_turn != _turn) { return; }
+    mt_ipc_write_control(_rt.control_wait);
+}
+
 function mt_ipc_write_game(_force) {
     var _rt = __mt_rt();
     if (_rt.dir == undefined) { return; }

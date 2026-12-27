@@ -52,15 +52,13 @@ V, X and Y: `git show 2628117:HANDOFF.md`).
 - **Lost answer.** A Tesserae Tree's answer lost in a drop uses the tree up without
   coins; a lost `rg` leaves that day's renown out of the farm's rank.
 - **Findings of the 2026-12-27 reviews** (`review-notes/*.md`, each with steps, fix
-  and test idea; from reading, not reproduced). First: a farmhand that
+  and test idea; from reading, not reproduced). Open: a farmhand that
   closes the whole game or crashes still loses its day while the host's world keeps
   it, and one that left properly keeps its day when the host then quits without
   sleeping, which can double an item (rest of saves S1; Leave itself is fixed,
-  `farmhand_leave_keeps_bag`); the ledger is per
-  farm, not per save file (saves S4, S5); a
-  tool that vanishes before its swing ends (drawing 7).
-  Done: bridge 1, 3a and 5, night N1 to N4, saves S2 and S3, world 1 to 5, story S3, hub H1 to H3,
-  drawing 1 to 6 and 8 (only 1 has its own scenario).
+  `farmhand_leave_keeps_bag`). All others are done. Without a scenario of their
+  own: drawing 2 to 6, 8 and 9, world 6 and 7. Not tried on Windows: stopping only
+  the daemon when installing (bridge 7).
 - **A won mine fight comes back.** Going down to the enemy floor again the same day
   starts the fight and its reward anew. An attempt to put an ordinary room there sent
   the player to the Priestess's quarters in the rig and was taken out; the cause is

@@ -192,6 +192,8 @@ all of it is recorded in the host's save.
   one balance per farmhand of the farm (keyed by farmhand id). A farmhand's
   own save is never the record of its gold: when a farmhand joins, its gold is
   set to what the host's ledger says.
+  Each save file of a farm has its own: loading an older one brings back the
+  wallet and gold of that save.
 - Separate: each player has their own gold. A farmhand's earning and spending
   happen in its own game and are reported to the host's ledger. Income from
   the shipping bin is totalled by the host and split evenly between the

@@ -44,7 +44,7 @@ function mt_menu_set(_mode, _addr = "") {
     var _rt = __mt_rt();
     var _cfg = mt_config();
     _rt.control_seq += 1;
-    mt_ipc_write("control.json", json_stringify({
+    mt_ipc_write_control(json_stringify({
         seq: _rt.control_seq,
         nonce: irandom(999999999),
         mode: _mode,

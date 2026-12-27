@@ -549,6 +549,32 @@ function mt_progress_apply_scenes(_list) {
     }
 }
 
+// One requirement of world mod `_i`, as the game's `fulfill_requirement`, which stops
+// at the first part it cannot do (`or`, `invert`) and leaves out those after it.
+function mt_progress_fulfill(_r, _val, _i) {
+    if (_val == undefined || (is_array(_val) && array_length(_val) == 0)) { return; }
+    if (_r == Requirement.HasGold || _r == Requirement.HasItem || _r == Requirement.SuppliedItems
+        || _r == Requirement.ShippedItem || _r == Requirement.ShippedTag) { return; }
+    if (_r == Requirement.Invert) { return; }       // something that has not happened: nothing to do
+    if (_r == Requirement.Or) {
+        // Any will do: the first that does not need a scene to be playing.
+        for (var _k = 0; _k < array_length(_val); _k++) {
+            var _one = _val[_k];
+            if (!is_array(_one) || _one[Requirement.SceneIsPlaying] != undefined) { continue; }
+            for (var _j = 0; _j < array_length(_one); _j++) { mt_progress_fulfill(_j, _one[_j], _i); }
+            return;
+        }
+        return;
+    }
+    if (requirement_is_alias(_r)) {
+        var _parts = REQUIREMENT_ALIASES[_r];
+        for (var _p = 0; _p < array_length(_parts); _p++) { mt_progress_fulfill(_p, _parts[_p], _i); }
+        return;
+    }
+    try { fulfill_requirement(_r, _val); }
+    catch (_e) { mmapi_warn_rate_limited("mt_unlock", MT_MOD, "could not unlock world mod " + string(_i) + ": " + string(_e)); }
+}
+
 function mt_progress_fulfill_mod(_i) {
     var _req = WORLD_MODS[_i].requirements;
     if (!is_array(_req)) { return; }
@@ -556,11 +582,7 @@ function mt_progress_fulfill_mod(_i) {
     var _had = [];
     for (var _h = 0; _h < array_length(_hearts); _h++) { array_push(_had, MIST.scene_history.contains(_hearts[_h])); }
     for (var _r = 0; _r < array_length(_req); _r++) {
-        if (_req[_r] == undefined || (is_array(_req[_r]) && array_length(_req[_r]) == 0)) { continue; }
-        if (_r == Requirement.HasGold || _r == Requirement.HasItem || _r == Requirement.SuppliedItems
-            || _r == Requirement.ShippedItem || _r == Requirement.ShippedTag) { continue; }
-        try { fulfill_requirement(_r, _req[_r]); }
-        catch (_e) { mmapi_warn_rate_limited("mt_unlock", MT_MOD, "could not unlock world mod " + string(_i) + ": " + string(_e)); }
+        mt_progress_fulfill(_r, _req[_r], _i);
     }
     // A scene the unlock marked as seen is taken back out (the area it opens
     // stays shut for this player until it sees the scene itself).
