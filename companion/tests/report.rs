@@ -33,7 +33,14 @@ fn no_file_in_the_report_names_the_home_folder() {
     let home = root.path().join("annexample");
     let data = home.join("FieldsOfMistria");
     let ours = data.join("mod_data/mistria_together");
-    let installed = home.join(".local/share/mistria-together");
+    // Where each system keeps the companion and its log.
+    let installed = home.join(if cfg!(windows) {
+        "MistriaTogether"
+    } else if cfg!(target_os = "macos") {
+        "Library/Application Support/MistriaTogether"
+    } else {
+        ".local/share/mistria-together"
+    });
     let out = root.path().join("out");
     for dir in [&ours.join("logs"), &ours.join("ipc"), &installed] {
         std::fs::create_dir_all(dir).unwrap();
@@ -56,7 +63,7 @@ fn no_file_in_the_report_names_the_home_folder() {
         .arg(&data)
         .env("HOME", &home)
         .env("USERPROFILE", &home)
-        .env("LOCALAPPDATA", &installed)
+        .env("LOCALAPPDATA", &home)
         .env_remove("XDG_DATA_HOME")
         .env("MISTRIA_TOGETHER_REPORT_DIR", &out)
         .stdin(std::process::Stdio::null())
