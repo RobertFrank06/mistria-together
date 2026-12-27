@@ -1,5 +1,8 @@
 //! The command line: the removed terminal session commands point at the game.
 
+#[cfg(unix)]
+mod common;
+
 use std::process::Command;
 
 #[test]
@@ -184,11 +187,7 @@ fn a_closed_console_does_not_stop_the_companion() {
     use std::io::Write;
     use std::net::TcpStream;
 
-    let port = std::net::TcpListener::bind("127.0.0.1:0")
-        .unwrap()
-        .local_addr()
-        .unwrap()
-        .port();
+    let port = common::free_port();
     let mut child = Command::new(env!("CARGO_BIN_EXE_mistria-together"))
         .args(["relay", "--port", &port.to_string()])
         .stdout(std::process::Stdio::piped())

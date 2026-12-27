@@ -2,6 +2,8 @@
 //! `FakeGame` plays the part of the mod, speaking the same file protocol as
 //! `MtIpc.gml`.
 
+mod common;
+
 use mistria_together::{Companion, Mode, Options};
 use serde_json::{json, Value};
 use std::path::{Path, PathBuf};
@@ -366,11 +368,7 @@ async fn driven_from_the_game_menu() {
     .await;
     assert!(h.take("welcome").is_none());
 
-    let port = std::net::TcpListener::bind("127.0.0.1:0")
-        .unwrap()
-        .local_addr()
-        .unwrap()
-        .port();
+    let port = common::free_port();
     h.write(
         "control.json",
         &json!({ "seq": 1, "mode": "host", "port": port }).to_string(),
@@ -440,11 +438,7 @@ async fn session_info_before_ready() {
     g.ready = false;
     let _hc = menu(&hd).await;
     let _gc = menu(&gd).await;
-    let port = std::net::TcpListener::bind("127.0.0.1:0")
-        .unwrap()
-        .local_addr()
-        .unwrap()
-        .port();
+    let port = common::free_port();
 
     // Nobody hosts yet: the answer is an error, not a hang.
     g.write(
