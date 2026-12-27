@@ -42,11 +42,10 @@ V, X and Y: `git show 2628117:HANDOFF.md`).
 - **Findings of the 2026-12-27 reviews** (`review-notes/*.md`, each with steps, fix
   and test idea; from reading, not reproduced). First: a farmhand who leaves at the
   summary loses the day while the host's world keeps it (saves S1); the ledger is per
-  farm, not per save file (saves S3 to S5); a chest on a table another player has open
-  (world 4); grass under a tree (world 1); two town quests with one turn-in box,
-  festival turn-ins that empty shared chests, a missed wedding (story S1 to S3); a
+  farm, not per save file (saves S4, S5); two town quests with one turn-in box and
+  festival turn-ins that empty shared chests (story S1, S2); a
   tool that vanishes before its swing ends (drawing 7).
-  Done: bridge 1, 3a and 5, night N1 to N4, saves S2, world 2 and 3, hub H1 to H3,
+  Done: bridge 1, 3a and 5, night N1 to N4, saves S2 and S3, world 1 to 5, story S3, hub H1 to H3,
   drawing 1 to 6 and 8 (only 1 has its own scenario).
 - **A won mine fight comes back.** Going down to the enemy floor again the same day
   starts the fight and its reward anew. An attempt to put an ordinary room there sent

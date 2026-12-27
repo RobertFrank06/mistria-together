@@ -306,5 +306,7 @@ function mt_world_on_new_day(_ctx) {
 // game.save_guard: see MtSync.gml.
 function mt_world_save_guard(_ctx) {
     mt_progress_perks_release();
+    try { mt_items_before_save(); }
+    catch (_e) { mmapi_warn_rate_limited("mt_items_before_save", MT_MOD, "could not put the items of other rooms into the save: " + string(_e)); }
     return mt_sync_save_guard(_ctx);
 }

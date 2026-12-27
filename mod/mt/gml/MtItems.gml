@@ -74,6 +74,27 @@ function mt_items_drop_claims() {
 // Host: playing on alone, or no longer hosting. The items this mod keeps track
 // of for rooms nobody stands in go back to the game's own lists, or they would
 // be gone: the list lives only as long as others are here.
+// The host saves in the middle of the day: what lies in other rooms is only in this
+// mod's list then, and would not be in the save. Put it there for the save alone.
+function mt_items_before_save() {
+    if (!mt_is_host()) { return; }
+    mt_items_after_save();
+    mt_items_state().save_put = mt_items_park_untaken();
+}
+
+function mt_items_after_save() {
+    var _it = mt_items_state();
+    var _put = _it[$ "save_put"];
+    if (_put == undefined) { return; }
+    _it.save_put = undefined;
+    for (var _i = 0; _i < array_length(_put); _i++) {
+        var _lost = _put[_i].grid.lost_items;
+        for (var _k = _lost.count() - 1; _k >= 0; _k--) {
+            if (_lost.get(_k) == _put[_i].e) { _lost.remove(_k); }
+        }
+    }
+}
+
 function mt_items_give_back() {
     var _it = __mt_rt()[$ "items"];
     if (_it == undefined) { return; }
@@ -572,6 +593,7 @@ function mt_items_check_release() {
     _it.held = "";
     _it.held_node = undefined;
     try {
+        if (_node != undefined) { _node = mt_sync_room_node(_node); }     // the table it stands on
         if (_node != undefined && mt_sync_node_in_grid(GRID, _node)) {
             var _s = mt_sync_state();
             var _k = string(_node.top_left_x) + ":" + string(_node.top_left_y);
@@ -595,6 +617,27 @@ function mt_items_open_inventory(_node) {
 // The chest just replaced gets the contents the open menu shows, brought up to
 // date. Otherwise the menu would move items in a chest that is gone, and closing
 // it would tell everybody that the chest is empty.
+// The same for a chest on the table `_table`.
+function mt_items_open_on_table(_table) {
+    var _it = mt_items_state();
+    if (_it.held == "" || _it.held_node == undefined || _it.held_node == _table || ANCHOR.get_menu(Menu.Storage) == undefined) { return undefined; }
+    if (mt_sync_room_node(_it.held_node) != _table || _it.held_node.parent_grid != _table.child_grid) { return undefined; }
+    return { x: _it.held_node.top_left_x, y: _it.held_node.top_left_y, inv: _it.held_node[$ "inventory"] };
+}
+
+function mt_items_reattach_on_table(_grid, _d, _open) {
+    var _ni = mt_sync_find_by_root(_grid, _d.x, _d.y);
+    if (_ni == undefined || _open.inv == undefined) { return; }
+    var _on = _grid.node_parent[_ni][$ "child_grid"];
+    if (_on == undefined) { return; }
+    var _ci = mt_sync_find_by_root(_on, _open.x, _open.y);
+    if (_ci == undefined) { return; }
+    var _node = _on.node_parent[_ci];
+    if (_node[$ "inventory"] == undefined || _node.inventory.size() != _open.inv.size()) { return; }
+    _open.inv.deserialize(_node.inventory.serialize());
+    mt_items_menu_onto(_node, _open.inv);
+}
+
 function mt_items_reattach(_grid, _d, _inv) {
     var _ni = mt_sync_find_by_root(_grid, _d.x, _d.y);
     var _iv = _d[$ "iv"];
@@ -602,6 +645,11 @@ function mt_items_reattach(_grid, _d, _inv) {
     var _node = _grid.node_parent[_ni];
     if (_node[$ "inventory"] == undefined) { return; }
     _inv.deserialize(_iv[0]);
+    mt_items_menu_onto(_node, _inv);
+}
+
+// The open storage menu goes on with this chest.
+function mt_items_menu_onto(_node, _inv) {
     _node.inventory = _inv;
     mt_items_state().held_node = _node;
     var _menu = ANCHOR.get_menu(Menu.Storage);
@@ -775,6 +823,7 @@ function mt_items_adopt_lost() {
 function mt_items_park_untaken() {
     // Only a host fills `meta`; it may have stopped being one just now.
     var _it = mt_items_state();
+    var _put = [];
     var _names = struct_get_names(_it.meta);
     for (var _i = 0; _i < array_length(_names); _i++) {
         var _gid = _names[_i];
@@ -797,11 +846,12 @@ function mt_items_park_untaken() {
                 if (_o.items.count() > 0 && _o.items.first().item_id == _list.first().item_id
                     && point_distance(_o.x, _o.y, _e.x, _e.y) < 1) { _dup = true; break; }
             }
-            if (!_dup) { _grid.lost_items.push(_e); }
+            if (!_dup) { _grid.lost_items.push(_e); array_push(_put, { grid: _grid, e: _e }); }
         } catch (_e2) {
             mmapi_warn_rate_limited("mt_items_park", MT_MOD, "could not keep an item overnight: " + string(_e2));
         }
     }
+    return _put;
 }
 
 // The game clears loose items at day end: forget them too, or the next room
@@ -851,6 +901,8 @@ function mt_items_hold_cut_off() {
 }
 
 function mt_items_tick() {
+    try { mt_items_after_save(); }
+    catch (_eas) { mmapi_warn_rate_limited("mt_items_after_save", MT_MOD, "could not tidy up after a save: " + string(_eas)); }
     // Also with nobody else here: they may have handed in before they left.
     if (__mt_rt().frame % 60 == 41 && (mt_is_host() || mt_sync_state().adopted)) {
         try { mt_items_quest_boxes(); }

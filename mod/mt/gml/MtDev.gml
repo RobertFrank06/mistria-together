@@ -702,6 +702,12 @@ function mt_dev_run(_cmd) {
             }
             if (_tb != undefined) { _val.state = _tb.state; }
             break;
+        case "grass_ground":
+            GRID.node_terrain_ground_kind[GRID.node_index_for_cell(_cmd.x, _cmd.y)] = GroundKind.Grass;
+            break;
+        case "wedding_info":
+            _val = { engaged: ARI.fiance() != undefined, date: ARI.wedding_date ?? -1, now: CALENDAR.time };
+            break;
         case "wedding_tomorrow":
             // Engaged, with the wedding tomorrow morning (wake_up_sequence
             // plays it when CALENDAR.time == ARI.wedding_date).
@@ -1669,7 +1675,7 @@ function mt_dev_run(_cmd) {
         case "chest_in_room":
             // Is the chest this player holds open the one that is in the room?
             var _chn = mt_items_state().held_node;
-            _val = { held: _chn != undefined, live: _chn != undefined && mt_sync_node_in_grid(GRID, _chn) };
+            _val = { held: _chn != undefined, live: _chn != undefined && mt_sync_node_live(_chn) && (_chn.parent_grid == GRID || _chn.parent_grid.node_parent[_chn.parent_grid.node_index_for_cell(_chn.top_left_x, _chn.top_left_y)] == _chn) };
             break;
         case "chest_state":
             _val = mt_items_dev_state();

@@ -729,6 +729,16 @@ function mt_sync_catch_up_morning(_days_before = undefined) {
         CALENDAR.time = _final;
     }
     try { ARI.inbox.on_new_day(); } catch (_e3) { mmapi_warn_rate_limited("mt_catch_up_inbox", MT_MOD, "mailbox catch-up failed: " + string(_e3)); }
+    // Away on the morning of the own wedding: the game looks for that day only, and
+    // would leave the player engaged for ever. The next day that will do instead.
+    try {
+        if (ARI.fiance() != undefined && ARI.wedding_date != undefined && ARI.wedding_date <= CALENDAR.time) {
+            for (var _w = 1; _w <= 28; _w++) {
+                var _wd = days(get_days(CALENDAR.time) + _w);
+                if (date_eligible_for_wedding(_wd)) { ARI.wedding_date = _wd; mt_ui_toast("Your wedding was put off: you were away"); break; }
+            }
+        }
+    } catch (_ew) { mmapi_warn_rate_limited("mt_catch_up_wedding", MT_MOD, "could not put off the wedding: " + string(_ew)); }
     // The Saturday market and the Inn's menu belong to the day too.
     try { SATURDAY_MARKET.on_new_day(undefined); INN_STOCK = create_store_stock(Store.Inn); }
     catch (_e5) { mmapi_warn_rate_limited("mt_catch_up_stores", MT_MOD, "market catch-up failed: " + string(_e5)); }
@@ -877,7 +887,7 @@ function mt_sync_send_photos(_to) {
             if (_grid.node_object_id[_ni] == undefined) { continue; }
             var _p = _grid.node_parent[_ni];
             if (!is_numeric(_p[$ "date_photo"])) { continue; }
-            var _key = string(_p.top_left_x) + ":" + string(_p.top_left_y);
+            var _key = mt_sync_node_key(_p);
             if (_seen[$ _key] != undefined) { continue; }
             _seen[$ _key] = true;
             var _data = mt_sync_object_data(_p);
@@ -1166,7 +1176,29 @@ function mt_sync_emit_object(_grid, _node, _rug = false, _data = undefined, _sig
 
 // Find a cell occupied by the object whose footprint starts at (_x, _y). The
 // top-left cell itself is often empty (a tree only blocks its trunk).
-function mt_sync_find_by_root(_grid, _x, _y) {
+// A tree leaves the corners of its 6x6 cells free, its own root among them: grass can
+// grow there, and has the same root. So a tree has a name of its own.
+function mt_sync_is_tree(_oid) {
+    return _oid != undefined && object_id_to_object_category(_oid) == ObjectCategory.Tree;
+}
+
+function mt_sync_root_key(_x, _y, _tree) {
+    return string(_x) + ":" + string(_y) + (_tree ? ":t" : "");
+}
+
+function mt_sync_node_key(_node) {
+    return mt_sync_root_key(_node.top_left_x, _node.top_left_y, mt_sync_is_tree(_node.object_id));
+}
+
+// Is a change (`wo`, `wd`) about a tree?
+function mt_sync_msg_tree(_d) {
+    if (_d[$ "k"] == 1) { return true; }
+    var _o = _d[$ "o"];
+    return is_struct(_o) && is_string(_o[$ "object_id"]) && mt_sync_is_tree(try_string_to_object_id(_o.object_id));
+}
+
+// `_tree`: only a tree (true) or only something else (false); without it, whatever is first.
+function mt_sync_find_by_root(_grid, _x, _y, _tree = undefined) {
     var _w = _grid.dims.x;
     var _x1 = min(_w - 1, _x + 12);
     var _y1 = min(_grid.dims.y - 1, _y + 12);
@@ -1175,7 +1207,7 @@ function mt_sync_find_by_root(_grid, _x, _y) {
             var _ni = _yy * _w + _xx;
             if (_grid.node_object_id[_ni] == undefined) { continue; }
             var _p = _grid.node_parent[_ni];
-            if (_p.top_left_x == _x && _p.top_left_y == _y) { return _ni; }
+            if (_p.top_left_x == _x && _p.top_left_y == _y && (_tree == undefined || mt_sync_is_tree(_p.object_id) == _tree)) { return _ni; }
         }
     }
     return undefined;
@@ -1266,8 +1298,8 @@ function mt_sync_scan_cell(_s, _grid, _ni, _xx, _yy) {
     }
     var _old = _s.oid[_ni];
     if (_oid != _old || _rx != _s.rx[_ni] || _ry != _s.ry[_ni]) {
-        var _old_key = _old == undefined ? undefined : string(_s.rx[_ni]) + ":" + string(_s.ry[_ni]);
-        var _new_key = _oid == undefined ? undefined : string(_rx) + ":" + string(_ry);
+        var _old_key = _old == undefined ? undefined : mt_sync_root_key(_s.rx[_ni], _s.ry[_ni], mt_sync_is_tree(_old));
+        var _new_key = _oid == undefined ? undefined : mt_sync_root_key(_rx, _ry, mt_sync_is_tree(_oid));
         var _old_x = _s.rx[_ni];
         var _old_y = _s.ry[_ni];
         _s.oid[_ni] = _oid;
@@ -1279,7 +1311,9 @@ function mt_sync_scan_cell(_s, _grid, _ni, _xx, _yy) {
             struct_remove(_s.live, _old_key);
             struct_remove(_s.sigs, _old_key);
             if (mt_sync_object_removal_synced(_old) && (mt_is_host() || mt_sync_object_synced(_old))) {
-                mt_sync_publish({ t: "wd", g: mt_sync_grid_ref(_grid), x: _old_x, y: _old_y });
+                var _gone = { t: "wd", g: mt_sync_grid_ref(_grid), x: _old_x, y: _old_y };
+                if (mt_sync_is_tree(_old)) { _gone.k = 1; }
+                mt_sync_publish(_gone);
                 _s.sent += 1;
             }
         }
@@ -1329,7 +1363,7 @@ function mt_sync_scan_signatures(_s, _grid, _cx, _cy, _radius, _from_y, _to_y) {
             var _oid = _grid.node_object_id[_ni];
             if (_oid == undefined) { continue; }
             var _p = _grid.node_parent[_ni];
-            var _key = string(_p.top_left_x) + ":" + string(_p.top_left_y);
+            var _key = mt_sync_node_key(_p);
             if (_seen[$ _key] != undefined) { continue; }
             _seen[$ _key] = true;
             if (!mt_sync_object_synced(_oid)) { continue; }
@@ -1546,7 +1580,7 @@ function mt_sync_twin_room(_grid) {
 function mt_sync_defer(_t, _d) {
     var _s = mt_sync_state();
     var _list = _s[$ "retry"] ?? [];
-    var _key = json_stringify(_d[$ "g"]) + ":" + string(_d[$ "x"]) + ":" + string(_d[$ "y"]);
+    var _key = mt_sync_retry_key(_d);
     for (var _i = array_length(_list) - 1; _i >= 0; _i--) {
         if (_list[_i].key == _key) { array_delete(_list, _i, 1); }
     }
@@ -1584,6 +1618,22 @@ function mt_sync_draw_chest_open(_node) {
     _node.renderer.image_speed = 0;
 }
 
+// Take everybody who blocks a placement out of the room for one moment.
+function mt_sync_step_aside() {
+    var _list = [];
+    var _who = [obj_ari, obj_player_animal, obj_pet, par_NPC];
+    for (var _i = 0; _i < array_length(_who); _i++) {
+        with (_who[_i]) { array_push(_list, { i: id, x: x }); x = -100000; }
+    }
+    return _list;
+}
+
+function mt_sync_step_back(_list) {
+    for (var _i = 0; _i < array_length(_list); _i++) {
+        if (instance_exists(_list[_i].i)) { _list[_i].i.x = _list[_i].x; }
+    }
+}
+
 function mt_sync_apply_object(_d) {
     var _grid = mt_sync_find_grid(_d[$ "g"]);
     var _obj = _d[$ "o"];
@@ -1601,7 +1651,8 @@ function mt_sync_apply_object(_d) {
         return;
     }
     // An older version of the same object makes way for the incoming one.
-    var _existing = mt_sync_find_by_root(_grid, _d.x, _d.y);
+    var _tree = mt_sync_is_tree(_oid);
+    var _existing = mt_sync_find_by_root(_grid, _d.x, _d.y, _tree);
     if (_existing != undefined && _obj[$ "is_open"] == true && mt_sync_open_chest(_grid, _existing, _oid)) { return; }
     if (_existing != undefined && mt_sync_own_arena_chest(_grid, _existing)) {
         // A blow that landed on it: only the number.
@@ -1612,6 +1663,10 @@ function mt_sync_apply_object(_d) {
     }
     var _before = mt_sync_capture_rect(_grid, _d.x - 1, _d.y - 1, _d.x + 12, _d.y + 12);
     var _open_inv = _existing == undefined ? undefined : mt_items_open_inventory(_grid.node_parent[_existing]);
+    var _open_child = _existing == undefined ? undefined : mt_items_open_on_table(_grid.node_parent[_existing]);
+    // The game places nothing where somebody stands. An object that was there already
+    // changes under them all the same: it must not vanish until they step away.
+    var _aside = _existing != undefined && _grid == GRID && _grid.node_object_id[_existing] == _oid ? mt_sync_step_aside() : [];
     if (_existing != undefined) {
         mt_sync_drain_storage(_grid.node_parent[_existing]);
         // Replaced, not broken: it must not count toward a mine floor's ladder.
@@ -1623,8 +1678,11 @@ function mt_sync_apply_object(_d) {
     try { mt_sync_keep_unknown(_d.x, _d.y, _d[$ "iv"]); } catch (_eu) { mmapi_warn_rate_limited("mt_unknown_items", MT_MOD, "could not keep unknown items: " + string(_eu)); }
     // A copy: the game writes live inventories into the things on a table, and this
     // message still goes to the other players, now or again later.
-    _grid.load_objects([json_parse(json_stringify(_obj))], mt_sync_inventories(_d[$ "iv"]));
+    try { _grid.load_objects([json_parse(json_stringify(_obj))], mt_sync_inventories(_d[$ "iv"])); }
+    catch (_el) { mt_sync_step_back(_aside); throw _el; }
+    mt_sync_step_back(_aside);
     if (_open_inv != undefined) { mt_items_reattach(_grid, _d, _open_inv); }
+    if (_open_child != undefined) { mt_items_reattach_on_table(_grid, _d, _open_child); }
     if (_obj[$ "is_open"] == true) {
         // The game draws it before it reads that it is open.
         var _oci = mt_sync_find_by_root(_grid, _d.x, _d.y);
@@ -1640,9 +1698,9 @@ function mt_sync_apply_object(_d) {
     mt_sync_retry_note(_s, _grid, _d);
     if (_s.grid != _grid) { mt_sync_far_note(_s, _grid, _d); }
     if (_s.grid == _grid) {
-        var _key = string(_d.x) + ":" + string(_d.y);
+        var _key = mt_sync_root_key(_d.x, _d.y, _tree);
         mt_sync_rebaseline_changed(_grid, _before);
-        var _ni = mt_sync_find_by_root(_grid, _d.x, _d.y);
+        var _ni = mt_sync_find_by_root(_grid, _d.x, _d.y, _tree);
         if (_ni != undefined) {
             _s.live[$ _key] = _grid.node_object_id[_ni];
             try {
@@ -1672,21 +1730,26 @@ function mt_sync_order_in_world(_s) {
 // spot in this game) is tried again every second for a while (X56).
 function mt_sync_retry_note(_s, _grid, _d) {
     var _list = _s[$ "retry"] ?? [];
-    var _key = json_stringify(_d[$ "g"]) + ":" + string(_d.x) + ":" + string(_d.y);
+    var _key = mt_sync_retry_key(_d);
     for (var _i = array_length(_list) - 1; _i >= 0; _i--) {
         if (_list[_i].key == _key) { array_delete(_list, _i, 1); }
     }
-    if (mt_sync_find_by_root(_grid, _d.x, _d.y) == undefined && array_length(_list) < 64) {
+    if (mt_sync_find_by_root(_grid, _d.x, _d.y, mt_sync_msg_tree(_d)) == undefined && array_length(_list) < 64) {
         array_push(_list, { key: _key, t: "wo", d: _d, left: 1800 });
     }
     _s.retry = _list;
+}
+
+// Rugs and trees can share a root with something else.
+function mt_sync_retry_key(_d) {
+    return mt_sync_object_key(_d);
 }
 
 function mt_sync_retry_forget(_d) {
     var _s = mt_sync_state();
     var _list = _s[$ "retry"];
     if (_list == undefined) { return; }
-    var _key = json_stringify(_d[$ "g"]) + ":" + string(_d[$ "x"]) + ":" + string(_d[$ "y"]);
+    var _key = mt_sync_retry_key(_d);
     for (var _i = array_length(_list) - 1; _i >= 0; _i--) {
         if (_list[_i].key == _key) { array_delete(_list, _i, 1); }
     }
@@ -1715,7 +1778,7 @@ function mt_sync_retry_tick(_s) {
         // the refused change is not applied over it.
         if (!(_e[$ "defer"] ?? false) && _e.t == "wo") {
             var _rg = mt_sync_find_grid(_e.d[$ "g"]);
-            if (_rg != undefined && mt_sync_find_by_root(_rg, _e.d.x, _e.d.y) != undefined) { continue; }
+            if (_rg != undefined && mt_sync_find_by_root(_rg, _e.d.x, _e.d.y, mt_sync_msg_tree(_e.d)) != undefined) { continue; }
         }
         // A newer change for the same object replaces this one.
         var _step = mt_sync_state();
@@ -1739,7 +1802,8 @@ function mt_sync_apply_delete(_d) {
         mt_sync_rug_rebaseline(_grid, _d.x - 1, _d.y - 1, _d.x + 12, _d.y + 12);
         return;
     }
-    var _ni = mt_sync_find_by_root(_grid, _d.x, _d.y);
+    var _tree = mt_sync_msg_tree(_d);
+    var _ni = mt_sync_find_by_root(_grid, _d.x, _d.y, _tree);
     if (_ni == undefined || !mt_sync_object_removal_synced(_grid.node_object_id[_ni])) { return; }
     if (mt_sync_own_arena_chest(_grid, _ni)) { return; }
     var _building = !mt_sync_object_synced(_grid.node_object_id[_ni]);
@@ -1751,7 +1815,7 @@ function mt_sync_apply_delete(_d) {
     if (_building) { global.__buildings = undefined; }
     var _s = mt_sync_state();
     if (_s.grid == _grid) {
-        var _key = string(_d.x) + ":" + string(_d.y);
+        var _key = mt_sync_root_key(_d.x, _d.y, _tree);
         mt_sync_rebaseline_changed(_grid, _before);
         struct_remove(_s.live, _key);
         struct_remove(_s.sigs, _key);
@@ -1807,7 +1871,7 @@ function mt_sync_publish(_msg) {
 }
 
 function mt_sync_object_key(_msg) {
-    return (_msg[$ "r"] == 1 ? "r" : "o") + json_stringify(_msg[$ "g"]) + ":" + string(_msg[$ "x"]) + ":" + string(_msg[$ "y"]);
+    return (_msg[$ "r"] == 1 ? "r" : (mt_sync_msg_tree(_msg) ? "t" : "o")) + json_stringify(_msg[$ "g"]) + ":" + string(_msg[$ "x"]) + ":" + string(_msg[$ "y"]);
 }
 
 function mt_sync_cell_key(_ref, _cell) {
@@ -1905,6 +1969,7 @@ function mt_sync_host_receive(_peer, _t, _d) {
         }
         _msg = { t: _t, g: _d[$ "g"], x: _d[$ "x"], y: _d[$ "y"] };
         if (_d[$ "r"] == 1) { _msg.r = 1; }
+        if (_t == "wd" && _d[$ "k"] == 1) { _msg.k = 1; }
         if (_t == "wo") { _msg.o = _d[$ "o"]; _msg.iv = _d[$ "iv"]; if (_d[$ "dp"] != undefined) { _msg.dp = _d.dp; } }
     }
     _s.order += 1;
