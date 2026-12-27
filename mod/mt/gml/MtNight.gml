@@ -268,7 +268,10 @@ function mt_night_host_check() {
     _w.time_sent_frame = -100000;
     _n.day = CALENDAR.time;
     mt_log("night starts, " + string(array_length(_online)) + " player(s) ready");
-    var _bin = mt_money_bin_total();
+    // A host whose day ended first (it fainted) has sold already: its summary
+    // empties the bin, and the payment was held back until now.
+    var _held = mt_money_state();
+    var _bin = _held.cancelled ? _held.local_bin : mt_money_bin_total();
     var _shares = mt_money_state().mode == "shared" ? mt_money_split(_bin, [_rt.self_id], _rt.self_id) : mt_money_split(_bin, _online, _rt.self_id);
     _n.ng = { day: _n.day, bin: _bin, shares: _shares };
     mt_send(MT_TO_ALL, { t: "ng", day: _n.day, bin: _bin, shares: _shares });

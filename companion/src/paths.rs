@@ -114,17 +114,58 @@ pub fn ipc_dir(data_dir: &Path, instance: Option<&str>) -> PathBuf {
 pub fn ipc_dirs(explicit: Option<&Path>, instance: Option<&str>) -> Vec<PathBuf> {
     match explicit {
         Some(dir) => vec![ipc_dir(dir, instance)],
-        None => data_dir_candidates()
-            .iter()
-            .map(|d| ipc_dir(d, instance))
-            .collect(),
+        None => without_aliases(
+            data_dir_candidates()
+                .iter()
+                .map(|d| ipc_dir(d, instance))
+                .collect(),
+        ),
     }
+}
+
+/// One entry for each real folder: `~/.steam/steam` is usually a link to
+/// `~/.local/share/Steam`, and locking the same folder twice fails.
+fn without_aliases(dirs: Vec<PathBuf>) -> Vec<PathBuf> {
+    let mut seen: Vec<PathBuf> = Vec::new();
+    dirs.into_iter()
+        .filter(|dir| {
+            // The nearest existing parent decides: the folder itself may come later.
+            let real = dir
+                .ancestors()
+                .find_map(|a| {
+                    let real = std::fs::canonicalize(a).ok()?;
+                    Some(real.join(dir.strip_prefix(a).ok()?))
+                })
+                .unwrap_or_else(|| dir.clone());
+            let new = !seen.contains(&real);
+            if new {
+                seen.push(real);
+            }
+            new
+        })
+        .collect()
 }
 
 #[cfg(test)]
 mod tests {
-    use super::library_paths;
+    use super::{library_paths, without_aliases};
     use std::path::PathBuf;
+
+    #[cfg(unix)]
+    #[test]
+    fn a_linked_steam_folder_counts_once() {
+        let root = std::env::temp_dir().join(format!("mt-alias-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&root);
+        std::fs::create_dir_all(root.join("real")).unwrap();
+        std::os::unix::fs::symlink(root.join("real"), root.join("link")).unwrap();
+        // Before and after the game made its folder.
+        for _ in 0..2 {
+            let dirs = vec![root.join("real/ipc"), root.join("link/ipc")];
+            assert_eq!(without_aliases(dirs), vec![root.join("real/ipc")]);
+            std::fs::create_dir_all(root.join("real/ipc")).unwrap();
+        }
+        let _ = std::fs::remove_dir_all(&root);
+    }
 
     #[test]
     fn steam_library_folders_are_read() {

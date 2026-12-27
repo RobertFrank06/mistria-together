@@ -247,6 +247,9 @@ function mt_money_pay_share() {
     var _share = 0;                 // nobody planned it (the host left): the items stay in the host's bin
     var _bin = _m.local_bin;
     var _day = -2;
+    // The host's own summary has emptied the bin: it gets all of it.
+    var _alone = _m.plan == undefined && _m.cancelled && mt_is_host();
+    if (_alone) { _share = _bin; }
     if (_m.plan != undefined) { _share = _m.plan.share; _bin = _m.plan.bin; _day = _m.plan.day; }
     // A guest whose wallet became shared this morning already has its share in
     // the host's balance (X30).
@@ -255,8 +258,8 @@ function mt_money_pay_share() {
     _m.plan = undefined;
     _m.cancelled = false;
     _m.local_bin = 0;
-    if (_day == _m.paid_day || !_cancelled) { return; }   // never twice, never without a held payout
-    _m.paid_day = _day;
+    if ((_day == _m.paid_day && !_alone) || !_cancelled) { return; }   // never twice, never without a held payout
+    if (!_alone) { _m.paid_day = _day; }
     _m.last_share = _share;
     try {
         _m.paying = true;

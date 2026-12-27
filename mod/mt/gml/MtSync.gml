@@ -1553,6 +1553,16 @@ function mt_sync_open_chest(_grid, _ni, _oid) {
     return true;
 }
 
+// The reward chest of the fight on this floor: the game's own scenes hold on to that
+// very object, so it is never replaced or removed from outside.
+function mt_sync_own_arena_chest(_grid, _ni) {
+    if (_grid.location_id != LocationId.Dungeon) { return false; }
+    var _node = _grid.node_parent[_ni];
+    if (_node.prototype[$ "chest"] == undefined) { return false; }
+    if (_node[$ "is_locked"] == true) { return true; }
+    return _grid == GRID && instance_exists(obj_dungeon_ladder_down) && obj_dungeon_ladder_down.linked_chest == _node;
+}
+
 function mt_sync_draw_chest_open(_node) {
     if (_node[$ "renderer"] == undefined || !instance_exists(_node.renderer)) { return; }
     _node.renderer.set_sprite(_node.prototype.chest.open_sprite);
@@ -1578,6 +1588,13 @@ function mt_sync_apply_object(_d) {
     // An older version of the same object makes way for the incoming one.
     var _existing = mt_sync_find_by_root(_grid, _d.x, _d.y);
     if (_existing != undefined && _obj[$ "is_open"] == true && mt_sync_open_chest(_grid, _existing, _oid)) { return; }
+    if (_existing != undefined && mt_sync_own_arena_chest(_grid, _existing)) {
+        // A blow that landed on it: only the number.
+        var _arena = _grid.node_parent[_existing];
+        if (is_numeric(_obj[$ "hitpoints"])) { _arena.hitpoints = _obj.hitpoints; }
+        try { mt_sync_state().sigs[$ (string(_d.x) + ":" + string(_d.y))] = json_stringify(mt_sync_object_data(_arena)); } catch (_ea) {}
+        return;
+    }
     var _before = mt_sync_capture_rect(_grid, _d.x - 1, _d.y - 1, _d.x + 12, _d.y + 12);
     var _open_inv = _existing == undefined ? undefined : mt_items_open_inventory(_grid.node_parent[_existing]);
     if (_existing != undefined) {
@@ -1707,6 +1724,7 @@ function mt_sync_apply_delete(_d) {
     }
     var _ni = mt_sync_find_by_root(_grid, _d.x, _d.y);
     if (_ni == undefined || !mt_sync_object_removal_synced(_grid.node_object_id[_ni])) { return; }
+    if (mt_sync_own_arena_chest(_grid, _ni)) { return; }
     var _building = !mt_sync_object_synced(_grid.node_object_id[_ni]);
     // Buildings are the host's: a guest's removal is never applied (X54).
     if (_building && mt_is_host()) { return; }

@@ -515,6 +515,7 @@ function mt_farm_on_title() {
     }
     _f.joining = "";
     _f.was_joined = false;
+    _f.first_since = -1;
     _f.offline_since = -1;
     _f.host_left = false;
     _f.load_failed = "";
@@ -579,6 +580,7 @@ function mt_farm_tick_offline() {
     if (_rt.online && mt_sync_state().adopted) {
         _f.was_joined = true;
         _f.offline_since = -1;
+        _f.first_since = -1;
         _f.host_left = false;
         // Back: a notice that nothing is saved is no longer true.
         if (_f[$ "offline_popup"] != undefined) {

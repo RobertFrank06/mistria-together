@@ -42,3 +42,11 @@ def run(session):
     expect_equal(len(boxes(guest)), 1, "the farmhand still has a box for its quest")
     guest.cmd({"cmd": "quest_boxes", "open": True})
     until(lambda: items(guest)["menu"], "and can open it", 15)
+    until(lambda: guest.cmd({"cmd": "chest_close"}) is None or not items(guest)["menu"], "it closes", 15)
+    # The other way round: the farmhand hands in, the host still needs the box.
+    host.cmd({"cmd": "quest_start", "id": QUEST, "stage": 1})
+    time.sleep(1)
+    guest.cmd({"cmd": "quest_done", "id": QUEST})
+    guest.cmd({"cmd": "quest_boxes", "take": True})
+    time.sleep(6)
+    expect_equal(len(boxes(host)), 1, "the host still has a box for its quest")

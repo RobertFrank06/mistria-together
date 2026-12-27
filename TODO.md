@@ -39,6 +39,21 @@ V, X and Y: `git show 2628117:HANDOFF.md`).
   announced a second time with an empty bin. Narrow; found by reading.
 - **Lost answer.** A Tesserae Tree's answer lost in a drop uses the tree up without
   coins; a lost `rg` leaves that day's renown out of the farm's rank.
+- **Findings of the 2026-12-27 reviews** (`review-notes/*.md`, each with steps, fix
+  and test idea; from reading, not reproduced). First: a farmhand who leaves at the
+  summary loses the day while the host's world keeps it (saves S1); a damaged sidecar
+  loses the ledger (saves S2); both stuck at the summary when a day ends on the farm
+  (night N1, N3); chests on tables (world 2, 3, 4); grass under a tree (world 1);
+  two town quests with one turn-in box, festival turn-ins that empty shared chests, a
+  missed wedding (story S1 to S3); a copy's animations after fishing (drawing 1).
+  Done: bridge 1, 3a and 5, night N2 and N4.
+- **A won mine fight comes back.** Going down to the enemy floor again the same day
+  starts the fight and its reward anew. An attempt to put an ordinary room there sent
+  the player to the Priestess's quarters in the rig and was taken out; the cause is
+  not known.
+- **Two perk rooms on one floor.** A treasure and a ritual room (or two different
+  ones) that two players' perks put on the same floor number count as one room, so
+  changes cross between them. Rare; found by reading.
 - **Town repairs together.** Each player has the repair quests for themselves but
   the donation box is shared; a box handed in by another player is put back empty
   for whoever still has the quest (`quest_box_shared`). Sharing the quests

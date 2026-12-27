@@ -123,7 +123,7 @@ function mt_dev_reset(_cmd) {
     // registrations, the ipc folder and the title button.
     var _modules = ["farm", "money", "sync", "items", "night", "mines", "progress", "mp",
         "session_password", "host_setup", "join_addr", "ui_page", "ui_input", "report_polls", "menu_opening",
-        "host_error_shown", "flush_fail", "dev_fail_writes", "dev_hold_apply", "dev_corrupt_batch", "dev_apply_throws", "dev_tick_throws", "tick_errors", "dev_ghost_draw_fails", "dev_chest_wait", "game_wake", "dev_lan", "pending_join", "pending_friend_addr", "key_hint", "dev_keys", "dev_gv", "dev_mods", "mine_keep", "heard_frame", "batch_tries", "pose_all_frame"];
+        "host_error_shown", "flush_fail", "dev_fail_writes", "dev_hold_apply", "dev_corrupt_batch", "dev_apply_throws", "dev_tick_throws", "tick_errors", "dev_ghost_draw_fails", "dev_chest_wait", "game_wake", "dev_lan", "pending_join", "pending_friend_addr", "key_hint", "dev_keys", "dev_gv", "dev_mods", "mine_keep", "heard_frame", "batch_tries", "pose_all_frame", "money_seq"];
     for (var _m = 0; _m < array_length(_modules); _m++) {
         if (struct_exists(_rt, _modules[_m])) { struct_remove(_rt, _modules[_m]); }
     }
@@ -1923,7 +1923,19 @@ function mt_dev_run(_cmd) {
             // `god_mode` is the game's own debug flag: nothing hurts the player.
             if (_cmd[$ "heal"] == true) { ARI.set_health(ARI.get_max_health()); if (instance_exists(obj_ari)) { obj_ari.god_mode = true; } }
             var _dr = DUNGEON_RUNNER;
+            // `hit_chest`: a sword catches the locked reward chest.
+            if (_cmd[$ "hit_chest"] == true) {
+                // Beside it, as whoever swings is.
+                var _ahc = obj_dungeon_ladder_down.linked_chest;
+                obj_ari.x = _ahc.renderer.x;
+                obj_ari.y = _ahc.renderer.y + 24;
+                _ahc.hitpoints -= 1;
+            }
+            // Whether the chest the closing scene will open is really in the room.
+            var _alc = instance_exists(obj_dungeon_ladder_down) ? obj_dungeon_ladder_down[$ "linked_chest"] : undefined;
             _val = {
+                chest_hp: _alc == undefined ? -1 : _alc.hitpoints,
+                chest_live: _alc != undefined && instance_exists(_alc.renderer),
                 kind: (_dr == undefined || !is_dungeon_room(room())) ? "" : dungeon_impl_to_string(_dr.current_level().impl),
                 state: _dr == undefined ? "" : (_dr.finished_enemy_floor == EnemyFloorState.Finished ? "finished" : (_dr.finished_enemy_floor == EnemyFloorState.OnGoing ? "fighting" : "none")),
                 monsters: instance_number(par_monster),

@@ -68,12 +68,13 @@ function mt_mines_host_make() {
     }
 }
 
-// The floor builder reads two things of the player whose game it runs in: the
-// Treasured perk (more chests) and Void Sight (void rocks, herbs and pearls).
+// The floor builder reads three things of the player whose game it runs in: the
+// Treasured perk (more chests), Fantastic Finds (no wooden ones) and Void Sight
+// (void rocks, herbs and pearls).
 // Players who differ would get different floors, so the day's floors are built
 // with the host's of that morning.
 function mt_mines_own_look() {
-    return { tr: ARI.perk_active(Perk.Treasured) ? 1 : 0, vs: requirements_pass(Requirement.HasVoidSight) ? 1 : 0 };
+    return { tr: ARI.perk_active(Perk.Treasured) ? 1 : 0, ff: ARI.perk_active(Perk.FantasticFinds) ? 1 : 0, vs: requirements_pass(Requirement.HasVoidSight) ? 1 : 0 };
 }
 
 function mt_mines_day_message() {
@@ -85,9 +86,11 @@ function mt_mines_look_hold() {
     var _m = mt_mines_state();
     var _k = mt_world_state()[$ "mine_look"];
     if (_m[$ "look_own"] != undefined || !is_struct(_k)) { return; }
-    _m.look_own = { has: ARI.perks[Perk.Treasured], on: ARI.perks_active[Perk.Treasured], check: REQ_CHECK[Requirement.HasVoidSight] };
+    _m.look_own = { has: ARI.perks[Perk.Treasured], on: ARI.perks_active[Perk.Treasured], ff_has: ARI.perks[Perk.FantasticFinds], ff_on: ARI.perks_active[Perk.FantasticFinds], check: REQ_CHECK[Requirement.HasVoidSight] };
     ARI.perks[Perk.Treasured] = _k[$ "tr"] == 1;
     ARI.perks_active[Perk.Treasured] = _k[$ "tr"] == 1;
+    ARI.perks[Perk.FantasticFinds] = _k[$ "ff"] == 1;
+    ARI.perks_active[Perk.FantasticFinds] = _k[$ "ff"] == 1;
     REQ_CHECK[Requirement.HasVoidSight] = _k[$ "vs"] == 1 ? function() { return true; } : function() { return false; };
 }
 
@@ -98,6 +101,8 @@ function mt_mines_look_release() {
     _m.look_own = undefined;
     ARI.perks[Perk.Treasured] = _o.has;
     ARI.perks_active[Perk.Treasured] = _o.on;
+    ARI.perks[Perk.FantasticFinds] = _o.ff_has;
+    ARI.perks_active[Perk.FantasticFinds] = _o.ff_on;
     REQ_CHECK[Requirement.HasVoidSight] = _o.check;
 }
 

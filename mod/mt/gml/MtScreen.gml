@@ -30,7 +30,11 @@ function mt_ui_page_add(_label, _node) {
 
 // A text input that the rig can answer (ui_type).
 function mt_text_input(_title, _prefill, _max, _callback, _args = []) {
-    var _p = text_input_popup(mt_menu_text(_title), _prefill, _max, _callback, _args);
+    // The game limits a text by its width in pixels, not by its letters: room for
+    // `_max` letters, as far as the screen allows, and never less than for a name.
+    var _wide = clamp(_max * 7, 143, 230);
+    var _p = text_input_popup(mt_menu_text(_title), _prefill, _wide, _callback, _args);
+    if (_wide + 24 > _p.backplate.get_width()) { _p.backplate.set_width(_wide + 24); }
     __mt_rt().ui_input = _p;
     mt_ui_page_begin("input:" + _title);
     return _p;

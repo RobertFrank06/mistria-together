@@ -851,6 +851,11 @@ function mt_items_hold_cut_off() {
 }
 
 function mt_items_tick() {
+    // Also with nobody else here: they may have handed in before they left.
+    if (__mt_rt().frame % 60 == 41 && (mt_is_host() || mt_sync_state().adopted)) {
+        try { mt_items_quest_boxes(); }
+        catch (_eb) { mmapi_warn_rate_limited("mt_quest_boxes", MT_MOD, "could not look after the quest boxes: " + string(_eb)); }
+    }
     if (!mt_night_active()) { return; }
     var _st = mt_items_state();
     if (_st[$ "company"] != true) {
@@ -863,10 +868,6 @@ function mt_items_tick() {
         struct_remove(_st, "cut_drops");
         struct_remove(_st, "cut_own");
         struct_remove(_st, "cut_seen");
-    }
-    if (__mt_rt().frame % 60 == 41 && mt_sync_state().adopted != false) {
-        try { mt_items_quest_boxes(); }
-        catch (_eb) { mmapi_warn_rate_limited("mt_quest_boxes", MT_MOD, "could not look after the quest boxes: " + string(_eb)); }
     }
     try { mt_items_note_room(); }
     catch (_e7) { mmapi_warn_rate_limited("mt_items_room", MT_MOD, "could not follow the room's items: " + string(_e7)); }

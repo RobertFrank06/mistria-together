@@ -95,11 +95,13 @@ impl Zip {
 
 /// Fields that hold an address: of a friend, a relay, a heard host or this
 /// machine.
-const ADDRESS_KEYS: [&str; 6] = [
+const ADDRESS_KEYS: [&str; 8] = [
     "addr",
     "address",
+    "detail",
     "hosts",
     "info_addr",
+    "info_error",
     "last_address",
     "relay",
 ];

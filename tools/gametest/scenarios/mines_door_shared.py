@@ -3,7 +3,7 @@ blocked door out of the Narrows): the farmhand's door is gone too, at once
 or by the next morning, and stays gone."""
 import time
 
-from gametest import expect, settle
+from gametest import expect, settle, until
 from gametest.scenarios._night import cal, finish_night, go_home
 
 NAME = "mines_door_shared"
@@ -29,5 +29,6 @@ def run(session):
     finish_night(session.all, c0)
     for g in session.all:
         settle(g, 60)
-    expect(guest.cmd(DOOR)["count"] == 0, "the farmhand's door is gone the next morning")
+    # With the host's world, which can come a moment after the morning.
+    until(lambda: guest.cmd(DOOR)["count"] == 0, "the farmhand's door to be gone the next morning", 20)
     expect(host.cmd(DOOR)["count"] == 0, "the host's door stays gone")
