@@ -11,7 +11,7 @@
 #macro MT_MOD "mistria_together"
 // Pixels in a grid cell. The game's own name for it (OBJECT_CELL_SIZE) is gone in 1.0.9.
 #macro MT_CELL 8
-#macro MT_VERSION "1.6.2"
+#macro MT_VERSION "1.6.3"
 // Bumped whenever game-to-game messages change shape. Peers with a different
 // value are refused by the companion before they ever reach the game.
 #macro MT_PROTO 30
@@ -118,7 +118,8 @@ function mt_config() {
         friends: mt_config_friends(_src[$ "friends"]),
         // How far behind real time other players are drawn, in frames. Higher
         // is smoother on bad connections, lower is more immediate.
-        smoothing_frames: mmapi_config_number(_src, "smoothing_frames", 7, 2, 30),
+        // (`smoothing_frames` before 1.6.3, whose default of 7 every file has.)
+        draw_delay: mmapi_config_number(_src, "draw_delay", (is_numeric(_src[$ "smoothing_frames"]) && _src.smoothing_frames != 7) ? clamp(_src.smoothing_frames, 2, 30) : 5, 2, 30),
         // Frames between position updates (3 = 20 per second).
         send_interval: mmapi_config_number(_src, "send_interval", 3, 1, 10),
         // Keep the game running when the window loses focus while online.

@@ -74,7 +74,7 @@ To undo the companion setup, run `mistria-together uninstall` from a terminal in
 
 ### Ways to join
 
-1. **Steam (the main way).** Both of you own the game on Steam and are Steam friends. The host opens a farm; you pick it under **Friends**, choose **Join Game** on the host in Steam, or take an invitation. No address and no port forwarding. On Windows and macOS your game has to be running already when you choose **Join Game**. This is new and has not been tried between two real accounts yet; if it does not work for you, use the next way and please send a bug report.
+1. **Steam (the main way).** Both of you own the game on Steam and are Steam friends. The host opens a farm; you pick it under **Friends**, choose **Join Game** on the host in Steam, or take an invitation. No address and no port forwarding. On Windows and macOS your game has to be running already when you choose **Join Game**. On Linux this needs the game's native Linux version, not Proton. This is new and has not been tried between two real accounts yet; if it does not work for you, use the next way and please send a bug report.
 2. **By address (the backup).** Farms on the same network appear under **Local** by themselves. For anything else, **Add server** takes a host name or address, joins it once or saves it with a name. Over the internet, use a VPN such as Tailscale, or forward TCP and UDP port 7777 on the host's router. The host finds their addresses in `F9` > **Farm settings**.
 
 Nobody needs a server to play together. For a machine that is always on, see [Relay server](#relay-server-optional).
@@ -105,7 +105,7 @@ Other options: `--data-dir <folder>` if the game's data folder is not found auto
 | `join_passwords` | `{}` | Passwords of locked farms you joined, by address; filled in for you. A host's own password is stored with its farm. |
 | `relay` | `""` | Only for hosting through a [relay server](#relay-server-optional): its address. Empty = host from this computer. |
 | `friends` | `[]` | Saved servers (`name` and `address`), managed from the Join menu. |
-| `smoothing_frames` | `7` | How far behind real time other players are drawn, in frames (2 to 30). Higher is smoother on a bad connection, lower is more immediate. |
+| `draw_delay` | `5` | How far behind real time other players are drawn, in frames (2 to 30). Higher is smoother on a bad connection, lower is more immediate. |
 | `send_interval` | `3` | Frames between position updates (1 to 10); 3 is 20 per second. |
 | `no_focus_pause` | `true` | Keep the game running when its window loses focus while online. |
 

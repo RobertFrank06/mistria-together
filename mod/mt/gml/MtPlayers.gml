@@ -672,7 +672,7 @@ function mt_ghost_step(_g) {
     if (_n == 0) { return; }
 
     // On an uneven line, as far behind as its poses are late.
-    var _delay = clamp((_peer[$ "late"] ?? 0) + 3, mt_config().smoothing_frames, 24);
+    var _delay = clamp((_peer[$ "late"] ?? 0) + 3, mt_config().draw_delay, 24);
     var _moving = _peer.moving;
     var _newest = _buf[_n - 1].s;
     var _latest = _newest;

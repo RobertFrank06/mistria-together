@@ -700,6 +700,9 @@ function mt_sync_apply_snapshot(_snap, _terrain_buffer) {
     _s.apply_failures = 0;
     _s.adopted = true;
     _s.applied += 1;
+    // The first look at its animals now, not up to a second later: what a player does
+    // with one before that look would not be told.
+    try { mt_progress_animals_scan(); } catch (_ean) { mmapi_warn_rate_limited("mt_sync_animals", MT_MOD, "animals: " + string(_ean)); }
     _s.grid = undefined;    // re-baseline change detection against the new grid
     mt_log("applied world snapshot (" + string(_applied) + "/" + string(array_length(_locations)) + " locations) in "
         + string(round((get_timer() - _started) / 1000)) + " ms");

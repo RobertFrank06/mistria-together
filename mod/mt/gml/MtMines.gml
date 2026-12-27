@@ -311,9 +311,30 @@ function mt_mines_on_build_begin(_ctx) {
 
 // If the floor-built event never follows a seeded build, do not leave the
 // game's random numbers seeded: go back to real randomness after a while.
+// The floors whose fight this player has won today. The game leaves enemy floors
+// out of a later trip's list; the host's list, put back on every trip, has them.
+function mt_mines_arena_won() {
+    var _rt = __mt_rt();
+    var _key = string(CALENDAR.time) + ":" + string(mt_farm_tag_id());
+    if (_rt[$ "arena_won"] == undefined || _rt.arena_won.key != _key) { _rt.arena_won = { key: _key, floors: {} }; }
+    return _rt.arena_won.floors;
+}
+
+function mt_mines_arena_tick() {
+    if (DUNGEON_RUNNER == undefined || GRID == undefined || GRID.location_id != LocationId.Dungeon || !mt_mines_here()) { return; }
+    if (DUNGEON_RUNNER.finished_enemy_floor == EnemyFloorState.Finished) { mt_mines_arena_won()[$ string(mt_mines_floor())] = true; }
+    // A monster's blow can take a point off the reward chest in one game only.
+    // The points mean nothing (a chest is never broken): full again.
+    if (DUNGEON_RUNNER.finished_enemy_floor == EnemyFloorState.OnGoing && instance_exists(obj_dungeon_ladder_down)) {
+        var _chest = obj_dungeon_ladder_down[$ "linked_chest"];
+        if (_chest != undefined && _chest.hitpoints != _chest.prototype.max_hits) { _chest.hitpoints = _chest.prototype.max_hits; }
+    }
+}
+
 function mt_mines_tick() {
     var _m = mt_mines_state();
     mt_mines_look_release();
+    try { mt_mines_arena_tick(); } catch (_ea) { mmapi_warn_rate_limited("mt_mines_arena", MT_MOD, "mine fight: " + string(_ea)); }
     try { mt_mines_monsters_tick(); } catch (_em) { mmapi_warn_rate_limited("mt_mines_monsters", MT_MOD, "monster kills: " + string(_em)); }
     if (array_length(_m.pending) > 0) { mt_mines_apply_pending(); }
     var _cs = _m[$ "chest_seed_until"];
@@ -332,6 +353,13 @@ function mt_mines_tick() {
 function mt_mines_on_floor_built(_ctx) {
     var _m = mt_mines_state();
     mt_mines_look_release();
+    // Before the game starts the floor's fight: the same room without it, once won.
+    try {
+        if (mt_mines_here() && mt_mines_arena_won()[$ string(mt_mines_floor())] == true
+            && DUNGEON_RUNNER.current_level().impl == DungeonImpl.Enemy) {
+            DUNGEON_RUNNER.current_level().impl = DungeonImpl.Standard;
+        }
+    } catch (_ew) { mmapi_warn_rate_limited("mt_mines_won", MT_MOD, "won floor: " + string(_ew)); }
     try { mt_mines_tag_monsters(); } catch (_et) { mmapi_warn_rate_limited("mt_mines_tag", MT_MOD, "could not number the monsters: " + string(_et)); }
     if (mt_mines_here()) {
         var _f = mt_mines_room();

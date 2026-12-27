@@ -63,6 +63,28 @@ fn run(cmd: &mut Command) -> bool {
         .unwrap_or(false)
 }
 
+/// The folder Steam itself noted on Windows, wherever it was installed. Asked once.
+fn registered_steam() -> Option<PathBuf> {
+    static FOUND: std::sync::OnceLock<Option<PathBuf>> = std::sync::OnceLock::new();
+    FOUND
+        .get_or_init(|| {
+            let out = Command::new("reg")
+                .args(["query", "HKCU\\Software\\Valve\\Steam", "/v", "SteamPath"])
+                .stdin(Stdio::null())
+                .output()
+                .ok()?;
+            steam_path_in(&String::from_utf8_lossy(&out.stdout))
+        })
+        .clone()
+}
+
+/// The value in what `reg query` prints: `    SteamPath    REG_SZ    d:/games/steam`.
+fn steam_path_in(text: &str) -> Option<PathBuf> {
+    let line = text.lines().find(|l| l.trim().starts_with("SteamPath"))?;
+    let path = line.split_once("REG_SZ")?.1.trim();
+    (!path.is_empty()).then(|| PathBuf::from(path))
+}
+
 /// Where Steam may have put the game (not all of them exist).
 pub(crate) fn game_folders() -> Vec<PathBuf> {
     let mut steam_roots: Vec<PathBuf> = Vec::new();
@@ -77,6 +99,7 @@ pub(crate) fn game_folders() -> Vec<PathBuf> {
                 steam_roots.push(PathBuf::from(format!("{drive}\\{p}")));
             }
         }
+        steam_roots.extend(registered_steam());
     } else if let Ok(home) = home() {
         for p in [
             ".local/share/Steam",
@@ -579,6 +602,16 @@ pub fn uninstall() -> Result<Vec<String>> {
 
 #[cfg(test)]
 mod tests {
+    #[test]
+    fn steam_folder_in_the_registry_answer() {
+        let answer = "\r\nHKEY_CURRENT_USER\\Software\\Valve\\Steam\r\n    SteamPath    REG_SZ    d:/my games/steam\r\n\r\n";
+        assert_eq!(
+            super::steam_path_in(answer),
+            Some(std::path::PathBuf::from("d:/my games/steam"))
+        );
+        assert_eq!(super::steam_path_in("ERROR: not found"), None);
+    }
+
     #[test]
     fn daemon_argv_filter_skips_instances() {
         let v = |s: &str| s.split(' ').map(String::from).collect::<Vec<_>>();

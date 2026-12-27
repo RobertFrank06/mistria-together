@@ -623,16 +623,19 @@ fn launch_join() -> Option<String> {
     None
 }
 
+/// The exit code of a companion that ends so that Steam lets go of the game; it is
+/// started again at once (`supervise` in `main.rs`).
+pub const LET_GO: i32 = 75;
+
 /// Keeps Steam open while the game runs, and the game's menu informed.
 pub async fn run(published: crate::bridge::SharedPublished) {
     const RETRY: Duration = Duration::from_secs(15);
+    /// Not at once: a game that only froze is found again.
+    const LINGER: Duration = Duration::from_secs(20);
     if !ENABLED.load(Ordering::Relaxed) {
         return;
     }
-    let Some(library) = library() else {
-        log!("steam: the game's Steam library was not found; joining works by address only");
-        return;
-    };
+    let mut closed: Option<tokio::time::Instant> = None;
     let mut open: Option<(Steam, Arc<Tunnel>)> = None;
     let mut shown: Option<Farm> = None;
     let mut next_try = tokio::time::Instant::now();
@@ -655,17 +658,31 @@ pub async fn run(published: crate::bridge::SharedPublished) {
                 let _ = tokio::task::spawn_blocking(move || drop(closing)).await;
                 shown = None;
                 log!("steam: closed");
+                closed = Some(tokio::time::Instant::now());
+            }
+            if closed.is_some_and(|t| t.elapsed() > LINGER) {
+                log!("the game is gone: starting afresh, so that Steam sees it closed");
+                std::process::exit(LET_GO);
             }
             next_try = tokio::time::Instant::now();
             continue;
         }
+        closed = None;
 
         if open.is_none() {
             if tokio::time::Instant::now() < next_try {
                 continue;
             }
             next_try = tokio::time::Instant::now() + RETRY;
-            let library = library.clone();
+            // Looked for each time: the game's drive may come later than we do.
+            let Some(library) = library() else {
+                let why = "the game's Steam library was not found";
+                if told != why {
+                    log!("steam: {why}; joining works by address only");
+                    told = why.into();
+                }
+                continue;
+            };
             let result = tokio::task::spawn_blocking(move || {
                 Steam::open(&library, crate::paths::STEAM_APP_ID)
             })
@@ -693,6 +710,14 @@ pub async fn run(published: crate::bridge::SharedPublished) {
         };
 
         if farm != shown {
+            log!(
+                "steam: {}",
+                if farm.is_some() {
+                    "friends can see the farm"
+                } else {
+                    "the farm is no longer shown"
+                }
+            );
             steam.set_farm(
                 farm.as_ref().map(|f| f.name.as_str()),
                 farm.as_ref().is_some_and(|f| f.locked),
@@ -710,6 +735,7 @@ pub async fn run(published: crate::bridge::SharedPublished) {
             chosen.extend(launch_join());
         }
         for addr in chosen {
+            log!("steam: asked to join {addr}");
             joins += 1;
             let mut p = published.lock().unwrap();
             p.steam.join = addr;

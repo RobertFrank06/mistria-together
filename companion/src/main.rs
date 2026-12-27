@@ -207,10 +207,44 @@ async fn steam_test(to: Option<&str>, invite: Option<&str>, seconds: u64) -> Res
     Ok(())
 }
 
-#[tokio::main]
-async fn main() -> Result<()> {
-    let cli = Cli::parse();
+/// Set for the program that does the work, started by `supervise`: "1", or "2"
+/// when it follows one that ended to let go of Steam.
+const WORKER: &str = "MISTRIA_TOGETHER_WORKER";
 
+/// Steam counts the game as running for as long as a program that opened it under
+/// the game's number lives, closed connection or not. So the background companion
+/// works in a second process, which ends after the game did and is started afresh.
+fn supervise() -> Result<()> {
+    // Read once: a reinstall can replace the file under us.
+    let exe = std::env::current_exe()?;
+    let mut turn = "1";
+    loop {
+        let status = std::process::Command::new(&exe)
+            .args(std::env::args_os().skip(1))
+            .env(WORKER, turn)
+            .status()?;
+        if status.code() != Some(mistria_together::steam::LET_GO) {
+            std::process::exit(status.code().unwrap_or(1));
+        }
+        turn = "2";
+    }
+}
+
+fn main() -> Result<()> {
+    let cli = Cli::parse();
+    // Only the companion that opens Steam (see `steam::enable` below).
+    if matches!(cli.command, Some(Command::Daemon))
+        && cli.data_dir.is_none()
+        && cli.instance.is_none()
+        && std::env::var_os(WORKER).is_none()
+    {
+        return supervise();
+    }
+    work(cli)
+}
+
+#[tokio::main]
+async fn work(cli: Cli) -> Result<()> {
     if let Some(Command::Relay { port }) = &cli.command {
         let hub = hub::Hub::start(
             SocketAddr::from(([0, 0, 0, 0], *port)),
@@ -283,9 +317,10 @@ Its logs name the addresses you hosted or joined.",
             if cli.data_dir.is_none() && cli.instance.is_none() {
                 mistria_together::steam::enable();
             }
-            mistria_together::log_to_file(mistria_together::install::log_file(
-                cli.instance.as_deref(),
-            ));
+            mistria_together::log_to_file(
+                mistria_together::install::log_file(cli.instance.as_deref()),
+                std::env::var_os(WORKER).is_some_and(|w| w == "2"),
+            );
             Mode::Menu
         }
         Some(Command::Uninstall) => run_setup(false),

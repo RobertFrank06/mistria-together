@@ -52,6 +52,25 @@ impl LogFile {
         }
     }
 
+    /// Write on in the file that is there.
+    fn resume(path: PathBuf, limit: u64) -> LogFile {
+        let file = std::fs::OpenOptions::new()
+            .create(true)
+            .append(true)
+            .open(&path)
+            .ok();
+        let written = file
+            .as_ref()
+            .and_then(|f| f.metadata().ok())
+            .map_or(0, |m| m.len());
+        LogFile {
+            file,
+            path,
+            written,
+            limit,
+        }
+    }
+
     fn write(&mut self, line: &str) {
         use std::io::Write;
         if self.written >= self.limit {
@@ -66,7 +85,8 @@ impl LogFile {
 }
 
 /// Also write log lines to a file (the background companion has no window).
-pub fn log_to_file(path: Option<PathBuf>) {
+/// `resume`: this program follows one of the same run and goes on in its file.
+pub fn log_to_file(path: Option<PathBuf>, resume: bool) {
     let Some(path) = path else { return };
     if let Some(parent) = path.parent() {
         let _ = std::fs::create_dir_all(parent);
@@ -92,7 +112,11 @@ pub fn log_to_file(path: Option<PathBuf>) {
     }
     let _ = LOG_LOCK.set(lock);
     // Keep the previous run's log next to the new one.
-    *LOG_FILE.lock().unwrap() = Some(LogFile::start(path, LOG_LIMIT));
+    *LOG_FILE.lock().unwrap() = Some(if resume {
+        LogFile::resume(path, LOG_LIMIT)
+    } else {
+        LogFile::start(path, LOG_LIMIT)
+    });
 }
 
 /// "2026-11-27 12:34:56" (UTC) from seconds since 1970, without a date library.

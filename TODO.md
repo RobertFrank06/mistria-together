@@ -28,6 +28,11 @@ V, X and Y: `git show 2628117:HANDOFF.md`).
      companion reads the friend from the game's command line (`steam.rs`
      `launch_join`; not tried with a real start by Steam). Windows and macOS need
      another way: Steam's `GetLaunchCommandLine`, if it answers a second program.
+  3. From the review of 2026-12-27 (by reading): Flatpak and Snap Steam probably cannot
+     be opened from outside their sandbox; the first answer over Steam may take longer
+     than the menu waits (13 s, `MtFarm.gml`); the Windows library's function names are
+     unchecked (`steam-test` on Windows shows it). Whether Steam shows the game as closed
+     about 40 s after it was quit needs a look at a real Steam.
 - **Play it by hand** on a copy of a real save, two people, a full in-game
   week. The rig drives the game through test commands and never did this; it was
   not done before 1.6.2 was released.
@@ -37,10 +42,6 @@ V, X and Y: `git show 2628117:HANDOFF.md`).
   steps a second. In simulation a sender at 30 to 45 a second is drawn late and
   unevenly; the fix (measure the sender's pace over the last seconds) works
   there. Check on a real slow machine that the game drops steps before adding it.
-- **Enemy floor's chest, one hit apart.** A monster's blow can take a hit point off
-  the locked reward chest in one game only; a chest more than 12 cells from the
-  player is not looked at, so it is never sent. Harmless (10000 hit points). Fix:
-  set the hit points of `dungeon_only` chests back to full in `mt_mines_tick`.
 - **Keep waiting after the host quit.** A host that quits without sleeping and
   hosts again is back at its last save; a farmhand that chose "Keep waiting" and
   returns in the same game keeps what it took or bought that day (its gold too,
@@ -60,19 +61,11 @@ V, X and Y: `git show 2628117:HANDOFF.md`).
   It needs both saves to say which morning they belong to. All others are done. Without a scenario of their
   own: drawing 2 to 6, 8 and 9, world 6 and 7. Not tried on Windows: stopping only
   the daemon when installing (bridge 7).
-- **A won mine fight comes back.** Going down to the enemy floor again the same day
-  starts the fight and its reward anew: the mod puts the host's saved floor list back
-  on every trip, while the game leaves enemy floors out of a second one. Fix: remember
-  won floors for the day and, in `dungeon.floor_built` (before `on_room_start`), set
-  `current_level().impl` to `Standard` for them, which keeps the room. (Putting another
-  room there picked the Priestess's quarters, which is marked `Standard` too.)
 - **Two perk rooms on one floor.** A treasure and a ritual room (or two different
   ones) that two players' perks put on the same floor number count as one room, so
   changes cross between them. Rare; found by reading.
   Also: kills in such rooms are never sent (`mt_mines_monsters_tick` returns below 0).
   Fix: put the room's kind and id into `mt_mines_room` (bump `MT_PROTO`).
-- **Other players are drawn 7 frames late at least** (`smoothing_frames`). 5 may do on
-  a good line; compare with `spike_lag` first. The config file keeps the old default.
 - **Town repairs together.** Each player has the repair quests for themselves but
   the donation box is shared; a box handed in by another player is put back empty
   for whoever still has the quest (`quest_box_shared`). Sharing the quests
@@ -86,10 +79,6 @@ V, X and Y: `git show 2628117:HANDOFF.md`).
 - **Animals' outdoor hearts.** The game gives them when an animal appears on a
   player's own farm (`obj_player_animal.gml:375`). When only a farmhand is on
   the farm that day, the host's animals do not get them. Found by reading.
-- **An animal moved right after a world loads.** Let out or brought in within the
-  second before `mt_progress_animals_scan` first looks, it is not told to the others
-  (likely why `animals_outside_shared` failed once in the 1.6.2 full run and then
-  passed five times). Fix: take the first look when the world is applied.
 - **Two last blows.** Two players who fell the same tree or break the same rock
   within one network delay both get the drops. Found by reading; no small fix.
 - **Shared-wallet debt** is now kept by farmhand instead of player number, and

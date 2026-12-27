@@ -190,7 +190,10 @@ fn start_query(published: &SharedPublished, control: &Control) {
         }
         match result {
             Ok(i) => p.info = Some(i),
-            Err(e) => p.info_error = e.to_string(),
+            Err(e) => {
+                log!("no answer about the farm at {addr}: {e}");
+                p.info_error = e.to_string();
+            }
         }
     });
 }

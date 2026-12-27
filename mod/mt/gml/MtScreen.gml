@@ -901,7 +901,13 @@ function mt_steam_invite(_addr, _name) {
 // The tick does not run at the title: look there once a second as long as it is
 // shown. `_turn` ends an older loop when the title opens again.
 function mt_steam_title_loop(_turn) {
-    if (__mt_rt()[$ "steam_loop"] != _turn || mt_in_world()) { return; }
+    var _rt = __mt_rt();
+    if (_rt[$ "steam_loop"] != _turn || mt_in_world()) { return; }
+    // A sign of life: the companion closes Steam, and with it the friends list and
+    // every way to join, 15 s after the last one.
+    _rt.game_wake = (_rt[$ "game_wake"] ?? 0) + 1;
+    try { mt_ipc_write_game(true); }
+    catch (_ew) { mmapi_warn_rate_limited("mt_title_beat", MT_MOD, "could not show that the game runs: " + string(_ew)); }
     try { mt_steam_check_join(); }
     catch (_e) { mmapi_warn_rate_limited("mt_steam_join", MT_MOD, "could not look for a Steam join: " + string(_e)); }
     new_chain()
