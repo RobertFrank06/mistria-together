@@ -623,13 +623,13 @@ function mt_dev_run(_cmd) {
             if (!QUEST_LOG.active.contains_key(_cmd.id)) { QUEST_LOG.start(_cmd.id, _cmd[$ "stage"] ?? 0); }
             break;
         case "ring_in_chest":
-            // An engagement ring into the chest rooted at x, y of this room.
-            GRID.node_parent[mt_dev_object_cell(_cmd.x, _cmd.y)].inventory.add(ItemId.EngagementRing, 1);
+            // `count` (1) of `item` (an engagement ring) into the chest rooted at x, y of this room.
+            GRID.node_parent[mt_dev_object_cell(_cmd.x, _cmd.y)].inventory.add(string_to_item_id(_cmd[$ "item"] ?? "engagement_ring"), _cmd[$ "count"] ?? 1);
             break;
         case "ring_count":
-            // Engagement rings in the chest rooted at x, y of this room.
+            // `item` (engagement rings) in the chest rooted at x, y of this room.
             var _rci = mt_sync_find_by_root(GRID, _cmd.x, _cmd.y);
-            _val = { count: _rci == undefined ? undefined : GRID.node_parent[_rci].inventory.item_id_quantity(ItemId.EngagementRing) };
+            _val = { count: _rci == undefined ? undefined : GRID.node_parent[_rci].inventory.item_id_quantity(string_to_item_id(_cmd[$ "item"] ?? "engagement_ring")) };
             break;
         case "propose":
             // Juniper accepts the ring (process_proposal), then the wedding
@@ -2537,6 +2537,9 @@ function mt_sync_dev_command(_cmd) {
             break;
         case "quest_done":
             QUEST_LOG.complete(_cmd.id);
+            break;
+        case "quest_score":
+            _val = { score: ARI.ensure_quest_artifact(_cmd.key).last_score };
             break;
         case "quest_stage":
             // The quest goes on by one stage, as when its requirements are met.

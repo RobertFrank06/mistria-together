@@ -614,44 +614,61 @@ function mt_progress_apply_fish_trap(_d) {
     mt_progress_state().ft_key = mt_progress_fish_trap_key();
 }
 
-// --- proposals (TODO 1h) -----------------------------------------------------------------------
-// Proposing removes every engagement ring in the world
-// (`remove_item_from_world`), chests included. A shared chest's rings may be
-// the other player's: they are put back. The proposer's own bag loses its
-// rings as in a solo game. Runs before the chest scan (`mt_sync_tick`), so
-// the drained chests are never sent.
+// --- what the game takes out of every chest --------------------------------------------------
+// A proposal removes every engagement ring in the world, and the morning of the
+// Spring and the Harvest Festival every flower or berry that counts for it
+// (`remove_item_from_world`), chests included. In a shared chest they may be the
+// other player's: they are put back. The player's own bag loses them as in a solo
+// game, and for the festival the chests count for everyone (DESIGN.md section 3).
+// Runs before the chest scan (`mt_sync_tick`), so the drained chests are never sent.
 
-// The chests holding rings now. Also called when a remote change replaced a
+function mt_progress_ring_items() {
+    return [ItemId.EngagementRing, string_to_item_id("breath_of_spring"), string_to_item_id("queen_berry")];
+}
+
+// Changes when the game has just taken them.
+function mt_progress_ring_mark() {
+    var _mark = string(ARI.proposal_date);
+    var _quests = ["the_spring_festival", "the_harvest_festival"];
+    for (var _i = 0; _i < 2; _i++) {
+        _mark += "|" + (QUEST_LOG.active.contains_key(_quests[_i]) ? string(QUEST_LOG.active.get(_quests[_i]).current_stage) : "-");
+    }
+    return _mark;
+}
+
+// The chests holding such items now. Also called when a remote change replaced a
 // chest: until the next record, the guard would know only the old one.
 function mt_progress_ring_record() {
+    var _items = mt_progress_ring_items();
     var _out = [];
     for (var _i = 0; _i < STORAGE_NODES.count(); _i++) {
         var _node = STORAGE_NODES.get(_i);
-        var _n = _node.inventory.item_id_quantity(ItemId.EngagementRing);
-        if (_n > 0) { array_push(_out, { node: _node, n: _n }); }
+        for (var _j = 0; _j < array_length(_items); _j++) {
+            var _n = _node.inventory.item_id_quantity(_items[_j]);
+            if (_n > 0) { array_push(_out, { node: _node, item: _items[_j], n: _n }); }
+        }
     }
     mt_progress_state().rings = _out;
 }
 
 function mt_progress_ring_tick() {
     var _p = mt_progress_state();
-    var _pd = ARI.proposal_date;
-    var _was = _p[$ "ring_pd"];
-    _p.ring_pd = _pd;
+    var _mark = mt_progress_ring_mark();
+    var _was = _p[$ "ring_mark"];
+    _p.ring_mark = _mark;
     var _saved = _p[$ "rings"];
-    if (_was == _pd || _saved == undefined) {
+    if (_was == _mark || _saved == undefined) {
         if (__mt_rt().frame % 30 == 11) { mt_progress_ring_record(); }
         return;
     }
-    // The player just proposed: give the chests their rings back.
     _p.rings = undefined;
     var _back = 0;
     for (var _k = 0; _k < array_length(_saved); _k++) {
         var _e = _saved[_k];
-        var _miss = _e.n - _e.node.inventory.item_id_quantity(ItemId.EngagementRing);
-        if (_miss > 0) { _e.node.inventory.add(ItemId.EngagementRing, _miss); _back += _miss; }
+        var _miss = _e.n - _e.node.inventory.item_id_quantity(_e.item);
+        if (_miss > 0) { _e.node.inventory.add(_e.item, _miss); _back += _miss; }
     }
-    if (_back > 0) { mt_log("proposal: put " + string(_back) + " engagement ring(s) back into shared chests"); }
+    if (_back > 0) { mt_log("put " + string(_back) + " item(s) the game had taken back into shared chests"); }
 }
 
 // --- plumbing ---------------------------------------------------------------------------------

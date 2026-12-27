@@ -90,6 +90,10 @@ Finished review notes (N, R, V, X, Y findings) are in git history:
   MCP server) use the same rig: one of them or the test runner at a time, and
   `stop` the playtest when done (each game holds about 2 GB).
 - Subagents never touch the real game folder or real saves.
+- Test games never reach Steam. The game connects to the running Steam client by
+  itself, and on 2026-12-27 a rig run unlocked achievements on the maintainer's
+  account. `rig.sh run` hides the Steam folders from the game (`bwrap`, required):
+  never start a rig game another way, and never take that out.
 
 ## Useful checks
 
@@ -189,7 +193,8 @@ files are read-only until you `chmod -R u+rwX` them.
 ## The test rig and scenarios
 
 - `tools/rig.sh` keeps an isolated game copy and per-instance save folders
-  (default `~/.local/state/mistria-together-rig`). Never point it at the real
+  (default `~/.local/state/mistria-together-rig`; another folder, for example for
+  another game version, with `MT_RIG` and its MOMI with `MT_MOMI`). Never point it at the real
   game or real saves.
 - The rig runs `target/release/mistria-together` and only checks that it
   exists, not that it is current: after any change under `companion/`, run

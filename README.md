@@ -51,7 +51,7 @@ It has two parts:
 
 Everyone who plays needs both parts, in the same version.
 
-1. Install [MOMI](https://github.com/Garethp/Mods-of-Mistria-Installer/releases) 0.17.0 or newer and run it once so it creates its mods folder.
+1. Install [MOMI](https://github.com/Garethp/Mods-of-Mistria-Installer/releases) 0.19.1 or newer (needed for game version 1.0.9) and run it once so it creates its mods folder.
 2. Download the companion package for your system from the [releases page](https://github.com/RobertFrank06/mistria-together/releases): `MistriaTogether-windows.zip`, `MistriaTogether-linux.tar.gz`, or `MistriaTogether-macos.tar.gz`.
 3. Extract the complete package and run `mistria-together` (Windows: `mistria-together.exe`) once. It installs a background companion and copies the extracted `mt` folder into the MOMI mods folder. If it cannot find the folder, copy the package's `mt` folder into MOMI's mods folder yourself.
    The program is not code-signed, so your system may stop it the first time:
@@ -74,7 +74,7 @@ To undo the companion setup, run `mistria-together uninstall` from a terminal in
 
 ### Ways to join
 
-1. **Steam (the main way).** Both of you own the game on Steam and are Steam friends. The host opens a farm; you pick it under **Friends**, choose **Join Game** on the host in Steam, or take an invitation. No address and no port forwarding. Your game has to be running already when you choose **Join Game**. This is new and has not been tried between two real accounts yet; if it does not work for you, use the next way and please send a bug report.
+1. **Steam (the main way).** Both of you own the game on Steam and are Steam friends. The host opens a farm; you pick it under **Friends**, choose **Join Game** on the host in Steam, or take an invitation. No address and no port forwarding. On Windows and macOS your game has to be running already when you choose **Join Game**. This is new and has not been tried between two real accounts yet; if it does not work for you, use the next way and please send a bug report.
 2. **By address (the backup).** Farms on the same network appear under **Local** by themselves. For anything else, **Add server** takes a host name or address, joins it once or saves it with a name. Over the internet, use a VPN such as Tailscale, or forward TCP and UDP port 7777 on the host's router. The host finds their addresses in `F9` > **Farm settings**.
 
 Nobody needs a server to play together. For a machine that is always on, see [Relay server](#relay-server-optional).

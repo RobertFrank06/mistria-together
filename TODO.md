@@ -16,14 +16,6 @@ V, X and Y: `git show 2628117:HANDOFF.md`).
 
 ## 1. Next
 
-- **Game 1.0.9 (first: the mod cannot run on it yet).** Steam updated the game on
-  2026-12-18; everything so far was tested on 1.0.8. Known from comparing the
-  scripts: the archive has no `assets/` folder at its root any more, the constant
-  `OBJECT_CELL_SIZE` is gone (the mod has its own `MT_CELL` now), large item
-  stacks drop as several items (`split_item_stacks`), and saves have a new
-  `tallies` file. MOMI 0.19.1 or newer is needed. To do: a rig on 1.0.9 with that
-  MOMI, the full suite, `minInstallerVersion`, the README, the pinned MOMI in the
-  workflows, and the line references in `AGENTS.md`.
 - **Join through Steam** (`DESIGN.md` section 14). Built: the tunnel, friends in
   the Join tab, invitations, "Join Game" while the game runs (`steam_menu` and
   `companion/tests/tunnel.rs`, both with a stand-in for Steam). Steam does accept
@@ -32,8 +24,10 @@ V, X and Y: `git show 2628117:HANDOFF.md`).
      steam-test` on both, one with `--to steam:<the other's address>`. Do messages
      arrive, does the farm show up for the friend, which program gets "Join Game"?
      Then a real session. Linux, Proton and Windows.
-  2. "Join Game" or an invitation while the game is not running: Steam then puts
-     the address on the game's command line, which nothing reads yet.
+  2. "Join Game" or an invitation while the game is not running: on Linux the
+     companion reads the friend from the game's command line (`steam.rs`
+     `launch_join`; not tried with a real start by Steam). Windows and macOS need
+     another way: Steam's `GetLaunchCommandLine`, if it answers a second program.
 - **Play it by hand** on a copy of a real save, two people, a full in-game
   week. The rig drives the game through test commands and never did this; it is
   the last thing before the tag.
@@ -63,8 +57,7 @@ V, X and Y: `git show 2628117:HANDOFF.md`).
   it, and one that left properly keeps its day when the host then quits without
   sleeping, which can double an item (rest of saves S1; Leave itself is fixed,
   `farmhand_leave_keeps_bag`); the ledger is per
-  farm, not per save file (saves S4, S5); two town quests with one turn-in box and
-  festival turn-ins that empty shared chests (story S1, S2); a
+  farm, not per save file (saves S4, S5); a
   tool that vanishes before its swing ends (drawing 7).
   Done: bridge 1, 3a and 5, night N1 to N4, saves S2 and S3, world 1 to 5, story S3, hub H1 to H3,
   drawing 1 to 6 and 8 (only 1 has its own scenario).

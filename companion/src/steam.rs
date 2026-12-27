@@ -581,6 +581,48 @@ pub async fn gate(player: u64) -> Result<std::net::SocketAddr> {
     tunnel.gate(player).await
 }
 
+/// The friend in a command line of the game. Steam adds what the friend's farm
+/// published when "Join Game" or an invitation has to start the game first.
+#[cfg_attr(not(target_os = "linux"), allow(dead_code))]
+fn launched_for(command_line: &[u8]) -> Option<String> {
+    let mut args = command_line
+        .split(|b| *b == 0)
+        .map(String::from_utf8_lossy)
+        .collect::<Vec<_>>();
+    if !args.iter().any(|a| a.contains("FieldsOfMistria")) {
+        return None;
+    }
+    args.retain(|a| parse_address(a).is_some());
+    args.first().map(|a| a.trim().to_string())
+}
+
+/// The friend the game was just started for, if any.
+#[cfg(target_os = "linux")]
+fn launch_join() -> Option<String> {
+    // Not an old start: the companion may have been restarted since.
+    const RECENT: f64 = 180.0;
+    let uptime = std::fs::read_to_string("/proc/uptime").ok()?;
+    let uptime: f64 = uptime.split(' ').next()?.parse().ok()?;
+    std::fs::read_dir("/proc")
+        .ok()?
+        .flatten()
+        .find_map(|entry| {
+            let dir = entry.path();
+            let friend = launched_for(&std::fs::read(dir.join("cmdline")).ok()?)?;
+            let stat = std::fs::read_to_string(dir.join("stat")).ok()?;
+            // The start time is field 22, in hundredths of a second since boot; the
+            // name (field 2) can hold spaces, so count from behind it.
+            let started: f64 = stat.rsplit_once(')')?.1.split(' ').nth(20)?.parse().ok()?;
+            (uptime - started / 100.0 < RECENT).then_some(friend)
+        })
+}
+
+/// Other systems do not show another program's command line this simply.
+#[cfg(not(target_os = "linux"))]
+fn launch_join() -> Option<String> {
+    None
+}
+
 /// Keeps Steam open while the game runs, and the game's menu informed.
 pub async fn run(published: crate::bridge::SharedPublished) {
     const RETRY: Duration = Duration::from_secs(15);
@@ -597,6 +639,7 @@ pub async fn run(published: crate::bridge::SharedPublished) {
     let mut told = String::new();
     let mut joins = 0u32;
     let mut turn = 0u32;
+    let mut started = false;
     loop {
         tokio::time::sleep(Duration::from_millis(250)).await;
         turn = turn.wrapping_add(1);
@@ -604,6 +647,7 @@ pub async fn run(published: crate::bridge::SharedPublished) {
             door(|d| (d.game, d.farm.clone(), std::mem::take(&mut d.invites)));
 
         if !game {
+            started = false;
             if open.is_some() {
                 door(|d| d.tunnel = None);
                 published.lock().unwrap().steam = Default::default();
@@ -661,7 +705,11 @@ pub async fn run(published: crate::bridge::SharedPublished) {
                 log!("steam: an invitation could not be sent");
             }
         }
-        for addr in steam.take_joins() {
+        let mut chosen = steam.take_joins();
+        if !std::mem::replace(&mut started, true) {
+            chosen.extend(launch_join());
+        }
+        for addr in chosen {
             joins += 1;
             let mut p = published.lock().unwrap();
             p.steam.join = addr;
@@ -700,6 +748,40 @@ mod tests {
         ] {
             assert_eq!(parse_address(bad), None, "{bad}");
         }
+    }
+
+    #[test]
+    fn a_start_for_a_friend_is_recognised() {
+        let friend = "steam:76561197960287930";
+        let line = |args: &[&str]| args.join("\0").into_bytes();
+        for game in ["./FieldsOfMistria", "Z:\\games\\FieldsOfMistria.exe"] {
+            assert_eq!(
+                launched_for(&line(&[game, friend])).as_deref(),
+                Some(friend)
+            );
+            assert_eq!(launched_for(&line(&[game])), None);
+            assert_eq!(launched_for(&line(&[game, "steam:12"])), None);
+        }
+        // Another program that only names a friend.
+        assert_eq!(
+            launched_for(&line(&["mistria-together", "steam-test", "--to", friend])),
+            None
+        );
+    }
+
+    #[cfg(target_os = "linux")]
+    #[test]
+    fn a_running_game_shows_who_it_was_started_for() {
+        let friend = "steam:76561197960287931";
+        let mut game = std::process::Command::new("sh")
+            .args(["-c", "sleep 20; :", "./FieldsOfMistria", friend])
+            .spawn()
+            .unwrap();
+        std::thread::sleep(Duration::from_millis(200));
+        let found = launch_join();
+        let _ = game.kill();
+        let _ = game.wait();
+        assert_eq!(found.as_deref(), Some(friend));
     }
 
     #[test]

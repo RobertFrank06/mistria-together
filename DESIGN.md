@@ -136,6 +136,9 @@ Rules that follow from the table:
 - A proposal removes the proposer's own engagement rings only (the game
   removes every ring in the world); rings in shared chests stay, since they
   may be another player's.
+- At the Spring and Harvest Festivals the flowers or berries in shared chests
+  count for every player's score and stay in the chests; each player's own bag is
+  handed in as in a solo game.
 
 ## 4. Time
 

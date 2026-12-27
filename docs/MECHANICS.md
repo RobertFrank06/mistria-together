@@ -26,7 +26,7 @@ How this was made, so you know how far to trust it:
   History; checked again 2026-12-10): renown cap 100, the Town Repair
   questline, the Mistril town rank event, heart level 10, marriage and
   children, festival setup days not weddings (1.0.3). Each has a row below;
-  nothing newer than 1.0.8 was found.
+  nothing newer than 1.0.8 was found then (1.0.9 came on 2026-12-18; the scenarios run on it).
 - **The test rig**: scenario names in the Proof column run real games against
   each other (`tools/gametest.py run <name>`).
 - **Not** a playthrough. Nobody has played a full in-game week with two

@@ -63,8 +63,19 @@ run)
     cd "$GAME"
     # Short of memory, the kernel must kill a rig game, never the desktop.
     echo 1000 2>/dev/null > /proc/self/oom_score_adj || true
-    exec env XDG_DATA_HOME="$RIG/$p" MISTRIA_TOGETHER_DEV="${MISTRIA_TOGETHER_DEV:-new}" "$@" \
-        gamescope --backend headless -W 960 -H 540 -- ./FieldsOfMistria
+    # A test game must never reach the player's Steam: it would show them as
+    # playing and unlock achievements on their account (this happened). The
+    # game's Steam library finds the Steam client through the home folder, so
+    # the game gets another home, and does not see the real client at all.
+    command -v bwrap >/dev/null || { echo "rig: bubblewrap (bwrap) is needed to keep test games away from Steam" >&2; exit 1; }
+    hide=()
+    for d in "$HOME/.steam" "$HOME/.local/share/Steam" "$HOME/.var/app/com.valvesoftware.Steam"; do
+        if [ -d "$d" ]; then hide+=(--tmpfs "$(readlink -f "$d")"); fi
+    done
+    exec env -u SteamAppId -u SteamGameId -u SteamClientLaunch -u STEAM_RUNTIME \
+        XDG_DATA_HOME="$RIG/$p" MISTRIA_TOGETHER_DEV="${MISTRIA_TOGETHER_DEV:-new}" "$@" HOME="$FAKE_HOME" \
+        gamescope --backend headless -W 960 -H 540 -- \
+        bwrap --dev-bind / / "${hide[@]}" --die-with-parent --chdir "$GAME" -- ./FieldsOfMistria
     ;;
 cmd)
     d="$(ipc "$2")"; mkdir -p "$d"
