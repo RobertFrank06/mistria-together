@@ -159,6 +159,7 @@ COVERS = {
     "MtIpc.gml": ("sync", "smoke"),
     "MtBoot.gml": ("smoke", "menu"),
     "client.rs": ("sync", "farmhand"),
+    "steam.rs": ("menu",),
     "hub.rs": ("sync", "farmhand"),
     "blob.rs": ("sync",),
     "lan.rs": ("menu",),
@@ -199,6 +200,25 @@ def affected(scenarios, base):
                                                  or tags.intersection(getattr(m, "TAGS", ()))):
             names.add(n)
     return names
+
+
+def code_key():
+    """The code a scenario tests: the mod, the companion, the rig and the game."""
+    h = hashlib.sha256()
+    files = [gt.REPO / "Cargo.lock", gt.REPO / "companion/Cargo.toml", gt.REPO / "tools/rig.sh"]
+    for folder, kind in (("mod", "*"), ("companion/src", "*.rs"), ("tools/gametest", "*.py")):
+        files += [f for f in (gt.REPO / folder).rglob(kind) if f.is_file() and f.parent.name != "scenarios"]
+    # Helpers shared by scenarios.
+    files += (gt.REPO / "tools/gametest/scenarios").glob("_*.py")
+    for f in sorted(files):
+        h.update(str(f.relative_to(gt.REPO)).encode() + b"\0" + f.read_bytes())
+    game = gt.RIG / "home/.local/share/Steam/steamapps/common/Fields of Mistria/assets.bak.zip"
+    h.update(str(game.stat().st_size if game.exists() else 0).encode())
+    return h.hexdigest()
+
+
+def scenario_key(module, code):
+    return hashlib.sha256(code.encode() + Path(module.__file__).read_bytes()).hexdigest()
 
 
 def install_key():
@@ -279,6 +299,8 @@ def main():
     r.add_argument("--changed", nargs="?", const="HEAD", metavar="REV",
                    help="the scenarios covering what changed since REV (default: uncommitted changes)")
     r.add_argument("--failed", action="store_true", help="the scenarios that failed in the last run")
+    r.add_argument("--missing", action="store_true",
+                   help="leave out what has already passed with exactly this code")
     r.add_argument("--list", action="store_true", help="show what would run, and stop")
     r.add_argument("--shuffle", type=int, metavar="SEED",
                    help="random order within each group of warm games, to find state one scenario leaves for the next")
@@ -307,6 +329,13 @@ def main():
     if a.changed:
         wanted = affected(scenarios, a.changed)
         names = [n for n in names if n in wanted]
+    code, done_file = code_key(), gt.RIG / "passed.json"
+    keys = {n: scenario_key(scenarios[n], code) for n in names}
+    if a.missing:
+        done = json.loads(done_file.read_text()) if done_file.exists() else {}
+        left = [n for n in names if done.get(n) != keys[n]]
+        print(f"{len(names) - len(left)} of {len(names)} have already passed with this code")
+        names = left
     order = {}
     if a.shuffle is not None:
         import random
@@ -325,7 +354,7 @@ def main():
         return 0
     if not names:
         print("no scenarios selected")
-        return 0 if a.changed or a.failed else 2
+        return 0 if a.changed or a.failed or a.missing else 2
     gt.RIG.mkdir(parents=True, exist_ok=True)
     stale = leftover_companions()
     if stale:
@@ -351,6 +380,15 @@ def main():
     failed_asserts = sum(v[3] for v in results.values())
     failed = [n for n, v in results.items() if not v[0]]
     last_failed.write_text(json.dumps(failed))
+    # Only if nothing was edited meanwhile.
+    if code_key() == code:
+        done = json.loads(done_file.read_text()) if done_file.exists() else {}
+        for n, v in results.items():
+            if v[0] is True:
+                done[n] = keys[n]
+            elif not v[0]:
+                done.pop(n, None)
+        done_file.write_text(json.dumps(done))
     skipped = [n for n, v in results.items() if v[0] == "skip"]
     if len(results) > 1:
         print("\nslowest scenarios:")

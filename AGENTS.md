@@ -24,14 +24,16 @@ Finished review notes (N, R, V, X, Y findings) are in git history:
 | up to `1.6.0` | tagged; what each held is in git history (`git log --oneline v1.6.0`) |
 | `1.6.1` | the V findings of the 1.6.0 review and the X fix pass (wire change: `MT_PROTO` 14, new game messages `wg`, `mq`, `mr`, `bq`, `dc` and fields `hk`, `us`, `hp`, snapshot `daycare`; everyone must update); tagged `v1.6.1` |
 | `1.6.2` | Y findings after 1.6.1 and the shared town rank (wire change: `MT_PROTO` 30 (also `hi` field `pl` and `gr` field `pd` for an unpaid shipping share, also item field `dpp`, `wo` field `dp`, `ms` field `o`, `hi` fields `gv` `mods`, `ps` fields `mn` `mt` and pose fields `mf` `mox` `moy` for a mount, `bx` `by` `bs` `bi` for a bobber, `fg` for Fire Breath, `pl` `pli` for a pet's coat), new game messages `mk`, `ch`, `ms`, `pk`, `tq`, `tg`, `bn`, `rg`, `rt`, `dc` decided by the host, `wu` field `sc`, `ft`, `an` fields `bt` `bw` `o`; everyone must update); tagged `v1.6.2` |
-| `1.6.3` | Steam stays open while the game is at the title (in `1.6.2` it closed after 15 s: no friends list, no joining) and is let go after the game closes (`supervise` in `main.rs`), a won mine fight stays won for the day, other players drawn 2 frames sooner (setting `draw_delay` replaces `smoothing_frames`), animals moved right after a world loads (no wire change: plays with `1.6.2`); on `main`, not tagged yet |
+| `1.6.3` | Steam stays open while the game is at the title (in `1.6.2` it closed after 15 s: no friends list, no joining) and is let go after the game closes (`supervise` in `main.rs`), a won mine fight stays won for the day, other players drawn 2 frames sooner (setting `draw_delay` replaces `smoothing_frames`), animals moved right after a world loads (no wire change: plays with `1.6.2`); tagged `v1.6.3` |
 
 ## Release checklist
 
 1. `tools/check-versions.sh` (the three version strings agree; bump `MT_PROTO`
    if game messages changed, `WIRE_VERSION` if companion frames changed).
-2. `cargo build --release --locked`, then the full rig suite
-   (`tools/gametest.py run`).
+2. `cargo build --release --locked`, then the scenarios for what changed since the
+   last release: `tools/gametest.py run --changed <last tag> --missing --jobs 6`.
+   The full suite (`run --jobs 6`, about 20 minutes) only for a new game or MOMI
+   version, a change to the messages between games, or a new minor version.
 3. `tools/package-mod.sh /tmp/mt-pkg` (fails if the folder or the ZIP carries
    the developer hooks instead of the stub) and `tools/check-gml.sh /tmp/mt-pkg/mt/gml`.
 4. README updated for everything players see.
@@ -124,7 +126,7 @@ actual game folder.
 2. The plan is `TODO.md`. One item = one commit (or a few), in its order.
 3. Test first. For each finding: add the scenario named in it, run it, see
    it fail for the expected reason, then implement until it passes, then run
-   the affected scenarios (the full suite before a release).
+   the affected scenarios (before a release see the checklist).
    Before writing a scenario for something players see (a farmhand's unlocks,
    a menu, a building), look at it in the game first with the playtest tools:
    the `mistria-playtest` MCP tools in an AI session (`start`, `walk_to`,
@@ -214,8 +216,9 @@ files are read-only until you `chmod -R u+rwX` them.
   is `COVERS` in `gametest.py`), `--tag <area>` (repeatable), `--quick`
   (13 core scenarios with one night, about 2.5 min on the 8 GB laptop), or
   `--failed` (what failed in the last run). `--list` shows the selection
-  without running. Run the full suite (`run` with nothing else) before a
-  release.
+  without running. `--missing` leaves out what has already passed with
+  exactly this code, so a stopped or partly failed run can be finished. When the
+  full suite is needed: release checklist, step 2.
 - Games are **kept running between scenarios** and reset by the dev command
   `reset` (back to the title, new companion, saves and `mod_data` deleted, the
   mod's state cleared): about 2 s instead of a 20 s boot. A failed scenario's

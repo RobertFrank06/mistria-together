@@ -8,7 +8,7 @@ V, X and Y: `git show 2628117:HANDOFF.md`).
 - One item is one commit (or a few); the commit message names it.
 - Scenario first: write the test, see it fail for the expected reason, then
   fix, then run the affected tag (`tools/gametest.py run --tag <area>`). Run
-  the full suite before a release.
+  before a release see the checklist in `AGENTS.md`.
 - Rules go in `DESIGN.md`, game facts and the message table in `AGENTS.md`,
   the state of each game system in `docs/MECHANICS.md`, open work here.
 - When an item is done, delete it here and update its row in
@@ -92,9 +92,9 @@ V, X and Y: `git show 2628117:HANDOFF.md`).
 
 ## 2. After release 1.6.2
 
-Released on 2026-12-27 on the maintainer's word, before the two checks at the top of
+1.6.2 and 1.6.3 were released on 2026-12-27 on the maintainer's word, before the two checks at the top of
 section 1: a real session between two Steam accounts, and a week played by hand. Do
-those first; fixes go into `1.6.3`.
+those first; fixes go into `1.6.4`.
 
 ## 3. Decided (maintainer, 2026-12-12: apply the recommendations)
 
