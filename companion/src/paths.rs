@@ -148,7 +148,7 @@ fn without_aliases(dirs: Vec<PathBuf>) -> Vec<PathBuf> {
 
 #[cfg(test)]
 mod tests {
-    use super::{library_paths, without_aliases};
+    use super::library_paths;
     use std::path::PathBuf;
 
     #[cfg(unix)]
@@ -161,7 +161,7 @@ mod tests {
         // Before and after the game made its folder.
         for _ in 0..2 {
             let dirs = vec![root.join("real/ipc"), root.join("link/ipc")];
-            assert_eq!(without_aliases(dirs), vec![root.join("real/ipc")]);
+            assert_eq!(super::without_aliases(dirs), vec![root.join("real/ipc")]);
             std::fs::create_dir_all(root.join("real/ipc")).unwrap();
         }
         let _ = std::fs::remove_dir_all(&root);
