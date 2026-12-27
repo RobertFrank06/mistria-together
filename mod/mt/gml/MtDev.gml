@@ -1614,6 +1614,11 @@ function mt_dev_run(_cmd) {
             _bi2.lock_node = _held_ask.node;
             mt_items_on_lock_answer(true, -1);
             break;
+        case "chest_in_room":
+            // Is the chest this player holds open the one that is in the room?
+            var _chn = mt_items_state().held_node;
+            _val = { held: _chn != undefined, live: _chn != undefined && mt_sync_node_in_grid(GRID, _chn) };
+            break;
         case "chest_state":
             _val = mt_items_dev_state();
             break;

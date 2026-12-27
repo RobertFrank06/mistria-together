@@ -34,6 +34,7 @@ function mt_night_reset() {
         morning: undefined, // guest: waiting for the host's morning { applied, frames, popup }
         ready: {},          // host: id -> { held }
         ready_ids: [],      // everyone: last ns
+        told: {},           // who this player was told is waiting tonight
         total: 0,
         day: -1,
     };
@@ -210,9 +211,25 @@ function mt_night_host_set(_id, _on, _held) {
     // dropped and came back) is let go with the same announcement (X39).
     if (_on && _held == 1 && _n.gate_open && _n[$ "ng"] != undefined && _id != __mt_rt().self_id) {
         mt_log("night: sending the announcement again to " + string(_id));
+        // It pays itself after all.
+        struct_remove(mt_money_state().peer_late, string(_id));
         mt_send(_id, { t: "ng", day: _n.ng.day, bin: _n.ng.bin, shares: mt_night_share_for(_n.ng.shares, _id) });
     }
     mt_night_host_check();
+}
+
+// Somebody went to bed (or was knocked out) while this player is still up: say
+// so once a night, they cannot go on alone.
+function mt_night_tell_waiting(_n, _ready) {
+    var _me = __mt_rt().self_id;
+    for (var _i = 0; _i < array_length(_ready); _i++) {
+        var _key = string(_ready[_i]);
+        if (_ready[_i] == _me || _n.told[$ _key] != undefined) { continue; }
+        _n.told[$ _key] = true;
+        if (!_n.bed && !_n.held && !_n.gate_open) {
+            mt_ui_toast(mt_peer_name(_ready[_i]) + " is done for today. Go to bed when you are ready.");
+        }
+    }
 }
 
 function mt_night_host_check() {
@@ -227,6 +244,7 @@ function mt_night_host_check() {
     }
     var _all = !_n.gate_open && array_length(_online) > 1 && mt_night_all_ready(_online, _ready);
     if (!_all) {
+        mt_night_tell_waiting(_n, _ready);
         _n.ready_ids = _ready;
         mt_send(MT_TO_ALL, { t: "ns", ready: _ready, total: array_length(_online) });
         if (_n.bed && _n.popup != undefined) { mt_night_show_popup(); }
@@ -255,6 +273,7 @@ function mt_night_on_message(_peer, _t, _d) {
             break;
         case "ns":
             if (_peer.id != _rt.host_id) { break; }
+            mt_night_tell_waiting(_n, is_array(_d[$ "ready"]) ? _d.ready : []);
             _n.ready_ids = is_array(_d[$ "ready"]) ? _d.ready : [];
             if (_n.bed && _n.popup != undefined) { mt_night_show_popup(); }
             break;
@@ -353,6 +372,7 @@ function mt_night_on_new_day(_ctx) {
     _n.locked = false;
     _n.ready = {};
     _n.ready_ids = [];
+    _n.told = {};
     if (mt_is_host()) { mt_send(MT_TO_ALL, { t: "ns", ready: [], total: array_length(_rt.peer_ids) + 1 }); }
 }
 
@@ -460,6 +480,7 @@ function mt_night_dev_state() {
     return {
         bed: _n.bed, held: _n.held, gate_open: _n.gate_open, ready: _n.ready_ids,
         popup_text: _n.popup != undefined ? _n.popup.body_text.get_text() : "",
+        morning: _n.morning != undefined,
         eod: _eod != undefined,
         eod_button: _btn != undefined,
         eod_locked: _btn != undefined ? !_btn.is_unlocked() : false,

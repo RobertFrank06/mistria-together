@@ -83,7 +83,13 @@ function mt_net_reset(_reason) {
     mt_night_reset();
     if (_was_online && _reason != "reconnected") {
         mt_log("session ended: " + string(_reason));
-        mt_ui_toast("Disconnected: " + string(_reason));
+        // A farmhand whose game keeps trying to come back is told what that means.
+        var _farm = mt_farm_state();
+        if (_farm.was_joined && !_farm.host_left && _rt[$ "menu_mode"] != "off") {
+            mt_ui_toast("Connection lost, trying again. Nothing you do until then is saved.");
+        } else {
+            mt_ui_toast("Disconnected: " + string(_reason));
+        }
     }
 }
 

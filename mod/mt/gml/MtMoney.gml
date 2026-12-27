@@ -31,6 +31,7 @@ function mt_money_state() {
             ledger: {},             // host: { <fhid>: { gold, name } } for every farmhand of the farm
             peer_fhid: {},          // host: player number (this session) -> fhid, from `hi`
             peer_run: {},           // host: player number -> the game process behind it
+            peer_late: {},          // host: came back during the summary, paid in the host's morning
             gold_reported: -1,      // guest: last gold reported to the host
             synced: false,          // guest: the host's `gm` arrived this session
             seq: 0,
@@ -95,22 +96,45 @@ function mt_money_note_owed(_day, _shares) {
         if (_e == undefined) { continue; }
         if (is_struct(_e[$ "owed"]) && _e.owed.day != _day && is_numeric(_e[$ "gold"])) {
             // Still open from an earlier night: pay it before noting this one.
-            mt_money_settle_owed(_e);
-            mt_send(real(_pids[_i]), { t: "gm", mode: "separate", gold: _e.gold });
+            mt_money_send_gold(real(_pids[_i]), _e, mt_money_settle_owed(_e));
         }
         if (is_numeric(_share) && _share > 0) { _e.owed = { day: _day, share: _share }; }
     }
 }
 
-// Host: put an unpaid share into the ledger.
+// Host: put an unpaid share into the ledger. Returns what was added
+// ({ day, share }) or undefined.
 function mt_money_settle_owed(_e) {
     var _o = _e[$ "owed"];
-    if (_o == undefined || !is_numeric(_e[$ "gold"])) { return; }
+    if (_o == undefined || !is_numeric(_e[$ "gold"])) { return undefined; }
     struct_remove(_e, "owed");
-    if (is_struct(_o) && is_numeric(_o[$ "share"])) {
-        _e.gold += _o.share;
-        mt_log("shipping share of " + string(_o.share) + "g credited to " + string(_e[$ "name"]));
+    if (!is_struct(_o) || !is_numeric(_o[$ "share"])) { return undefined; }
+    _e.gold += _o.share;
+    mt_log("shipping share of " + string(_o.share) + "g credited to " + string(_e[$ "name"]));
+    return _o;
+}
+
+// Host: tell a farmhand its gold in the ledger, and how much of it is a share
+// just added there (`cr`) and of which night (`cd`): its own game may have paid
+// that one, or gold may have changed there meanwhile.
+function mt_money_send_gold(_to, _e, _credit) {
+    var _msg = { t: "gm", mode: "separate", gold: _e.gold };
+    if (_credit != undefined) { _msg.cr = _credit.share; _msg.cd = _credit.day; }
+    mt_send(_to, _msg);
+}
+
+// Host, in its morning: a farmhand that came back during the summary with a new
+// game was not at its own summary any more, so nothing there pays it.
+function mt_money_settle_late(_m) {
+    var _late = struct_get_names(_m.peer_late);
+    for (var _i = 0; _i < array_length(_late); _i++) {
+        var _fh = _m.peer_fhid[$ _late[_i]];
+        var _e = _fh == undefined ? undefined : _m.ledger[$ _fh];
+        if (_e == undefined || _m.mode != "separate") { continue; }
+        var _credit = mt_money_settle_owed(_e);
+        if (_credit != undefined) { mt_money_send_gold(real(_late[_i]), _e, _credit); }
     }
+    _m.peer_late = {};
 }
 
 // player.gold_delta filter: hold back the local bin payout while others are online.
@@ -142,6 +166,7 @@ function mt_money_filter_gold(_value, _ctx) {
 function mt_money_on_new_day(_ctx) {
     var _m = mt_money_state();
     mt_money_pay_share();
+    if (mt_is_host()) { mt_money_settle_late(_m); }
     if (mt_is_host() && _m.pending != "" && mt_night_active()) {
         if (_m.pending == "shared") { mt_money_add_planned_shares(_m); }
         mt_money_apply_mode(_m.pending);
@@ -160,9 +185,10 @@ function mt_money_add_planned_shares(_m) {
     for (var _i = 0; _i < array_length(_pids); _i++) {
         var _share = _shares[$ _pids[_i]];
         var _e = _m.ledger[$ _m.peer_fhid[$ _pids[_i]]];
-        if (is_numeric(_share) && _e != undefined && is_numeric(_e[$ "gold"])) {
+        // Without `owed` its report already holds the share.
+        if (is_numeric(_share) && _e != undefined && is_numeric(_e[$ "gold"]) && _e[$ "owed"] != undefined) {
             _e.gold += _share;
-            if (_e[$ "owed"] != undefined) { struct_remove(_e, "owed"); }
+            struct_remove(_e, "owed");
         }
     }
 }
@@ -280,7 +306,12 @@ function mt_money_switch(_mode) {
 // Guest: the host told us the mode and our gold (on joining, or a switch).
 function mt_money_on_mode(_d) {
     var _m = mt_money_state();
+    var _was_synced = _m.synced && _m.mode == "separate";
     _m.mode = _d[$ "mode"] == "shared" ? "shared" : "separate";
+    // A shipping share the host just added: this game's gold lacks it, unless it
+    // paid that night's share itself.
+    var _credit = is_numeric(_d[$ "cr"]) ? _d.cr : 0;
+    var _missing = _credit != 0 && _d[$ "cd"] != _m.paid_day ? _credit : 0;
     // The first answer of a session carries the ledger's gold. If this game was
     // paid its shipping share while the host did not know it yet (the hello
     // came late), that gold is older than ours: report ours instead (X33).
@@ -289,9 +320,11 @@ function mt_money_on_mode(_d) {
     // host's answer is the balance it knew before the drop, unless a wallet
     // switch changed it meanwhile (X33).
     if (!_stale && _m.mode == "separate" && !_m.synced && ARI != undefined && is_numeric(_d[$ "gold"])
-        && is_numeric(_m[$ "known_ledger"]) && _d.gold == _m.known_ledger && ARI.gold != _m[$ "drop_gold"]) {
+        && is_numeric(_m[$ "known_ledger"]) && _d.gold - _credit == _m.known_ledger && ARI.gold != _m[$ "drop_gold"]) {
         _stale = true;
     }
+    // In a running session this game's gold is the newer one.
+    if (_credit != 0 && _was_synced) { _stale = true; }
     _m.paid_unsynced = false;
     // Shared wallet: what this game spent or earned while the session was down
     // is a change of the pool. Send it as a `gd` once the pool is applied (X33).
@@ -303,6 +336,11 @@ function mt_money_on_mode(_d) {
     if (_stale) {
         _m.synced = true;
         _m.gold_reported = -1;
+        if (_missing != 0 && ARI != undefined) {
+            _m.paying = true;
+            ARI.modify_gold(_missing);
+            _m.paying = false;
+        }
         mt_money_report_now();
         return;
     }
@@ -346,6 +384,7 @@ function mt_money_reset() {
     _m.synced = false;
     _m.peer_fhid = {};
     _m.peer_run = {};
+    _m.peer_late = {};
     _m.gold_reported = -1;
     _m.balance_sent = -1;
 }
@@ -383,7 +422,11 @@ function mt_money_on_hello(_peer, _d) {
     // about to (`pl`): the ledger gets it now. Not while that night still runs
     // here: the player is then held and gets the announcement again (X39).
     var _nt = mt_night_state();
-    if (_e != undefined && _d[$ "pl"] != 1 && !(_nt.gate_open && is_struct(_e[$ "owed"]) && _e.owed.day == _nt.day)) { mt_money_settle_owed(_e); }
+    var _credit = undefined;
+    if (_e != undefined && _d[$ "pl"] != 1) {
+        if (_nt.gate_open && is_struct(_e[$ "owed"]) && _e.owed.day == _nt.day) { _m.peer_late[$ _key] = true; }
+        else { _credit = mt_money_settle_owed(_e); }
+    }
     // An entry without `gold` is a farmhand whose first report is on its way.
     if (_m.mode == "shared") {
         // A new farmhand joins the shared wallet with nothing of its own.
@@ -392,7 +435,7 @@ function mt_money_on_hello(_peer, _d) {
         mt_send(_peer.id, { t: "gm", mode: "shared", gold: ARI.gold });
     } else if (_e != undefined && is_numeric(_e[$ "gold"])) {
         _e.name = string(_peer.name);
-        mt_send(_peer.id, { t: "gm", mode: "separate", gold: _e.gold });
+        mt_money_send_gold(_peer.id, _e, _credit);
     } else {
         // Unknown farmhand (new, or from 1.3): it starts at its current gold,
         // which it reports as soon as this `gm` arrives.
@@ -408,6 +451,7 @@ function mt_money_on_leave(_id) {
     var _key = string(_id);
     if (struct_exists(_m.peer_fhid, _key)) { struct_remove(_m.peer_fhid, _key); }
     if (struct_exists(_m.peer_run, _key)) { struct_remove(_m.peer_run, _key); }
+    if (struct_exists(_m.peer_late, _key)) { struct_remove(_m.peer_late, _key); }
 }
 
 // Guest: report our gold to the host's ledger now (before saving or leaving).

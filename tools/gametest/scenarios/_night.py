@@ -14,15 +14,26 @@ def cal(g):
     return g.cmd({"cmd": "clock"})["cal"]
 
 
+def wait_morning(games, timeout=12):
+    """Wait until every farmhand has the host's morning in place of its own.
+    Not a failure if it takes longer: a scene that plays on waking holds it."""
+    deadline = time.time() + timeout
+    while time.time() < deadline:
+        if not any((g.state().get("night") or {}).get("morning") for g in games):
+            return
+        time.sleep(0.1)
+
+
 def finish_night(games, cal0, timeout=150):
     """Tap each summary's button as soon as it is usable until every
-    calendar has moved on. Returns when all are in the new day."""
+    calendar has moved on. Returns when all are in the host's new day."""
     deadline = time.time() + timeout
     while time.time() < deadline:
         for g in games:
             if cal(g) == cal0:
                 g.cmd({"cmd": "summary_next"})
         if all(cal(g) != cal0 for g in games):
+            wait_morning(games)
             return
         time.sleep(0.3)
     raise Failure(f"night did not finish: {[ (g.name, cal(g)) for g in games ]}")

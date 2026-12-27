@@ -461,7 +461,7 @@ with the code; `tools/lint-gml.py` checks that every type has a handler.
 | `ns` | host -> all | yes | 2 | ready list |
 | `ng` | host -> all | yes | 2 (+bin in 4) | night starts |
 | `gd` `gx` `gb` | see 4B | yes | 4 | shared wallet: spend/earn (guest -> host), refused, balance (host -> all) |
-| `gm` | host -> guest(s) | yes | 4, changed in 1.4 | wallet `mode` and this farmhand's `gold` from the ledger (on its first `hi`, and on a switch). No `gold`: the host does not know it yet, report with `gr` at once. `dup` (1.6): this farmhand is already playing, leave |
+| `gm` | host -> guest(s) | yes | 4, changed in 1.4 | wallet `mode` and this farmhand's `gold` from the ledger (on its first `hi`, and on a switch). No `gold`: the host does not know it yet, report with `gr` at once. `cr` `cd` = the shipping share just added to `gold` and its night (1.6.2). `dup` (1.6): this farmhand is already playing, leave |
 | `mu` `md` | any -> all | yes | 5 | museum donation, mine depth |
 | `an` | any -> all | yes | 5 | animal care state; `hp` = heart points (1.6.1); `bt` `bw` = a breeding treat was given, and the partner's idx or -1 (1.6.2); `o` = 1 let out, 0 brought in (1.6.2) |
 | `id` `ic` `cg` `cd` `ix` `il` | see 6 | yes | 6, 7 | dropped items (announce, claim, granted, denied, gone, list) |

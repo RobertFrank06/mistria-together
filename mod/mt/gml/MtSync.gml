@@ -28,6 +28,7 @@
 // dropped and the host's version is sent back to it.
 
 #macro MT_SYNC_NEAR_RADIUS 12
+#macro MT_SYNC_REACH_RADIUS 3
 // X28: a farmhand may not use objects until the host's world is in, for at most this many frames.
 #macro MT_SYNC_HOLD_FRAMES 1800
 #macro MT_SYNC_NEAR_INTERVAL 4
@@ -732,11 +733,16 @@ function mt_sync_free_spot(_grid, _x, _y) {
     return { x: _x, y: _y };
 }
 
+// Whether every part of a snapshot is here. One that lost a part is asked for again.
+function mt_sync_pending_ready(_p) {
+    if (_p[$ "world"] == undefined || _p[$ "need_terrain"] == undefined) { return false; }
+    return !_p.need_terrain || _p.terrain != undefined;
+}
+
 function mt_sync_try_apply_pending() {
     var _s = mt_sync_state();
     var _p = _s.pending;
-    if (_p[$ "world"] == undefined || _p[$ "need_terrain"] == undefined) { return; }
-    if (_p.need_terrain && _p.terrain == undefined) { return; }
+    if (!mt_sync_pending_ready(_p)) { return; }
     if (mt_dev_holds_apply()) { return; }
     // Not in the middle of a room change, cutscene or menu-less pause.
     if (!mt_in_world() || TAXI.itinerary != undefined) { return; }
@@ -784,9 +790,10 @@ function mt_sync_try_apply_pending() {
     try {
         mt_sync_apply_snapshot(_snap, _buffer);
         if (_s.applied != _before) {
-            // Only a morning snapshot starts a day; one caught up after a drop does not (X38).
+            // Only a morning snapshot starts a day; one caught up after a drop
+            // does not (X38). The guest's own night has often moved its date already.
             mt_ui_toast(_first ? "Loaded " + mt_peer_name(__mt_rt().host_id) + "'s world"
-                : (CALENDAR.time != _day_before ? "A new day begins" : "Caught up with " + mt_peer_name(__mt_rt().host_id) + "'s world"));
+                : (CALENDAR.time != _day_before || mt_night_state().morning != undefined ? "A new day begins" : "The farm was updated"));
             _s.want_snapshot = false;
             if (is_numeric(_snapno)) { _s.last_snap = _snapno; }
             // Ask for what changed while the snapshot was on its way (R2).
@@ -1264,13 +1271,13 @@ function mt_sync_scan_cell(_s, _grid, _ni, _xx, _yy) {
 
 // Objects next to the player can change without moving (a tree losing
 // hit points, a chest gaining items): compare their serialized form.
-function mt_sync_scan_signatures(_s, _grid, _cx, _cy) {
+function mt_sync_scan_signatures(_s, _grid, _cx, _cy, _radius) {
     var _frame = __mt_rt().frame;
     var _w = _grid.dims.x;
-    var _x0 = max(0, _cx - MT_SYNC_NEAR_RADIUS);
-    var _y0 = max(0, _cy - MT_SYNC_NEAR_RADIUS);
-    var _x1 = min(_w - 1, _cx + MT_SYNC_NEAR_RADIUS);
-    var _y1 = min(_grid.dims.y - 1, _cy + MT_SYNC_NEAR_RADIUS);
+    var _x0 = max(0, _cx - _radius);
+    var _y0 = max(0, _cy - _radius);
+    var _x1 = min(_w - 1, _cx + _radius);
+    var _y1 = min(_grid.dims.y - 1, _cy + _radius);
     var _seen = {};
     for (var _yy = _y0; _yy <= _y1; _yy++) {
         for (var _xx = _x0; _xx <= _x1; _xx++) {
@@ -1331,6 +1338,29 @@ function mt_sync_scan_storage(_s, _grid) {
     }
 }
 
+// Remember what is in every chest not looked at yet: a change can only be told
+// against a known state, and one made in the first seconds after somebody joined
+// (or the player changed rooms) would otherwise pass as that state.
+function mt_sync_prime_storage(_s, _grid) {
+    var _n = STORAGE_NODES.count();
+    var _first = array_length(struct_get_names(_s[$ "far_sigs"] ?? {})) == 0;
+    var _grids = _first ? mt_sync_current_grids() : [];
+    for (var _i = 0; _i < _n; _i++) {
+        var _node = STORAGE_NODES.get(_i);
+        if (!mt_sync_object_synced(_node.object_id)) { continue; }
+        if (mt_sync_node_in_grid(_grid, _node)) {
+            var _key = string(_node.top_left_x) + ":" + string(_node.top_left_y);
+            if (_s.sigs[$ _key] == undefined) { mt_sync_check_signature(_s, _grid, _node, _key, __mt_rt().frame); }
+            continue;
+        }
+        for (var _g = 0; _g < array_length(_grids); _g++) {
+            if (_grids[_g] == _grid || !mt_sync_grid_shared(_grids[_g]) || !mt_sync_node_in_grid(_grids[_g], _node)) { continue; }
+            mt_sync_check_far_signature(_s, _grids[_g], _node);
+            break;
+        }
+    }
+}
+
 function mt_sync_far_key(_grid, _node) {
     return json_stringify(mt_sync_grid_ref(_grid)) + "@" + string(_node.top_left_x) + ":" + string(_node.top_left_y);
 }
@@ -1361,6 +1391,7 @@ function mt_sync_scan() {
     }
     if (_s.grid != _grid || _s.oid == undefined || array_length(_s.oid) != _grid.node_len) {
         mt_sync_baseline(_grid);
+        mt_sync_prime_storage(_s, _grid);
         return;
     }
     var _started = get_timer();
@@ -1380,9 +1411,10 @@ function mt_sync_scan() {
                 mt_sync_scan_cell(_s, _grid, _row + _xx, _xx, _yy);
             }
         }
-        if (_rt.frame % (MT_SYNC_NEAR_INTERVAL * MT_SYNC_SIG_INTERVAL) == 0) {
-            mt_sync_scan_signatures(_s, _grid, _cx, _cy);
-        }
+        // What is within the player's reach is looked at every time: that is
+        // what they hit, load or harvest.
+        mt_sync_scan_signatures(_s, _grid, _cx, _cy,
+            _rt.frame % (MT_SYNC_NEAR_INTERVAL * MT_SYNC_SIG_INTERVAL) == 0 ? MT_SYNC_NEAR_RADIUS : MT_SYNC_REACH_RADIUS);
     } else {
         if (_rt.frame % 5 == 1) { mt_sync_scan_storage(_s, _grid); }
         var _n = _grid.node_len;
@@ -1856,7 +1888,7 @@ function mt_sync_tick() {
     // First what is here already: every request costs the host a whole snapshot,
     // and the morning's is often waiting when this player wakes up.
     mt_sync_try_apply_pending();
-    if (_s.want_snapshot && !(_s[$ "gave_up"] ?? false) && _s.pending[$ "world"] == undefined && _rt.frame - _s.requested_frame > 600) {
+    if (_s.want_snapshot && !(_s[$ "gave_up"] ?? false) && !mt_sync_pending_ready(_s.pending) && _rt.frame - _s.requested_frame > 600) {
         _s.requested_frame = _rt.frame;
         mt_send(MT_TO_HOST, { t: "wreq" });
     }

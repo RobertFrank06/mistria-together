@@ -192,6 +192,9 @@ all of it is recorded in the host's save.
   happen in its own game and are reported to the host's ledger. Income from
   the shipping bin is totalled by the host and split evenly between the
   players online when the night starts.
+  A farmhand pays itself its share in its own morning; until it reports that,
+  the host's ledger notes it as owed, so one that quits or crashes at the
+  summary gets it when it comes back.
 - Shared: the farm has one balance, held by the host. Every player's earnings
   and spending apply to it, and nobody can spend below zero.
 - Switching from separate to shared adds the host's gold and every farmhand's

@@ -349,6 +349,9 @@ function mt_items_tree_answer(_d) {
     _it.tree_node = undefined;
     if (_wait == "" || _node == undefined || _d[$ "ok"] != true) { return; }
     if (GRID != _it[$ "tree_grid"]) { return; }
+    var _now = mt_sync_find_by_root(GRID, _node.top_left_x, _node.top_left_y);
+    if (_now == undefined) { return; }
+    _node = GRID.node_parent[_now];
     _it.tree_ok = _wait;
     try { interact(_node); } catch (_e) { mmapi_warn_rate_limited("mt_items_tree", MT_MOD, "could not shake the tree: " + string(_e)); }
     _it.tree_ok = "";
@@ -377,6 +380,16 @@ function mt_items_on_lock_answer(_granted, _by, _answered = "") {
         else { mt_send(MT_TO_HOST, { t: "kr", k: _key }); }
         return;
     }
+    // The last holder's contents can have arrived before this answer, and they
+    // replace the object: open the one that is in the room now, or whatever is
+    // put into the old one is lost.
+    var _now = mt_sync_find_by_root(GRID, _node.top_left_x, _node.top_left_y);
+    if (_now == undefined) {
+        if (mt_is_host()) { struct_remove(_it.locks, _key); }
+        else { mt_send(MT_TO_HOST, { t: "kr", k: _key }); }
+        return;
+    }
+    _node = GRID.node_parent[_now];
     _it.ok_key = _key;
     try {
         interact(_node);
@@ -425,6 +438,13 @@ function mt_items_on_leave(_id) {
     if (array_length(__mt_rt().peer_ids) == 0) {
         mt_items_give_back();
         _it.company = false;
+        // A chest the host still has open is locked again when somebody joins.
+        if (_it.held != "") {
+            _it.solo_node = _it.held_node;
+            _it.held = "";
+            _it.held_node = undefined;
+        }
+        _it.locks = {};
     }
 }
 
