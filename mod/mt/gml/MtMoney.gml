@@ -79,6 +79,38 @@ function mt_money_on_night(_day, _bin, _shares) {
     var _share = is_struct(_shares) ? (_shares[$ string(_rt.self_id)] ?? 0) : 0;
     _m.plan = { day: _day, bin: _bin, share: _share };
     _m.night_shares = _shares;   // host: for a wallet switch in the morning (X30)
+    mt_money_note_owed(_day, _shares);
+}
+
+// Host: a farmhand pays itself its share in its own morning. Until it says so
+// (`gr` with `pd`), the share is noted in its ledger entry, saved with the
+// farm: a farmhand that quits or crashes at the summary gets it when it is back.
+function mt_money_note_owed(_day, _shares) {
+    var _m = mt_money_state();
+    if (!mt_is_host() || _m.mode != "separate" || !is_struct(_shares)) { return; }
+    var _pids = struct_get_names(_m.peer_fhid);
+    for (var _i = 0; _i < array_length(_pids); _i++) {
+        var _share = _shares[$ _pids[_i]];
+        var _e = _m.ledger[$ _m.peer_fhid[$ _pids[_i]]];
+        if (_e == undefined) { continue; }
+        if (is_struct(_e[$ "owed"]) && _e.owed.day != _day && is_numeric(_e[$ "gold"])) {
+            // Still open from an earlier night: pay it before noting this one.
+            mt_money_settle_owed(_e);
+            mt_send(real(_pids[_i]), { t: "gm", mode: "separate", gold: _e.gold });
+        }
+        if (is_numeric(_share) && _share > 0) { _e.owed = { day: _day, share: _share }; }
+    }
+}
+
+// Host: put an unpaid share into the ledger.
+function mt_money_settle_owed(_e) {
+    var _o = _e[$ "owed"];
+    if (_o == undefined || !is_numeric(_e[$ "gold"])) { return; }
+    struct_remove(_e, "owed");
+    if (is_struct(_o) && is_numeric(_o[$ "share"])) {
+        _e.gold += _o.share;
+        mt_log("shipping share of " + string(_o.share) + "g credited to " + string(_e[$ "name"]));
+    }
 }
 
 // player.gold_delta filter: hold back the local bin payout while others are online.
@@ -128,7 +160,10 @@ function mt_money_add_planned_shares(_m) {
     for (var _i = 0; _i < array_length(_pids); _i++) {
         var _share = _shares[$ _pids[_i]];
         var _e = _m.ledger[$ _m.peer_fhid[$ _pids[_i]]];
-        if (is_numeric(_share) && _e != undefined && is_numeric(_e[$ "gold"])) { _e.gold += _share; }
+        if (is_numeric(_share) && _e != undefined && is_numeric(_e[$ "gold"])) {
+            _e.gold += _share;
+            if (_e[$ "owed"] != undefined) { struct_remove(_e, "owed"); }
+        }
     }
 }
 
@@ -189,6 +224,13 @@ function mt_money_apply_mode(_mode) {
     mt_money_switch(_mode);
 }
 
+function mt_money_is_online(_fh) {
+    var _m = mt_money_state();
+    var _pids = struct_get_names(_m.peer_fhid);
+    for (var _i = 0; _i < array_length(_pids); _i++) { if (_m.peer_fhid[$ _pids[_i]] == _fh) { return true; } }
+    return false;
+}
+
 // The switch itself, also used before hosting starts (Host settings), when no
 // farmhand is online: the ledger still includes every farmhand of the farm.
 function mt_money_switch(_mode) {
@@ -201,6 +243,7 @@ function mt_money_switch(_mode) {
         var _sum = ARI.gold;
         for (var _g = 0; _g < array_length(_fhids); _g++) {
             var _e = _m.ledger[$ _fhids[_g]];
+            if (!mt_money_is_online(_fhids[_g])) { mt_money_settle_owed(_e); }
             // Gold not reported yet joins the pool when the report arrives.
             if (!is_numeric(_e[$ "gold"])) { continue; }
             _sum += _e.gold;
@@ -336,6 +379,11 @@ function mt_money_on_hello(_peer, _d) {
     _m.peer_fhid[$ _key] = _fh;
     _m.peer_run[$ _key] = _run;
     var _e = _m.ledger[$ _fh];
+    // Back without having been paid its share of a night, and its game is not
+    // about to (`pl`): the ledger gets it now. Not while that night still runs
+    // here: the player is then held and gets the announcement again (X39).
+    var _nt = mt_night_state();
+    if (_e != undefined && _d[$ "pl"] != 1 && !(_nt.gate_open && is_struct(_e[$ "owed"]) && _e.owed.day == _nt.day)) { mt_money_settle_owed(_e); }
     // An entry without `gold` is a farmhand whose first report is on its way.
     if (_m.mode == "shared") {
         // A new farmhand joins the shared wallet with nothing of its own.
@@ -368,7 +416,7 @@ function mt_money_report_now() {
     var _m = mt_money_state();
     if (!_rt.online || mt_is_host() || !_m.synced || _m.mode != "separate" || ARI == undefined) { return; }
     _m.gold_reported = ARI.gold;
-    mt_send(MT_TO_HOST, { t: "gr", g: ARI.gold, fh: mt_farm_fhid() });
+    mt_send(MT_TO_HOST, { t: "gr", g: ARI.gold, fh: mt_farm_fhid(), pd: _m.paid_day });
 }
 
 function mt_money_on_message(_peer, _t, _d) {
@@ -419,6 +467,7 @@ function mt_money_on_message(_peer, _t, _d) {
             if (_fh == undefined || (_d[$ "fh"] != undefined && _d.fh != _fh)) { break; }
             var _e = _m.ledger[$ _fh];
             if (_e == undefined) { _e = { name: string(_peer.name) }; _m.ledger[$ _fh] = _e; }
+            if (is_struct(_e[$ "owed"]) && _d[$ "pd"] == _e.owed.day) { struct_remove(_e, "owed"); }
             if (_m.mode == "separate") {
                 _e.gold = _d.g;
             } else if (!is_numeric(_e[$ "gold"])) {

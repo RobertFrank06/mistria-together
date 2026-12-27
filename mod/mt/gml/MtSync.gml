@@ -34,6 +34,8 @@
 #macro MT_SYNC_SIG_INTERVAL 10
 #macro MT_SYNC_SWEEP_CELLS 600
 #macro MT_SYNC_TERRAIN_BATCH 120
+// Time a frame may spend on building a snapshot (the farm itself takes longer).
+#macro MT_SYNC_JOB_BUDGET_US 5000
 
 function mt_sync_state() {
     var _rt = __mt_rt();
@@ -53,6 +55,7 @@ function mt_sync_reset() {
         backed_up: false,
         send_to: [],                // host: peers waiting for a snapshot
         send_all: false,
+        job: undefined,             // host: the snapshot being built
         applied: 0,
         // live change detection (for the grid we are standing in)
         grid: undefined,
@@ -174,48 +177,165 @@ function mt_sync_grid_data(_grid) {
     };
 }
 
+// Start building a snapshot for `_to` (a peer id or MT_TO_ALL). Serializing the
+// whole world in one frame froze the host for half a second whenever somebody
+// joined, so it is done in slices over some frames (mt_sync_job_step).
+// What changes meanwhile has a higher number than `ws` and is sent again when
+// the guest reports the snapshot applied (`wa`), like any other late change.
 function mt_sync_send_snapshot(_to) {
-    var _rt = __mt_rt();
     var _s = mt_sync_state();
-    var _started = get_timer();
+    mt_sync_job_drop();
     _s.snap_seq += 1;
-    var _n = _s.snap_seq;
-    var _has_terrain = false;
-
-    var _locations = [];
+    var _rooms = [];
     for (var _i = 0; _i < LocationId.LEN; _i++) {
         if (_i == LocationId.Dungeon || GRIDS[_i] == undefined || LOCATIONS[_i].serializable == false) { continue; }
-        var _entry = mt_sync_grid_data(GRIDS[_i]);
+        array_push(_rooms, { loc: _i, dyn: -1 });
+    }
+    var _dyn_count = DYNAMIC_GRIDS == undefined ? 0 : DYNAMIC_GRIDS.count();
+    for (var _d = 0; _d < _dyn_count; _d++) { array_push(_rooms, { loc: -1, dyn: _d }); }
+    _s.job = {
+        to: _to,
+        n: _s.snap_seq,
+        ws: _s.order,           // changes up to this number are already in here
+        cal: CALENDAR.time,
+        rooms: _rooms,
+        next: 0,
+        dyn_count: _dyn_count,
+        locations: [],          // JSON text of each part
+        dyn: [],
+        has_terrain: false,
+        frames: 0,
+        total_us: 0,
+        worst_us: 0,
+    };
+}
+
+function mt_sync_job_drop() {
+    mt_sync_state().job = undefined;
+}
+
+// Whether a snapshot for this peer is being built.
+function mt_sync_job_for(_id) {
+    var _job = mt_sync_state()[$ "job"];
+    return _job != undefined && (_job.to == MT_TO_ALL || _job.to == _id);
+}
+
+// One frame's share of the snapshot.
+function mt_sync_job_step() {
+    var _rt = __mt_rt();
+    var _s = mt_sync_state();
+    var _job = _s[$ "job"];
+    if (_job == undefined) { return; }
+    if (array_length(_rt.peer_ids) == 0 || (_job.to != MT_TO_ALL && mt_peer(_job.to) == undefined)) {
+        mt_sync_job_drop();
+        return;
+    }
+    // Another day, or a building came or went: the parts would not fit together.
+    var _dyn_now = DYNAMIC_GRIDS == undefined ? 0 : DYNAMIC_GRIDS.count();
+    if (_job.cal != CALENDAR.time || _job.dyn_count != _dyn_now) {
+        mt_sync_send_snapshot(_job.to);
+        return;
+    }
+    var _started = get_timer();
+    while (_job.next < array_length(_job.rooms) && get_timer() - _started < MT_SYNC_JOB_BUDGET_US) {
+        var _part = _job.rooms[_job.next];
+        var _grid = _part.dyn >= 0 ? DYNAMIC_GRIDS.get(_part.dyn) : GRIDS[_part.loc];
+        // The farm has a terrain buffer, which only the game's own code writes
+        // in one go; every other room can stop in the middle.
+        if (_part.loc != LocationId.Farm) {
+            var _text = _grid == undefined ? "0" : mt_sync_job_room(_job, _grid, _part.loc, _started + MT_SYNC_JOB_BUDGET_US);
+            if (_text == undefined) { break; }      // on with it next frame
+            _job.next += 1;
+            if (_part.dyn >= 0) { array_push(_job.dyn, _text); }
+            else { array_push(_job.locations, "{\"loc\":" + string(_part.loc) + ",\"data\":" + _text + "}"); }
+            continue;
+        }
+        _job.next += 1;
+        var _entry = mt_sync_grid_data(GRIDS[_part.loc]);
         if (_entry.terrain != undefined) {
-            if (_i == LocationId.Farm && !_has_terrain) {
-                buffer_save(_entry.terrain, _rt.dir + "/blob_out_" + string(_n) + "_terrain.bin");
-                _has_terrain = true;
+            if (_part.loc == LocationId.Farm && !_job.has_terrain) {
+                buffer_save(_entry.terrain, _rt.dir + "/blob_out_" + string(_job.n) + "_terrain.bin");
+                _job.has_terrain = true;
             }
             buffer_delete(_entry.terrain);
         }
-        var _data = _entry.data;
-        array_push(_locations, { loc: _i, data: mt_dev_snapshot_data(_i, _data) });
+        array_push(_job.locations, json_stringify({ loc: _part.loc, data: mt_dev_snapshot_data(_part.loc, _entry.data) }));
     }
+    var _finished = _job.next >= array_length(_job.rooms) && get_timer() - _started < MT_SYNC_JOB_BUDGET_US;
+    if (_finished) { mt_sync_job_finish(_job); }
+    var _us = get_timer() - _started;
+    _job.frames += 1;
+    _job.total_us += _us;
+    _job.worst_us = max(_job.worst_us, _us);
+    if (_finished) {
+        mt_sync_job_drop();
+        _s.job_worst_us = _job.worst_us;
+        mt_log("sent world snapshot " + string(_job.n) + " (" + string(array_length(_job.locations)) + " locations, "
+            + string(array_length(_job.dyn)) + " interiors, " + string(round(_job.bytes / 1024)) + " KB) in " + string(round(_job.total_us / 1000))
+            + " ms over " + string(_job.frames) + " frames, longest " + string(round(_job.worst_us / 1000)) + " ms");
+    }
+}
 
-    var _dyn = [];
-    if (DYNAMIC_GRIDS != undefined) {
-        for (var _d = 0; _d < DYNAMIC_GRIDS.count(); _d++) {
-            var _dg = DYNAMIC_GRIDS.get(_d);
-            if (_dg == undefined) {
-                array_push(_dyn, 0);
-                continue;
-            }
-            var _dentry = mt_sync_grid_data(_dg);
-            if (_dentry.terrain != undefined) { buffer_delete(_dentry.terrain); }
-            array_push(_dyn, _dentry.data);
+// Serialize a room as the game's create_grid_serialization_data does (same
+// order, same object code), a few columns at a time. Returns its JSON text, or
+// undefined while there is more to do. That function marks a done object in
+// `last_update`, which the game itself writes every frame: over several frames
+// an object's root is remembered here instead.
+function mt_sync_job_room(_job, _grid, _loc, _until) {
+    var _r = _job[$ "room"];
+    if (_r == undefined || _r.grid != _grid) {
+        _r = { grid: _grid, done: {}, rugs_done: {}, xx: 0, objects: [], inventories: List() };
+        _job.room = _r;
+    }
+    var _w = _grid.dims.x;
+    var _len = _w * _grid.dims.y;
+    var _ids = _grid.node_object_id;
+    var _parents = _grid.node_parent;
+    var _rugs = _grid.node_rug_id;
+    var _rug_parents = _grid.node_rug_parent;
+    while (_r.xx < _w) {
+        for (var _ni = _r.xx; _ni < _len; _ni += _w) {
+            if (_ids[_ni] != undefined) { mt_sync_job_object(_r, _r.done, _parents[_ni]); }
+            if (_rugs[_ni] != undefined) { mt_sync_job_object(_r, _r.rugs_done, _rug_parents[_ni]); }
         }
+        _r.xx += 1;
+        if (_r.xx < _w && get_timer() >= _until) { return undefined; }
     }
+    _job.room = undefined;
+    var _tail = {
+        inventories: _r.inventories.to_array(),
+        size_x: _w,
+        size_y: _grid.dims.y,
+        location_id: location_id_to_string(_grid.location_id),
+        dyn_index: _grid.dyn_index == undefined ? -1 : _grid.dyn_index,
+    };
+    var _bad = mt_dev_snapshot_data(_loc, _tail);
+    if (_bad != _tail) { return json_stringify(_bad); }
+    var _text = json_stringify(_tail);
+    return "{\"object_list\":" + mt_sync_json_list(_r.objects) + "," + string_copy(_text, 2, string_length(_text) - 1);
+}
 
+function mt_sync_job_object(_r, _done, _parent) {
+    // With its kind: two objects can have the same root cell, which neither covers.
+    var _key = string(_parent.top_left_x) + ":" + string(_parent.top_left_y) + ":" + string(_parent.object_id);
+    if (_done[$ _key] != undefined) { return; }
+    _done[$ _key] = true;
+    array_push(_r.objects, json_stringify(create_grid_object_serialization_data(_parent, _r.inventories)));
+}
+
+function mt_sync_json_list(_parts) {
+    var _out = "[";
+    for (var _i = 0; _i < array_length(_parts); _i++) { _out += (_i == 0 ? "" : ",") + _parts[_i]; }
+    return _out + "]";
+}
+
+// Every room is in: add what is not in a room, and hand the files over.
+function mt_sync_job_finish(_job) {
     // The animal daycare is world state saved in gamedata; the game's own serializer (X43).
     var _daycare = [];
     try { _daycare = serialize_daycare(); } catch (_ed) { mt_warn("snapshot: daycare failed: " + string(_ed)); }
 
-    var _snapshot = {
+    var _head = json_stringify({
         v: 1,
         cal: CALENDAR.time,
         clk: CLOCK.time,
@@ -227,20 +347,19 @@ function mt_sync_send_snapshot(_to) {
         floorings: DECOR.serialize_floorings(),
         wallpapers: DECOR.serialize_wallpapers(),
         max_dungeon: MAXIMUM_REACHED_DUNGEON_LEVEL,
-        ws: _s.order,   // changes up to this number are already in here
-        locations: _locations,
-        dyn: _dyn,
-    };
-    var _file = "blob_out_" + string(_n) + "_world.json";
-    var _json = json_stringify(_snapshot);
-    save_text_file(_rt.dir + "/" + _file, _json);
+        ws: _job.ws,
+    });
+    // The rooms are text already: put them before the closing brace.
+    var _json = string_copy(_head, 1, string_length(_head) - 1)
+        + ",\"locations\":" + mt_sync_json_list(_job.locations) + ",\"dyn\":" + mt_sync_json_list(_job.dyn) + "}";
+    _job.bytes = string_byte_length(_json);
+    var _file = "blob_out_" + string(_job.n) + "_world.json";
+    save_text_file(__mt_rt().dir + "/" + _file, _json);
 
-    if (_has_terrain) {
-        mt_send_link({ t: "blob", to: _to, kind: "terrain", file: "blob_out_" + string(_n) + "_terrain.bin", meta: { snap: _n } });
+    if (_job.has_terrain) {
+        mt_send_link({ t: "blob", to: _job.to, kind: "terrain", file: "blob_out_" + string(_job.n) + "_terrain.bin", meta: { snap: _job.n } });
     }
-    mt_send_link({ t: "blob", to: _to, kind: "world", file: _file, meta: { snap: _n, terrain: _has_terrain ? 1 : 0 } });
-    mt_log("sent world snapshot " + string(_n) + " (" + string(array_length(_locations)) + " locations, "
-        + string(array_length(_dyn)) + " interiors, " + string(round(string_byte_length(_json) / 1024)) + " KB) in " + string(round((get_timer() - _started) / 1000)) + " ms");
+    mt_send_link({ t: "blob", to: _job.to, kind: "world", file: _file, meta: { snap: _job.n, terrain: _job.has_terrain ? 1 : 0 } });
 }
 
 // ---------------------------------------------------------------------------
@@ -697,6 +816,7 @@ function mt_sync_grid_ref(_grid) {
 // list index: send those objects again with their pictures (`dp`).
 function mt_sync_send_photos(_to) {
     try {
+        if (array_length(DATE_PHOTOS) == 0) { return; }
         var _spots = [LocationId.PlayerHome, LocationId.Farm];
         for (var _gi = 0; _gi < array_length(_spots); _gi++) {
         var _grid = GRIDS[_spots[_gi]];
@@ -1128,7 +1248,8 @@ function mt_sync_scan_cell(_s, _grid, _ni, _xx, _yy) {
             }
         }
     }
-    mt_sync_scan_rug(_s, _grid, _ni);
+    // Nearly every cell has no rug: look before calling, 600 times a frame.
+    if (_grid.node_rug_id[_ni] != undefined || _s.rid[_ni] != undefined) { mt_sync_scan_rug(_s, _grid, _ni); }
     // Soil lives on a 2x2 lattice; the even cell speaks for its block.
     if ((_xx & 1) == 0 && (_yy & 1) == 0) {
         var _gk = _grid.node_terrain_ground_kind[_ni];
@@ -1663,7 +1784,7 @@ function mt_sync_on_message(_peer, _t, _d) {
                 var _last = _sent[$ string(_peer.id)] ?? -100000;
                 var _queued = false;
                 for (var _q = 0; _q < array_length(_s.send_to); _q++) { if (_s.send_to[_q] == _peer.id) { _queued = true; } }
-                if (!_queued && _rt.frame - _last > 300) { array_push(_s.send_to, _peer.id); }
+                if (!_queued && !mt_sync_job_for(_peer.id) && _rt.frame - _last > 300) { array_push(_s.send_to, _peer.id); }
             }
             break;
         case "wa":
@@ -1703,26 +1824,42 @@ function mt_sync_tick() {
             _s.send_to = [];
             mt_sync_note_sent(MT_TO_ALL);
             mt_sync_send_snapshot(MT_TO_ALL);
-        } else if (array_length(_s.send_to) > 0) {
+        } else if (_s[$ "job"] == undefined && array_length(_s.send_to) > 0) {
             var _to = _s.send_to[0];
             array_delete(_s.send_to, 0, 1);
             if (mt_peer(_to) != undefined) { mt_sync_note_sent(_to); mt_sync_send_snapshot(_to); }
         }
         _s.send_all = false;
+        try { mt_sync_job_step(); }
+        catch (_ej) {
+            // Not again every frame: whoever still needs a world asks for it.
+            mt_sync_job_drop();
+            _s.sent_at = {};
+            mmapi_warn_rate_limited("mt_sync_job", MT_MOD, "could not build a world snapshot: " + string(_ej));
+        }
         if (_s[$ "send_all_at"] != undefined && _rt.frame >= _s.send_all_at) {
             _s.send_all_at = undefined;
             _s.send_all = true;
         }
-        mt_sync_scan();
+        if (array_length(_rt.peer_ids) > 0) {
+            mt_sync_scan();
+        } else if (_s.grid != undefined) {
+            // Nobody to tell: whoever joins gets a snapshot, and the first scan
+            // after that starts from what is there then.
+            _s.grid = undefined;
+            _s.far_sigs = {};
+        }
         if (_rt.frame % 60 == 7) { mt_sync_retry_tick(_s); }
         return;
     }
 
-    if (_s.want_snapshot && !(_s[$ "gave_up"] ?? false) && _rt.frame - _s.requested_frame > 600) {
+    // First what is here already: every request costs the host a whole snapshot,
+    // and the morning's is often waiting when this player wakes up.
+    mt_sync_try_apply_pending();
+    if (_s.want_snapshot && !(_s[$ "gave_up"] ?? false) && _s.pending[$ "world"] == undefined && _rt.frame - _s.requested_frame > 600) {
         _s.requested_frame = _rt.frame;
         mt_send(MT_TO_HOST, { t: "wreq" });
     }
-    mt_sync_try_apply_pending();
     // Between its own new day and the host's morning snapshot a guest stands in
     // a morning of its own simulating: nothing done there is the farm's (V15).
     if (_s.adopted && mt_night_state().morning == undefined) { mt_sync_scan(); }

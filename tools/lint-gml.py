@@ -4,7 +4,7 @@
 Rules (see AGENTS.md, "Rules for working on the mod"):
   - no `noone` (does not exist in this dialect; use undefined)
   - top-level functions start with `mt_` or `__mt_`
-  - `mod` is reserved: not usable as an identifier
+  - `mod` and `todo` are reserved: not usable as identifiers
   - every called `mt_*` function is defined in the mod
   - every game-to-game message type sent (`t: "x"`) has a handler, and every
     handler case has a sender (system messages from the companion excepted)
@@ -95,6 +95,8 @@ def main() -> int:
                 if after[:1].isalnum() or after[:1] in "(_":
                     continue
             bad(p, line_of(m.start()), "`mod` is a reserved word; use another name")
+        for m in re.finditer(r"\btodo\b", code):
+            bad(p, line_of(m.start()), "`todo` is a reserved word; the game does not boot (the compile check misses it)")
         for m in re.finditer(r"(?<![\w.])(mt_\w+)\s*\(", code):
             if m.group(1) not in defined:
                 bad(p, line_of(m.start()), f"call to undefined function {m.group(1)}")

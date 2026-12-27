@@ -23,7 +23,7 @@ Finished review notes (N, R, V, X, Y findings) are in git history:
 | --- | --- |
 | up to `1.6.0` | tagged; what each held is in git history (`git log --oneline v1.6.0`) |
 | `1.6.1` | the V findings of the 1.6.0 review and the X fix pass (wire change: `MT_PROTO` 14, new game messages `wg`, `mq`, `mr`, `bq`, `dc` and fields `hk`, `us`, `hp`, snapshot `daycare`; everyone must update); tagged `v1.6.1` |
-| `1.6.2` | Y findings after 1.6.1 and the shared town rank (wire change: `MT_PROTO` 29 (also item field `dpp`, `wo` field `dp`, `ms` field `o`, `hi` fields `gv` `mods`, `ps` fields `mn` `mt` and pose fields `mf` `mox` `moy` for a mount, `bx` `by` `bs` `bi` for a bobber, `fg` for Fire Breath, `pl` `pli` for a pet's coat), new game messages `mk`, `ch`, `ms`, `pk`, `tq`, `tg`, `bn`, `rg`, `rt`, `dc` decided by the host, `wu` field `sc`, `ft`, `an` fields `bt` `bw` `o`; everyone must update); on `main`, not tagged yet |
+| `1.6.2` | Y findings after 1.6.1 and the shared town rank (wire change: `MT_PROTO` 30 (also `hi` field `pl` and `gr` field `pd` for an unpaid shipping share, also item field `dpp`, `wo` field `dp`, `ms` field `o`, `hi` fields `gv` `mods`, `ps` fields `mn` `mt` and pose fields `mf` `mox` `moy` for a mount, `bx` `by` `bs` `bi` for a bobber, `fg` for Fire Breath, `pl` `pli` for a pet's coat), new game messages `mk`, `ch`, `ms`, `pk`, `tq`, `tg`, `bn`, `rg`, `rt`, `dc` decided by the host, `wu` field `sc`, `ft`, `an` fields `bt` `bw` `o`; everyone must update); on `main`, not tagged yet |
 
 ## Release checklist
 
@@ -129,7 +129,8 @@ actual game folder.
    functions so the shortcut matches real progress. `stop` the playtest
    before running `tools/gametest.py`.
 4. GML dialect rules that have already cost time (all verified in this game):
-   - `mod` is a reserved word. `noone` does not exist: use `undefined`.
+   - `mod` and `todo` are reserved words (with `todo` as a name the game does
+     not boot, and `check-gml.sh` misses it). `noone` does not exist: use `undefined`.
    - Reading a missing struct field with `.` throws: use `s[$ "field"]`.
    - Every function you call must exist, or the whole mod fails to compile.
      Never call another mod's functions.
@@ -449,7 +450,7 @@ with the code; `tools/lint-gml.py` checks that every type has a handler.
 
 | t | From -> to | Reliable | Phase | Meaning |
 | --- | --- | --- | --- | --- |
-| `hi` | any -> all | yes | shipped (+`fh` in 1.4) | name, farm, appearance; `fh` = the farmhand id (empty for the host); `run` = the sending game process (1.6); `hk` = the host's farm key, pinned by a farmhand (1.6.1); `gv` = the game's version and `mods` = the other MOMI mods and versions (1.6.2): a farmhand leaves on a host with another `gv`, a different `mods` only warns |
+| `hi` | any -> all | yes | shipped (+`fh` in 1.4) | name, farm, appearance; `fh` = the farmhand id (empty for the host); `run` = the sending game process (1.6); `hk` = the host's farm key, pinned by a farmhand (1.6.1); `gv` = the game's version and `mods` = the other MOMI mods and versions (1.6.2): a farmhand leaves on a host with another `gv`, a different `mods` only warns; `pl` = 1 while this game still has a shipping share to pay itself (1.6.2) |
 | `p` | any -> all | no | shipped (+`q` in 7, +`mf` `mox` `moy` `bx` `by` `bs` `bi` `px` `py` `ps` `pi` `pf` in 1.6.2) | pose; while riding `mf` = the mount's frame and `mox` `moy` = how much higher the rider sits; while a bobber is cast `bx` `by` = where it lies, `bs` `bi` = its sprite and frame; `fg` = 1 while the sender breathes fire (the others glow its copy); `px` `py` `ps` `pi` `pf` = the sender's pet (position, sprite, frame, facing) when it has one out, `pl` `pli` = its coat palette (sprite and index), which the other game applies through a renderable |
 | `ps` | any -> all | yes | shipped (+`mn` `mt` in 1.6.2) | held item, tool, attachment; while riding `mn` = the mount's sprite and `mt` = its front part, drawn under and over the rider on the other copy |
 | `tm` | host -> all | yes | shipped, changed in 1 and 8 | calendar, session time, pause, weather; `us` = 1 while the weather comes from a spell, which a guest copies without watering (1.6.1); `fb` = the host's "can burn fruit trees" setting, which a guest takes while in the session (1.6.2) |
@@ -465,7 +466,7 @@ with the code; `tools/lint-gml.py` checks that every type has a handler.
 | `an` | any -> all | yes | 5 | animal care state; `hp` = heart points (1.6.1); `bt` `bw` = a breeding treat was given, and the partner's idx or -1 (1.6.2); `o` = 1 let out, 0 brought in (1.6.2) |
 | `id` `ic` `cg` `cd` `ix` `il` | see 6 | yes | 6, 7 | dropped items (announce, claim, granted, denied, gone, list) |
 | `kl` `kg` `kd` `kr` | see 6 | yes | 6 | chest lock (request, granted, denied, release) |
-| `gr` | guest -> host | yes | 4, changed in 1.4 | own gold `g` and farmhand id `fh`, into the host's ledger (separate mode; in shared mode only a farmhand's first report counts, and joins the pool) |
+| `gr` | guest -> host | yes | 4, changed in 1.4 | own gold `g` and farmhand id `fh`, into the host's ledger (separate mode; in shared mode only a farmhand's first report counts, and joins the pool); `pd` = the night whose shipping share it was last paid (1.6.2): the host then forgets what it noted as `owed` in the ledger |
 | `wu` | host -> all | yes | 5 (+`sc` in 1.6.2) | unlocked world mods; `sc` = the unlock-only story scenes the host has seen (DESIGN section 3) |
 | `wg` | guest -> host | yes | 1.6.1 | world mods this guest unlocked, sent after its first `wu`; the host fulfills them |
 | `mq` `mr` | guest -> host, host -> guest | yes | 1.6.1 | a late arrival asks for the removals on its mine floor; the host answers with their roots |

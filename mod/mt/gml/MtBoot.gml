@@ -12,7 +12,7 @@
 #macro MT_VERSION "1.6.2"
 // Bumped whenever game-to-game messages change shape. Peers with a different
 // value are refused by the companion before they ever reach the game.
-#macro MT_PROTO 29
+#macro MT_PROTO 30
 #macro MT_CONFIG_VERSION 2
 
 #macro MT_TO_ALL -1
@@ -57,6 +57,7 @@ function __mt_rt() {
             look_sent_key: "",
             pose_sent: undefined,
             pose_sent_frame: -100000,
+            pose_resends: 0,
             state_sent_key: "",
 
             // --- world (MtWorld.gml) ---

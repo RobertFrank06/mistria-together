@@ -252,6 +252,9 @@ function mt_progress_host_build(_d) {
         if (_out == undefined) { mt_warn("build request: the building could not be written at " + string(_x) + "," + string(_y)); return "write failed"; }
         _out.name = local_get(NODE_PROTOTYPES[_proto.building_on_finish].name);
         global.__buildings = undefined;
+        // The scan only sees this when the host stands on the farm: everybody
+        // gets the building with a fresh snapshot, wherever the host is.
+        mt_sync_state().send_all_at = __mt_rt().frame + 60;
         mt_log("build request: finished a building at " + string(_x) + "," + string(_y));
         return "";
     } catch (_e) {

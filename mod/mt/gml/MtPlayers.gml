@@ -18,6 +18,11 @@
 #macro obj_mt_player object("obj_mt_player")
 #macro MT_POSE_KEEPALIVE 30
 #macro MT_TELEPORT_DISTANCE 56
+// How far past the newest pose a walking player is drawn on, in frames, while
+// the next one is late; and how often a pose is repeated after a stop, so that
+// one lost packet does not leave the copy walking on or standing short.
+#macro MT_EXTRAPOLATE_FRAMES 6
+#macro MT_STOP_RESENDS 2
 
 // ---------------------------------------------------------------------------
 // Local player -> network
@@ -116,6 +121,7 @@ function mt_players_send_hello(_to) {
         hk: mt_farm_host_key(),
         fh: mt_farm_fhid(),
         run: mt_run_id(),
+        pl: mt_money_state().plan != undefined ? 1 : 0,
         ver: MT_VERSION,
         gv: mt_players_game_version(),
         mods: mt_players_mod_list(),
@@ -215,6 +221,8 @@ function mt_players_tick() {
         if (_look_key != _rt.look_sent_key) { mt_players_send_hello(MT_TO_ALL); }
     }
 
+    // Nobody to tell (a newcomer is sent everything when it joins).
+    if (array_length(_rt.peer_ids) == 0) { return; }
     if (_rt.frame % _cfg.send_interval != 0) { return; }
 
     var _state = mt_players_local_state();
@@ -292,8 +300,13 @@ function mt_players_tick() {
         && _last[$ "mf"] == _pose[$ "mf"] && _last[$ "moy"] == _pose[$ "moy"]
         && _last[$ "bx"] == _pose[$ "bx"] && _last[$ "by"] == _pose[$ "by"] && _last[$ "bs"] == _pose[$ "bs"] && _last[$ "bi"] == _pose[$ "bi"] && _last[$ "fg"] == _pose[$ "fg"]
         && _last[$ "px"] == _pose[$ "px"] && _last[$ "py"] == _pose[$ "py"] && _last[$ "ps"] == _pose[$ "ps"] && _last[$ "pi"] == _pose[$ "pi"] && _last[$ "pl"] == _pose[$ "pl"] && _last[$ "pli"] == _pose[$ "pli"]) {
+        if ((_rt[$ "pose_resends"] ?? 0) < MT_STOP_RESENDS) {
+            _rt.pose_resends += 1;
+            mt_send(MT_TO_ALL, _pose, true);
+        }
         return;
     }
+    _rt.pose_resends = 0;
     // "h" tells receivers we stood still since the previous pose, so they hold
     // the old position until just before this one instead of sliding slowly.
     if (_last != undefined && _since > _cfg.send_interval * 2) { _pose.h = 1; }
@@ -345,10 +358,15 @@ function mt_players_on_pose(_peer, _d) {
     }
     if (_n > 0 && _d[$ "h"] == 1) {
         var _prev = _buf[_n - 1];
-        if (_s - 1 > _prev.s) {
-            array_push(_buf, { s: _s - 1, x: _prev.x, y: _prev.y, z: _prev.z, c: _prev.c, a: _prev.a, f: _prev.f, m: _prev.m, mf: _prev[$ "mf"], mox: _prev[$ "mox"], moy: _prev[$ "moy"], bx: _prev[$ "bx"], by: _prev[$ "by"], bs: _prev[$ "bs"], bi: _prev[$ "bi"], px: _prev[$ "px"], py: _prev[$ "py"], ps: _prev[$ "ps"], pi: _prev[$ "pi"], pf: _prev[$ "pf"], pl: _prev[$ "pl"], pli: _prev[$ "pli"], fg: _prev[$ "fg"] });
+        // This pose already holds one send interval of walking: hold until then,
+        // or those steps are played in a single frame.
+        var _hs = _s - mt_config().send_interval;
+        if (_hs > _prev.s) {
+            array_push(_buf, { s: _hs, x: _prev.x, y: _prev.y, z: _prev.z, c: _prev.c, a: _prev.a, f: _prev.f, m: _prev.m, mf: _prev[$ "mf"], mox: _prev[$ "mox"], moy: _prev[$ "moy"], bx: _prev[$ "bx"], by: _prev[$ "by"], bs: _prev[$ "bs"], bi: _prev[$ "bi"], px: _prev[$ "px"], py: _prev[$ "py"], ps: _prev[$ "ps"], pi: _prev[$ "pi"], pf: _prev[$ "pf"], pl: _prev[$ "pl"], pli: _prev[$ "pli"], fg: _prev[$ "fg"] });
         }
     }
+    var _m = array_length(_buf);
+    _peer.moving = _m > 0 && _d[$ "a"] == _buf[_m - 1].a && (_d.x != _buf[_m - 1].x || _d.y != _buf[_m - 1].y);
     array_push(_buf, {
         s: _s, x: _d.x, y: _d.y,
         z: is_numeric(_d[$ "z"]) ? _d.z : 0,
@@ -464,10 +482,10 @@ function mt_ghost_pet_update(_g) {
         _r.alpha = 0.0;
         _r.animation = string_to_asset(_sm.ps);
         _r.animation_frame = is_numeric(_sm[$ "pi"]) ? _sm.pi : 0;
-        _r.x = _sm.px;
-        _r.y = _sm.py;
+        _r.x = _g[$ "mt_pet_x"] ?? _sm.px;
+        _r.y = _g[$ "mt_pet_y"] ?? _sm.py;
         _r.x_scale = (_sm[$ "pf"] ?? 1) < 0 ? -1 : 1;
-        _r.depth = get_instance_depth(_sm.py);
+        _r.depth = get_instance_depth(_r.y);
         _r.depth_sub_offset = 0;
         if (_fresh) { _r.teleport(); }
     } catch (_e) {
@@ -496,7 +514,12 @@ function mt_ghost_set_pose(_g, _sample) {
             if (_a == AnimationName.FishCast) { try { _par.set_base_hold_on_last_frame(); } catch (_ehf) {} }
         } else if (is_numeric(_sample.f) && _sample != _g.mt_sample) {
             // Same animation: nudge the frame only when we drifted visibly.
-            if (abs(_par.base_current_frame_index() - _sample.f) > 1) { _par.base_to_frame(_a, _sample.f); }
+            var _off = abs(_par.base_current_frame_index() - _sample.f);
+            // The last and the first frame of a walk are neighbours, not far apart.
+            if (_a == AnimationName.Walk || _a == AnimationName.Run) {
+                _off = min(_off, abs(array_length(_par.slots[AnimationSlot.BaseArmLeft].base.animation) - _off));
+            }
+            if (_off > 1) { _par.base_to_frame(_a, _sample.f); }
         }
     }
     var _m = _sample.m;
@@ -538,7 +561,13 @@ function mt_ghost_step(_g) {
     if (_n == 0) { return; }
 
     var _delay = mt_config().smoothing_frames;
-    var _latest = _buf[_n - 1].s;
+    var _moving = _peer.moving;
+    var _newest = _buf[_n - 1].s;
+    var _latest = _newest;
+    // A player standing still sends a pose only every MT_POSE_KEEPALIVE frames.
+    // Their time runs on all the same: otherwise the playback is ahead or
+    // behind by a random amount when they walk again, and stutters.
+    if (!_moving) { _latest += min(_rt.frame - _peer.last_pose_frame, MT_POSE_KEEPALIVE); }
     if (_g.mt_play < 0 || _latest - _g.mt_play > 90 || _g.mt_play - _latest > 30) {
         _g.mt_play = _latest - _delay;
     } else {
@@ -546,9 +575,11 @@ function mt_ghost_step(_g) {
         var _lag = _latest - _g.mt_play;
         _g.mt_play += 1 + clamp((_lag - _delay) * 0.04, -0.3, 0.6);
     }
+    if (_moving) { _g.mt_play = min(_g.mt_play, _newest + MT_EXTRAPOLATE_FRAMES); }
     var _play = _g.mt_play;
 
     while (_n >= 2 && _buf[1].s <= _play) {
+        if (_n == 2 && _moving) { break; }  // keep two to walk on from
         array_delete(_buf, 0, 1);
         _n -= 1;
     }
@@ -557,17 +588,31 @@ function mt_ghost_step(_g) {
     var _ny = _a.y;
     var _nz = _a.z;
     var _pose = _a;
+    var _px = _a[$ "px"];
+    var _py = _a[$ "py"];
     if (_n >= 2 && _play > _a.s) {
         var _b = _buf[1];
-        var _t = (_play - _a.s) / (_b.s - _a.s);
-        if (abs(_b.x - _a.x) > MT_TELEPORT_DISTANCE || abs(_b.y - _a.y) > MT_TELEPORT_DISTANCE) {
+        var _t = min((_play - _a.s) / (_b.s - _a.s), _moving ? 1 + MT_EXTRAPOLATE_FRAMES / (_b.s - _a.s) : 1);
+        // A rider covers that distance by itself when some poses are lost.
+        var _warp = max(MT_TELEPORT_DISTANCE, 4 * (_b.s - _a.s));
+        if (abs(_b.x - _a.x) > _warp || abs(_b.y - _a.y) > _warp) {
             _t = 1;     // a warp, not a walk: do not slide across the map
         }
         _nx = lerp(_a.x, _b.x, _t);
         _ny = lerp(_a.y, _b.y, _t);
         _nz = lerp(_a.z, _b.z, _t);
         if (_t >= 0.5) { _pose = _b; }
+        if (is_numeric(_px) && is_numeric(_py) && is_numeric(_b[$ "px"]) && is_numeric(_b[$ "py"])
+            && abs(_b.px - _px) <= _warp && abs(_b.py - _py) <= _warp) {
+            _px = lerp(_px, _b.px, min(_t, 1));
+            _py = lerp(_py, _b.py, min(_t, 1));
+        } else if (_t >= 0.5) {
+            _px = _b[$ "px"];
+            _py = _b[$ "py"];
+        }
     }
+    _g.mt_pet_x = _px;
+    _g.mt_pet_y = _py;
     _g.x = _nx;
     _g.y = _ny;
     _g.z = _nz;
@@ -663,7 +708,7 @@ function mt_ghost_draw(_g, _draw_x, _draw_y) {
     var _smq = _g.mt_sample;
     if (_smq != undefined && (_g[$ "mt_pet_r"] == undefined || !is_string(_smq[$ "pl"])) && is_numeric(_smq[$ "px"]) && is_string(_smq[$ "ps"])) {
         try {
-            draw_sprite_ext(string_to_asset(_smq.ps), is_numeric(_smq[$ "pi"]) ? _smq.pi : 0, _smq.px, _smq.py, _smq[$ "pf"] ?? 1, 1, 0, c_white, 1);
+            draw_sprite_ext(string_to_asset(_smq.ps), is_numeric(_smq[$ "pi"]) ? _smq.pi : 0, _g[$ "mt_pet_x"] ?? _smq.px, _g[$ "mt_pet_y"] ?? _smq.py, _smq[$ "pf"] ?? 1, 1, 0, c_white, 1);
         } catch (_epd) { mmapi_warn_rate_limited("mt_pet_draw", MT_MOD, "could not draw a pet: " + string(_epd)); }
     }
     // The bobber the other player cast, if any.

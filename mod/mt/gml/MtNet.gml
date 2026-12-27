@@ -39,6 +39,7 @@ function mt_net_add_peer(_id, _name) {
         buf: [],                // pose samples waiting to be played back
         last_s: -1,             // newest sample sequence seen
         last_pose_frame: 0,
+        moving: false,          // between the two newest poses
     };
     _rt.peers[$ _key] = _peer;
     array_push(_rt.peer_ids, _id);

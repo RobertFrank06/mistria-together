@@ -45,6 +45,10 @@ function mt_ipc_write(_name, _text) {
     if (mt_dev_fails_write(_name)) { return false; }
     try {
         save_text_file(_tmp, _text);
+        if (!file_exists(_tmp)) {
+            mmapi_warn_rate_limited("mt_ipc_write", MT_MOD, "ipc write failed (" + _name + "): the file could not be written");
+            return false;
+        }
         file_rename(_tmp, _dest);
         if (file_exists(_tmp)) {
             // The rename did not happen. Windows refuses to rename over an
@@ -53,8 +57,11 @@ function mt_ipc_write(_name, _text) {
             if (file_exists(_dest)) { file_delete(_dest); }
             file_rename(_tmp, _dest);
         }
-        if (file_exists(_tmp) || !file_exists(_dest)) {
-            try { if (file_exists(_tmp)) { file_delete(_tmp); } } catch (_e2) {}
+        // The file having left its temporary name is the proof. Not that it is
+        // at the new one: the companion may have read and deleted it already,
+        // and writing it again would lose what is added to it.
+        if (file_exists(_tmp)) {
+            try { file_delete(_tmp); } catch (_e2) {}
             mmapi_warn_rate_limited("mt_ipc_write", MT_MOD, "ipc write failed (" + _name + "): the file could not be renamed into place");
             return false;
         }

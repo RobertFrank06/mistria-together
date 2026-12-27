@@ -291,6 +291,26 @@ function mt_dev_run(_cmd) {
             // Glide the player by (dx, dy) pixels per frame for `frames` frames.
             _dev.move = { dx: _cmd.dx, dy: _cmd.dy, frames: _cmd.frames };
             break;
+        case "room_compare":
+            // Every room but the farm, written by the sliced serializer and by
+            // the game's own: how many differ. `budget` 0 stops after each column.
+            var _rcj = {};
+            var _rcn = 0;
+            var _rcbad = [];
+            for (var _rci = 0; _rci < LocationId.LEN; _rci++) {
+                if (_rci == LocationId.Dungeon || _rci == LocationId.Farm || GRIDS[_rci] == undefined || LOCATIONS[_rci].serializable == false) { continue; }
+                var _rct = undefined;
+                while (_rct == undefined) {
+                    _rct = mt_sync_job_room(_rcj, GRIDS[_rci], _rci, 0);
+                    // As the game does between two frames.
+                    var _rcp = GRIDS[_rci].node_parent;
+                    for (var _rck = 0; _rck < array_length(_rcp); _rck += 7) { if (_rcp[_rck] != undefined) { _rcp[_rck].last_update = -5; } }
+                }
+                _rcn += 1;
+                if (json_stringify(json_parse(_rct)) != json_stringify(json_parse(json_stringify(mt_sync_grid_data(GRIDS[_rci]).data)))) { array_push(_rcbad, _rci); }
+            }
+            _val = { rooms: _rcn, bad: _rcbad };
+            break;
         case "digest":
             _val = { lines: mt_sync_digest(_cmd[$ "scope"] ?? "near", _cmd[$ "radius"] ?? 14) };
             break;
@@ -2532,6 +2552,7 @@ function mt_sync_dev_state() {
         applied: _s.applied,
         want: _s.want_snapshot,
         snaps: _s.snap_seq,
+        snap_worst_us: _s[$ "job_worst_us"],   // longest frame of the last snapshot built
         sent: _s.sent,
         received: _s.received,
         scan_us: round(_s.scan_us),

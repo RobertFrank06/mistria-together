@@ -42,7 +42,23 @@ function mt_items_reset() {
         var _sm = ANCHOR.get_menu(Menu.Storage);
         if (_sm != undefined) { _sm.close(); }
     } catch (_e) {}
+    mt_items_give_back();
     __mt_rt().items = undefined;
+}
+
+// Host: playing on alone, or no longer hosting. The items this mod keeps track
+// of for rooms nobody stands in go back to the game's own lists, or they would
+// be gone: the list lives only as long as others are here.
+function mt_items_give_back() {
+    var _it = __mt_rt()[$ "items"];
+    if (_it == undefined || array_length(struct_get_names(_it.meta)) == 0) { return; }
+    try { mt_items_park_untaken(); }
+    catch (_e) { mmapi_warn_rate_limited("mt_items_give_back", MT_MOD, "could not give items back to their rooms: " + string(_e)); }
+    _it.live = {};
+    _it.meta = {};
+    _it.tracked = {};
+    _it.by_inst = {};
+    _it.drops = [];
 }
 
 function mt_items_active() {
@@ -82,7 +98,6 @@ function mt_items_serialize(_inst) {
 // Tag the instances a drop just created and announce them.
 function mt_items_tag_new() {
     var _it = mt_items_state();
-    var _rt = __mt_rt();
     var _drops = _it.drops;
     _it.drops = [];
     if (array_length(_drops) == 0) { return; }
@@ -95,23 +110,26 @@ function mt_items_tag_new() {
             if (point_distance(_cand.x, _cand.y, _drops[_d].x, _drops[_d].y) < 48) { array_push(_fresh, _cand); break; }
         }
     }
-    for (var _f = 0; _f < array_length(_fresh); _f++) {
-        var _inst = _fresh[_f];
-        _it.counter += 1;
-        var _gid = string(_rt.self_id) + "-" + string(_it.sess) + "-" + string(_it.counter);
-        _it.by_inst[$ string(_inst.id)] = _gid;
-        _it.dbg_tagged += 1;
-        _it.tracked[$ _gid] = { claim: "none" };
-        if (mt_is_host()) { _it.live[$ _gid] = true; }
-        var _msg = {
-            t: "id", gid: _gid, g: mt_sync_grid_ref(GRID), x: _inst.x, y: _inst.y,
-            fx: _inst.final_x, fy: _inst.final_y, items: mt_items_serialize(_inst),
-        };
-        if (mt_is_host()) { _it.meta[$ _gid] = _msg; }
-        try {
-            mt_send(MT_TO_ALL, _msg);
-        } catch (_e) { mmapi_warn_rate_limited("mt_items_id", MT_MOD, "could not announce a dropped item: " + string(_e)); }
-    }
+    for (var _f = 0; _f < array_length(_fresh); _f++) { mt_items_tag(_fresh[_f]); }
+}
+
+// Give one item on the ground an id and tell the others about it.
+function mt_items_tag(_inst) {
+    var _it = mt_items_state();
+    _it.counter += 1;
+    var _gid = string(__mt_rt().self_id) + "-" + string(_it.sess) + "-" + string(_it.counter);
+    _it.by_inst[$ string(_inst.id)] = _gid;
+    _it.dbg_tagged += 1;
+    _it.tracked[$ _gid] = { claim: "none" };
+    if (mt_is_host()) { _it.live[$ _gid] = true; }
+    var _msg = {
+        t: "id", gid: _gid, g: mt_sync_grid_ref(GRID), x: _inst.x, y: _inst.y,
+        fx: _inst.final_x, fy: _inst.final_y, items: mt_items_serialize(_inst),
+    };
+    if (mt_is_host()) { _it.meta[$ _gid] = _msg; }
+    try {
+        mt_send(MT_TO_ALL, _msg);
+    } catch (_e) { mmapi_warn_rate_limited("mt_items_id", MT_MOD, "could not announce a dropped item: " + string(_e)); }
 }
 
 function mt_items_on_id(_peer, _d) {
@@ -157,13 +175,22 @@ function mt_items_spawn(_d) {
 function mt_items_restore(_to, _g = undefined) {
     var _it = mt_items_state();
     var _here = json_stringify(is_array(_g) ? _g : mt_sync_grid_ref(GRID));
+    var _mine = _to == __mt_rt().self_id;
+    var _by = _it.by_inst;
+    var _present = {};          // looked up once, not once per item
+    if (_mine) {
+        with (obj_item) {
+            var _pg = _by[$ string(id)];
+            if (_pg != undefined) { _present[$ _pg] = true; }
+        }
+    }
     var _names = struct_get_names(_it.meta);
     for (var _i = 0; _i < array_length(_names); _i++) {
         var _gid = _names[_i];
         var _d = _it.meta[$ _gid];
         if (_it.live[$ _gid] != true || json_stringify(_d.g) != _here) { continue; }
-        if (_to == __mt_rt().self_id) {
-            if (mt_items_find(_gid) == undefined) { mt_items_spawn(_d); }
+        if (_mine) {
+            if (_present[$ _gid] == undefined) { mt_items_spawn(_d); }
         } else {
             mt_send(_to, _d);
         }
@@ -175,6 +202,8 @@ function mt_items_scan_pickups() {
     var _it = mt_items_state();
     var _all = mt_items_all();
     var _seen = {};
+    // Forgetting items that are gone can wait a moment; a pickup cannot.
+    var _tidy = __mt_rt().frame % 15 == 0;
     for (var _i = 0; _i < array_length(_all); _i++) {
         var _inst = _all[_i];
         // An item destroyed since the list was made (picked up by the game
@@ -185,7 +214,7 @@ function mt_items_scan_pickups() {
         if (_gid == undefined) { continue; }
         var _t = _it.tracked[$ _gid];
         if (_t == undefined) { continue; }
-        _seen[$ _gid] = true;
+        if (_tidy) { _seen[$ _gid] = true; }
         try {
             if (_inst.kill_timer == -1 || _t.claim == "granted") { continue; }
             var _kt = _inst.kill_target;
@@ -199,6 +228,7 @@ function mt_items_scan_pickups() {
         // The host's answer can come at once and destroy the item (a claim lost).
         if (_t.claim == "pending" && instance_exists(_inst)) { _inst.kill_timer = max(_inst.kill_timer, 3); }
     }
+    if (!_tidy) { return; }
     var _names = struct_get_names(_it.tracked);
     for (var _n = 0; _n < array_length(_names); _n++) {
         if (_seen[$ _names[_n]] == undefined) { struct_remove(_it.tracked, _names[_n]); }
@@ -241,7 +271,11 @@ function mt_items_chest_key(_node) {
 
 // object.interact: storage chests and the shipping bin are used by one player at a time.
 function mt_items_on_interact(_node) {
-    if (!mt_night_active()) { return undefined; }
+    if (!mt_night_active()) {
+        // Nobody to lock it against yet; see mt_items_lock_open_chest.
+        if (_node.prototype[$ "interaction_chest"] != undefined) { mt_items_state().solo_node = _node; }
+        return undefined;
+    }
     try {
         if (_node.object_id == ObjectId.TesseraeTree) { return mt_items_tree_interact(_node); }
         if (_node.prototype.interaction_chest == undefined || !mt_sync_grid_shared(GRID)) { return undefined; }
@@ -388,6 +422,37 @@ function mt_items_on_leave(_id) {
     for (var _i = 0; _i < array_length(_names); _i++) {
         if (_it.locks[$ _names[_i]] == _id) { struct_remove(_it.locks, _names[_i]); }
     }
+    if (array_length(__mt_rt().peer_ids) == 0) {
+        mt_items_give_back();
+        _it.company = false;
+    }
+}
+
+// Host, when the first other player arrives: what already lies in this room
+// was dropped while nobody was here to be told, so announce it now. (Items in
+// the other rooms are found by mt_items_adopt_lost.)
+function mt_items_tag_loose() {
+    var _it = mt_items_state();
+    if (!mt_is_host() || !mt_items_active() || GRID.location_id == LocationId.Dungeon) { return; }
+    var _all = mt_items_all();
+    for (var _i = 0; _i < array_length(_all); _i++) {
+        if (_it.by_inst[$ string(_all[_i].id)] == undefined && _all[_i].kill_timer == -1) { mt_items_tag(_all[_i]); }
+    }
+}
+
+// Host: a chest opened before anybody joined was never locked, and a newcomer
+// could open it too: the host would then be moving items in a copy that is gone.
+function mt_items_lock_open_chest() {
+    var _it = mt_items_state();
+    if (!mt_is_host() || _it.held != "" || _it.lock_wait != "" || !mt_sync_grid_shared(GRID)) { return; }
+    var _node = _it[$ "solo_node"];     // the menu itself does not say, for the bin
+    _it.solo_node = undefined;
+    if (_node == undefined || ANCHOR.get_menu(Menu.Storage) == undefined) { return; }
+    var _key = mt_items_chest_key(_node);
+    if (_it.locks[$ _key] != undefined) { return; }
+    _it.locks[$ _key] = __mt_rt().self_id;
+    _it.held = _key;
+    _it.held_node = _node;
 }
 
 // --- plumbing -----------------------------------------------------------------------------------
@@ -408,15 +473,15 @@ function mt_items_scene_edge(_cut) {
 function mt_items_drop_untagged_twins() {
     var _it = mt_items_state();
     var _all = mt_items_all();
-    var _n = array_length(_all);
-    if (_n < 2) { return; }
-    for (var _i = 0; _i < _n; _i++) {
-        var _a = _all[_i];
-        if (_it.by_inst[$ string(_a.id)] != undefined) { continue; }
-        for (var _j = 0; _j < _n; _j++) {
-            if (_j == _i) { continue; }
-            var _b = _all[_j];
-            if (_it.by_inst[$ string(_b.id)] == undefined) { continue; }
+    var _tagged = [];
+    var _loose = [];
+    for (var _k = 0; _k < array_length(_all); _k++) {
+        array_push(_it.by_inst[$ string(_all[_k].id)] == undefined ? _loose : _tagged, _all[_k]);
+    }
+    for (var _i = 0; _i < array_length(_loose); _i++) {
+        var _a = _loose[_i];
+        for (var _j = 0; _j < array_length(_tagged); _j++) {
+            var _b = _tagged[_j];
             if (point_distance(_a.x, _a.y, _b.x, _b.y) < 32 && _a.item_id == _b.item_id) {
                 _a.picked_up = true;
                 instance_destroy(_a);
@@ -449,16 +514,14 @@ function mt_items_seg_dist(_px, _py, _ax, _ay, _bx, _by) {
 }
 
 // The live tracked item in grid `_ref` that entry `_e` is the game's copy of.
-function mt_items_live_match(_ref, _e, _used) {
+function mt_items_live_match(_ref, _e, _used, _names) {
     var _it = mt_items_state();
-    var _key = json_stringify(_ref);
     var _iid = _e.items.first().item_id;
-    var _names = struct_get_names(_it.meta);
     for (var _i = 0; _i < array_length(_names); _i++) {
         var _gid = _names[_i];
         if (_used[$ _gid] != undefined || _it.live[$ _gid] != true) { continue; }
         var _d = _it.meta[$ _gid];
-        if (json_stringify(_d.g) != _key) { continue; }
+        if (!is_array(_d.g) || _d.g[0] != _ref[0] || _d.g[1] != _ref[1]) { continue; }
         // Anywhere on its flight from where it was dropped to where it lands
         // (the game parks it where it is, even mid-air).
         var _near = mt_items_seg_dist(_e.x, _e.y, _d.x, _d.y, _d.fx, _d.fy) < 8;
@@ -474,10 +537,11 @@ function mt_items_adopt_grid(_grid) {
     var _it = mt_items_state();
     var _ref = mt_sync_grid_ref(_grid);
     var _used = {};
+    var _known = struct_get_names(_it.meta);    // before this room's own are added
     for (var _k = 0; _k < _lost.count(); _k++) {
         var _e = _lost.get(_k);
         if (_e.items.count() == 0) { continue; }
-        var _twin = mt_items_live_match(_ref, _e, _used);
+        var _twin = mt_items_live_match(_ref, _e, _used, _known);
         if (_twin != undefined) { _used[$ _twin] = true; continue; }
         var _items = [];
         for (var _j = 0; _j < _e.items.count(); _j++) { var _se2 = _e.items.get(_j).serialize(); mt_photo_pack_item(_se2); array_push(_items, _se2); }
@@ -505,7 +569,7 @@ function mt_items_adopt_lost() {
 // back into their room's `lost_items`, where the game keeps (and saves) them
 // overnight. The next day they are tracked again.
 function mt_items_park_untaken() {
-    if (!mt_is_host()) { return; }
+    // Only a host fills `meta`; it may have stopped being one just now.
     var _it = mt_items_state();
     var _names = struct_get_names(_it.meta);
     for (var _i = 0; _i < array_length(_names); _i++) {
@@ -559,6 +623,12 @@ function mt_items_room_edge() {
 
 function mt_items_tick() {
     if (!mt_night_active()) { return; }
+    var _st = mt_items_state();
+    if (_st[$ "company"] != true) {
+        _st.company = true;
+        try { mt_items_tag_loose(); mt_items_lock_open_chest(); }
+        catch (_e0) { mmapi_warn_rate_limited("mt_items_company", MT_MOD, "could not share what was here before: " + string(_e0)); }
+    }
     try { mt_items_tag_new(); }
     catch (_e1) { mmapi_warn_rate_limited("mt_items_tag", MT_MOD, "items tag failed: " + string(_e1)); }
     try { mt_items_scan_pickups(); }
