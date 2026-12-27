@@ -63,6 +63,21 @@ enum Command {
     /// downloads) folder. It holds no saves and no password; the logs name the
     /// addresses you hosted or joined.
     Logs,
+    /// Try the Steam connection by itself, with Steam running. Shows your
+    /// address and which friends are in the game; with `--to`, measures the
+    /// connection to a friend who runs this command too.
+    #[command(hide = true)]
+    SteamTest {
+        /// The friend's address (`steam:...`), as their window shows it.
+        #[arg(long, value_name = "ADDRESS")]
+        to: Option<String>,
+        /// Send this friend an invitation.
+        #[arg(long, value_name = "ADDRESS")]
+        invite: Option<String>,
+        /// How long to stay open.
+        #[arg(long, default_value_t = 300)]
+        seconds: u64,
+    },
     /// Run a standalone relay server. It needs no game: host and guests all
     /// connect to it, so nobody at home has to forward a port.
     Relay {
@@ -104,6 +119,94 @@ fn run_setup(install: bool) -> ! {
     std::process::exit(code)
 }
 
+/// Does Steam let this program talk to a friend's, next to the running game?
+async fn steam_test(to: Option<&str>, invite: Option<&str>, seconds: u64) -> Result<()> {
+    use mistria_together::{steam, tunnel::Event};
+    use std::time::{Duration, Instant};
+    let player = |addr: Option<&str>| match addr {
+        None => Ok(None),
+        Some(a) => match steam::parse_address(a) {
+            Some(id) => Ok(Some(id)),
+            None => bail!("{a} is not an address like steam:7656119..."),
+        },
+    };
+    let (to, invite) = (player(to)?, player(invite)?);
+    let Some(library) = steam::library() else {
+        bail!("the game's Steam library was not found (is the game installed through Steam?)");
+    };
+    let (steam, mut events) = steam::Steam::open(&library, paths::STEAM_APP_ID)?;
+    println!("Steam is open. Your address: {}", steam::address(steam.me));
+    steam.set_farm(Some("Connection test"));
+    for f in steam.friends().iter().filter(|f| f.playing) {
+        println!(
+            "In the game: {} ({}) {:?}",
+            f.name,
+            steam::address(f.id),
+            f.farm
+        );
+    }
+    if let Some(friend) = invite {
+        println!("Invitation sent: {}", steam.invite(friend));
+    }
+    let wire = steam.wire();
+    let start = Instant::now();
+    let mut next = Instant::now();
+    let (mut sent, mut answers) = (0u32, [Vec::new(), Vec::new()]);
+    while start.elapsed() < Duration::from_secs(seconds) {
+        if let Some(friend) = to {
+            if Instant::now() >= next && sent < 100 {
+                next = Instant::now() + Duration::from_millis(100);
+                let mut ping = b"ping".to_vec();
+                ping.extend(start.elapsed().as_micros().to_le_bytes());
+                for reliable in [true, false] {
+                    let result = wire.send(friend, reliable, &ping);
+                    if sent == 0 {
+                        println!("first message (reliable: {reliable}): {result:?}");
+                    }
+                }
+                sent += 1;
+            } else if sent == 100 && next.elapsed() > Duration::from_secs(3) {
+                break;
+            }
+        }
+        for join in steam.take_joins() {
+            println!("Asked to join {join} (Join Game or an invitation)");
+        }
+        let Ok(Some(event)) = tokio::time::timeout(Duration::from_millis(20), events.recv()).await
+        else {
+            continue;
+        };
+        match event {
+            Event::Lost(id) => println!("lost {}", steam::address(id)),
+            Event::Message {
+                from,
+                reliable,
+                mut data,
+            } => {
+                if data.starts_with(b"ping") {
+                    data[..4].copy_from_slice(b"pong");
+                    wire.send(from, reliable, &data);
+                } else if let (true, Some(at)) = (data.starts_with(b"pong"), data.get(4..20)) {
+                    let at = u128::from_le_bytes(at.try_into()?);
+                    answers[usize::from(reliable)]
+                        .push(start.elapsed().as_micros().saturating_sub(at) as f64 / 1000.0);
+                }
+            }
+        }
+    }
+    if to.is_some() {
+        for (name, ms) in ["fast", "reliable"].iter().zip(&mut answers) {
+            ms.sort_by(f64::total_cmp);
+            let mid = ms.get(ms.len() / 2).copied().unwrap_or(f64::NAN);
+            println!(
+                "{name}: {} of {sent} answered, middle {mid:.1} ms",
+                ms.len()
+            );
+        }
+    }
+    Ok(())
+}
+
 #[tokio::main]
 async fn main() -> Result<()> {
     let cli = Cli::parse();
@@ -122,6 +225,15 @@ async fn main() -> Result<()> {
         log!("guests: join <this machine>:{port} from the game's Multiplayer menu");
         wait_for_shutdown().await?;
         return Ok(());
+    }
+
+    if let Some(Command::SteamTest {
+        to,
+        invite,
+        seconds,
+    }) = &cli.command
+    {
+        return steam_test(to.as_deref(), invite.as_deref(), *seconds).await;
     }
 
     if let Some(Command::Logs) = &cli.command {
@@ -183,7 +295,8 @@ Its logs name the addresses you hosted or joined.",
         Some(Command::Relay { .. })
         | Some(Command::Logs)
         | Some(Command::Host { .. })
-        | Some(Command::Join { .. }) => unreachable!(),
+        | Some(Command::Join { .. })
+        | Some(Command::SteamTest { .. }) => unreachable!(),
     };
 
     // The background companion has no arguments: use the folder `install --data-dir` saved.

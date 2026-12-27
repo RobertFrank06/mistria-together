@@ -1,0 +1,543 @@
+//! Steam's side of [`crate::tunnel`]: messages between two Steam accounts over
+//! Valve's network, invitations, and which friends are hosting.
+//!
+//! The library is the one that came with the game, loaded while running. It is
+//! not linked and not shipped: without it, or without Steam, everything but
+//! joining through Steam works as before.
+//!
+//! While this is open Steam counts the player as in the game, so it is opened
+//! only while the game runs.
+
+use crate::log;
+use crate::tunnel::{Event, Sent, Wire};
+use anyhow::{anyhow, bail, Context, Result};
+use libloading::Library;
+use std::collections::HashSet;
+use std::ffi::{c_char, c_int, c_void, CStr, CString};
+use std::path::{Path, PathBuf};
+use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::{Arc, Mutex};
+use std::time::Duration;
+use tokio::sync::mpsc;
+
+/// What an address in the menu, an invitation or "Join Game" starts with.
+pub const SCHEME: &str = "steam:";
+/// The rich presence entry that tells friends which farm is open.
+const FARM_KEY: &CStr = c"mt_farm";
+const CONNECT_KEY: &CStr = c"connect";
+
+const STREAM_CHANNEL: c_int = 0;
+const DATAGRAM_CHANNEL: c_int = 1;
+const SEND_UNRELIABLE_NO_DELAY: c_int = 5;
+const SEND_RELIABLE_NO_NAGLE: c_int = 9;
+const RESULT_OK: c_int = 1;
+const RESULT_LIMIT_EXCEEDED: c_int = 25;
+const FRIEND_IMMEDIATE: c_int = 4;
+
+const JOIN_REQUESTED: c_int = 337;
+const SESSION_REQUEST: c_int = 1251;
+const SESSION_FAILED: c_int = 1252;
+/// Where `SteamNetConnectionInfo_t` holds the reason and its text.
+const FAILED_REASON: usize = 180;
+const FAILED_TEXT: usize = 184;
+
+/// The number in `steam:<number>`.
+pub fn parse_address(addr: &str) -> Option<u64> {
+    let id: u64 = addr.trim().strip_prefix(SCHEME)?.parse().ok()?;
+    // An individual account in the public universe.
+    (id >> 52 == 0x011).then_some(id)
+}
+
+pub fn address(player: u64) -> String {
+    format!("{SCHEME}{player}")
+}
+
+/// The game's own copy of the library.
+pub fn library() -> Option<PathBuf> {
+    if let Some(path) = std::env::var_os("MISTRIA_TOGETHER_STEAM_LIB") {
+        return Some(PathBuf::from(path)).filter(|p| p.is_file());
+    }
+    let name = if cfg!(windows) {
+        "steam_api64.dll"
+    } else if cfg!(target_os = "macos") {
+        "libsteam_api.dylib"
+    } else {
+        "libsteam_api.so"
+    };
+    crate::install::game_folders()
+        .into_iter()
+        .map(|dir| dir.join(name))
+        .find(|p| p.is_file())
+}
+
+#[repr(C, align(8))]
+#[derive(Clone, Copy)]
+struct Identity([u8; 136]);
+
+#[repr(C)]
+struct CallbackMsg {
+    user: i32,
+    id: c_int,
+    data: *const u8,
+    size: c_int,
+}
+
+/// The start of `SteamNetworkingMessage_t`; the rest is only the library's.
+#[repr(C)]
+struct Incoming {
+    data: *const u8,
+    size: c_int,
+    conn: u32,
+    from: Identity,
+}
+
+type Ptr = *mut c_void;
+
+macro_rules! api {
+    ($($field:ident = $symbol:literal: fn($($arg:ty),*) $(-> $ret:ty)?;)*) => {
+        struct Api {
+            $($field: unsafe extern "C" fn($($arg),*) $(-> $ret)?,)*
+            messages: Ptr,
+            friends: Ptr,
+            _library: Library,
+        }
+
+        impl Api {
+            /// # Safety
+            /// `library` must be Steam's: its functions are taken at their word.
+            unsafe fn load(library: Library) -> Result<Api> {
+                Ok(Api {
+                    $($field: *library
+                        .get(concat!($symbol, "\0").as_bytes())
+                        .with_context(|| format!("the game's Steam library has no {}", $symbol))?,)*
+                    messages: std::ptr::null_mut(),
+                    friends: std::ptr::null_mut(),
+                    _library: library,
+                })
+            }
+        }
+    };
+}
+
+api! {
+    init = "SteamAPI_InitFlat": fn(*mut c_char) -> c_int;
+    shutdown = "SteamAPI_Shutdown": fn();
+    pipe = "SteamAPI_GetHSteamPipe": fn() -> i32;
+    dispatch_init = "SteamAPI_ManualDispatch_Init": fn();
+    run_frame = "SteamAPI_ManualDispatch_RunFrame": fn(i32);
+    next_callback = "SteamAPI_ManualDispatch_GetNextCallback": fn(i32, *mut CallbackMsg) -> bool;
+    free_callback = "SteamAPI_ManualDispatch_FreeLastCallback": fn(i32);
+    get_messages = "SteamAPI_SteamNetworkingMessages_SteamAPI_v002": fn() -> Ptr;
+    get_friends = "SteamAPI_SteamFriends_v018": fn() -> Ptr;
+    get_user = "SteamAPI_SteamUser_v023": fn() -> Ptr;
+    get_utils = "SteamAPI_SteamNetworkingUtils_SteamAPI_v004": fn() -> Ptr;
+    init_relay = "SteamAPI_ISteamNetworkingUtils_InitRelayNetworkAccess": fn(Ptr);
+    steam_id = "SteamAPI_ISteamUser_GetSteamID": fn(Ptr) -> u64;
+    set_identity = "SteamAPI_SteamNetworkingIdentity_SetSteamID64": fn(*mut Identity, u64);
+    get_identity = "SteamAPI_SteamNetworkingIdentity_GetSteamID64": fn(*const Identity) -> u64;
+    send = "SteamAPI_ISteamNetworkingMessages_SendMessageToUser":
+        fn(Ptr, *const Identity, *const c_void, u32, c_int, c_int) -> c_int;
+    receive = "SteamAPI_ISteamNetworkingMessages_ReceiveMessagesOnChannel":
+        fn(Ptr, c_int, *mut *mut Incoming, c_int) -> c_int;
+    release = "SteamAPI_SteamNetworkingMessage_t_Release": fn(*mut Incoming);
+    accept = "SteamAPI_ISteamNetworkingMessages_AcceptSessionWithUser": fn(Ptr, *const Identity) -> bool;
+    close = "SteamAPI_ISteamNetworkingMessages_CloseSessionWithUser": fn(Ptr, *const Identity) -> bool;
+    set_presence = "SteamAPI_ISteamFriends_SetRichPresence": fn(Ptr, *const c_char, *const c_char) -> bool;
+    get_presence = "SteamAPI_ISteamFriends_GetFriendRichPresence": fn(Ptr, u64, *const c_char) -> *const c_char;
+    friend_count = "SteamAPI_ISteamFriends_GetFriendCount": fn(Ptr, c_int) -> c_int;
+    friend_at = "SteamAPI_ISteamFriends_GetFriendByIndex": fn(Ptr, c_int, c_int) -> u64;
+    friend_name = "SteamAPI_ISteamFriends_GetFriendPersonaName": fn(Ptr, u64) -> *const c_char;
+    has_friend = "SteamAPI_ISteamFriends_HasFriend": fn(Ptr, u64, c_int) -> bool;
+    friend_game = "SteamAPI_ISteamFriends_GetFriendGamePlayed": fn(Ptr, u64, *mut [u64; 3]) -> bool;
+    invite = "SteamAPI_ISteamFriends_InviteUserToGame": fn(Ptr, u64, *const c_char) -> bool;
+}
+
+// The two pointers are Steam's global interface objects, which may be used from
+// any thread between init and shutdown.
+unsafe impl Send for Api {}
+unsafe impl Sync for Api {}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Friend {
+    pub id: u64,
+    pub name: String,
+    /// In Fields of Mistria right now.
+    pub playing: bool,
+    /// The farm that is open to friends, if any.
+    pub farm: Option<String>,
+}
+
+/// Steam's calls, shared by the thread that polls and whoever sends. Closed by
+/// `Steam::drop`; a call after that does nothing.
+struct Shared {
+    api: Api,
+    app: u64,
+    /// Players this side has written to: their answers are welcome.
+    dialed: Mutex<HashSet<u64>>,
+    /// Friends may connect.
+    open: AtomicBool,
+}
+
+struct Link(std::sync::RwLock<Option<Shared>>);
+
+impl Wire for Link {
+    fn send(&self, to: u64, reliable: bool, data: &[u8]) -> Sent {
+        let guard = self.0.read().unwrap();
+        let Some(s) = guard.as_ref() else {
+            return Sent::Gone;
+        };
+        let (flags, channel) = if reliable {
+            (SEND_RELIABLE_NO_NAGLE, STREAM_CHANNEL)
+        } else {
+            (SEND_UNRELIABLE_NO_DELAY, DATAGRAM_CHANNEL)
+        };
+        s.dialed.lock().unwrap().insert(to);
+        let to = s.identity(to);
+        let result = unsafe {
+            (s.api.send)(
+                s.api.messages,
+                &to,
+                data.as_ptr().cast(),
+                data.len() as u32,
+                flags,
+                channel,
+            )
+        };
+        match result {
+            RESULT_OK => Sent::Ok,
+            RESULT_LIMIT_EXCEEDED => Sent::Full,
+            _ => Sent::Gone,
+        }
+    }
+}
+
+fn text(ptr: *const c_char) -> String {
+    if ptr.is_null() {
+        return String::new();
+    }
+    unsafe { CStr::from_ptr(ptr) }
+        .to_string_lossy()
+        .into_owned()
+}
+
+/// A string in a buffer that may or may not end with a zero.
+fn text_in(bytes: &[u8]) -> String {
+    let end = bytes.iter().position(|b| *b == 0).unwrap_or(bytes.len());
+    String::from_utf8_lossy(&bytes[..end]).into_owned()
+}
+
+impl Shared {
+    fn identity(&self, player: u64) -> Identity {
+        let mut id = Identity([0; 136]);
+        unsafe { (self.api.set_identity)(&mut id, player) };
+        id
+    }
+
+    /// Everything that arrived since the last call.
+    fn poll(&self, pipe: i32, events: &mpsc::UnboundedSender<Event>, joins: &Joins) {
+        for channel in [STREAM_CHANNEL, DATAGRAM_CHANNEL] {
+            loop {
+                let mut batch = [std::ptr::null_mut::<Incoming>(); 32];
+                let n = unsafe {
+                    (self.api.receive)(
+                        self.api.messages,
+                        channel,
+                        batch.as_mut_ptr(),
+                        batch.len() as c_int,
+                    )
+                };
+                let n = usize::try_from(n).unwrap_or(0).min(batch.len());
+                for &msg in &batch[..n] {
+                    let (from, data) = unsafe {
+                        let m = &*msg;
+                        let size = usize::try_from(m.size).unwrap_or(0);
+                        let data = if size == 0 || m.data.is_null() {
+                            Vec::new()
+                        } else {
+                            std::slice::from_raw_parts(m.data, size).to_vec()
+                        };
+                        ((self.api.get_identity)(&m.from), data)
+                    };
+                    unsafe { (self.api.release)(msg) };
+                    let _ = events.send(Event::Message {
+                        from,
+                        reliable: channel == STREAM_CHANNEL,
+                        data,
+                    });
+                }
+                if n < batch.len() {
+                    break;
+                }
+            }
+        }
+
+        unsafe { (self.api.run_frame)(pipe) };
+        loop {
+            let mut msg = CallbackMsg {
+                user: 0,
+                id: 0,
+                data: std::ptr::null(),
+                size: 0,
+            };
+            if !unsafe { (self.api.next_callback)(pipe, &mut msg) } {
+                break;
+            }
+            let size = usize::try_from(msg.size).unwrap_or(0);
+            let data = if size == 0 || msg.data.is_null() {
+                Vec::new()
+            } else {
+                unsafe { std::slice::from_raw_parts(msg.data, size) }.to_vec()
+            };
+            unsafe { (self.api.free_callback)(pipe) };
+            self.callback(msg.id, &data, events, joins);
+        }
+    }
+
+    fn callback(
+        &self,
+        id: c_int,
+        data: &[u8],
+        events: &mpsc::UnboundedSender<Event>,
+        joins: &Joins,
+    ) {
+        let player = |data: &[u8]| -> Option<(Identity, u64)> {
+            let id = Identity(data.get(..136)?.try_into().ok()?);
+            let number = unsafe { (self.api.get_identity)(&id) };
+            Some((id, number))
+        };
+        match id {
+            SESSION_REQUEST => {
+                let Some((identity, from)) = player(data) else {
+                    return;
+                };
+                let friend =
+                    unsafe { (self.api.has_friend)(self.api.friends, from, FRIEND_IMMEDIATE) };
+                let welcome = self.dialed.lock().unwrap().contains(&from)
+                    || (friend && self.open.load(Ordering::Relaxed));
+                unsafe {
+                    if welcome {
+                        (self.api.accept)(self.api.messages, &identity);
+                    } else {
+                        (self.api.close)(self.api.messages, &identity);
+                    }
+                }
+                if !welcome {
+                    log!("steam: turned away a player who is not a friend, or came while no farm is open");
+                }
+            }
+            SESSION_FAILED => {
+                let Some((identity, from)) = player(data) else {
+                    return;
+                };
+                let reason = data
+                    .get(FAILED_REASON..FAILED_REASON + 4)
+                    .map(|b| i32::from_le_bytes(b.try_into().unwrap()))
+                    .unwrap_or(0);
+                let why = data
+                    .get(FAILED_TEXT..FAILED_TEXT + 128)
+                    .map(text_in)
+                    .unwrap_or_default();
+                log!("steam: connection lost ({reason}): {why}");
+                unsafe { (self.api.close)(self.api.messages, &identity) };
+                let _ = events.send(Event::Lost(from));
+            }
+            JOIN_REQUESTED => {
+                // The friend's number, then what they published to connect to.
+                let connect = data.get(8..).map(text_in).unwrap_or_default();
+                if parse_address(&connect).is_some() {
+                    joins.lock().unwrap().push(connect);
+                }
+            }
+            _ => {}
+        }
+    }
+}
+
+type Joins = Arc<Mutex<Vec<String>>>;
+
+/// Steam, open. Dropping it closes it, and Steam no longer shows the game for
+/// this program.
+pub struct Steam {
+    link: Arc<Link>,
+    pub me: u64,
+    joins: Joins,
+    stop: Arc<AtomicBool>,
+    thread: Option<std::thread::JoinHandle<()>>,
+}
+
+impl Steam {
+    /// Open Steam as the game `app`. Fails when Steam is not running or the
+    /// account does not own the game.
+    pub fn open(library: &Path, app: &str) -> Result<(Steam, mpsc::UnboundedReceiver<Event>)> {
+        // How a program that Steam did not start says which game it belongs to.
+        std::env::set_var("SteamAppId", app);
+        std::env::set_var("SteamGameId", app);
+        let mut api = unsafe {
+            let lib = Library::new(library)
+                .with_context(|| format!("cannot load {}", library.display()))?;
+            Api::load(lib)?
+        };
+        let mut why = [0 as c_char; 1024];
+        let result = unsafe { (api.init)(why.as_mut_ptr()) };
+        if result != 0 {
+            bail!("Steam did not answer: {}", text(why.as_ptr()));
+        }
+        let (me, pipe) = unsafe {
+            (api.dispatch_init)();
+            api.messages = (api.get_messages)();
+            api.friends = (api.get_friends)();
+            let (user, utils) = ((api.get_user)(), (api.get_utils)());
+            if [api.messages, api.friends, user, utils]
+                .iter()
+                .any(|p| p.is_null())
+            {
+                (api.shutdown)();
+                bail!("this version of Steam lacks something needed");
+            }
+            (api.init_relay)(utils);
+            ((api.steam_id)(user), (api.pipe)())
+        };
+        let link = Arc::new(Link(std::sync::RwLock::new(Some(Shared {
+            api,
+            app: app.parse().map_err(|_| anyhow!("bad app id {app}"))?,
+            dialed: Default::default(),
+            open: AtomicBool::new(false),
+        }))));
+        let (events, receiver) = mpsc::unbounded_channel();
+        let joins = Joins::default();
+        let stop = Arc::new(AtomicBool::new(false));
+        let thread = {
+            let (link, joins, stop) = (link.clone(), joins.clone(), stop.clone());
+            std::thread::Builder::new()
+                .name("steam".into())
+                .spawn(move || {
+                    while !stop.load(Ordering::Relaxed) {
+                        if let Some(s) = link.0.read().unwrap().as_ref() {
+                            s.poll(pipe, &events, &joins);
+                        }
+                        std::thread::sleep(Duration::from_millis(4));
+                    }
+                })?
+        };
+        Ok((
+            Steam {
+                link,
+                me,
+                joins,
+                stop,
+                thread: Some(thread),
+            },
+            receiver,
+        ))
+    }
+
+    pub fn wire(&self) -> Arc<dyn Wire> {
+        self.link.clone()
+    }
+
+    fn with<T>(&self, f: impl FnOnce(&Shared) -> T) -> Option<T> {
+        self.link.0.read().unwrap().as_ref().map(f)
+    }
+
+    /// Show friends the open farm ("Join Game" appears), or close it.
+    pub fn set_farm(&self, farm: Option<&str>) {
+        self.with(|s| {
+            s.open.store(farm.is_some(), Ordering::Relaxed);
+            let clean: String = farm
+                .unwrap_or_default()
+                .chars()
+                .filter(|c| *c != '\0')
+                .take(60)
+                .collect();
+            let name = CString::new(clean).unwrap_or_default();
+            let connect = CString::new(address(self.me)).unwrap_or_default();
+            // Only the farmhands' way in: an empty value removes the entry.
+            let connect = if farm.is_some() {
+                connect.as_c_str()
+            } else {
+                c""
+            };
+            unsafe {
+                (s.api.set_presence)(s.api.friends, FARM_KEY.as_ptr(), name.as_ptr());
+                (s.api.set_presence)(s.api.friends, CONNECT_KEY.as_ptr(), connect.as_ptr());
+            }
+        });
+    }
+
+    pub fn friends(&self) -> Vec<Friend> {
+        self.with(|s| unsafe {
+            let n = (s.api.friend_count)(s.api.friends, FRIEND_IMMEDIATE);
+            (0..n)
+                .map(|i| {
+                    let id = (s.api.friend_at)(s.api.friends, i, FRIEND_IMMEDIATE);
+                    let mut game = [0u64; 3];
+                    let playing = (s.api.friend_game)(s.api.friends, id, &mut game)
+                        && game[0] & 0xff_ffff == s.app;
+                    let get =
+                        |key: &CStr| text((s.api.get_presence)(s.api.friends, id, key.as_ptr()));
+                    let open = playing && parse_address(&get(CONNECT_KEY)) == Some(id);
+                    Friend {
+                        id,
+                        name: text((s.api.friend_name)(s.api.friends, id)),
+                        playing,
+                        farm: open.then(|| get(FARM_KEY)),
+                    }
+                })
+                .collect()
+        })
+        .unwrap_or_default()
+    }
+
+    /// Send a friend an invitation to this player's farm.
+    pub fn invite(&self, friend: u64) -> bool {
+        let connect = CString::new(address(self.me)).unwrap_or_default();
+        self.with(|s| unsafe { (s.api.invite)(s.api.friends, friend, connect.as_ptr()) })
+            .unwrap_or(false)
+    }
+
+    /// Addresses the player chose with "Join Game" or by taking an invitation.
+    pub fn take_joins(&self) -> Vec<String> {
+        std::mem::take(&mut *self.joins.lock().unwrap())
+    }
+}
+
+impl Drop for Steam {
+    fn drop(&mut self) {
+        self.stop.store(true, Ordering::Relaxed);
+        if let Some(thread) = self.thread.take() {
+            let _ = thread.join();
+        }
+        if let Some(s) = self.link.0.write().unwrap().take() {
+            unsafe { (s.api.shutdown)() };
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn steam_addresses() {
+        let id = 76_561_197_960_287_930;
+        assert_eq!(parse_address(&address(id)), Some(id));
+        assert_eq!(parse_address(" steam:76561197960287930 "), Some(id));
+        for bad in [
+            "steam:",
+            "steam:12",
+            "steam:abc",
+            "76561197960287930",
+            "10.0.0.1",
+        ] {
+            assert_eq!(parse_address(bad), None, "{bad}");
+        }
+    }
+
+    #[test]
+    fn layouts_match_steams() {
+        assert_eq!(std::mem::size_of::<Identity>(), 136);
+        assert_eq!(std::mem::offset_of!(CallbackMsg, data), 8);
+        assert_eq!(std::mem::offset_of!(CallbackMsg, size), 16);
+        assert_eq!(std::mem::offset_of!(Incoming, from), 16);
+    }
+}

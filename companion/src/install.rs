@@ -63,9 +63,8 @@ fn run(cmd: &mut Command) -> bool {
         .unwrap_or(false)
 }
 
-/// Folders MOMI reads mods from, most specific first.
-fn mods_folders() -> Vec<PathBuf> {
-    let mut out = Vec::new();
+/// Where Steam may have put the game (not all of them exist).
+pub(crate) fn game_folders() -> Vec<PathBuf> {
     let mut steam_roots: Vec<PathBuf> = Vec::new();
     if cfg!(windows) {
         for drive in ["C:", "D:", "E:", "F:"] {
@@ -97,11 +96,16 @@ fn mods_folders() -> Vec<PathBuf> {
         }
     }
     steam_roots.extend(libraries);
-    for root in steam_roots {
-        let game = root
-            .join("steamapps")
-            .join("common")
-            .join("Fields of Mistria");
+    steam_roots
+        .into_iter()
+        .map(|root| root.join("steamapps/common/Fields of Mistria"))
+        .collect()
+}
+
+/// Folders MOMI reads mods from, most specific first.
+fn mods_folders() -> Vec<PathBuf> {
+    let mut out = Vec::new();
+    for game in game_folders() {
         for name in ["mods", "Mods"] {
             out.push(game.join(name));
         }

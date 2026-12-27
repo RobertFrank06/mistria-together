@@ -13,6 +13,8 @@ pub mod lan;
 pub mod paths;
 pub mod proto;
 pub mod report;
+pub mod steam;
+pub mod tunnel;
 
 use anyhow::Result;
 use std::net::SocketAddr;

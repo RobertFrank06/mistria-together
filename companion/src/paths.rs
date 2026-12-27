@@ -5,7 +5,7 @@ use std::path::{Path, PathBuf};
 
 pub const MOD_NAME: &str = "mistria_together";
 const GAME_DIR: &str = "FieldsOfMistria";
-const STEAM_APP_ID: &str = "2142790";
+pub const STEAM_APP_ID: &str = "2142790";
 
 fn env_path(name: &str) -> Option<PathBuf> {
     std::env::var_os(name)
