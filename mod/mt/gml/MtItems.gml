@@ -809,16 +809,22 @@ function mt_items_adopt_grid(_grid) {
         if (_e.items.count() == 0) { continue; }
         var _twin = mt_items_live_match(_ref, _e, _used, _known);
         if (_twin != undefined) { _used[$ _twin] = true; continue; }
-        var _items = [];
-        for (var _j = 0; _j < _e.items.count(); _j++) { var _se2 = _e.items.get(_j).serialize(); mt_photo_pack_item(_se2); array_push(_items, _se2); }
-        _it.counter += 1;
-        var _gid = string(__mt_rt().self_id) + "-" + string(_it.sess) + "-" + string(_it.counter);
-        var _msg = { t: "id", gid: _gid, g: _ref, x: _e.x, y: _e.y, fx: _e.x, fy: _e.y, items: _items };
-        _it.live[$ _gid] = true;
-        _it.meta[$ _gid] = _msg;
-        _used[$ _gid] = true;   // a neighbour made with it is no copy of it
-        _it.dbg_adopted = (_it[$ "dbg_adopted"] ?? 0) + 1;
-        mt_send(MT_TO_ALL, _msg);
+        // One dropped item holds at most a full stack (the game stops for more).
+        var _full = max(1, _e.items.first().prototype.max_stack);
+        for (var _from = 0; _from < _e.items.count(); _from += _full) {
+            var _items = [];
+            for (var _j = _from; _j < min(_from + _full, _e.items.count()); _j++) { var _se2 = _e.items.get(_j).serialize(); mt_photo_pack_item(_se2); array_push(_items, _se2); }
+            _it.counter += 1;
+            var _gid = string(__mt_rt().self_id) + "-" + string(_it.sess) + "-" + string(_it.counter);
+            // Beside each other: two in one place count as copies of one.
+            var _ex = _e.x + 2 * (_from div _full);
+            var _msg = { t: "id", gid: _gid, g: _ref, x: _ex, y: _e.y, fx: _ex, fy: _e.y, items: _items };
+            _it.live[$ _gid] = true;
+            _it.meta[$ _gid] = _msg;
+            _used[$ _gid] = true;   // a neighbour made with it is no copy of it
+            _it.dbg_adopted = (_it[$ "dbg_adopted"] ?? 0) + 1;
+            mt_send(MT_TO_ALL, _msg);
+        }
     }
     _lost.clear();
 }

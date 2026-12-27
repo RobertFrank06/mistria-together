@@ -665,6 +665,16 @@ function mt_progress_ring_record() {
     var _out = [];
     for (var _i = 0; _i < STORAGE_NODES.count(); _i++) {
         var _node = STORAGE_NODES.get(_i);
+        // One look at each slot; nearly every chest holds none of them.
+        var _any = false;
+        var _slots = _node.inventory.slots;
+        for (var _k = _node.inventory.size() - 1; _k >= 0; _k--) {
+            var _it = _slots.get(_k).item;
+            if (_it == undefined) { continue; }
+            var _id = _it.item_id;
+            if (_id == _items[0] || _id == _items[1] || _id == _items[2]) { _any = true; break; }
+        }
+        if (!_any) { continue; }
         for (var _j = 0; _j < array_length(_items); _j++) {
             var _n = _node.inventory.item_id_quantity(_items[_j]);
             if (_n > 0) { array_push(_out, { node: _node, item: _items[_j], n: _n }); }

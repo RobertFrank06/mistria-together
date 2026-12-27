@@ -194,6 +194,7 @@ function mt_tick() {
     if (_in_world && _rt.frame % 60 == 0) {
         try { mt_steam_check_join(); } catch (_e) { mt_tick_error("steam_join", _e); }
     }
+    if (_in_world) { try { mt_farm_tick_exit_page(); } catch (_e) { mt_tick_error("farm_exit_page", _e); } }
     if (_in_world) { try { mt_farm_wrap_exit(); } catch (_e) { mt_tick_error("farm_exit", _e); } }
     try { mt_farm_tick_offline(); } catch (_e) { mt_tick_error("farm_offline", _e); }
     if (_in_world) {

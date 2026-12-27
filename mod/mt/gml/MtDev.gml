@@ -412,6 +412,10 @@ function mt_dev_run(_cmd) {
             _val = { wallet: _fsm.mode, pending: _fsm.pending, ledger: _fsm.ledger, farmhands: array_length(struct_get_names(_fsm.ledger)),
                      mines: mt_farm_state()[$ "mines_pref"] == true, paid_day: _fsm.paid_day };
             break;
+        case "exit_unsaved":
+            // To the title as a crash would leave things: nothing is saved.
+            __mt_rt().exit_real();
+            break;
         case "quit_to_title":
             Game.exit_to_menu();
             break;
@@ -1619,6 +1623,12 @@ function mt_dev_run(_cmd) {
         case "items_dbg":
             _val = mt_items_dev_state();
             break;
+        case "park_pile":
+            // One dropped pile of `count` waiting in a room nobody is in.
+            var _ppl = List();
+            for (var _ppi = 0; _ppi < _cmd.count; _ppi++) { _ppl.push(new LiveItem(string_to_item_id(_cmd.item))); }
+            GRIDS[LocationId.Farm].lost_items.push({ x: _cmd.x, y: _cmd.y, items: _ppl });
+            break;
         case "items_near":
             _val = { items: [] };
             var _gids = mt_items_state().by_inst;
@@ -2167,6 +2177,11 @@ function mt_dev_run(_cmd) {
             _in.name_input.set_text(string(_cmd.text));
             _in.close();
             __mt_rt().ui_input = undefined;
+            break;
+        case "settings_exit":
+            // The way out in the game's Settings, opened from the world.
+            ANCHOR.spawn_menu(Menu.Journal).set_active_sub_menu(Menu.Settings);
+            ANCHOR.tap_node(ANCHOR.get_menu(Menu.Settings).categories.exit_cat);
             break;
         case "settings_category":
             // Open the Multiplayer section of the game's Settings.

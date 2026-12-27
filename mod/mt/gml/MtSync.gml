@@ -1530,6 +1530,15 @@ function mt_sync_scan() {
         var _from = _cy - MT_SYNC_NEAR_RADIUS + ((_rt.frame div MT_SYNC_NEAR_INTERVAL) % MT_SYNC_SIG_INTERVAL) * _rows;
         mt_sync_scan_signatures(_s, _grid, _cx, _cy, MT_SYNC_NEAR_RADIUS, _from, _from + _rows - 1);
     } else {
+        // What the player can reach is looked at every frame, so that what they
+        // place or take away is sent at once.
+        var _px = floor(obj_ari.x / MT_CELL);
+        var _py = floor(obj_ari.y / MT_CELL);
+        for (var _ry = max(0, _py - MT_SYNC_REACH_RADIUS); _ry <= min(_h - 1, _py + MT_SYNC_REACH_RADIUS); _ry++) {
+            for (var _rx = max(0, _px - MT_SYNC_REACH_RADIUS); _rx <= min(_w - 1, _px + MT_SYNC_REACH_RADIUS); _rx++) {
+                mt_sync_scan_cell(_s, _grid, _ry * _w + _rx, _rx, _ry);
+            }
+        }
         if (_rt.frame % 5 == 1) { mt_sync_scan_storage(_s, _grid); }
         var _n = _grid.node_len;
         var _count = min(MT_SYNC_SWEEP_CELLS, _n);
@@ -1777,14 +1786,18 @@ function mt_sync_far_note(_s, _grid, _d) {
     try { _far[$ mt_sync_far_key(_grid, _node)] = json_stringify(mt_sync_object_data(_node)); } catch (_e) {}
 }
 
+// Six times a second, so that something put where a player stood appears as soon
+// as they step away; a long list (a room that is not loaded) once a second.
 function mt_sync_retry_tick(_s) {
     var _list = _s[$ "retry"];
     if (_list == undefined || array_length(_list) == 0) { return; }
+    var _short = array_length(_list) <= 32;
+    if (!_short && __mt_rt().frame % 60 != 7) { return; }
     var _now = _list;
     _s.retry = [];
     for (var _i = 0; _i < array_length(_now); _i++) {
         var _e = _now[_i];
-        _e.left -= 1;
+        _e.left -= _short ? 1 / 6 : 1;    // in seconds
         if (_e.left < 0) { continue; }
         // Something stands at that root now (the player placed one of its own):
         // the refused change is not applied over it.
@@ -2109,7 +2122,7 @@ function mt_sync_tick() {
             _s.grid = undefined;
             _s.far_sigs = {};
         }
-        if (_rt.frame % 60 == 7) { mt_sync_retry_tick(_s); }
+        if (_rt.frame % 10 == 7) { mt_sync_retry_tick(_s); }
         return;
     }
 
@@ -2124,5 +2137,5 @@ function mt_sync_tick() {
     // Between its own new day and the host's morning snapshot a guest stands in
     // a morning of its own simulating: nothing done there is the farm's (V15).
     if (_s.adopted && mt_night_state().morning == undefined) { mt_sync_scan(); }
-    if (_s.adopted && _rt.frame % 60 == 7) { mt_sync_retry_tick(_s); }
+    if (_s.adopted && _rt.frame % 10 == 7) { mt_sync_retry_tick(_s); }
 }

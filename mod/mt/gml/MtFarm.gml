@@ -611,10 +611,23 @@ function mt_farm_save_leaving() {
         if (MIST.is_running() || ANCHOR.get_menu(Menu.Eod) != undefined || ARI.end_of_day_status != undefined) { return; }
         ARI.save_position = player_wake_position();
         save_game(exact_save_path(Game.unique_identifier, false));
-        mt_log("saved the farmhand before leaving");
+        mt_log("saved the farmhand");
     } catch (_e) {
         mt_warn("could not save before leaving: " + string(_e));
     }
+}
+
+// "Exit to desktop" ends the game at once, so a farmhand is saved when the way out
+// in the game's Settings opens. Not at other times of the day: a host that quits
+// without sleeping is back at its morning, and what the farmhand had put into a
+// chest since would then be in neither save.
+function mt_farm_tick_exit_page() {
+    var _f = mt_farm_state();
+    var _menu = ANCHOR.get_menu(Menu.Settings);
+    var _exit = _menu != undefined && _menu[$ "active_page"] == "exit";
+    var _was = _f[$ "exit_page"] == true;
+    _f.exit_page = _exit;
+    if (_exit && !_was) { mt_farm_save_leaving(); }
 }
 
 // The game's own way to the main menu saves a farmhand too.

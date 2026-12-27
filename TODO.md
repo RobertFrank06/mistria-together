@@ -29,18 +29,18 @@ V, X and Y: `git show 2628117:HANDOFF.md`).
      `launch_join`; not tried with a real start by Steam). Windows and macOS need
      another way: Steam's `GetLaunchCommandLine`, if it answers a second program.
 - **Play it by hand** on a copy of a real save, two people, a full in-game
-  week. The rig drives the game through test commands and never did this; it is
-  the last thing before the tag.
+  week. The rig drives the game through test commands and never did this; it was
+  not done before 1.6.2 was released.
 - **Watch: `animal_festival_entry`** failed once (2026-12-10): the host was
   paused with no menu or scene open. Find what paused it if it comes back.
 - **Slow computers.** Playback of another player assumes both games run 60
   steps a second. In simulation a sender at 30 to 45 a second is drawn late and
   unevenly; the fix (measure the sender's pace over the last seconds) works
   there. Check on a real slow machine that the game drops steps before adding it.
-- **Enemy floor's chest, one hit apart.** `mine_enemy_floor` failed once in a
-  full run (2026-12-27): the reward chest had 10000 hit points for the host and
-  9999 for the farmhand, for 15 s. Harmless to players, cause not found:
-  `mine_chest_hit` hits a chest directly and passes.
+- **Enemy floor's chest, one hit apart.** A monster's blow can take a hit point off
+  the locked reward chest in one game only; a chest more than 12 cells from the
+  player is not looked at, so it is never sent. Harmless (10000 hit points). Fix:
+  set the hit points of `dungeon_only` chests back to full in `mt_mines_tick`.
 - **Keep waiting after the host quit.** A host that quits without sleeping and
   hosts again is back at its last save; a farmhand that chose "Keep waiting" and
   returns in the same game keeps what it took or bought that day (its gold too,
@@ -52,20 +52,27 @@ V, X and Y: `git show 2628117:HANDOFF.md`).
 - **Lost answer.** A Tesserae Tree's answer lost in a drop uses the tree up without
   coins; a lost `rg` leaves that day's renown out of the farm's rank.
 - **Findings of the 2026-12-27 reviews** (`review-notes/*.md`, each with steps, fix
-  and test idea; from reading, not reproduced). Open: a farmhand that
-  closes the whole game or crashes still loses its day while the host's world keeps
-  it, and one that left properly keeps its day when the host then quits without
-  sleeping, which can double an item (rest of saves S1; Leave itself is fixed,
-  `farmhand_leave_keeps_bag`). All others are done. Without a scenario of their
+  and test idea; from reading, not reproduced). Open: a farmhand
+  whose game crashes loses its day while the host's world keeps it, and one that
+  left properly keeps its day when the host then quits without sleeping, which can
+  double or lose an item (rest of saves S1). Saving a farmhand during the day is no
+  fix by itself: the host going back to its morning is far more common than a crash.
+  It needs both saves to say which morning they belong to. All others are done. Without a scenario of their
   own: drawing 2 to 6, 8 and 9, world 6 and 7. Not tried on Windows: stopping only
   the daemon when installing (bridge 7).
 - **A won mine fight comes back.** Going down to the enemy floor again the same day
-  starts the fight and its reward anew. An attempt to put an ordinary room there sent
-  the player to the Priestess's quarters in the rig and was taken out; the cause is
-  not known.
+  starts the fight and its reward anew: the mod puts the host's saved floor list back
+  on every trip, while the game leaves enemy floors out of a second one. Fix: remember
+  won floors for the day and, in `dungeon.floor_built` (before `on_room_start`), set
+  `current_level().impl` to `Standard` for them, which keeps the room. (Putting another
+  room there picked the Priestess's quarters, which is marked `Standard` too.)
 - **Two perk rooms on one floor.** A treasure and a ritual room (or two different
   ones) that two players' perks put on the same floor number count as one room, so
   changes cross between them. Rare; found by reading.
+  Also: kills in such rooms are never sent (`mt_mines_monsters_tick` returns below 0).
+  Fix: put the room's kind and id into `mt_mines_room` (bump `MT_PROTO`).
+- **Other players are drawn 7 frames late at least** (`smoothing_frames`). 5 may do on
+  a good line; compare with `spike_lag` first. The config file keeps the old default.
 - **Town repairs together.** Each player has the repair quests for themselves but
   the donation box is shared; a box handed in by another player is put back empty
   for whoever still has the quest (`quest_box_shared`). Sharing the quests
@@ -79,6 +86,10 @@ V, X and Y: `git show 2628117:HANDOFF.md`).
 - **Animals' outdoor hearts.** The game gives them when an animal appears on a
   player's own farm (`obj_player_animal.gml:375`). When only a farmhand is on
   the farm that day, the host's animals do not get them. Found by reading.
+- **An animal moved right after a world loads.** Let out or brought in within the
+  second before `mt_progress_animals_scan` first looks, it is not told to the others
+  (likely why `animals_outside_shared` failed once in the 1.6.2 full run and then
+  passed five times). Fix: take the first look when the world is applied.
 - **Two last blows.** Two players who fell the same tree or break the same rock
   within one network delay both get the drops. Found by reading; no small fix.
 - **Shared-wallet debt** is now kept by farmhand instead of player number, and
@@ -90,13 +101,11 @@ V, X and Y: `git show 2628117:HANDOFF.md`).
 - Three-player scenarios need more than 8 GB of memory (the kernel kills the
   third game); `--retries 1` gets past it.
 
-## 2. Release 1.6.2
+## 2. After release 1.6.2
 
-On `main`, not tagged (contents in `AGENTS.md`, version plan). **Not tagged
-until every mechanic is checked to work** (maintainer, 2026-12-11): every
-`docs/MECHANICS.md` row OK or a gap the maintainer accepts, the manual
-scenarios included, and section 1 done. Then the release checklist in
-`AGENTS.md`, and the maintainer's go-ahead.
+Released on 2026-12-27 on the maintainer's word, before the two checks at the top of
+section 1: a real session between two Steam accounts, and a week played by hand. Do
+those first; fixes go into `1.6.3`.
 
 ## 3. Decided (maintainer, 2026-12-12: apply the recommendations)
 

@@ -3,7 +3,7 @@ MISTRIA TOGETHER - co-op for Fields of Mistria
 
 Everyone who plays does this once:
 
-  1. Install MOMI (Mods of Mistria Installer) if you have not yet:
+  1. Install MOMI (Mods of Mistria Installer), 0.19.1 or newer:
      https://github.com/Garethp/Mods-of-Mistria-Installer/releases
 
   2. Run the installer in this folder:
@@ -26,10 +26,11 @@ Then, in the game:
   * The host picks Multiplayer, then Host, on the title screen, chooses a farm
     and presses Play.
   * Everyone else picks Multiplayer, then Join, on the title screen.
-    On the same network the host is found automatically.
-    Over the internet (or Tailscale), use Add friend with the host's address;
-    it is remembered. You then pick a farmhand name and create your
-    character on the host's farm. Your own saves are never used for joining.
+    Steam friends who have a farm open are listed under Friends; farms on the
+    same network are listed under Local. If neither works, Add server takes the
+    host's address (for example with Tailscale) and can remember it. You then
+    pick a farmhand name and create your character on the host's farm. Your own
+    saves are never used for joining.
 
 To remove it again, in a terminal in this folder:
         Windows:        mistria-together.exe uninstall

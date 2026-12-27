@@ -423,7 +423,8 @@ impl Bridge {
             if !self.drain_from_net() {
                 break;
             }
-            if now.duration_since(last_flush) >= FLUSH_INTERVAL {
+            // A lone message goes at once; only a burst waits to share a file.
+            if !self.pending.is_empty() && now.duration_since(last_flush) >= FLUSH_INTERVAL {
                 last_flush = now;
                 self.flush_inbound();
             }
