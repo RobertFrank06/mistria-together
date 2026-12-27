@@ -1582,6 +1582,15 @@ function mt_dev_run(_cmd) {
             var _cni = mt_sync_find_by_root(GRID, _cmd.x, _cmd.y);
             if (_cni == undefined) { throw "no object rooted at " + string(_cmd.x) + "," + string(_cmd.y); }
             var _cnode = GRID.node_parent[_cni];
+            if (_cmd[$ "on_table"] == true) {
+                // The chest that stands on the table at x, y.
+                var _ctg = _cnode.child_grid;
+                _cnode = undefined;
+                for (var _cti = 0; _cti < _ctg.node_len && _cnode == undefined; _cti++) {
+                    if (_ctg.node_object_id[_cti] != undefined) { _cnode = _ctg.node_parent[_cti]; }
+                }
+                if (_cnode == undefined) { throw "nothing on this table"; }
+            }
             mt_dev_note("chest node: " + string(struct_get_names(_cnode)));
             try { interact(_cnode); } catch (_ci) { mt_dev_note("interact threw after the call: " + string(_ci)); }
             break;

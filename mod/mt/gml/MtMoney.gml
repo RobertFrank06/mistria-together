@@ -195,6 +195,12 @@ function mt_money_add_planned_shares(_m) {
 
 function mt_money_pay_share() {
     var _m = mt_money_state();
+    if (!_m.cancelled && !_m.synced && mt_farm_is_farmhand()) {
+        // A night this farmhand's game ran without the host paid it the whole
+        // bin, which the host sold too: once back, the ledger is right.
+        _m.known_ledger = undefined;
+        _m.drop_shared = false;
+    }
     if (!_m.cancelled && _m.plan == undefined) { return; }
     var _share = 0;                 // nobody planned it (the host left): the items stay in the host's bin
     var _bin = _m.local_bin;
@@ -345,6 +351,9 @@ function mt_money_on_mode(_d) {
         return;
     }
     if (is_numeric(_d[$ "gold"]) && _d.gold >= 0 && ARI != undefined) {
+        // The ledger's gold replaces this game's, and a share it held with it:
+        // one credited later is missing here again.
+        if (!_m.synced) { _m.paid_day = -1; }
         _m.paying = true;
         ARI.set_gold(_d.gold);
         _m.paying = false;

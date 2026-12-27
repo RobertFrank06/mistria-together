@@ -349,12 +349,27 @@ function mt_items_tree_answer(_d) {
     _it.tree_node = undefined;
     if (_wait == "" || _node == undefined || _d[$ "ok"] != true) { return; }
     if (GRID != _it[$ "tree_grid"]) { return; }
-    var _now = mt_sync_find_by_root(GRID, _node.top_left_x, _node.top_left_y);
-    if (_now == undefined) { return; }
-    _node = GRID.node_parent[_now];
+    _node = mt_items_node_now(_node);
+    if (_node == undefined) { return; }
     _it.tree_ok = _wait;
     try { interact(_node); } catch (_e) { mmapi_warn_rate_limited("mt_items_tree", MT_MOD, "could not shake the tree: " + string(_e)); }
     _it.tree_ok = "";
+}
+
+// The object that stands in this room now where `_node` stood (a change that
+// arrived meanwhile replaces it), or undefined. One on a table is in the table's
+// own small grid, which is replaced with the table.
+function mt_items_node_now(_node) {
+    var _grid = GRID;
+    var _own = _node[$ "parent_grid"];
+    var _table = _own == undefined ? undefined : _own[$ "parent_node"];
+    if (_table != undefined) {
+        var _now = mt_items_node_now(_table);
+        _grid = _now == undefined ? undefined : _now[$ "child_grid"];
+        if (_grid == undefined) { return undefined; }
+    }
+    var _ni = mt_sync_find_by_root(_grid, _node.top_left_x, _node.top_left_y);
+    return _ni == undefined ? undefined : _grid.node_parent[_ni];
 }
 
 function mt_items_on_lock_answer(_granted, _by, _answered = "") {
@@ -383,13 +398,12 @@ function mt_items_on_lock_answer(_granted, _by, _answered = "") {
     // The last holder's contents can have arrived before this answer, and they
     // replace the object: open the one that is in the room now, or whatever is
     // put into the old one is lost.
-    var _now = mt_sync_find_by_root(GRID, _node.top_left_x, _node.top_left_y);
-    if (_now == undefined) {
+    _node = mt_items_node_now(_node);
+    if (_node == undefined) {
         if (mt_is_host()) { struct_remove(_it.locks, _key); }
         else { mt_send(MT_TO_HOST, { t: "kr", k: _key }); }
         return;
     }
-    _node = GRID.node_parent[_now];
     _it.ok_key = _key;
     try {
         interact(_node);
