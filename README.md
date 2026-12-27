@@ -71,11 +71,11 @@ You see each other under **Friends** if you are friends on Steam, and under **Lo
 | The farm, its buildings and animals | Your character, bag and tools |
 | The house: everyone lives in it | Skills, spells and recipes |
 | Money (the host can choose separate) | Hearts and dating |
-| Time, weather and going to bed | Your spouse and children |
+| Time, weather and going to bed | A spouse from the town, and children |
 | The story, town quests and the request board | Heart quests and mail |
 | Mines and their monsters, museum, town rank | Fish and bugs you catch |
 
-The day ends when everyone is in bed. Menus do not stop the clock; the host can pause for everyone.
+The day ends when everyone is in bed, and two of you fit in one. You can also marry each other: hold a flower or an engagement ring next to the other player and propose, pick the day, and the town comes to your wedding. After that you can have children together. Menus do not stop the clock; the host can pause for everyone.
 
 ## Good to know
 

@@ -118,6 +118,7 @@ function mt_night_go_bed(_node) {
         MIST.request_scene("sleep");
         return;
     }
+    try { mt_bed_lie_down(_node); } catch (_el) { mmapi_warn_rate_limited("mt_bed_lie", MT_MOD, "could not lie down: " + string(_el)); }
     _n.bed = true;
     mt_night_report(1, 0);
     mt_night_show_popup();
@@ -159,6 +160,8 @@ function mt_night_show_popup() {
     _n.popup_text = _text;
     var _popup = popup_creator(mt_menu_text("In bed"), mt_menu_text(_n.popup_text));
     _popup.create_button(mt_menu_text("Get up"), mt_night_get_up);
+    // Low on the screen: whoever lies in the bed is in its middle.
+    _popup.backplate.set_y(68);
     _popup.spawn();
     _n.popup = _popup;
     _n.no_popup_frames = 0;
@@ -318,7 +321,14 @@ function mt_night_run() {
     mt_night_unlock(_n);
     if (_n.bed) {
         _n.bed = false;
-        try { MIST.request_scene("sleep"); }
+        // Lying there already: no walk to the bed. With a spouse from the town the
+        // game's own scene, in which the two kiss.
+        var _lies = __mt_rt()[$ "lying"] != undefined && !ARI.has_spouse();
+        try {
+            if (_lies) { TANGO.play("Music/Jingles/GoToSleep"); }
+            MIST.request_scene(_lies ? "mt_sleep" : "sleep");
+            if (_lies) { obj_ari.set_animation(AnimationName.SleepLoop); }
+        }
         catch (_e) { mmapi_warn_rate_limited("mt_night_scene", MT_MOD, "could not start the sleep scene: " + string(_e)); }
     } else if (!_was_held) {
         // Neither in bed nor held (for example got up just as the night began):
@@ -337,6 +347,21 @@ function mt_night_end_day(_status) {
     pass_out(_status == EndOfDayStatus.Fainted);
 }
 
+// Two seconds after waking up (also after joining) the game clears the status. A
+// day that ended within those two seconds loses it, the game sees 2:00 on the
+// clock and ends the day again: the second summary takes the player out of the
+// bed while it wakes up, which stops the game with an error.
+function mt_night_keep_status() {
+    var _n = mt_night_state();
+    if (ANCHOR.get_menu(Menu.Eod) == undefined) { _n.ending = undefined; return; }
+    var _e = _n[$ "ending"];
+    if (ARI.end_of_day_status != undefined) {
+        if (_e == undefined) { _n.ending = { status: ARI.end_of_day_status, day: CALENDAR.time }; }
+    } else if (_e != undefined && _e.day == CALENDAR.time) {
+        ARI.end_of_day_status = _e.status;
+    }
+}
+
 // --- held at the summary ----------------------------------------------------------
 
 function mt_night_unlock(_n) {
@@ -350,6 +375,7 @@ function mt_night_unlock(_n) {
 
 // Per frame, while online with others.
 function mt_night_tick() {
+    try { mt_night_keep_status(); } catch (_ek) { mt_tick_error("night_status", _ek); }
     var _n = mt_night_state();
     if (!mt_night_active()) {
         if (_n.locked) { mt_night_unlock(_n); }
@@ -386,6 +412,7 @@ function mt_night_tick() {
 
 function mt_night_on_new_day(_ctx) {
     var _rt = __mt_rt();
+    mt_bed_on_new_day();
     if (!_rt.online) { return; }
     mt_items_on_new_day();
     var _n = mt_night_state();

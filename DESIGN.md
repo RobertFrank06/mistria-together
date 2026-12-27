@@ -100,6 +100,13 @@ Rules that follow from the table:
 - A reward for shared progress (for example a museum set) is given to every
   player who was online when it was earned, each in their own inventory or
   mail.
+- Two players can marry each other as one marries somebody of the town
+  (maintainer's decision, 2026-12-27): propose (a flower is enough, the game's ring
+  comes very late), pick the day in the calendar, play the wedding together, have
+  up to two children. The host keeps the couples and their children with the farm.
+  A player has one partner: a player or someone from the town. The children are
+  never in the game's own save, which cannot load a child without a spouse of the
+  town. Players in bed lie in it, two beside each other.
 - Everyone lives in the host's house: farmhands get no cabin of their own, and a farmhand's spouse and children move into the host's house (maintainer's decision, 2026-12-10).
 - Buildings belong to the host's save: only the host finishes, removes or renames one, or upgrades the house. Anyone buys and sells animals and changes wallpaper and flooring (maintainer, 2026-12-27): a guest's change goes to the host, which passes it on; an animal bought for a coop that has just filled up is given back with its price. A farmhand who tries is told so and loses nothing. A guest can still place a blueprint and fill its box, which sync like other objects; a guest's "Build" asks the host, which finishes it (X46, X47, X52, X54, X55).
 - The daycare is shared like the animals: anyone may send an animal there or take it back, and the move is replayed on every game (`dc`, X43). The host decides when two moves of one animal cross: a guest's move counts only if the host still has the animal where the guest had it (Y2).

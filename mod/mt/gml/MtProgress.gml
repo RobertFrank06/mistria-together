@@ -17,6 +17,7 @@ function mt_progress_reset() {
     try { mt_progress_perks_release(); } catch (_e) {}
     __mt_rt().progress = undefined;
     mt_story_reset();
+    __mt_rt().couple = undefined;
 }
 
 // --- museum -------------------------------------------------------------------------------
@@ -749,6 +750,7 @@ function mt_progress_send_all(_to) {
         mt_send(_to, { t: "wu", l: mt_progress_unlocked_list(), sc: mt_progress_seen_unlock_scenes() });
         mt_send(_to, mt_progress_fish_trap_msg());
         mt_story_send_all(_to);
+        mt_couple_tell(_to);
         if (mt_progress_rank_shared()) { mt_send(_to, { t: "rt", r: mt_progress_rank_effective() }); }
     } catch (_e) {
         mmapi_warn_rate_limited("mt_progress_all", MT_MOD, "progress snapshot failed: " + string(_e));
@@ -1056,6 +1058,8 @@ function mt_progress_on_leave(_name, _peer) {
 }
 
 function mt_progress_guard_romance(_ctx) {
+    try { if (mt_couple_spoken_for()) { return false; } }      // engaged or married to a player
+    catch (_ec) { mmapi_warn_rate_limited("mt_couple_guard", MT_MOD, "couple check failed: " + string(_ec)); }
     if (!mt_night_active() && !(__mt_rt().online && array_length(mt_progress_left_taken()) > 0)) { return true; }
     try {
         var _npc = is_struct(_ctx) ? _ctx[$ "npc_id"] : undefined;

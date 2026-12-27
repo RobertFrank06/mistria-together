@@ -125,7 +125,7 @@ function mt_dev_reset(_cmd) {
 
     // Everything the mod keeps per run. What stays: hook and hotkey
     // registrations, the ipc folder and the title button.
-    var _modules = ["farm", "money", "sync", "items", "night", "mines", "progress", "story", "mp",
+    var _modules = ["farm", "money", "sync", "items", "night", "mines", "progress", "story", "couple", "lying", "woke_side", "wed_ours", "naming", "mp",
         "session_password", "host_setup", "host_new", "join_addr", "ui_page", "ui_input", "report_polls", "menu_opening",
         "host_error_shown", "flush_fail", "dev_fail_writes", "dev_fail_control", "control_wait", "dev_hold_apply", "dev_corrupt_batch", "dev_apply_throws", "dev_tick_throws", "tick_errors", "dev_ghost_draw_fails", "dev_chest_wait", "game_wake", "dev_lan", "dev_steam", "steam_join_seen", "pending_join", "pending_friend_addr", "key_hint", "dev_keys", "dev_gv", "dev_mods", "mine_keep", "arena_won", "heard_frame", "batch_tries", "pose_all_frame", "money_seq"];
     for (var _m = 0; _m < array_length(_modules); _m++) {
@@ -1827,6 +1827,51 @@ function mt_dev_run(_cmd) {
                 try { if (ARI.monsters_killed[_mkid] == _mkc0) { ARI.monsters_killed[_mkid] += 1; } } catch (_emk3) {}
             }
             _val = { killed: _mkn > 0, before: _mkn, numbered: _mknum };
+            break;
+        case "couple":
+            // What this game knows of the couples. `press`: the button on the first other player, standing by them.
+            _val = { list: mt_couple_list(), line: mt_couple_line(), can: false, found: false, held: ARI.held_item() == undefined ? "" : item_id_to_string(ARI.held_item().item_id) };
+            if (_cmd[$ "turn"] == true) { obj_ari.set_cardinal(Cardinal.North); }
+            _val.kids = [];
+            for (var _cki = 0; _cki < array_length(ARI.children); _cki++) { array_push(_val.kids, { n: ARI.children[_cki].name, w: ARI.children[_cki].location }); }
+            // `married`: this player (the host) and the first other one, without a wedding.
+            if (_cmd[$ "married"] == true) {
+                mt_couple_engage(__mt_rt().peer_ids[0], __mt_rt().self_id);
+                mt_couple_wed("host");
+            }
+            // `day`: the wedding (or, once married, the child) is tomorrow. Host only.
+            if (_cmd[$ "day"] == true) {
+                var _cdl = mt_couple_list()[0];
+                if (_cdl.m == 1) { _cdl.due = CALENDAR.time + days(1); } else { _cdl.d = CALENDAR.time + days(1); }
+                mt_couple_tell();
+            }
+            // `name`: the naming popup's Confirm. `where`: hold the child or lay it in the cradle.
+            if (_cmd[$ "name"] == true && ANCHOR.get_menu(Menu.Popup) != undefined) { ANCHOR.tap_node(ANCHOR.get_menu(Menu.Popup).buttons.first()); }
+            if (_cmd[$ "where"] != undefined) { ARI.children[0].set_location(_cmd.where == "me" ? ChildLocation.WithAri : ChildLocation.InCradle); }
+            _val.calendar = ANCHOR.get_menu(Menu.Calendar) != undefined;
+            if (_cmd[$ "close"] == true && _val.calendar) { ANCHOR.get_menu(Menu.Calendar).close(); }
+            _val.naming = __mt_rt()[$ "naming"] != undefined;
+            _val.backs = [];
+            for (var _cbi = 0; _cbi < instance_number(obj_mt_player); _cbi++) { array_push(_val.backs, instance_find(obj_mt_player, _cbi)[$ "mt_baby"] ?? ""); }
+            _val.scene = MIST.is_running() && MIST.active_cutscene != undefined ? MIST.active_cutscene.id : "";
+            _val.partner = instance_exists(obj_mt_partner);
+            if (_cmd[$ "press"] != undefined) {
+                var _mtc = instance_find(obj_mt_mate, 0);
+                obj_ari.x = _mtc.x + 14;
+                obj_ari.y = _mtc.y;
+                obj_ari.set_cardinal(Cardinal.West);
+                _val.can = _mtc.has_potential_interactions();
+                _val.found = find_nearest_interactable(ds_list_create(), obj_ari) == _mtc.id;
+                var _mtf = _mtc.attempt_interact(true);
+                if (_mtf != undefined) { _mtf(); }
+            }
+            break;
+        case "lying":
+            _val = { lying: __mt_rt()[$ "lying"] != undefined, x: obj_ari.x, y: obj_ari.y, anim: obj_ari.par.base_animation(), scene: MIST.is_running(), asleep: obj_ari.par.base_animation() == AnimationName.SleepLoop, others: [] };
+            for (var _lyi = 0; _lyi < instance_number(obj_mt_player); _lyi++) {
+                var _lyg = instance_find(obj_mt_player, _lyi);
+                array_push(_val.others, { x: _lyg.x, y: _lyg.y, asleep: _lyg.mt_anim == AnimationName.SleepLoop, depth: _lyg.depth, own: obj_ari.depth, hidden: mt_peer(_lyg.mt_peer_id) != undefined && mt_peer(_lyg.mt_peer_id).hidden });
+            }
             break;
         case "pet_touch":
             // Pet the other player's pet as the button does.

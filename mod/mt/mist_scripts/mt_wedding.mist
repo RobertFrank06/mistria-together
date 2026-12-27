@@ -1,0 +1,345 @@
+// The wedding of two players. The other player is `void_ari`, which the mod
+// draws with their looks (MtCouple.gml, mt_couple_scene_tick). Each of the two
+// games plays the scene with its own player as `ari`.
+// The scene starts while the game is still arriving in the bedroom: going to
+// another place in that same tick stops the game with an error.
+camera_out();
+wait_one_tick();
+evaluate_wedding_actors();
+
+var ari_party_0 = ceremony_actor("ari_party_0");
+var ari_party_1 = ceremony_actor("ari_party_1");
+var spouse_party_0 = ceremony_actor("spouse_party_0");
+var spouse_party_1 = ceremony_actor("spouse_party_1");
+var priority_0 = ceremony_actor("priority_0");
+var priority_1 = ceremony_actor("priority_1");
+var priority_2 = ceremony_actor("priority_2");
+var priority_3 = ceremony_actor("priority_3");
+var priority_4 = ceremony_actor("priority_4");
+var priority_5 = ceremony_actor("priority_5");
+var priority_6 = ceremony_actor("priority_6");
+var priority_7 = ceremony_actor("priority_7");
+var standard_0 = ceremony_actor("standard_0");
+var standard_1 = ceremony_actor("standard_1");
+var standard_2 = ceremony_actor("standard_2");
+var standard_3 = ceremony_actor("standard_3");
+var standard_4 = ceremony_actor("standard_4");
+var standard_5 = ceremony_actor("standard_5");
+var standard_6 = ceremony_actor("standard_6");
+var standard_7 = ceremony_actor("standard_7");
+var standard_8 = ceremony_actor("standard_8");
+var standard_9 = ceremony_actor("standard_9");
+var north_table_2 = reception_actor("north_table_2");
+var north_table_3 = reception_actor("north_table_3");
+var north_table_4 = reception_actor("north_table_4");
+var north_table_5 = reception_actor("north_table_5");
+var north_table_6 = reception_actor("north_table_6");
+var north_table_7 = reception_actor("north_table_7");
+var south_table_0 = reception_actor("south_table_0");
+var south_table_1 = reception_actor("south_table_1");
+var south_table_2 = reception_actor("south_table_2");
+var south_table_3 = reception_actor("south_table_3");
+var south_table_4 = reception_actor("south_table_4");
+var south_table_5 = reception_actor("south_table_5");
+var bar_1 = reception_actor("bar_1");
+var bar_2 = reception_actor("bar_2");
+var bar_3 = reception_actor("bar_3");
+var bartender = reception_actor("bartender");
+
+// `who` cheers, if there is such a guest.
+fun cheer(who, what) {
+    if is_defined(who) {
+        free bark_speech(who, what);
+    }
+}
+
+fun seat(who, dir, place, sits) {
+    if is_defined(who) {
+        place_actor(who, dir, place);
+        if sits {
+            animate(who, sit);
+        }
+    }
+}
+
+fun everyone_cheers() {
+    free bark_speech(elsie, cute_face);
+    cheer(ari_party_0, cute_face);
+    cheer(ari_party_1, cute_face);
+    cheer(spouse_party_0, cute_face);
+    cheer(spouse_party_1, cute_face);
+    cheer(priority_0, cute_face);
+    cheer(priority_1, cute_face);
+    cheer(priority_2, cute_face);
+    cheer(priority_3, cute_face);
+    cheer(priority_4, cute_face);
+    cheer(priority_5, cute_face);
+    cheer(priority_6, cute_face);
+    cheer(priority_7, cute_face);
+    cheer(standard_0, cute_face);
+    cheer(standard_1, cute_face);
+    cheer(standard_2, cute_face);
+    cheer(standard_3, cute_face);
+    cheer(standard_4, cute_face);
+    cheer(standard_5, cute_face);
+    cheer(standard_6, cute_face);
+    cheer(standard_7, cute_face);
+    cheer(standard_8, cute_face);
+    cheer(standard_9, cute_face);
+}
+
+// --- getting dressed
+scene(inn_east_room);
+place_actor(ari, north, wed_ari_wr_entrance);
+place_actor(elsie, north, wed_elsie_wr_entrance);
+camera_position(wed_camera_wr_1);
+request_music_play("Music/Events/Cutscene");
+sim {
+    fade_in(2);
+    pan_camera(2, wed_camera_wr_2);
+}
+face(ari, south);
+next_line();
+close_textbox();
+wait(0.3);
+free bark_speech(ari, cute_face);
+walk(elsie, wed_wr_exit);
+remove_actor(elsie);
+walk_slow(ari, wed_ari_wr_racks);
+face(ari, north);
+start_character_customization();
+wait(0.5);
+face(ari, south);
+apply_wedding_outfit();
+create_animation(spr_fx_poof1_dirt_once, wed_ari_poof, 0, 0, 0, -500);
+play_sound("SoundEffects/SpecialEvents/ConstructionPoof2D");
+animate(ari, celebrate);
+wait(1.25);
+animate(ari, idle);
+// The other player may still be choosing: the mod says when both are dressed.
+set_on_blackboard("mt_dressed", true);
+await_flag_from_blackboard("mt_both_dressed");
+sim {
+    fade_out(1.5);
+    request_music_stop(1.5);
+}
+
+// --- the ceremony
+scene(town);
+__override_post_process_time(12, 0);
+enable_simple_pathfinding();
+camera_position(wed_camera_wed_1);
+setup_prop(ari_candle_unlit);
+setup_prop(spouse_candle_unlit);
+setup_prop(central_candle_unlit);
+place_actor(ari, north, ari_wed_entrance);
+set_ari_to_idle();
+apply_wedding_outfit();
+place_actor(void_ari, north, spouse_wed_entrance);
+place_actor(elsie, south, elsie_wedding_place);
+seat(ari_party_0, south, ari_party_0_wedding_place, false);
+seat(ari_party_1, south, ari_party_1_wedding_place, false);
+seat(spouse_party_0, south, spouse_party_0_wedding_place, false);
+seat(spouse_party_1, south, spouse_party_1_wedding_place, false);
+seat(priority_0, north, priority_0_seat, true);
+seat(priority_1, north, priority_1_seat, true);
+seat(priority_2, north, priority_2_seat, true);
+seat(priority_3, north, priority_3_seat, true);
+seat(priority_4, north, priority_4_seat, true);
+seat(priority_5, north, priority_5_seat, true);
+seat(priority_6, north, priority_6_seat, true);
+seat(priority_7, north, priority_7_seat, true);
+seat(standard_0, north, standard_0_seat, true);
+seat(standard_1, north, standard_1_seat, true);
+seat(standard_2, north, standard_2_seat, true);
+seat(standard_3, north, standard_3_seat, true);
+seat(standard_4, north, standard_4_seat, true);
+seat(standard_5, north, standard_5_seat, true);
+seat(standard_6, north, standard_6_seat, true);
+seat(standard_7, north, standard_7_seat, true);
+seat(standard_8, north, standard_8_seat, true);
+seat(standard_9, north, standard_9_seat, true);
+request_music_play("Music/Events/Joined Light");
+sim {
+    {
+        wait(0.5);
+        fade_in(4);
+    }
+    {
+        pan_camera(6, wed_camera_wed_2);
+    }
+    {
+        wait(0.5);
+        sim {
+            walk(ari, ari_wed_altar);
+            set_move_speed(ari, 0.4);
+            walk(void_ari, spouse_wed_altar);
+            set_move_speed(void_ari, 0.4);
+        }
+    }
+}
+face(ari, west);
+face(void_ari, east);
+wait(0.5);
+next_line();
+next_line();
+close_textbox();
+free bark_speech(ari, heart);
+free bark_speech(void_ari, heart);
+wait(1.5);
+face(ari, north);
+face(void_ari, north);
+next_line();
+close_textbox();
+
+// --- one flame out of two
+sim {
+    {
+        walk(ari, ari_wed_candle);
+        face(ari, north);
+    }
+    {
+        walk(void_ari, spouse_wed_candle);
+        face(void_ari, north);
+    }
+    pan_camera(2, wed_camera_wed_4);
+}
+animate(ari, action);
+animate(void_ari, action);
+wait(0.5);
+destroy_prop(ari_candle_unlit);
+destroy_prop(spouse_candle_unlit);
+setup_prop(ari_candle_lit);
+setup_prop(spouse_candle_lit);
+animate(ari, idle);
+animate(void_ari, idle);
+wait(0.7);
+face(ari, west);
+face(void_ari, east);
+wait(0.4);
+animate(ari, action);
+animate(void_ari, action);
+wait(0.5);
+destroy_prop(central_candle_unlit);
+setup_prop(central_candle_lit);
+create_animation(spr_npc_effect_heal, wed_candle_poof, 0, 0, 0, -5000);
+play_sound("SoundEffects/SpecialEvents/WeddingCandleLight");
+animate(ari, idle);
+animate(void_ari, idle);
+free bark_speech(ari, heart);
+free bark_speech(void_ari, heart);
+wait(1.5);
+pan_camera(2, wed_camera_wed_5);
+next_line();
+close_textbox();
+wait(0.5);
+set_on_blackboard("mt_kiss", true);
+animate(ari, kiss);
+animate(void_ari, kiss);
+wait(1.083);
+freeze_ari();
+freeze_void_ari();
+wait(1);
+unfreeze_ari();
+unfreeze_void_ari();
+wait(0.6);
+animate(ari, idle);
+animate(void_ari, idle);
+free bark_speech(ari, heart);
+free bark_speech(void_ari, heart);
+everyone_cheers();
+wait(1);
+next_line();
+close_textbox();
+sim {
+    face(ari, south);
+    face(void_ari, south);
+    pan_camera(3, wed_camera_wed_7);
+    everyone_cheers();
+}
+wait(1);
+fade_out(2);
+
+// --- the party at the inn
+scene(inn);
+__override_post_process_time(22, 0);
+camera_position(wed_camera_rec_1);
+place_actor(void_ari, south, "North Table Top 1");
+animate(void_ari, sit);
+place_actor(ari, south, "North Table Top 2");
+apply_wedding_outfit();
+animate(ari, sit);
+place_actor(elsie, north, north_table_7_stand);
+seat(north_table_2, south, "North Table Top 3", true);
+seat(north_table_3, west, "North Table Right End", true);
+seat(north_table_4, north, "North Table Bottom 3", true);
+seat(north_table_5, north, "North Table Bottom 2", true);
+seat(north_table_6, north, "North Table Bottom 1", true);
+seat(north_table_7, east, "North Table Left End", true);
+seat(south_table_0, south, "South Table Top 1", true);
+seat(south_table_1, south, "South Table Top 2", true);
+seat(south_table_2, south, "South Table Top 3", true);
+seat(south_table_3, west, "South Table Right End", true);
+seat(south_table_4, north, "South Table Bottom 3", true);
+seat(south_table_5, north, "South Table Bottom 2", true);
+seat(bar_1, west, "Top Bar Seat", false);
+seat(bar_2, west, "Top-Middle Bar Seat", false);
+seat(bar_3, west, "Bottom-Middle Bar Seat", false);
+seat(bartender, east, "Bartender 3", false);
+wait(0.5);
+sim {
+    fade_in(2);
+    pan_camera(4, wed_camera_rec_2);
+}
+next_line();
+close_textbox();
+free bark_speech(ari, heart);
+free bark_speech(void_ari, heart);
+cheer(north_table_2, cute_face);
+cheer(north_table_3, celebration);
+cheer(north_table_4, heart);
+wait(0.2);
+cheer(north_table_5, music);
+cheer(north_table_6, cute_face);
+cheer(north_table_7, celebration);
+wait(0.2);
+cheer(south_table_0, heart);
+cheer(south_table_1, music);
+cheer(south_table_2, cute_face);
+wait(0.2);
+cheer(south_table_3, celebration);
+cheer(south_table_4, heart);
+cheer(south_table_5, music);
+wait(0.2);
+cheer(bar_1, cute_face);
+cheer(bar_2, celebration);
+cheer(bar_3, heart);
+wait(0.2);
+cheer(bartender, music);
+wait(2);
+fade_out(2);
+
+// --- home
+scene(farm);
+__override_post_process_time(26, 0);
+place_actor(ari, west, wed_ari_night_entrance);
+apply_wedding_outfit();
+place_actor(void_ari, west, wed_spouse_night_entrance);
+camera_position(wed_camera_night_0);
+sim {
+    fade_in(2);
+    pan_camera(2.5, wed_camera_night_1);
+    walk_slow(ari, wed_ari_night_start);
+    walk_slow(void_ari, wed_spouse_night_start);
+}
+face(ari, west);
+face(void_ari, east);
+wait(0.5);
+free bark_speech(ari, blush);
+free bark_speech(void_ari, blush);
+wait(1.5);
+sim {
+    walk_slow(ari, wed_ari_house_exit);
+    fade_out(2.5);
+    request_music_stop(2.5);
+}

@@ -25,7 +25,7 @@ Finished review notes (N, R, V, X, Y findings) are in git history:
 | `1.6.1` | the V findings of the 1.6.0 review and the X fix pass (wire change: `MT_PROTO` 14, new game messages `wg`, `mq`, `mr`, `bq`, `dc` and fields `hk`, `us`, `hp`, snapshot `daycare`; everyone must update); tagged `v1.6.1` |
 | `1.6.2` | Y findings after 1.6.1 and the shared town rank (wire change: `MT_PROTO` 30 (also `hi` field `pl` and `gr` field `pd` for an unpaid shipping share, also item field `dpp`, `wo` field `dp`, `ms` field `o`, `hi` fields `gv` `mods`, `ps` fields `mn` `mt` and pose fields `mf` `mox` `moy` for a mount, `bx` `by` `bs` `bi` for a bobber, `fg` for Fire Breath, `pl` `pli` for a pet's coat), new game messages `mk`, `ch`, `ms`, `pk`, `tq`, `tg`, `bn`, `rg`, `rt`, `dc` decided by the host, `wu` field `sc`, `ft`, `an` fields `bt` `bw` `o`; everyone must update); tagged `v1.6.2` |
 | `1.6.3` | Steam stays open while the game is at the title (in `1.6.2` it closed after 15 s: no friends list, no joining) and is let go after the game closes (`supervise` in `main.rs`), a won mine fight stays won for the day, other players drawn 2 frames sooner (setting `draw_delay` replaces `smoothing_frames`), animals moved right after a world loads (no wire change: plays with `1.6.2`); tagged `v1.6.3` |
-| `1.7.0` | money, mines and town rank shared by default, animals traded and the house decorated by anyone, a new farm made in the Host tab is hosted by itself, simpler menus, the story and town quests played together, villagers and monsters in the same place (wire change: `MT_PROTO` 31, new game messages `aa` `ar` `ax` `de` `st` `qs` `qa` `rb` `sf` `vs` `mv` `mo` `mh` `pp`; everyone must update); on `main`, not tagged yet |
+| `1.7.0` | money, mines and town rank shared by default, animals traded and the house decorated by anyone, a new farm made in the Host tab is hosted by itself, simpler menus, the story and town quests played together, villagers and monsters in the same place (wire change: `MT_PROTO` 31, new game messages `aa` `ar` `ax` `de` `st` `qs` `qa` `rb` `sf` `vs` `mv` `mo` `mh` `pp` `cq` `cp`; everyone must update); on `main`, not tagged yet |
 
 ## Release checklist
 
@@ -43,7 +43,8 @@ Finished review notes (N, R, V, X, Y findings) are in git history:
 
 ## Project map
 
-- `mod/mt/gml/`: in-game mod scripts.
+- `mod/mt/gml/`: in-game mod scripts. `mod/mt/mist_scripts/`, `mod/mt/fiddle/` and
+  `mod/mt/t2/`: the players' wedding (scene, its settings, what is said).
 - `companion/src/`: Rust companion and network/session code.
 - `companion/tests/`: real-socket companion integration tests.
 - `tools/rig.sh` and `tools/gametest.py`: Linux game test rig and scenario suite. It must use its
@@ -512,6 +513,8 @@ with the code; `tools/lint-gml.py` checks that every type has a handler.
 | `mo` | any -> all | yes | 1.7 | monster `i` is player `o`'s from now on (`e` = epoch, the higher one counts) |
 | `mh` | any -> all | yes | 1.7 | monster `i` lost `d` health; never to death, that is `mk` |
 | `pp` | any -> pet's owner | yes | 1.7 | the player petted the owner's pet; its hearts count once a day |
+| `cq` | any -> any | yes | 1.7 | a couple, `k`: between the two `ask` (marry me), `child` (have a child), `no` (`w` = 1: cannot answer now), `kiss`, `look` (`l` = what they wear at the wedding); to the host `yes` (`w` = who asked), `day` (`d`), `wed` (the wedding plays), `childyes`, `kid` (`c` = the named child), `where` (`i` `w`: carried or in the cradle), `end`; from the host `born` (name the child) |
+| `cp` | host -> all | yes | 1.7 | the farm's couples `l`: `a` `b` who (`host` or a farmhand id), `an` `bn` names, `d` wedding day (-1 not picked), `m` = 1 married, `due` a child's day or -1, `k` children |
 | `bn` | host -> guest | yes | 1.6.2 | the host could not finish a guest's building; `r` = the reason (`materials missing`, `no site`, ...) |
 | `dc` | guest -> host -> others, host -> all | yes | 1.6.1, changed in 1.6.2 | an animal moved: `i` animal idx, `w` where (-1 daycare, else the building's `dyn_index`); receivers move it the game's way. A guest's carries `f` (where it was); the host applies it only from there and if it fits, passes it on, or answers the guest with where the animal is |
 

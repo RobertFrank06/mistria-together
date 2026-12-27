@@ -1,0 +1,7 @@
+// The end of the day for a player who already lies in bed (MtNight.gml). The
+// game's own scene would walk two players to the middle of the bed, on top of
+// each other. The jingle is played by mt_night_run: a scene's sounds stop with it.
+request_music_stop(0);
+drop_pet();
+wait(0.8);
+fade_out(3);

@@ -257,7 +257,8 @@ function mt_players_tick() {
         a: _anim,
         f: _par.base_current_frame_index(),
         m: mt_players_first_modifier(_par),
-        q: has_flag(PAUSE_STATUS, PauseStatus.CUTSCENE) ? 1 : 0,
+        // Falling asleep is a scene too, but whoever lies in bed is seen there.
+        q: has_flag(PAUSE_STATUS, PauseStatus.CUTSCENE) && _rt[$ "lying"] == undefined ? 1 : 0,
     };
     try {
         if (_state[$ "mn"] != undefined) {
@@ -362,6 +363,7 @@ function mt_players_on_hello(_peer, _d) {
     if (_peer.id == __mt_rt().host_id && is_string(_d[$ "fid"]) && _d.fid != "") { mt_farm_check_host(_d.fid, _d[$ "hk"]); }
     mt_money_on_hello(_peer, _d);
     try { mt_players_check_versions(_peer, _d); } catch (_ev) { mmapi_warn_rate_limited("mt_versions", MT_MOD, "version check failed: " + string(_ev)); }
+    if (is_string(_d[$ "fh"])) { _peer.fhkey = string_copy(_d.fh, 1, 40); }
     var _look = _d[$ "look"];
     if (is_struct(_look) && is_array(_look[$ "assets"])) {
         _peer.look = _look;
@@ -499,7 +501,7 @@ function mt_players_create_ghost(_peer) {
 }
 
 function mt_players_destroy_ghost(_peer) {
-    if (_peer.inst != undefined && instance_exists(_peer.inst)) { mt_ghost_pet_untouch(_peer.inst); }
+    if (_peer.inst != undefined && instance_exists(_peer.inst)) { mt_ghost_pet_untouch(_peer.inst); mt_couple_untouch(_peer.inst); }
     if (_peer.inst != undefined && instance_exists(_peer.inst)) { instance_destroy(_peer.inst); }
     _peer.inst = undefined;
 }

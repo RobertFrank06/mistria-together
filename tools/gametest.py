@@ -152,6 +152,7 @@ COVERS = {
     "MtMines.gml": ("mines",),
     "MtMonsters.gml": ("mines",),
     "MtStory.gml": ("progress", "scene"),
+    "MtCouple.gml": ("night", "progress"),
     "MtProgress.gml": ("progress",),
     "MtRanch.gml": ("progress",),
     "MtPlayers.gml": ("scene", "smoke"),

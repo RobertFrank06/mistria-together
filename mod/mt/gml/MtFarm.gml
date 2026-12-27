@@ -117,6 +117,7 @@ function mt_farm_save_collect() {
             // The host's tag is a snapshot of the current state, not of the loaded file.
             _f.tag.wallet = mt_money_state().mode;
             _f.tag.farmhands = mt_money_state().ledger;
+            _f.tag.couples = _f[$ "couples"] ?? [];     // also when saved while playing alone
             _f.tag.mines_own = _f[$ "mines_pref"] == false;
             _f.tag.rank = _f[$ "rank_separate"] == true ? "separate" : "shared";
             _f.tag.farm_name = string(ARI.farm_name);
@@ -188,6 +189,7 @@ function mt_farm_save_apply(_data) {
     _m.mode = (_host_tag && _t[$ "wallet"] == "shared") ? "shared" : "separate";
     // The host's ledger comes back with its farm (DESIGN.md section 6).
     _m.ledger = (_host_tag && is_struct(_t[$ "farmhands"])) ? _t.farmhands : {};
+    _f.couples = (_host_tag && is_array(_t[$ "couples"])) ? _t.couples : [];
     // 1.3 kept a farmhand's own gold aside in its tag; the host's ledger replaces it.
     if (is_struct(_f.tag) && _f.tag[$ "personal"] != undefined) { struct_remove(_f.tag, "personal"); }
     _f.pending = undefined;
@@ -581,6 +583,7 @@ function mt_farm_on_title() {
     // a New Game loads no sidecar that would overwrite it (S1).
     _f.mines_pref = true;
     _f.rank_separate = false;
+    _f.couples = [];
     _f.host_password = "";
     struct_remove(__mt_rt(), "money");
     mt_log("title entered, notice pending: " + string(_f.notice != ""));

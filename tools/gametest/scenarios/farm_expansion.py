@@ -3,7 +3,7 @@ farm is expanded too, and the entry to the new field does not block their
 walking (each game blocks it at load while the farm is not expanded)."""
 import time
 
-from gametest import expect, settle
+from gametest import expect, settle, until
 from gametest.scenarios._night import cal, finish_night, go_home
 
 NAME = "farm_expansion"
@@ -32,6 +32,8 @@ def run(session):
     finish_night(session.all, c0)
     for g in session.all:
         settle(g, 60)
+    # The host's morning can still be on its way (slow with several games running).
+    until(lambda: guest.cmd({"cmd": "expansion"})["expanded"], "the farmhand's farm to be expanded the next morning", 30)
     after = guest.cmd({"cmd": "expansion"})
     print(f"    next morning: farmhand {after}")
     expect(after["expanded"], "the farmhand's farm is expanded the next morning")

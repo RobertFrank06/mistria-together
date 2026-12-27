@@ -264,6 +264,10 @@ function mt_world_on_message(_peer, _t, _d) {
         try { mt_story_on_message(_peer, _t, _d); } catch (_est) { mmapi_warn_rate_limited("mt_story_msg", MT_MOD, "could not apply " + _t + ": " + string(_est)); }
         return;
     }
+    if (_t == "cq" || _t == "cp") {
+        try { mt_couple_on_message(_peer, _t, _d); } catch (_ecq) { mmapi_warn_rate_limited("mt_couple_msg", MT_MOD, "could not apply " + _t + ": " + string(_ecq)); }
+        return;
+    }
     if (_t == "mv" || _t == "mo" || _t == "mh") {
         try { mt_monsters_on_message(_peer, _t, _d); } catch (_emo) { mmapi_warn_rate_limited("mt_monsters_msg", MT_MOD, "could not apply " + _t + ": " + string(_emo)); }
         return;
@@ -319,6 +323,8 @@ function mt_world_on_new_day(_ctx) {
 // game.save_guard: see MtSync.gml.
 function mt_world_save_guard(_ctx) {
     mt_progress_perks_release();
+    try { mt_couple_before_save(); }
+    catch (_ec) { mmapi_warn_rate_limited("mt_couple_before_save", MT_MOD, "could not keep the couple out of the save: " + string(_ec)); }
     try { mt_items_before_save(); }
     catch (_e) { mmapi_warn_rate_limited("mt_items_before_save", MT_MOD, "could not put the items of other rooms into the save: " + string(_e)); }
     return mt_sync_save_guard(_ctx);

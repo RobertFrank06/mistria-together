@@ -206,7 +206,10 @@ function mt_tick() {
     if ((!_rt.online || mt_net_silent()) && _in_world) {
         try { mt_items_hold_cut_off(); } catch (_e) { mt_tick_error("cut_off_items", _e); }
     }
+    try { mt_couple_always_tick(); } catch (_e) { mt_tick_error("couple_day", _e); }
     if (_rt.online) {
+        // Before the pose is sent, so that nobody sees a sleeper stand for a moment.
+        try { mt_bed_tick(); } catch (_e) { mt_tick_error("bed", _e); }
         if (_in_world) {
             try { mt_players_tick(); } catch (_e) { mt_tick_error("players", _e); }
             try { mt_ui_tick_key_hint(); } catch (_e) { mt_tick_error("key_hint", _e); }
@@ -215,6 +218,7 @@ function mt_tick() {
             try { mt_world_tick_summary(); } catch (_e) { mt_tick_error("summary", _e); }
         }
         try { mt_night_tick(); } catch (_e) { mt_tick_error("night", _e); }
+        try { mt_couple_tick(); } catch (_e) { mt_tick_error("couple", _e); }
         try { mt_net_tick(); } catch (_e) { mt_tick_error("net", _e); }
     }
 
@@ -263,6 +267,7 @@ function mt_register() {
     mmapi_on("dungeon.runner_created", mt_mines_on_runner_created);
     mmapi_on("dungeon.room_build_begin", mt_mines_on_build_begin);
     mmapi_on("dungeon.floor_built", mt_mines_on_floor_built);
+    mmapi_filter("dialogue.line", mt_couple_filter_line);
     mmapi_override("object.interact", mt_night_on_interact);
     mmapi_filter("player.gold_delta", mt_money_filter_gold);
     mmapi_filter("clock.time_advance", mt_world_filter_time_advance);

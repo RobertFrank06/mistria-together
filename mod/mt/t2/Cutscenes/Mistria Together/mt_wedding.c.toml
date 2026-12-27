@@ -1,0 +1,43 @@
+# What is said at the wedding of two players. PARTNER is replaced by the other
+# player's name (mt_couple_filter_line).
+[mt_wedding]
+kind = "gameplay_triggered"
+speaker = "elsie"
+portrait = "happy"
+local = "Good morning, [Ari]! Today is your big day. Pick what you want to wear, and take your time!"
+next = "1"
+
+[mt_wedding.1]
+speaker = "elsie"
+portrait = "happy"
+local = "Dear friends, we are here for two farmers who share their fields, their house and their days."
+next = "2"
+
+[mt_wedding.2]
+speaker = "elsie"
+portrait = "embarrassed"
+local = "[Ari] and PARTNER, you have watered, dug and fought side by side. Now you choose each other for good."
+next = "3"
+
+[mt_wedding.3]
+speaker = "elsie"
+portrait = "happy"
+local = "Please light your candles, and make one flame out of two."
+next = "4"
+
+[mt_wedding.4]
+speaker = "elsie"
+portrait = "wink"
+local = "Then there is only one thing left. [Ari], PARTNER... you may kiss!"
+next = "5"
+
+[mt_wedding.5]
+speaker = "elsie"
+portrait = "happy"
+local = "Everyone, please cheer for [Ari] and PARTNER, the happiest farm in Mistria!"
+next = "6"
+
+[mt_wedding.6]
+speaker = "elsie"
+portrait = "happy"
+local = "The food is ready and the evening is young. To the two of you!"

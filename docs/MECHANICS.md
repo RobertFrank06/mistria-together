@@ -177,6 +177,7 @@ Each game reads its own settings file. Most are looks, sound and controls
 | Time skips | timed recipes, scene time jumps, oversleeping jump the clock | they do not move the shared clock | yes | OK `clock_no_skip`, `scene_clock_runs` |
 | Going to bed | ends the day | everyone must be in bed | "ready" list, night starts when all are | OK `night_both_sleep`, `night_one_waits`; also `night_guest_acts_early`, `night_guest_cannot_advance` |
 | Which bed (`ARI.last_bed_used`) | the player wakes at the bed they last slept in | Stardew: each farmhand has a bed in their own cabin; Minecraft: each player's own spawn bed | any bed in the shared world counts; each player wakes at the bed they chose (`mt_night_go_bed`); two players may pick the same bed and wake on top of each other. Fine: Mistria has no cabins, and DESIGN section 2 has everyone in the host's house | OK by the night tests, all of which put both players in the same bed (the dev `bed` command lies down in the house's first bed); that they are drawn on top of each other in the morning is cosmetic |
+| Lying in bed | in the sleep scene only | seen by everyone | going to bed lies the character down in it, two players beside each other; getting up puts them back where they stood. They fall asleep lying there (scene `mt_sleep`); with a spouse from the town the game's own scene plays | `bed_shared` |
 | Passing out at 2:00, dying in the mines | wake at 10:00 with 75 % | the same, for each player | yes | OK `night_two_am`, `night_faint_holds`, `night_host_faints`, `night_faint_on_farm`, `night_guest_first_host_on_farm`, `night_ends_day_once`, `night_return_after_it`; also `clock_two_am` |
 | Overnight summary, shipping payout | summary screen, bin sold | each player sees their own; bin split (separate wallets) | yes | OK `money_bin_split`, `night_drop_at_summary`; a farmhand that quits at the summary still gets its share: `night_leave_keeps_share`, `night_rejoin_keeps_share`; one whose game ran the night alone after a drop does not keep a second copy of the bin: `money_night_offline` |
 | Renown level-up at night | reward popup in the summary | each player's own | yes | OK `night_renown_level_up` |
@@ -418,7 +419,8 @@ Decisions (2026-12-11):
 4. **One townsperson marries one player**, as in Stardew (one player per
    villager; here the first proposal the host records wins). Done: each player sends who they are engaged or married to and
    the romance choice with that townsperson is locked for the others.
-   Players marrying each other (Stardew allows it) is not in this game.
+   Players can also marry each other (`MtCouple.gml`, `marry_player`, `couple_child`): proposal, day, wedding scene, kiss, children.
+   Not as with the town: no dream of the great bird and no stork scene, a child is asked for in the panel and named in the morning.
 5. **Monsters on a shared mine floor: shared, drops to whoever kills them**,
    as in Stardew's shared floors; Terraria gives each player their own boss
    bag. Done 2026-12-13 (`mk`, `monsters_shared`): a kill counts for all, the drops go to the killer.

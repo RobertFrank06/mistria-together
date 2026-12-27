@@ -817,6 +817,7 @@ function mt_panel_open(_unused = 0) {
         for (var _c = max(0, array_length(_chat) - 3); _c < array_length(_chat); _c++) {
             mt_screen_label(_s, mt_ui_fit(_chat[_c].n, 10) + ": " + _chat[_c].m);
         }
+        if (mt_couple_line() != undefined) { mt_screen_button(_s, mt_couple_line(), mt_couple_open); }
         if (mt_is_host()) {
             // Through a relay the farm is not on this computer.
             if (mt_steam().on && mt_config().relay == "") {

@@ -1,0 +1,19 @@
+# The wedding of two players (mist_scripts/mt_wedding.mist, MtCouple.gml).
+[mt_wedding]
+test_target = "none"
+has_conversation = true
+manually_triggered_in_morning = true
+ends_day = true
+can_repeat = true
+can_skip = false
+handle_farm_chores = true
+post_process_time_override_reset = true
+
+# Falling asleep for a player who already lies in bed (mist_scripts/mt_sleep.mist).
+[mt_sleep]
+test_target = "none"
+can_skip = false
+can_repeat = true
+ends_day = true
+begin_with_fade_out = false
+do_not_set_idle = true
