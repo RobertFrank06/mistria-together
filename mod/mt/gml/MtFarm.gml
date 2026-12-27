@@ -559,6 +559,36 @@ function mt_farm_show_notice() {
 
 // A farmhand cannot play without the host: stop the session and go back to the
 // title, where the notice is shown.
+// A farmhand that goes back to the title keeps its day: the host's world and
+// ledger already have what it took and spent. Only while the host's world is in
+// and no night or scene is half done.
+function mt_farm_save_leaving() {
+    try {
+        if (!mt_in_world() || !mt_farm_is_farmhand() || !__mt_rt().online || !mt_sync_state().adopted) { return; }
+        if (MIST.is_running() || ANCHOR.get_menu(Menu.Eod) != undefined || ARI.end_of_day_status != undefined) { return; }
+        ARI.save_position = player_wake_position();
+        save_game(exact_save_path(Game.unique_identifier, false));
+        mt_log("saved the farmhand before leaving");
+    } catch (_e) {
+        mt_warn("could not save before leaving: " + string(_e));
+    }
+}
+
+// The game's own way to the main menu saves a farmhand too.
+function mt_farm_wrap_exit() {
+    // Game is made anew for each save that is entered; the title clears the mark
+    // (a new instance can compare equal to the old one).
+    var _rt = __mt_rt();
+    if (_rt[$ "exit_wrapped"] == true) { return; }
+    _rt.exit_wrapped = true;
+    _rt.exit_real = Game.exit_to_menu;
+    Game.exit_to_menu = method(Game, function() {
+        // Leave has saved already and switched the mode off.
+        if (__mt_rt()[$ "menu_mode"] != "off") { mt_farm_save_leaving(); }
+        __mt_rt().exit_real();
+    });
+}
+
 function mt_farm_leave(_notice) {
     var _f = mt_farm_state();
     _f.notice = _notice;

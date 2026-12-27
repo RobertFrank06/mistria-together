@@ -722,6 +722,13 @@ function mt_dev_run(_cmd) {
             // An item into this player's bag, without toasts or popups.
             _val = { given: ARI.give_item(string_to_item_id(_cmd.item), _cmd[$ "count"] ?? 1, false, false, false) };
             break;
+        case "bag_count":
+            _val = { n: 0 };
+            for (var _bci = 0; _bci < ARI.inventory.slots.count(); _bci++) {
+                var _bcs = ARI.inventory.slots.get(_bci);
+                if (_bcs.item != undefined && _bcs.item.item_id == string_to_item_id(_cmd.item)) { _val.n += _bcs.count; }
+            }
+            break;
         case "bag_fill":
             // Something in every bag slot but `free` of them.
             for (var _bfi = 0; _bfi < 200; _bfi++) {

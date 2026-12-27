@@ -1,0 +1,40 @@
+"""A farmhand that leaves during the day keeps what it has (review saves S1):
+the host's world already lacks the item it took and the ledger the gold it
+spent, so the day must be in its save. Both ways out: Leave in the panel, and
+the game's own return to the main menu."""
+from gametest import expect_equal, join_farmhand, until
+
+NAME = "farmhand_leave_keeps_bag"
+TAGS = ("farmhand", "items")
+PLAYERS = 2
+MODES = ["new", "title"]
+ITEM = "turnip"
+
+
+def count(g):
+    return g.cmd({"cmd": "bag_count", "item": ITEM})["n"]
+
+
+def run(session):
+    host, guest = session.host, session.guests[0]
+    host.cmd({"cmd": "session_host"})
+    host.wait(lambda s: s.get("online"), "host online", 40)
+    join_farmhand(session, guest, "Mia")
+    had = count(guest)
+
+    guest.cmd({"cmd": "give", "item": ITEM, "count": 3})
+    guest.cmd({"cmd": "ui_open", "page": "panel"})
+    until(lambda: guest.cmd({"cmd": "ui_page"})["id"] == "panel", "the panel", 10)
+    guest.cmd({"cmd": "ui_tap", "label": "Leave"})
+    until(lambda: guest.cmd({"cmd": "ui_page"})["id"] == "disconnect_confirm", "the question", 10)
+    guest.cmd({"cmd": "ui_tap", "label": "Leave"})
+    guest.wait(lambda s: s.get("title"), "back at the title", 60)
+    join_farmhand(session, guest, "")
+    expect_equal(count(guest), had + 3, "the items are there after Leave")
+
+    guest.cmd({"cmd": "give", "item": ITEM, "count": 2})
+    guest.cmd({"cmd": "quit_to_title"})
+    guest.wait(lambda s: s.get("title"), "back at the title", 60)
+    join_farmhand(session, guest, "")
+    expect_equal(count(guest), had + 5, "and after the game's own way out")
+    expect_equal(guest.state()["tick_errors"], {}, "no errors")

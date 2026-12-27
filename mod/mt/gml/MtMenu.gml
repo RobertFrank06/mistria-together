@@ -254,6 +254,7 @@ function mt_menu_do_disconnect() {
     mt_money_report_now();      // the host's ledger gets our last change first
     // A farmhand has no world of its own to stay in: leave to the title.
     if (mt_farm_is_farmhand() && mt_in_world()) {
+        mt_farm_save_leaving();
         mt_farm_leave("You left the farm.");
         return;
     }
@@ -265,6 +266,7 @@ function mt_menu_do_disconnect() {
 function mt_menu_on_title(_ctx) {
     var _rt = __mt_rt();
     _rt.title_boot = _ctx[$ "from_game"] != true;
+    _rt.exit_wrapped = false;
     new_chain()
         .join(LinkId.Timer, 20)
         .append(LinkId.Function, mt_menu_title_setup);

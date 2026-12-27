@@ -58,8 +58,11 @@ V, X and Y: `git show 2628117:HANDOFF.md`).
 - **Lost answer.** A Tesserae Tree's answer lost in a drop uses the tree up without
   coins; a lost `rg` leaves that day's renown out of the farm's rank.
 - **Findings of the 2026-12-27 reviews** (`review-notes/*.md`, each with steps, fix
-  and test idea; from reading, not reproduced). First: a farmhand who leaves at the
-  summary loses the day while the host's world keeps it (saves S1); the ledger is per
+  and test idea; from reading, not reproduced). First: a farmhand that
+  closes the whole game or crashes still loses its day while the host's world keeps
+  it, and one that left properly keeps its day when the host then quits without
+  sleeping, which can double an item (rest of saves S1; Leave itself is fixed,
+  `farmhand_leave_keeps_bag`); the ledger is per
   farm, not per save file (saves S4, S5); two town quests with one turn-in box and
   festival turn-ins that empty shared chests (story S1, S2); a
   tool that vanishes before its swing ends (drawing 7).
