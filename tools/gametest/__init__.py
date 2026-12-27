@@ -29,6 +29,8 @@ BEACON_PORT = str(27778 + WORKER)
 # Inherited by every game and companion this process starts (restart_companion too).
 os.environ["MISTRIA_TOGETHER_DEFAULT_PORT"] = RIG_PORT
 os.environ["MISTRIA_TOGETHER_BEACON_PORT"] = BEACON_PORT
+# Never the player's own Steam account.
+os.environ["MISTRIA_TOGETHER_STEAM"] = "off"
 # Bug reports (W2) go to the rig, never to the real desktop.
 os.environ["MISTRIA_TOGETHER_REPORT_DIR"] = str(RIG / f"reports{WORKER}")
 # A reused game grows by some hundred MB; past this (resident plus swapped, in

@@ -11,6 +11,10 @@ function mt_dev_lan(_lan) {
     return _lan;
 }
 
+function mt_dev_steam(_steam) {
+    return _steam;
+}
+
 function mt_dev_on_title(_ctx) {
 }
 

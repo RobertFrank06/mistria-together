@@ -9,7 +9,7 @@
 //! only while the game runs.
 
 use crate::log;
-use crate::tunnel::{Event, Sent, Wire};
+use crate::tunnel::{Event, Sent, Tunnel, Wire};
 use anyhow::{anyhow, bail, Context, Result};
 use libloading::Library;
 use std::collections::HashSet;
@@ -25,6 +25,8 @@ pub const SCHEME: &str = "steam:";
 /// The rich presence entry that tells friends which farm is open.
 const FARM_KEY: &CStr = c"mt_farm";
 const CONNECT_KEY: &CStr = c"connect";
+/// Present when the farm asks for a password.
+const LOCKED_KEY: &CStr = c"mt_locked";
 
 const STREAM_CHANNEL: c_int = 0;
 const DATAGRAM_CHANNEL: c_int = 1;
@@ -147,6 +149,7 @@ api! {
     friend_count = "SteamAPI_ISteamFriends_GetFriendCount": fn(Ptr, c_int) -> c_int;
     friend_at = "SteamAPI_ISteamFriends_GetFriendByIndex": fn(Ptr, c_int, c_int) -> u64;
     friend_name = "SteamAPI_ISteamFriends_GetFriendPersonaName": fn(Ptr, u64) -> *const c_char;
+    friend_state = "SteamAPI_ISteamFriends_GetFriendPersonaState": fn(Ptr, u64) -> c_int;
     has_friend = "SteamAPI_ISteamFriends_HasFriend": fn(Ptr, u64, c_int) -> bool;
     friend_game = "SteamAPI_ISteamFriends_GetFriendGamePlayed": fn(Ptr, u64, *mut [u64; 3]) -> bool;
     invite = "SteamAPI_ISteamFriends_InviteUserToGame": fn(Ptr, u64, *const c_char) -> bool;
@@ -163,8 +166,11 @@ pub struct Friend {
     pub name: String,
     /// In Fields of Mistria right now.
     pub playing: bool,
-    /// The farm that is open to friends, if any.
+    pub online: bool,
+    /// The farm that is open to friends, if any (its name is empty when it is
+    /// locked).
     pub farm: Option<String>,
+    pub locked: bool,
 }
 
 /// Steam's calls, shared by the thread that polls and whoever sends. Closed by
@@ -440,7 +446,7 @@ impl Steam {
     }
 
     /// Show friends the open farm ("Join Game" appears), or close it.
-    pub fn set_farm(&self, farm: Option<&str>) {
+    pub fn set_farm(&self, farm: Option<&str>, locked: bool) {
         self.with(|s| {
             s.open.store(farm.is_some(), Ordering::Relaxed);
             let clean: String = farm
@@ -459,6 +465,8 @@ impl Steam {
             };
             unsafe {
                 (s.api.set_presence)(s.api.friends, FARM_KEY.as_ptr(), name.as_ptr());
+                let lock = if farm.is_some() && locked { c"1" } else { c"" };
+                (s.api.set_presence)(s.api.friends, LOCKED_KEY.as_ptr(), lock.as_ptr());
                 (s.api.set_presence)(s.api.friends, CONNECT_KEY.as_ptr(), connect.as_ptr());
             }
         });
@@ -480,7 +488,9 @@ impl Steam {
                         id,
                         name: text((s.api.friend_name)(s.api.friends, id)),
                         playing,
+                        online: (s.api.friend_state)(s.api.friends, id) != 0,
                         farm: open.then(|| get(FARM_KEY)),
+                        locked: open && !get(LOCKED_KEY).is_empty(),
                     }
                 })
                 .collect()
@@ -509,6 +519,165 @@ impl Drop for Steam {
         }
         if let Some(s) = self.link.0.write().unwrap().take() {
             unsafe { (s.api.shutdown)() };
+        }
+    }
+}
+
+// --- the background companion's use of it --------------------------------------------
+
+/// The farm on this computer that Steam friends may join.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Farm {
+    /// Of the hub on this computer.
+    pub port: u16,
+    /// Empty for a locked farm, as in the Nearby list.
+    pub name: String,
+    pub locked: bool,
+}
+
+#[derive(Default)]
+struct Door {
+    /// The game is running, so Steam may be open.
+    game: bool,
+    farm: Option<Farm>,
+    invites: Vec<u64>,
+    tunnel: Option<Arc<Tunnel>>,
+}
+
+/// Only the player's own background companion uses Steam: never a test, a
+/// relay or a second instance.
+static ENABLED: AtomicBool = AtomicBool::new(false);
+static DOOR: Mutex<Option<Door>> = Mutex::new(None);
+
+fn door<T>(f: impl FnOnce(&mut Door) -> T) -> T {
+    f(DOOR.lock().unwrap().get_or_insert_default())
+}
+
+/// Allow this process to use Steam (`MISTRIA_TOGETHER_STEAM=off` forbids it).
+pub fn enable() {
+    let off = std::env::var("MISTRIA_TOGETHER_STEAM").is_ok_and(|v| v == "off");
+    ENABLED.store(!off, Ordering::Relaxed);
+}
+
+/// What the session wants from Steam now.
+pub fn want(game: bool, farm: Option<Farm>) {
+    door(|d| {
+        d.game = game;
+        d.farm = farm;
+    });
+}
+
+pub fn invite(addr: &str) {
+    if let Some(id) = parse_address(addr) {
+        door(|d| d.invites.push(id));
+    }
+}
+
+/// The local address that leads to a friend's farm.
+pub async fn gate(player: u64) -> Result<std::net::SocketAddr> {
+    let Some(tunnel) = door(|d| d.tunnel.clone()) else {
+        bail!("Steam is not connected");
+    };
+    tunnel.gate(player).await
+}
+
+/// Keeps Steam open while the game runs, and the game's menu informed.
+pub async fn run(published: crate::bridge::SharedPublished) {
+    const RETRY: Duration = Duration::from_secs(15);
+    if !ENABLED.load(Ordering::Relaxed) {
+        return;
+    }
+    let Some(library) = library() else {
+        log!("steam: the game's Steam library was not found; joining works by address only");
+        return;
+    };
+    let mut open: Option<(Steam, Arc<Tunnel>)> = None;
+    let mut shown: Option<Farm> = None;
+    let mut next_try = tokio::time::Instant::now();
+    let mut told = String::new();
+    let mut joins = 0u32;
+    let mut turn = 0u32;
+    loop {
+        tokio::time::sleep(Duration::from_millis(250)).await;
+        turn = turn.wrapping_add(1);
+        let (game, farm, invites) =
+            door(|d| (d.game, d.farm.clone(), std::mem::take(&mut d.invites)));
+
+        if !game {
+            if open.is_some() {
+                door(|d| d.tunnel = None);
+                published.lock().unwrap().steam = Default::default();
+                let closing = open.take();
+                let _ = tokio::task::spawn_blocking(move || drop(closing)).await;
+                shown = None;
+                log!("steam: closed");
+            }
+            next_try = tokio::time::Instant::now();
+            continue;
+        }
+
+        if open.is_none() {
+            if tokio::time::Instant::now() < next_try {
+                continue;
+            }
+            next_try = tokio::time::Instant::now() + RETRY;
+            let library = library.clone();
+            let result = tokio::task::spawn_blocking(move || {
+                Steam::open(&library, crate::paths::STEAM_APP_ID)
+            })
+            .await;
+            match result {
+                Ok(Ok((steam, events))) => {
+                    log!("steam: open, friends can be joined");
+                    told.clear();
+                    let tunnel = Tunnel::start(steam.wire(), events);
+                    door(|d| d.tunnel = Some(tunnel.clone()));
+                    open = Some((steam, tunnel));
+                }
+                Ok(Err(e)) => {
+                    let why = format!("{e:#}");
+                    if why != told {
+                        log!("steam: {why}; joining works by address only");
+                        told = why;
+                    }
+                }
+                Err(_) => {}
+            }
+        }
+        let Some((steam, tunnel)) = &open else {
+            continue;
+        };
+
+        if farm != shown {
+            steam.set_farm(
+                farm.as_ref().map(|f| f.name.as_str()),
+                farm.as_ref().is_some_and(|f| f.locked),
+            );
+            tunnel.host(farm.as_ref().map(|f| f.port));
+            shown = farm;
+        }
+        for friend in invites {
+            if !steam.invite(friend) {
+                log!("steam: an invitation could not be sent");
+            }
+        }
+        for addr in steam.take_joins() {
+            joins += 1;
+            let mut p = published.lock().unwrap();
+            p.steam.join = addr;
+            p.steam.join_n = joins;
+        }
+        if turn.is_multiple_of(4) {
+            let mut friends: Vec<Friend> = steam
+                .friends()
+                .into_iter()
+                .filter(|f| f.online || f.playing)
+                .collect();
+            friends.sort_by_key(|f| (f.farm.is_none(), !f.playing, f.name.to_lowercase()));
+            friends.truncate(100);
+            let mut p = published.lock().unwrap();
+            p.steam.on = true;
+            p.steam.friends = friends;
         }
     }
 }

@@ -134,12 +134,22 @@ fn desired_from(control: &Control) -> Desired {
     }
 }
 
-/// `control.json` asking about a farm instead of joining it.
-fn is_query(control: &Control) -> bool {
-    control.mode == "query" && !control.addr.trim().is_empty()
+/// `control.json` asking for something beside the session: about a farm
+/// (`query`), or to invite a Steam friend (`invite`).
+fn is_aside(control: &Control) -> bool {
+    matches!(control.mode.as_str(), "query" | "invite") && !control.addr.trim().is_empty()
+}
+
+fn do_aside(published: &SharedPublished, control: &Control) {
+    if control.mode == "invite" {
+        crate::steam::invite(&control.addr);
+    } else {
+        start_query(published, control);
+    }
 }
 
 async fn query_hub(addr: &str, password: Option<String>) -> Result<Info> {
+    let steam = crate::steam::parse_address(addr).is_some();
     let addr = resolve(addr).await?;
     let mut stream = tokio::time::timeout(Duration::from_secs(6), TcpStream::connect(addr))
         .await
@@ -152,6 +162,7 @@ async fn query_hub(addr: &str, password: Option<String>) -> Result<Info> {
         Ok(Ok(_)) => Err(anyhow!(
             "unexpected reply (is that a Mistria Together host?)"
         )),
+        Ok(Err(_)) | Err(_) if steam => Err(anyhow!("{STEAM_SILENT}")),
         Ok(Err(e)) => Err(anyhow!("{e}")),
         Err(_) => Err(anyhow!("no reply from {addr}")),
     }
@@ -201,7 +212,7 @@ impl State {
     fn apply(&mut self, msg: Option<ToNet>) -> bool {
         match msg {
             Some(ToNet::Game(g)) => self.game = g,
-            Some(ToNet::Control(c)) if is_query(&c) => start_query(&self.published, &c),
+            Some(ToNet::Control(c)) if is_aside(&c) => do_aside(&self.published, &c),
             Some(ToNet::Control(c)) => self.apply_control(&c),
             Some(ToNet::Out(_)) => {}
             None => return false,
@@ -298,6 +309,20 @@ pub async fn run(
                 }
             }
         }
+
+        // Steam friends reach the hub on this computer, once the farm is open.
+        let farm = hub
+            .as_ref()
+            .filter(|_| is_ready(&st.game))
+            .map(|h| crate::steam::Farm {
+                port: h.hub.tcp_addr.port(),
+                name: match (&st.password, &st.game) {
+                    (None, Some(g)) => g.farm_name.clone(),
+                    _ => String::new(),
+                },
+                locked: st.password.is_some(),
+            });
+        crate::steam::want(st.game.is_some(), farm);
 
         if st.desired == Desired::Off || !is_ready(&st.game) {
             let detail = match (&st.desired, &st.game) {
@@ -410,7 +435,7 @@ pub async fn run(
                             // Choosing something in the menu, even the same
                             // farm again, is asking for another try now: the
                             // password may be new, or a slot free.
-                            let asked = matches!(&msg, Some(ToNet::Control(c)) if !is_query(c));
+                            let asked = matches!(&msg, Some(ToNet::Control(c)) if !is_aside(c));
                             if !st.apply(msg) { return; }
                             let now = (st.desired.clone(), st.game.as_ref().map(|g| g.sid.clone()));
                             if asked || now != before || !is_ready(&st.game) { break; }
@@ -449,6 +474,9 @@ fn with_default_port(addr: &str) -> String {
 }
 
 async fn resolve(addr: &str) -> Result<SocketAddr> {
+    if let Some(player) = crate::steam::parse_address(addr) {
+        return crate::steam::gate(player).await;
+    }
     let with_port = with_default_port(addr);
     let mut addrs: Vec<SocketAddr> = tokio::net::lookup_host(&with_port)
         .await
@@ -461,7 +489,11 @@ async fn resolve(addr: &str) -> Result<SocketAddr> {
         .ok_or_else(|| anyhow!("{with_port} has no address"))
 }
 
+/// Through Steam the local end always answers: silence is the friend's.
+const STEAM_SILENT: &str = "no answer from your friend over Steam";
+
 async fn connect(cfg: &NetConfig, info: &GameInfo) -> Result<(TcpStream, Welcome, SocketAddr)> {
+    let steam = crate::steam::parse_address(&cfg.hub_addr).is_some();
     let addr = resolve(&cfg.hub_addr).await?;
     let mut stream = tokio::time::timeout(Duration::from_secs(6), TcpStream::connect(addr))
         .await
@@ -492,6 +524,7 @@ async fn connect(cfg: &NetConfig, info: &GameInfo) -> Result<(TcpStream, Welcome
         Ok(Ok(_)) => Err(anyhow!(
             "unexpected reply from {addr} (is that a Mistria Together host?)"
         )),
+        Ok(Err(_)) | Err(_) if steam => Err(anyhow!("{STEAM_SILENT}")),
         Ok(Err(e)) => Err(anyhow!("connection to {addr} failed: {e}")),
         Err(_) => Err(anyhow!("{addr} did not answer the handshake")),
     }
@@ -771,7 +804,7 @@ async fn session(
                         let same = g.as_ref().map(|g| g.sid == info.sid && g.ready && g.dir == info.dir).unwrap_or(false);
                         if !same { break Ended::Game(g); }
                     }
-                    Some(ToNet::Control(c)) if is_query(&c) => start_query(published, &c),
+                    Some(ToNet::Control(c)) if is_aside(&c) => do_aside(published, &c),
                     Some(ToNet::Control(c)) => {
                         // Re-selecting what is already running changes nothing.
                         let wanted = desired_from(&c);

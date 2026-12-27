@@ -60,7 +60,8 @@ pub enum OutMsg {
 pub struct Control {
     #[serde(default)]
     pub seq: f64,
-    /// "off", "host" or "join".
+    /// "off", "host" or "join"; "query" and "invite" ask for something beside
+    /// the session.
     #[serde(default)]
     pub mode: String,
     #[serde(default)]
@@ -109,6 +110,42 @@ pub struct Published {
     pub info_addr: String,
     pub info_nonce: f64,
     pub info_error: String,
+    pub steam: SteamView,
+}
+
+/// What the game's menu needs to know about Steam.
+#[derive(Debug, Clone, Default)]
+pub struct SteamView {
+    pub on: bool,
+    pub friends: Vec<crate::steam::Friend>,
+    /// The last farm the player chose to join in Steam itself, and how many
+    /// times that has happened (0 = never).
+    pub join: String,
+    pub join_n: u32,
+}
+
+impl SteamView {
+    fn json(&self) -> serde_json::Value {
+        let friends: Vec<_> = self
+            .friends
+            .iter()
+            .map(|f| {
+                serde_json::json!({
+                    "addr": crate::steam::address(f.id),
+                    "name": f.name,
+                    "playing": f.playing,
+                    "farm": f.farm,
+                    "locked": f.locked,
+                })
+            })
+            .collect();
+        serde_json::json!({
+            "on": self.on,
+            "friends": friends,
+            "join": self.join,
+            "join_n": self.join_n,
+        })
+    }
 }
 
 pub type SharedPublished = Arc<std::sync::Mutex<Published>>;
@@ -734,6 +771,7 @@ impl Bridge {
                 "info_addr": p.info_addr,
                 "info_nonce": p.info_nonce,
                 "info_error": p.info_error,
+                "steam": p.steam.json(),
             })
             .to_string()
         };

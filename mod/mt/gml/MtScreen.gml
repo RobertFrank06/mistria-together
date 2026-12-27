@@ -160,6 +160,11 @@ function mt_mp_lan_key() {
         var _g = _lan[_i];
         _key += string(_g[$ "addr"]) + "|" + string(_g[$ "locked"]) + "|" + mt_mp_lan_farm(_g) + ";";
     }
+    _key += string(mt_steam().on);
+    var _open = mt_steam_hosts();
+    for (var _j = 0; _j < array_length(_open); _j++) {
+        _key += string(_open[_j].addr) + mt_steam_label(_open[_j]) + ";";
+    }
     return _key;
 }
 
@@ -215,6 +220,15 @@ function mt_mp_join_tab(_s, _page) {
         mt_screen_button(_s, "Back", undefined);
         return;
     }
+    var _open = mt_steam_hosts();
+    if (mt_steam().on) {
+        mt_screen_label(_s, "Steam friends", true);
+        if (array_length(_open) == 0) { mt_screen_label(_s, "No friend has a farm open."); }
+        for (var _o = 0; _o < min(array_length(_open), MT_SCREEN_ROWS); _o++) {
+            var _host = _open[_o];
+            mt_screen_button(_s, mt_steam_label(_host), mt_mp_choose, [string(_host.addr), _host[$ "locked"] == true, string(_host.name)], 0, 1, 40);
+        }
+    }
     mt_screen_label(_s, "Nearby", true);
     var _lan = mt_mp_lan();
     if (array_length(_lan) == 0) {
@@ -227,10 +241,10 @@ function mt_mp_join_tab(_s, _page) {
         var _node = mt_screen_button(_s, _label, mt_mp_choose, [string(_g[$ "addr"]), _g[$ "locked"] == true, mt_mp_lan_farm(_g)], 0, 1, 40);
         array_push(_s.popup.mt_rows, { node: _node, label: _label });
     }
-    mt_screen_label(_s, "Friends", true);
+    mt_screen_label(_s, mt_steam().on ? "Saved addresses" : "Friends", true);
     var _friends = mt_config().friends;
     var _n = array_length(_friends);
-    if (_n == 0) { mt_screen_label(_s, "No friends saved yet."); }
+    if (_n == 0) { mt_screen_label(_s, mt_steam().on ? "None saved." : "No friends saved yet."); }
     var _pages = max(1, ceil(_n / MT_SCREEN_ROWS));
     _page = clamp(_page, 0, _pages - 1);
     for (var _f = _page * MT_SCREEN_ROWS; _f < min(_n, (_page + 1) * MT_SCREEN_ROWS); _f++) {
@@ -636,6 +650,10 @@ function mt_panel_open(_unused = 0) {
         }
         mt_screen_button(_s, "Say something", mt_chat_open, [], 0, 1, 34);
         if (mt_is_host()) {
+            // Through a relay the farm is not on this computer.
+            if (mt_steam().on && mt_config().relay == "") {
+                mt_screen_button(_s, "Invite a Steam friend", mt_steam_invite_open, [], 0, 1, 34);
+            }
             var _hosts = _link[$ "hosts"];
             if (is_array(_hosts)) {
                 for (var _hi = 0; _hi < min(3, array_length(_hosts)); _hi++) { mt_screen_label(_s, "Join at: " + string(_hosts[_hi])); }
@@ -658,7 +676,7 @@ function mt_panel_open(_unused = 0) {
         }
     } else {
         var _detail = is_string(_link[$ "detail"]) ? _link.detail : "";
-        mt_screen_label(_s, _mode == "host" ? "Starting to host..." : "Connecting to " + mt_ui_fit(string(_link[$ "addr"]), 18) + "...");
+        mt_screen_label(_s, _mode == "host" ? "Starting to host..." : "Connecting to " + mt_ui_fit(mt_addr_name(_link[$ "addr"]), 18) + "...");
         if (_detail != "" && _link[$ "state"] == "error") {
             // The whole text does not fit in a line of the panel.
             var _far = string_pos("cannot reach", _detail) > 0 || string_pos("no answer", _detail) > 0;
@@ -673,6 +691,104 @@ function mt_panel_open(_unused = 0) {
         mt_screen_button(_s, "Close", undefined);
     }
     mt_screen_done(_s);
+}
+
+// --- Steam ---------------------------------------------------------------------------
+
+// What the helper program knows about Steam (`steam` in link.json):
+// { on, friends: [{ addr, name, playing, farm, locked }], join, join_n }.
+function mt_steam() {
+    var _link = mt_menu_link();
+    var _s = mt_dev_steam((_link != undefined && is_struct(_link[$ "steam"])) ? _link.steam : undefined);
+    if (_s == undefined || _s[$ "on"] != true || !is_array(_s[$ "friends"])) {
+        return { on: false, friends: [], join: "", join_n: 0 };
+    }
+    return _s;
+}
+
+// The friends whose farm is open.
+function mt_steam_hosts() {
+    var _all = mt_steam().friends;
+    var _out = [];
+    for (var _i = 0; _i < array_length(_all); _i++) {
+        if (is_string(_all[_i][$ "farm"])) { array_push(_out, _all[_i]); }
+    }
+    return _out;
+}
+
+function mt_steam_label(_friend) {
+    var _farm = string(_friend[$ "farm"] ?? "");
+    return mt_ui_fit(string(_friend.name), 14) + (_farm != "" ? " - " + mt_ui_fit(_farm, 14) : "") + (_friend[$ "locked"] == true ? "  (locked)" : "");
+}
+
+// How an address is called on the screen: a Steam number says nothing.
+function mt_addr_name(_addr) {
+    _addr = string(_addr);
+    if (string_pos("steam:", _addr) != 1) { return _addr; }
+    var _all = mt_steam().friends;
+    for (var _i = 0; _i < array_length(_all); _i++) {
+        if (_all[_i][$ "addr"] == _addr) { return string(_all[_i].name); }
+    }
+    return "your friend";
+}
+
+function mt_steam_invite_open(_page = 0) {
+    var _s = mt_screen("steam_invite", "Invite a Steam friend");
+    var _all = mt_steam().friends;
+    var _n = array_length(_all);
+    if (_n == 0) { mt_screen_label(_s, "No Steam friend is online."); }
+    var _rows = MT_SCREEN_ROWS * 2;
+    var _pages = max(1, ceil(_n / _rows));
+    _page = clamp(_page, 0, _pages - 1);
+    for (var _i = _page * _rows; _i < min(_n, (_page + 1) * _rows); _i++) {
+        var _f = _all[_i];
+        mt_screen_button(_s, mt_ui_fit(string(_f.name), 22) + (_f[$ "playing"] == true ? "  (in the game)" : ""), mt_steam_invite, [string(_f.addr), string(_f.name)], 0, 1, 40);
+    }
+    if (_pages > 1) {
+        mt_screen_button(_s, "Previous", mt_steam_invite_open, [(_page + _pages - 1) % _pages], 0, 2);
+        mt_screen_button(_s, "Next", mt_steam_invite_open, [(_page + 1) % _pages], 1, 2);
+    }
+    mt_screen_button(_s, "Back", mt_panel_open);
+    mt_screen_done(_s);
+}
+
+function mt_steam_invite(_addr, _name) {
+    var _rt = __mt_rt();
+    _rt.control_seq += 1;
+    mt_ipc_write("control.json", json_stringify({
+        seq: _rt.control_seq, nonce: irandom(999999999), mode: "invite", addr: _addr,
+    }));
+    mt_ui_toast("Invited " + mt_ui_fit(_name, 20));
+}
+
+// The tick does not run at the title: look there once a second as long as it is
+// shown. `_turn` ends an older loop when the title opens again.
+function mt_steam_title_loop(_turn) {
+    if (__mt_rt()[$ "steam_loop"] != _turn || mt_in_world()) { return; }
+    try { mt_steam_check_join(); }
+    catch (_e) { mmapi_warn_rate_limited("mt_steam_join", MT_MOD, "could not look for a Steam join: " + string(_e)); }
+    new_chain()
+        .join(LinkId.Timer, 60)
+        .append(LinkId.Function, mt_steam_title_loop, [_turn]);
+}
+
+// The player chose "Join Game" or took an invitation in Steam.
+function mt_steam_check_join() {
+    var _rt = __mt_rt();
+    var _st = mt_steam();
+    if (!is_numeric(_st[$ "join_n"]) || _st.join_n <= 0) { return; }
+    var _link = mt_menu_link();
+    var _key = (_link != undefined ? string(_link.epoch) : "") + ":" + string(_st.join_n);
+    if (_rt[$ "steam_join_seen"] == _key) { return; }
+    // At the title a click is needed first: not before the menu is there.
+    if (!mt_in_world() && ANCHOR.get_menu(Menu.Title) == undefined) { return; }
+    _rt.steam_join_seen = _key;
+    var _addr = string(_st.join);
+    var _locked = false;
+    for (var _i = 0; _i < array_length(_st.friends); _i++) {
+        if (_st.friends[_i][$ "addr"] == _addr) { _locked = _st.friends[_i][$ "locked"] == true; }
+    }
+    mt_mp_choose(_addr, _locked, mt_addr_name(_addr));
 }
 
 // --- the game's Settings screen ------------------------------------------------------

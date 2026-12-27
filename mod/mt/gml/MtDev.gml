@@ -35,6 +35,10 @@ function mt_dev_lan(_lan) {
     return __mt_rt()[$ "dev_lan"] ?? _lan;
 }
 
+function mt_dev_steam(_steam) {
+    return __mt_rt()[$ "dev_steam"] ?? _steam;
+}
+
 function mt_dev_on_title(_ctx) {
     var _dev = mt_dev_state();
     if (!_dev.enabled) { return; }
@@ -123,7 +127,7 @@ function mt_dev_reset(_cmd) {
     // registrations, the ipc folder and the title button.
     var _modules = ["farm", "money", "sync", "items", "night", "mines", "progress", "mp",
         "session_password", "host_setup", "join_addr", "ui_page", "ui_input", "report_polls", "menu_opening",
-        "host_error_shown", "flush_fail", "dev_fail_writes", "dev_hold_apply", "dev_corrupt_batch", "dev_apply_throws", "dev_tick_throws", "tick_errors", "dev_ghost_draw_fails", "dev_chest_wait", "game_wake", "dev_lan", "pending_join", "pending_friend_addr", "key_hint", "dev_keys", "dev_gv", "dev_mods", "mine_keep", "heard_frame", "batch_tries", "pose_all_frame", "money_seq"];
+        "host_error_shown", "flush_fail", "dev_fail_writes", "dev_hold_apply", "dev_corrupt_batch", "dev_apply_throws", "dev_tick_throws", "tick_errors", "dev_ghost_draw_fails", "dev_chest_wait", "game_wake", "dev_lan", "dev_steam", "steam_join_seen", "pending_join", "pending_friend_addr", "key_hint", "dev_keys", "dev_gv", "dev_mods", "mine_keep", "heard_frame", "batch_tries", "pose_all_frame", "money_seq"];
     for (var _m = 0; _m < array_length(_modules); _m++) {
         if (struct_exists(_rt, _modules[_m])) { struct_remove(_rt, _modules[_m]); }
     }
@@ -2102,6 +2106,10 @@ function mt_dev_run(_cmd) {
         case "fake_lan":
             // The nearby list the Join tab shows ("games" omitted: the real one).
             __mt_rt().dev_lan = _cmd[$ "games"];
+            break;
+        case "fake_steam":
+            // What the helper program would report ("steam" omitted: the real one).
+            __mt_rt().dev_steam = _cmd[$ "steam"];
             break;
         case "join_probe":
             // Join an address; with `again`, cancel at once and join once more.

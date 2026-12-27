@@ -136,7 +136,7 @@ async fn steam_test(to: Option<&str>, invite: Option<&str>, seconds: u64) -> Res
     };
     let (steam, mut events) = steam::Steam::open(&library, paths::STEAM_APP_ID)?;
     println!("Steam is open. Your address: {}", steam::address(steam.me));
-    steam.set_farm(Some("Connection test"));
+    steam.set_farm(Some("Connection test"), false);
     for f in steam.friends().iter().filter(|f| f.playing) {
         println!(
             "In the game: {} ({}) {:?}",
@@ -278,6 +278,11 @@ Its logs name the addresses you hosted or joined.",
 
     let mode = match &cli.command {
         Some(Command::Daemon) => {
+            // Not for test games or a second instance: they would act as the
+            // player on Steam.
+            if cli.data_dir.is_none() && cli.instance.is_none() {
+                mistria_together::steam::enable();
+            }
             mistria_together::log_to_file(mistria_together::install::log_file(
                 cli.instance.as_deref(),
             ));

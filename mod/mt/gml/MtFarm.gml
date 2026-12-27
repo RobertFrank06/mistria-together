@@ -204,14 +204,14 @@ function mt_farm_begin_join(_addr, _name = "", _auto = false, _adopt = false) {
     _addr = string_trim(string(_addr));
     if (_addr == "") { return; }
     if (_f.join != undefined) {
-        mt_ui_toast("Still contacting " + string(_f.join.addr) + "...");
+        mt_ui_toast("Still contacting " + mt_addr_name(_f.join.addr) + "...");
         return;
     }
     _f.join = { addr: _addr, name: _name, auto: _auto, adopt: _adopt, polls: 0, popup: undefined };
     if (!_auto) {
         // Feedback while the host is asked (up to about 13 seconds).
         try {
-            _f.join.popup = mt_popup("contacting", "Multiplayer", "Contacting " + _addr + "...", [["Cancel", mt_farm_cancel_join]]);
+            _f.join.popup = mt_popup("contacting", "Multiplayer", "Contacting " + mt_addr_name(_addr) + "...", [["Cancel", mt_farm_cancel_join]]);
         } catch (_ep) {}
     }
     var _rt = __mt_rt();
@@ -249,13 +249,19 @@ function mt_farm_arm_poll() {
 
 // What a player can do about an address that does not answer.
 function mt_farm_explain_error(_addr, _err) {
+    if (string_pos("over Steam", _err) > 0) {
+        return "No answer from " + mt_addr_name(_addr) + " over Steam. Is the farm still open there, and do you both have the same version of Mistria Together?";
+    }
+    if (string_pos("Steam is not connected", _err) > 0) {
+        return "Steam is not connected. Start Steam, wait a few seconds and try again, or join by address.";
+    }
     if (string_pos("cannot resolve", _err) > 0) {
         return "No computer called " + _addr + " was found. Check the spelling, or use the IP address.";
     }
     if (string_pos("cannot reach", _err) > 0 || string_pos("no answer", _err) > 0 || string_pos("no reply", _err) > 0) {
         return "Cannot reach " + _addr + ". Is the host playing the farm and hosting it, and is the address right? The host's firewall must let Mistria Together through (port 7777, TCP and UDP), and over the internet the router too.";
     }
-    return "Cannot join " + _addr + ": " + _err;
+    return "Cannot join " + mt_addr_name(_addr) + ": " + _err;
 }
 
 function mt_farm_poll(_nonce) {
@@ -279,7 +285,7 @@ function mt_farm_poll(_nonce) {
                 if (string_pos("wrong password", _err) > 0) {
                     // Forget it, so the next try asks again.
                     mt_join_password_set(_j.addr, "");
-                    mt_popup("wrong_password", "Multiplayer", "Wrong password for " + _j.addr + ". Choose the farm again to type it.", [["OK"]]);
+                    mt_popup("wrong_password", "Multiplayer", "Wrong password for " + mt_addr_name(_j.addr) + ". Choose the farm again to type it.", [["OK"]]);
                     return;
                 }
                 mt_menu_notice("Multiplayer", mt_farm_explain_error(_j.addr, _err));
@@ -292,7 +298,7 @@ function mt_farm_poll(_nonce) {
     if (_j.polls > 40) {
         _f.join = undefined;
         mt_farm_close_join_popup(_j);
-        mt_menu_notice("Multiplayer", "No answer from " + _j.addr + ". Is the host in the game and the address right?");
+        mt_menu_notice("Multiplayer", "No answer from " + mt_addr_name(_j.addr) + ". Is the host in the game and the address right?");
         return;
     }
     mt_farm_arm_poll();
@@ -316,8 +322,8 @@ function mt_farm_on_info(_j, _info) {
     if (_info[$ "locked"] == true && mt_join_password(_j.addr) == "") {
         // A locked farm asks for its password then and there; the next query
         // brings it, and the host checks it before anything is created.
-        __mt_rt().pending_join = { addr: _j.addr, label: _j.addr };
-        mt_text_input("Password for " + mt_ui_fit(_j.addr, 20), "", 64, mt_mp_password_entered);
+        __mt_rt().pending_join = { addr: _j.addr, label: mt_addr_name(_j.addr) };
+        mt_text_input("Password for " + mt_ui_fit(mt_addr_name(_j.addr), 20), "", 64, mt_mp_password_entered);
         return;
     }
     var _ident = real(string_digits(string(_info.farm_id)));

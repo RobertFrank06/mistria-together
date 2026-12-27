@@ -283,6 +283,9 @@ function mt_menu_title_setup() {
     } catch (_e) {
         mt_warn("title setup failed: " + string(_e));
     }
+    var _rtl = __mt_rt();
+    _rtl.steam_loop = (_rtl[$ "steam_loop"] ?? 0) + 1;
+    mt_steam_title_loop(_rtl.steam_loop);
     mt_menu_free_title_button();
     new_chain()
         .append(LinkId.Await, function() {

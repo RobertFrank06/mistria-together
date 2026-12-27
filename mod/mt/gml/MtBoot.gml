@@ -191,6 +191,9 @@ function mt_tick() {
     // the others, least of all the sending at the end.
     try { mt_ipc_pump(); } catch (_e) { mt_tick_error("pump", _e); }
     try { mt_farm_tick_fatal(); } catch (_e) { mt_tick_error("farm_fatal", _e); }
+    if (_in_world && _rt.frame % 60 == 0) {
+        try { mt_steam_check_join(); } catch (_e) { mt_tick_error("steam_join", _e); }
+    }
     try { mt_farm_tick_offline(); } catch (_e) { mt_tick_error("farm_offline", _e); }
     if (_in_world) {
         try { mt_screen_tick_errors(); } catch (_e) { mt_tick_error("screen", _e); }

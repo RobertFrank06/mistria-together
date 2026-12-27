@@ -204,6 +204,7 @@ pub struct Companion {
     stop: Arc<AtomicBool>,
     net: tokio::task::JoinHandle<()>,
     lan: tokio::task::JoinHandle<()>,
+    steam: tokio::task::JoinHandle<()>,
     bridge: Option<std::thread::JoinHandle<()>>,
     /// Exclusive locks on the exchange folders; released when dropped.
     _locks: Vec<std::fs::File>,
@@ -297,6 +298,7 @@ impl Companion {
             .spawn(move || bridge.run())?;
         let beacon_id = bridge::new_epoch();
         let lan = tokio::spawn(lan::listen(published.clone(), beacon_id.clone()));
+        let steam = tokio::spawn(steam::run(published.clone()));
         let net = tokio::spawn(client::run(
             client::NetOptions {
                 initial,
@@ -313,6 +315,7 @@ impl Companion {
             stop,
             net,
             lan,
+            steam,
             bridge: Some(bridge),
             _locks: locks,
         })
@@ -326,6 +329,7 @@ impl Companion {
         self.stop.store(true, Ordering::Relaxed);
         self.net.abort();
         self.lan.abort();
+        self.steam.abort();
         if let Some(handle) = self.bridge.take() {
             let _ = handle.join();
         }
