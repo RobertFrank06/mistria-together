@@ -18,9 +18,6 @@ def run(session):
     join_farmhand(session, p2, "Mia")
     dismiss_customization(p2)
     go_home([host, p2])
-    # Let the game's wake-up animation end: it reads the player object, which
-    # is gone once the summary opens, and the game crashes (AriUtils.gml:145).
-    time.sleep(3)
     host.cmd({"cmd": "faint"})
     host.wait(lambda s: (s.get("night") or {}).get("eod_button"), "host summary button", 60)
     # The host waits at its summary; a third player joins now.

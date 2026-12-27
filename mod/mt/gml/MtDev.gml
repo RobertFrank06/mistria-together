@@ -108,10 +108,11 @@ function mt_dev_reset(_cmd) {
     var _dev = mt_dev_state();
     var _rt = __mt_rt();
 
-    for (var _i = 0; _i < 8; _i++) {
-        var _popup = ANCHOR.get_menu(Menu.Popup);
-        if (_popup == undefined) { break; }
-        _popup.close();
+    // Every popup: get_menu finds only the first of several, and one left open
+    // pauses the next scenario's game from its first frame.
+    for (var _i = ANCHOR.open_menus.count() - 1; _i >= 0; _i--) {
+        var _popup = ANCHOR.open_menus.get(_i);
+        if (_popup.type == Menu.Popup) { _popup.close(); }
     }
     // The deleted saves must also leave the game's own lists.
     var _keys = Setup.save_manager.manifest.keys();
