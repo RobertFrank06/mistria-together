@@ -30,7 +30,7 @@ V, X and Y: `git show 2628117:HANDOFF.md`).
   who differ in them can get different floors. Send the host's two values in
   `tm` and use them during the build. Found by reading, not seen yet.
 - **Shared mines, drops.** README and MECHANICS say a monster's drops go to its
-  killer, DESIGN section 7 calls monsters local: check in the game who can pick
+  killer, DESIGN section 8 calls monsters local: check in the game who can pick
   them up, then make the three agree.
 - **While cut off, loose items** on the ground can still be picked up, and are
   there again after the reconnect. Chests, tools and planting are held.

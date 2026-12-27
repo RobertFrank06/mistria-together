@@ -1102,7 +1102,8 @@ function mt_dev_run(_cmd) {
                 _mcn.renderer.image_index = 0;
                 _mcn.renderer.image_speed = 1;
             }
-            _val = { x: _mcx, y: _mcy, object: _mcn == undefined ? "" : object_id_to_string(GRID.node_object_id[_mci]), open: _mcn == undefined ? false : (_mcn[$ "is_open"] == true) };
+            _val = { x: _mcx, y: _mcy, drawn_open: _mcn != undefined && _mcn.prototype[$ "chest"] != undefined && _mcn[$ "renderer"] != undefined && _mcn.renderer.sprite_index == _mcn.prototype.chest.open_sprite,
+                object: _mcn == undefined ? "" : object_id_to_string(GRID.node_object_id[_mci]), open: _mcn == undefined ? false : (_mcn[$ "is_open"] == true) };
             break;
         case "object_at":
             // The object rooted at x, y of this room ("" when none).

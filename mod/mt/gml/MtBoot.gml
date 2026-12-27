@@ -221,6 +221,9 @@ function mt_on_title_entered(_ctx) {
         mt_ipc_write_game(true);
     }
     mt_farm_on_title();
+    // A save loaded again is the morning again: nothing is mined yet.
+    _rt.mine_keep = undefined;
+    if (struct_exists(_rt, "mines")) { struct_remove(_rt, "mines"); }
     mt_menu_on_title(_ctx);
     mt_dev_on_title(_ctx);
 }

@@ -1492,6 +1492,26 @@ function mt_sync_defer(_t, _d) {
     _s.retry = _list;
 }
 
+// A mine's treasure chest that somebody opened is opened here in place: put
+// there anew it would be drawn closed, and an enemy floor's reward chest is held
+// by the game's own scene. That one, while locked, is each player's own.
+// Returns whether the change is dealt with.
+function mt_sync_open_chest(_grid, _ni, _oid) {
+    var _node = _grid.node_parent[_ni];
+    if (_grid.location_id != LocationId.Dungeon || _node.object_id != _oid || _node.prototype[$ "chest"] == undefined) { return false; }
+    if (_node[$ "is_locked"] == true || _node[$ "is_open"] == true) { return true; }
+    _node.is_open = true;
+    mt_sync_draw_chest_open(_node);
+    try { mt_sync_state().sigs[$ (string(_node.top_left_x) + ":" + string(_node.top_left_y))] = json_stringify(mt_sync_object_data(_node)); } catch (_e) {}
+    return true;
+}
+
+function mt_sync_draw_chest_open(_node) {
+    if (_node[$ "renderer"] == undefined || !instance_exists(_node.renderer)) { return; }
+    _node.renderer.set_sprite(_node.prototype.chest.open_sprite);
+    _node.renderer.image_speed = 0;
+}
+
 function mt_sync_apply_object(_d) {
     var _grid = mt_sync_find_grid(_d[$ "g"]);
     var _obj = _d[$ "o"];
@@ -1508,9 +1528,10 @@ function mt_sync_apply_object(_d) {
         mt_sync_rug_rebaseline(_grid, _d.x - 1, _d.y - 1, _d.x + 12, _d.y + 12);
         return;
     }
-    var _before = mt_sync_capture_rect(_grid, _d.x - 1, _d.y - 1, _d.x + 12, _d.y + 12);
     // An older version of the same object makes way for the incoming one.
     var _existing = mt_sync_find_by_root(_grid, _d.x, _d.y);
+    if (_existing != undefined && _obj[$ "is_open"] == true && mt_sync_open_chest(_grid, _existing, _oid)) { return; }
+    var _before = mt_sync_capture_rect(_grid, _d.x - 1, _d.y - 1, _d.x + 12, _d.y + 12);
     if (_existing != undefined) {
         mt_sync_drain_storage(_grid.node_parent[_existing]);
         // Replaced, not broken: it must not count toward a mine floor's ladder.
@@ -1521,6 +1542,12 @@ function mt_sync_apply_object(_d) {
     mt_photo_each_slot_item(_d[$ "iv"], mt_photo_unpack_item);
     try { mt_sync_keep_unknown(_d.x, _d.y, _d[$ "iv"]); } catch (_eu) { mmapi_warn_rate_limited("mt_unknown_items", MT_MOD, "could not keep unknown items: " + string(_eu)); }
     _grid.load_objects([_obj], mt_sync_inventories(_d[$ "iv"]));
+    if (_obj[$ "is_open"] == true) {
+        // The game draws it before it reads that it is open.
+        var _oci = mt_sync_find_by_root(_grid, _d.x, _d.y);
+        var _ocn = _oci == undefined ? undefined : _grid.node_parent[_oci];
+        if (_ocn != undefined && _ocn.prototype[$ "chest"] != undefined) { mt_sync_draw_chest_open(_ocn); }
+    }
     // A chest just replaced: the proposal guard must know its rings (1h).
     if (is_array(_d[$ "iv"]) && array_length(_d.iv) > 0) {
         try { mt_progress_ring_record(); } catch (_er) { mmapi_warn_rate_limited("mt_rings", MT_MOD, "ring record failed: " + string(_er)); }

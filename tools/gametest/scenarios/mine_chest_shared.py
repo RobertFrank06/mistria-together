@@ -33,3 +33,4 @@ def run(session):
     g = chest(guest, x, y)
     print(f"    the farmhand's chest: {g}")
     expect(g["open"], "the chest is open for the farmhand too")
+    expect(g["drawn_open"], "and it is drawn open")

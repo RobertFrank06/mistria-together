@@ -54,5 +54,6 @@ def run(session):
     print(f"    ladder: host {a['score']}/{a['need']}, farmhand {b['score']}/{b['need']}; monsters {monsters} -> {left}")
     expect_same_world(session.all, "grid", timeout=10)
     expect(guest.cmd({"cmd": "mine_chest", "x": x, "y": y})["open"], "the opened chest is open for the farmhand")
+    expect(guest.cmd({"cmd": "mine_chest", "x": x, "y": y})["drawn_open"], "and drawn open")
     expect_equal(guest.cmd({"cmd": "pet_monsters"})["monsters"], left, "the dead monster is dead for the farmhand")
     expect_equal(b["ladders"], a["ladders"], "no ladder of its own for the farmhand")
