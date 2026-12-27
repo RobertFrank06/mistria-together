@@ -94,7 +94,8 @@ def run(session):
     # it has one, and wait for the farmhand to have that list.
     e = host.cmd({"cmd": "mine_remake", "enemy": True})["enemy"]
     if e > 0:
-        until(lambda: "enemy" in guest.cmd({"cmd": "mine_info"})["kinds"], "the farmhand to have the new list", 20)
+        # The whole list: the one from before can have an enemy floor too, elsewhere.
+        until(lambda: guest.cmd({"cmd": "mine_info"})["kinds"] == host.cmd({"cmd": "mine_info"})["kinds"], "the farmhand to have the new list", 20)
     kinds = host.cmd({"cmd": "mine_info"})["kinds"]
     floors = [i for i, k in enumerate(kinds) if k == "enemy" and i > 0]
     print(f"    enemy floors today: {floors[:8]} of {len(kinds)}")

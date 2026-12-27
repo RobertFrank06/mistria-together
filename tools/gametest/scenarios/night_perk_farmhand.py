@@ -7,7 +7,7 @@ night without the perk gives the chicken's usual gain; in the second only
 the farmhand has Close Bond: under the proposed rule the gain is 2 higher.
 Fails today, as expected (TODO.md section 1, "Night perks only count for
 the host")."""
-from gametest import expect, expect_equal
+from gametest import expect, expect_equal, until
 from gametest.scenarios.animal_products import night
 
 NAME = "night_perk_farmhand"
@@ -25,7 +25,7 @@ def run(session):
     host, guest = session.host, session.guests[0]
     host.cmd({"cmd": "animal_add"})
     night(session)
-    expect(guest.cmd({"cmd": "animals"})["count"] >= 1, "the farmhand has the chicken")
+    until(lambda: guest.cmd({"cmd": "animals"})["count"] >= 1, "the farmhand to have the chicken", 15)
     for g in session.all:
         g.cmd({"cmd": "animal_ready"})
     h0 = hp(host)
