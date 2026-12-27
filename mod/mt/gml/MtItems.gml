@@ -204,6 +204,53 @@ function mt_items_restore(_to, _g = undefined) {
     }
 }
 
+// The game parks every item of a room its player leaves in that grid's
+// `lost_items` and puts them there again on return. Who takes one meanwhile is
+// known by its id only, so the shared ones are taken out of the list again
+// here: the host's own list brings back what still lies there (`il`). The host
+// keeps its parked copies of what nobody took (they are saved), except those
+// taken between leaving the room and now.
+function mt_items_note_room() {
+    var _it = mt_items_state();
+    if (GRID == undefined || TAXI.itinerary != undefined) { return; }
+    var _seen = _it[$ "room_seen"];
+    if (_seen != undefined && _seen.grid != GRID) {
+        _it.room_seen = undefined;
+        mt_items_unpark(_seen);
+        if (mt_is_host()) { mt_items_adopt_lost(); }
+    }
+    var _list = [];
+    with (obj_item) {
+        var _gid = _it.by_inst[$ string(id)];
+        if (_gid != undefined && _it.tracked[$ _gid] != undefined) { array_push(_list, { gid: _gid, x: x, y: y, item: item_id }); }
+    }
+    _it.room_seen = { grid: GRID, list: _list };
+}
+
+function mt_items_unpark(_seen) {
+    var _lost = _seen.grid[$ "lost_items"];
+    if (_lost == undefined || _lost.count() == 0) { return; }
+    var _it = mt_items_state();
+    var _keep = [];
+    var _done = {};
+    for (var _i = 0; _i < _lost.count(); _i++) {
+        var _e = _lost.get(_i);
+        var _out = false;
+        for (var _j = 0; _j < array_length(_seen.list); _j++) {
+            var _s = _seen.list[_j];
+            if (_done[$ string(_j)] == true || _e.items.count() == 0 || _e.items.first().item_id != _s.item) { continue; }
+            if (point_distance(_e.x, _e.y, _s.x, _s.y) > 8) { continue; }
+            _done[$ string(_j)] = true;
+            _out = !mt_is_host() || _it.live[$ _s.gid] != true;
+            break;
+        }
+        if (!_out) { array_push(_keep, _e); }
+    }
+    if (array_length(_keep) == _lost.count()) { return; }
+    _lost.clear();
+    for (var _k = 0; _k < array_length(_keep); _k++) { _lost.push(_keep[_k]); }
+}
+
 // The local player is collecting an item: hold it until the host agrees.
 function mt_items_scan_pickups() {
     var _it = mt_items_state();
@@ -222,6 +269,14 @@ function mt_items_scan_pickups() {
         var _t = _it.tracked[$ _gid];
         if (_t == undefined) { continue; }
         if (_tidy) { _seen[$ _gid] = true; }
+        if (_t.claim == "granted" && _inst.kill_timer == -1) {
+            // Granted, but the bag was full by then: it lies here again, for
+            // everybody (the others were told it is gone).
+            struct_remove(_it.tracked, _gid);
+            struct_remove(_it.by_inst, string(_inst.id));
+            mt_items_tag(_inst);
+            continue;
+        }
         try {
             if (_inst.kill_timer == -1 || _t.claim == "granted") { continue; }
             var _kt = _inst.kill_target;
@@ -699,6 +754,8 @@ function mt_items_tick() {
         try { mt_items_tag_loose(); mt_items_lock_open_chest(); }
         catch (_e0) { mmapi_warn_rate_limited("mt_items_company", MT_MOD, "could not share what was here before: " + string(_e0)); }
     }
+    try { mt_items_note_room(); }
+    catch (_e7) { mmapi_warn_rate_limited("mt_items_room", MT_MOD, "could not follow the room's items: " + string(_e7)); }
     try { mt_items_tag_new(); }
     catch (_e1) { mmapi_warn_rate_limited("mt_items_tag", MT_MOD, "items tag failed: " + string(_e1)); }
     try { mt_items_scan_pickups(); }

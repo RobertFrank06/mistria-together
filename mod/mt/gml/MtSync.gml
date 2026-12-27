@@ -213,7 +213,7 @@ function mt_sync_send_snapshot(_to) {
     _s.job = {
         to: _to,
         n: _s.snap_seq,
-        ws: _s.order,           // changes up to this number are already in here
+        ws: mt_sync_order_in_world(_s), // changes up to this number are already in here
         cal: CALENDAR.time,
         rooms: _rooms,
         next: 0,
@@ -1318,6 +1318,7 @@ function mt_sync_check_signature(_s, _grid, _p, _key, _frame) {
     var _known = _s.sigs[$ _key];
     if (_known == undefined) {
         _s.sigs[$ _key] = _sig;
+        mt_sync_far_update(_s, _grid, _p, _sig);
     } else if (_known != _sig) {
         // At most two reports a second for any one object, in case
         // something in it ticks every frame.
@@ -1325,7 +1326,18 @@ function mt_sync_check_signature(_s, _grid, _p, _key, _frame) {
         if (_last != undefined && _frame - _last < 30) { return; }
         _s.sig_frame[$ _key] = _frame;
         _s.sigs[$ _key] = mt_sync_emit_object(_grid, _p, false, _data, _sig) ?? _sig;
+        mt_sync_far_update(_s, _grid, _p, _sig);
     }
+}
+
+// A chest changed while standing in its room: what is remembered of it for when
+// the player is elsewhere follows, or it would be sent again from there, over
+// what another player is doing in it by then.
+function mt_sync_far_update(_s, _grid, _node, _sig) {
+    var _far = _s[$ "far_sigs"];
+    if (_far == undefined || _node[$ "inventory"] == undefined) { return; }
+    var _fk = mt_sync_far_key(_grid, _node);
+    if (_far[$ _fk] != undefined) { _far[$ _fk] = _sig; }
 }
 
 // Chests and the shipping bin can change while nobody stands next to them
@@ -1464,6 +1476,13 @@ function mt_sync_scan() {
 // erase drops nothing (X57).
 function mt_sync_drain_storage(_node) {
     if (!is_struct(_node)) { return; }
+    // A chest standing on a table goes with the table.
+    var _child = _node[$ "child_grid"];
+    if (_child != undefined) {
+        for (var _c = 0; _c < _child.node_len; _c++) {
+            if (_child.node_object_id[_c] != undefined) { mt_sync_drain_storage(_child.node_parent[_c]); }
+        }
+    }
     var _inv = _node[$ "inventory"];
     if (_inv == undefined) { return; }
     try {
@@ -1562,11 +1581,27 @@ function mt_sync_apply_object(_d) {
         var _ni = mt_sync_find_by_root(_grid, _d.x, _d.y);
         if (_ni != undefined) {
             _s.live[$ _key] = _grid.node_object_id[_ni];
-            try { _s.sigs[$ _key] = json_stringify(mt_sync_object_data(_grid.node_parent[_ni])); } catch (_e) {}
+            try {
+                _s.sigs[$ _key] = json_stringify(mt_sync_object_data(_grid.node_parent[_ni]));
+                mt_sync_far_update(_s, _grid, _grid.node_parent[_ni], _s.sigs[$ _key]);
+            } catch (_e) {}
         } else {
             struct_remove(_s.live, _key);
         }
     }
+}
+
+// The newest change this host's world holds with all before it: one still waiting
+// to be placed (somebody stands there) is not in a snapshot yet, and is sent
+// again after it.
+function mt_sync_order_in_world(_s) {
+    var _ws = _s.order;
+    var _list = _s[$ "retry"] ?? [];
+    for (var _i = 0; _i < array_length(_list); _i++) {
+        var _n = _list[_i].d[$ "n"];
+        if (is_numeric(_n)) { _ws = min(_ws, _n - 1); }
+    }
+    return _ws;
 }
 
 // An object the game refused to place (a player or an animal stands on the
@@ -1578,7 +1613,7 @@ function mt_sync_retry_note(_s, _grid, _d) {
         if (_list[_i].key == _key) { array_delete(_list, _i, 1); }
     }
     if (mt_sync_find_by_root(_grid, _d.x, _d.y) == undefined && array_length(_list) < 64) {
-        array_push(_list, { key: _key, t: "wo", d: _d, left: 30 });
+        array_push(_list, { key: _key, t: "wo", d: _d, left: 1800 });
     }
     _s.retry = _list;
 }

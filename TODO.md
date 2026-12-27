@@ -25,6 +25,14 @@ V, X and Y: `git show 2628117:HANDOFF.md`).
   steps a second. In simulation a sender at 30 to 45 a second is drawn late and
   unevenly; the fix (measure the sender's pace over the last seconds) works
   there. Check on a real slow machine that the game drops steps before adding it.
+- **Animals' outdoor hearts.** The game gives them when an animal appears on a
+  player's own farm (`obj_player_animal.gml:375`). When only a farmhand is on
+  the farm that day, the host's animals do not get them. Found by reading.
+- **Two last blows.** Two players who fell the same tree or break the same rock
+  within one network delay both get the drops. Found by reading; no small fix.
+- **Shared-wallet debt** is now kept by farmhand instead of player number, and
+  a change refused because somebody stands there waits 30 minutes instead of
+  30 seconds: no scenario for either yet.
 - **Shared mines, drops.** README and MECHANICS say a monster's drops go to its
   killer, DESIGN section 8 calls monsters local: check in the game who can pick
   them up, then make the three agree.

@@ -705,6 +705,16 @@ function mt_dev_run(_cmd) {
             // An item into this player's bag, without toasts or popups.
             _val = { given: ARI.give_item(string_to_item_id(_cmd.item), _cmd[$ "count"] ?? 1, false, false, false) };
             break;
+        case "bag_fill":
+            // Something in every bag slot but `free` of them.
+            for (var _bfi = 0; _bfi < 200; _bfi++) {
+                var _bfe = 0;
+                for (var _bfs = 0; _bfs < ARI.inventory.slots.count(); _bfs++) { if (ARI.inventory.slots.get(_bfs).item == undefined) { _bfe += 1; } }
+                if (_bfe <= (_cmd[$ "free"] ?? 0)) { break; }
+                ARI.give_item(ItemId.OreStone, 999, false, false, false);
+            }
+            _val = { free: _bfe };
+            break;
         case "hurt":
             // The hurt state, as the game's scenes enter it (Std.gml).
             obj_ari.fsm.change_state(PlayerState.Hurt);
@@ -1314,7 +1324,8 @@ function mt_dev_run(_cmd) {
             break;
         case "drop":
             // A player's drop: one turnip stack a little to the right.
-            drop_item([new LiveItem(ItemId.Turnip)], obj_ari.x + 220, obj_ari.y);
+            // `item`, `dx`: another one, elsewhere.
+            drop_item([new LiveItem(_cmd[$ "item"] == undefined ? ItemId.Turnip : string_to_item_id(_cmd.item))], obj_ari.x + (_cmd[$ "dx"] ?? 220), obj_ari.y);
             break;
         case "mine_look":
             // What of this player the mine floor builder reads.
@@ -1671,6 +1682,43 @@ function mt_dev_run(_cmd) {
                 anim: instance_exists(obj_ari) ? obj_ari.par.base_animation() : -1,
                 ride_anim: AnimationName.Ride,
             };
+            break;
+        case "table_chest":
+            // The chest on the table at x, y: `put` turnips into it, count them.
+            var _tcg = GRID.node_parent[mt_sync_find_by_root(GRID, _cmd.x, _cmd.y)].child_grid;
+            _val = { turnips: -1 };
+            for (var _tci = 0; _tci < _tcg.node_len; _tci++) {
+                if (_tcg.node_object_id[_tci] == undefined) { continue; }
+                var _tcv = _tcg.node_parent[_tci].inventory;
+                if (_cmd[$ "put"] != undefined) { _tcv.add(ItemId.Turnip, _cmd.put); }
+                _val.turnips = _tcv.item_id_quantity(ItemId.Turnip);
+                break;
+            }
+            break;
+        case "animal_carry":
+            // Pick up the first animal, carry it out of its coop or back in,
+            // and put it down: `step` "up", "out", "in" or "down".
+            var _aca = get_all_animals().get(0);
+            if (_cmd.step == "up") { ARI.held_animal_id = _aca.idx; }
+            if (_cmd.step == "down") { ARI.held_animal_id = undefined; }
+            if (_cmd.step == "out") { _aca.location_position = new LocationPosition(LocationId.Farm, Vec2(obj_ari.x, obj_ari.y)); }
+            if (_cmd.step == "in") { _aca.send_to_stall_point(); }
+            _val = { home: _aca.is_home() };
+            break;
+        case "monster_kill_pair":
+            // Two monsters of one kind in the same frame, as a bomb can.
+            var _mpl = mt_mines_state().mons;
+            _val = { killed: 0 };
+            for (var _mpa = 0; _mpa < array_length(_mpl) && _val.killed == 0; _mpa++) {
+                for (var _mpb = _mpa + 1; _mpb < array_length(_mpl); _mpb++) {
+                    if (_mpl[_mpa].gone || _mpl[_mpb].gone || _mpl[_mpa].mid != _mpl[_mpb].mid) { continue; }
+                    if (!instance_exists(_mpl[_mpa].inst) || !instance_exists(_mpl[_mpb].inst)) { continue; }
+                    instance_destroy(_mpl[_mpa].inst);
+                    instance_destroy(_mpl[_mpb].inst);
+                    _val.killed = 2;
+                    break;
+                }
+            }
             break;
         case "monster_kill":
             // This player kills the first monster of the floor, the way the game

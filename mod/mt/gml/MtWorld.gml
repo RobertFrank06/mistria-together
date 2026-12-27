@@ -59,6 +59,8 @@ function mt_world_on_peer_joined(_id) {
     mt_progress_state().taken_sent = "";   // the newcomer learns who is engaged or married
     if (mt_is_host() && _w.mines && _w.mine_itin == undefined) { mt_mines_host_make(); }
     if (mt_is_host() && _w.mine_itin != undefined) { mt_send(_id, mt_mines_day_message()); }
+    // Who is already in bed (the newcomer is not, so this starts no night).
+    if (mt_is_host() && !mt_night_state().gate_open) { mt_night_host_check(); }
 }
 
 // True while the session clock is in charge of this machine's clock.

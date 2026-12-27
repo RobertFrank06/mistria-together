@@ -89,6 +89,16 @@ function mt_progress_apply_depth(_level) {
 
 function mt_progress_animals_scan() {
     var _p = mt_progress_state();
+    // The animals of a farmhand's own save, or of its own night, are not news:
+    // what the host's world changes in them is no pet or feed of this player.
+    var _sy = mt_sync_state();
+    if (!mt_is_host() && !_sy.adopted) { return; }
+    if ((_p[$ "animals_applied"] ?? -1) != _sy.applied) {
+        _p.animals_applied = _sy.applied;
+        _p.animals = {};
+        _p.hearts = {};
+        _p.outs = {};
+    }
     var _list = get_all_animals();
     for (var _i = 0; _i < _list.count(); _i++) {
         var _a = _list.get(_i);
@@ -118,9 +128,12 @@ function mt_progress_animals_scan() {
         if (_p[$ "outs"] == undefined) { _p.outs = {}; }
         var _out = _a.is_home() ? 0 : 1;
         var _out_was = _p.outs[$ _key];
-        _p.outs[$ _key] = _out;
-        if (_out_was != undefined && _out != _out_was && _a.idx != ARI.held_animal_id) {
-            mt_send(MT_TO_ALL, { t: "an", i: _a.idx, o: _out });
+        // One being carried counts once it is put down.
+        if (_a.idx != ARI.held_animal_id) {
+            _p.outs[$ _key] = _out;
+            if (_out_was != undefined && _out != _out_was) {
+                mt_send(MT_TO_ALL, { t: "an", i: _a.idx, o: _out });
+            }
         }
         if (_was == undefined) { _p.animals[$ _key] = _now; continue; }
         if (_now != _was) {
@@ -294,6 +307,8 @@ function mt_progress_guard_ryis(_inst) {
 function mt_progress_apply_animal(_d) {
     var _a = find_animal(_d.i);
     if (_a == undefined) { return; }
+    var _told = (_d[$ "pat"] == 1 ? 1 : 0) + (_d[$ "eaten"] == 1 ? 2 : 0);
+    var _had = (_a.has_been_pat ? 1 : 0) + (_a.has_eaten ? 2 : 0);
     if (_d[$ "pat"] == 1) { _a.has_been_pat = true; }
     if (_d[$ "eaten"] == 1) { _a.has_eaten = true; }
     var _p = mt_progress_state();
@@ -326,11 +341,16 @@ function mt_progress_apply_animal(_d) {
         _p.outs[$ string(_d.i)] = _a.is_home() ? 0 : 1;
     }
     var _hp = _d[$ "hp"];
-    if (is_numeric(_hp) && _hp > 0 && _hp <= 1000) {
+    var _key = string(_d.i);
+    // Two players who pet the same animal at once each have its points already.
+    if (is_numeric(_hp) && _hp > 0 && _hp <= 1000 && (_told & ~_had) != 0) {
+        var _before = _a.heart_points;
         _a.heart_points = clamp(_a.heart_points + _hp, 0, animal_heart_level_to_points(10));
-        _p.hearts[$ string(_d.i)] = _a.heart_points;
+        if (_p.hearts[$ _key] != undefined) { _p.hearts[$ _key] += _a.heart_points - _before; }
     }
-    _p.animals[$ string(_d.i)] = (_a.has_been_pat ? 1 : 0) + (_a.has_eaten ? 2 : 0);
+    // Only what was told: a pet of this player's own that the scan has not seen
+    // yet must still be sent.
+    if (_p.animals[$ _key] != undefined) { _p.animals[$ _key] = _p.animals[$ _key] | _told; }
 }
 
 // --- daycare (X43) ----------------------------------------------------------------------------
@@ -504,7 +524,8 @@ function mt_progress_fulfill_mod(_i) {
     }
     // A scene the unlock marked as seen is taken back out (the area it opens
     // stays shut for this player until it sees the scene itself).
-    if (!mt_is_host()) {
+    // The same for the host, when a farmhand's scene opened it.
+    {
         for (var _h2 = 0; _h2 < array_length(_hearts); _h2++) {
             if (!_had[_h2] && MIST.scene_history.contains(_hearts[_h2])) { MIST.scene_history.remove(_hearts[_h2]); }
         }

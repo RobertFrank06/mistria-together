@@ -483,14 +483,17 @@ function mt_money_on_message(_peer, _t, _d) {
             var _amt = _d.a;
             // X1: a refused spend left the goods with the buyer. It is a debt,
             // taken from what that player earns next in the shared wallet.
-            var _debt = _m.debt[$ string(_peer.id)] ?? 0;
+            // Kept by farmhand, not by player number: a number changes on a
+            // reconnect and belongs to somebody else in the next session.
+            var _who = _m.peer_fhid[$ string(_peer.id)] ?? ("#" + string(_peer.id));
+            var _debt = _m.debt[$ _who] ?? 0;
             if (_amt > 0 && _debt > 0) {
                 var _take = min(_amt, _debt);
-                _m.debt[$ string(_peer.id)] = _debt - _take;
+                _m.debt[$ _who] = _debt - _take;
                 _amt -= _take;
             }
             if (ARI.gold + _amt < 0) {
-                _m.debt[$ string(_peer.id)] = (_m.debt[$ string(_peer.id)] ?? 0) + (-_amt);
+                _m.debt[$ _who] = (_m.debt[$ _who] ?? 0) + (-_amt);
                 mt_send(_peer.id, { t: "gx", q: _d[$ "q"] });
                 _m.balance_sent = -1;     // the guest lowered its mirror: tell it the real balance
             } else if (_amt != 0) {

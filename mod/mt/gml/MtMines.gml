@@ -264,7 +264,8 @@ function mt_mines_monsters_tick() {
             mt_log("mines: monster " + string(_i) + " (kind " + _kk + ") vanished with no kill counted: now " + string(_now) + ", seen " + string(_m.killed_seen[$ _kk] ?? 0));
         }
         if (_now > (_m.killed_seen[$ _kk] ?? 0)) {
-            _m.killed_seen[$ _kk] = _now;
+            // One at a time: a swing or a bomb can kill two of a kind at once.
+            _m.killed_seen[$ _kk] = (_m.killed_seen[$ _kk] ?? 0) + 1;
             mt_mines_monster_died(_m.mons_floor, _i);
             _m.mk_sent = (_m[$ "mk_sent"] ?? 0) + 1;
             mt_send(MT_TO_ALL, { t: "mk", f: _m.mons_floor, i: _i });
