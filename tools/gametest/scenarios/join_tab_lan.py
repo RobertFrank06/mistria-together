@@ -1,4 +1,4 @@
-"""UI: a guest's Join tab lists the host under Nearby within seconds; picking
+"""UI: a guest's Join tab lists the host under Local within seconds; picking
 it reaches the farmhand step, and Create farmhand joins."""
 from gametest import expect, until
 
@@ -25,7 +25,7 @@ def run(session):
     farm = host.cmd({"cmd": "save_info"})["name"] + " Farm"
     guest.cmd({"cmd": "ui_open", "page": "join"})
     wait_page(guest, "mp_join")
-    until(lambda: any(l.startswith(farm[:14]) for l in page(guest)["labels"]), "the host listed under Nearby", 8)
+    until(lambda: any(l.startswith(farm[:14]) for l in page(guest)["labels"]), "the host listed under Local", 8)
     label = next(l for l in page(guest)["labels"] if l.startswith(farm[:14]))
     expect("1/8" in label, f"the row shows the players ({label})")
     guest.cmd({"cmd": "ui_tap", "label": label})

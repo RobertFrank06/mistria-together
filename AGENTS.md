@@ -273,7 +273,10 @@ files are read-only until you `chmod -R u+rwX` them.
     open text input), `settings_category` (the Multiplayer section of the
     game's Settings). Every screen registers its buttons through
     `mt_screen_button` / `mt_popup` / `mt_text_input` (`MtScreen.gml`): use
-    them for new screens, or the rig cannot press them. Release packages replace that file with
+    them for new screens, or the rig cannot press them. `fake_steam {steam}` stands in
+  for the companion's Steam answer in the menus; the rig runs companions with
+  `MISTRIA_TOGETHER_STEAM=off`, so no test ever uses the player's Steam account.
+  Release packages replace that file with
   `tools/MtDev.release.gml`.
 - A failed scenario's logs and `dev_state.json` are copied to
   `<rig>/failures/<scenario>/`.

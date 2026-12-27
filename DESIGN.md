@@ -251,15 +251,17 @@ navigable without leaving the screen.
 - **Multiplayer** sits in the normal title list, after **New Game**. It opens
   one Multiplayer screen with two tabs, **Join** and **Host**, and **Back** at
   the bottom.
-- **Join tab:** sections **Nearby** (farms found on the local network, updated
-  live, with "Searching for nearby farms..." while empty) and **Friends**
-  (saved name + address entries). Each row shows the farm name (the host's name when
-  the farm has none), players online out of 8, and a lock mark for a password. The bottom button
-  is **Add friend** (name and address; a hostname or address also works
-  as a one-off join). The relay is chosen in Host settings.
-- **Planned, with Steam (section 14):** Steam friends who are hosting come first
-  in the Join tab, the host's panel gets **Invite friends**, and Steam's own
-  "Join Game" works. Addresses stay below as the backup.
+- It is a window of a fixed size, as in Terraria: title on the edge, tabs, one
+  scrolling list, and two buttons below. No page buttons, no settings, nothing a
+  player does not need to get into a farm.
+- **Join tab:** sections **Friends** (Steam friends who have a farm open),
+  **Local** (farms on the local network) and, only when some are saved,
+  **Servers** (name + address). The first two update live and say what they
+  search for while empty; Friends says when Steam is not connected. A row shows
+  who or which farm, players out of 8 (Local), and a lock for a password. Below:
+  **Back** and **Add server** (an address, joined once or saved).
+- The relay is not in these menus: it is set in the settings file, and Host
+  settings shows it only when set, to switch it off (section 14).
 - Choosing a farm: a locked farm asks for its password then and there. Then
   the farmhand step: **Continue as <name>** for an existing farmhand of that
   farm, or **Create farmhand** (name, then the game's character creation).
@@ -268,9 +270,10 @@ navigable without leaving the screen.
 - **Host tab:** the player's own farms (never farmhand saves), shown like the
   game's Load menu: farm, character, date. Choosing one opens
   **Host settings**: **Password** (none / set), **Wallet** (separate /
-  shared), **Shared mines** (off / on), with **Back** and **Play**. Play
+  shared), **Shared mines** (off / on), **Town rank** (shared / separate), with **Back** and **Play**. Play
   loads the farm and starts hosting. These settings are stored with that
-  farm and prefilled next time.
+  farm and prefilled next time. **New** starts the game's own New Game; that farm
+  is hosted from inside, after the opening.
 
 **While playing**
 
@@ -280,14 +283,15 @@ navigable without leaving the screen.
 - Shown only when it matters: the ready list while someone waits in bed, and
   "Paused by <host>" while the session is paused. Name tags above players.
 - The multiplayer key (default F9) opens a small panel: who is online (with
-  ping), the addresses friends can use over the internet (host), the host's
-  controls (pause, wallet, mines) and **Leave** / **Stop hosting** with a
-  confirmation. It has no settings of its own.
+  ping), the last chat lines, **Say something**, and **Leave** / **Stop hosting**
+  with a confirmation. The host also gets **Invite friends**, **Pause game** and
+  **Farm settings** (wallet, mines, town rank, the addresses for the backup way).
 
 **Settings**
 
 - Personal preferences live in the game's own Settings screen, in a
-  **Multiplayer** section: show player names, and the multiplayer key.
+  **Multiplayer** section: show player names, the multiplayer key,
+  and (while playing) the logs for a bug report.
   Session settings (password, wallet, mines) belong to hosting a farm, not to
   Settings. Tuning values (movement smoothing, send rate, keep running
   unfocused) stay in the config file only.
@@ -347,33 +351,33 @@ navigable without leaving the screen.
 
 ## 14. Connections
 
-Three ways in, in this order. Steam is **decided but not built**: until it is,
-the other two are all there is.
+Two ways for players, in this order, and the relay apart from them.
 
-1. **Steam (planned, the main way).** The host opens a farm and invites a friend,
-   or the friend picks "Join Game" on the host's name, as in Terraria. Traffic
-   goes through Valve's network: no port forwarding, no address to share, no
-   server to run. It is spoken by the companion, not by code put inside the
-   game or in place of the game's Steam library. If Steam does not allow that
-   from a second program, this decision is looked at again before anything is
-   added to the game's process.
-2. **Direct (the backup).** Nearby farms and a hostname or address, on a home
+1. **Steam (the main way).** The host opens a farm and invites a friend, or the
+   friend picks it in the Join tab or "Join Game" on the host's name, as in
+   Terraria. Traffic goes through Valve's network: no port forwarding, no address
+   to share, no server to run. It is spoken by the companion with the game's own
+   Steam library, loaded at run time; nothing is put inside the game or in place
+   of that library. It is a tunnel for hub connections, so the session code does
+   not know about it. Only Steam friends are let in, and only while a farm is
+   open. Built and tested with a stand-in; **not yet tried between
+   two real accounts**.
+2. **Direct (the backup).** Farms on the local network and a hostname or address, on a home
    network, a VPN or a forwarded port. It must always work without Steam.
-3. **Relay (for servers).** The standalone session server, for a machine that is
-   always on and for players without Steam. It is not needed to play with
-   friends, and gets fixes but no new features of its own. The project runs no
-   public relay.
 
-All three carry the same frames to the same hub, so the rules of a session never
+**Relay (optional, for servers).** The standalone session server, for a machine
+that is always on or for players without Steam. Nobody needs it to play with
+friends. It is kept as it is for later: it gets fixes but no new features, is not
+in the menus, and the project runs no public relay.
+
+All of them carry the same frames to the same hub, so the rules of a session never
 depend on how a player got in.
 
-- Nearby discovery uses local IPv4 UDP broadcasts. It does not cross VPNs.
-- Friends are local entries: a label and a hostname or address.
-- The host's session can be reached directly, or through a standalone relay
-  that both sides connect out to.
-- Connections are not encrypted. The optional session password keeps
+- Local discovery uses local IPv4 UDP broadcasts. It does not cross VPNs.
+- Saved servers are local entries: a label and a hostname or address.
+- Direct and relay connections are not encrypted. The optional session password keeps
   strangers out; it does not protect traffic.
-- A farm's password counts through a relay too. A relay that has a password of
+- A farm's password counts in every way in, a relay included. A relay that has a password of
   its own asks everyone for that one instead, so the two must then be equal.
 
 ## 15. Distribution
@@ -398,6 +402,7 @@ and an installer for each operating system.
 | 2026-12-11 | A farmhand joining with a higher rank does not raise the farm's rank | World progress belongs to the world, as in Terraria: a character does not bring another world's progress |
 | 2026-12-27 | Steam becomes the main way to join, direct addresses the backup, the relay only for servers and players without Steam | Friends join without port forwarding, addresses or a server, and Valve's network carries the traffic |
 | 2026-11-14 | A player whose day ends early waits at the overnight summary | Every day-ending path in the game runs through the same function, which the mod cannot cancel; holding the summary is the one point all paths share |
+| 2026-12-27 | The menus shrink to what Steam joining needs: a Terraria-like window with Friends, Local and Servers; the relay leaves the menus; the host's rarer controls move to Farm settings | Too much was on screen for what most players do: pick a friend's farm |
 
 ## 17. References
 

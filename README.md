@@ -24,7 +24,7 @@ It has two parts:
 | Shared progress | Museum donations (a completed set rewards every player online), the deepest mine floor reached, world unlocks (bridges, repaired places), animal care and the town rank are shared. The farm has one town rank: everybody's renown earned on this farm counts; a player who joins with a higher rank does not raise the farm. Rank rewards go to each player's own renown chest. The host can keep ranks separate (Host settings or the `F9` panel). |
 | Mines (experimental) | Shared mine floors (a host option in Host settings and the `F9` panel, off by default and remembered with the farm): players on the same floor see the same layout and share breakable objects. The monsters are the same for everyone and a kill counts for all; their drops go to whoever killed them. |
 | Staying connected | The game keeps running when its window loses focus. Guests reconnect by themselves if the host restarts or the connection drops. Until they are back they can walk around and go to bed, but not use the farm (chests, tools, planting). |
-| Saved friends | Save a display label and hostname/IP once, then reconnect from the in-game Friends list. The label is chosen by you; it is not linked to Steam automatically. |
+| Joining friends | Friends on Steam who have a farm open are listed in the Join tab, and the host can invite friends from the `F9` panel. **New, and not yet tried between two real Steam accounts**; joining on the same network or by address is the backup. |
 
 ## What does not (yet)
 
@@ -42,10 +42,10 @@ It has two parts:
 - Fire follows the host's "can burn fruit trees" setting on the shared farm. The overnight farm work (animals, debris) counts the ranching perks of every player online.
 - If the host plays days alone, a farmhand who joins later gets the morning's letters (birthdays included) and a festival's quest. As far as the game's code shows, no other quest starts by date.
 - A date photo hung while others are online shows the same picture to everyone. Fire Breath's glow, the fishing bobber and thread are drawn for the others; Fire Breath's flames are drawn as well; the carried animal's cosmetics are not.
-- Every player in a session is trusted. Anyone who joins (with the password, if one is set) can change shared state: gold in a shared wallet, dropped items, farm objects. Play with people you trust, and use a strong password on a public relay or on a host whose port is open to the internet (a short number can be guessed in minutes).
+- Every player in a session is trusted. Anyone who joins (with the password, if one is set) can change shared state: gold in a shared wallet, dropped items, farm objects. Play with people you trust, and use a strong password when your port is open to the internet (a short number can be guessed in minutes).
 - A farmhand's character is tied to a sidecar file in `mod_data/mistria_together/saves/`. If the save file is copied somewhere without that folder (for example by a cloud sync that skips it), it loads as an ordinary save of the host's farm, and Join will refuse it. Copy the `mod_data/mistria_together` folder together with the saves.
 - Passwords are stored in clear text on your computer (a host's with its farm, a guest's in the mod's settings file). Do not reuse an important password.
-- Traffic is not encrypted. Use a VPN such as Tailscale (recommended anyway, it needs no port forwarding), or a session password on a network you trust.
+- When you join by address, traffic is not encrypted. Use a VPN such as Tailscale, or play on a network you trust.
 
 ## Install
 
@@ -67,28 +67,30 @@ To undo the companion setup, run `mistria-together uninstall` from a terminal in
 
 1. Start Fields of Mistria. The helper runs in the background after setup.
 2. Choose **Multiplayer** in the title menu, below **New Game**. It has two tabs, **Join** and **Host**.
-3. **Host:** pick one of your farms, check **Host settings** (password, separate or shared wallet, shared mines, shared or separate town rank, relay), then **Play**. The farm loads and hosting starts. The settings are stored with that farm for next time, except the relay, which applies to every farm you host. You can also host the farm you are playing: press `F9`, then **Host this farm**.
-4. **Join:** farms on your network appear under **Nearby** by themselves; your saved friends are listed under **Friends**. **Add friend** takes a host name or address, then joins it once or saves it with a name. DNS names work when the network or VPN resolves them. A locked farm asks for its password when you choose it.
+3. **Host:** pick one of your farms, check **Host settings** (password, separate or shared wallet, shared mines, shared or separate town rank), then **Play**. The farm loads and hosting starts. The settings are stored with that farm for next time. **New** starts a new game; host it from inside. To host the farm you are playing, press `F9`, then **Host this farm**.
+4. **Join:** one list with up to three parts. **Friends** are your Steam friends who have a farm open, **Local** are farms on your network, and **Servers** are addresses you saved. A locked farm asks for its password when you choose it.
 5. Then **Continue as <name>** with your farmhand on that farm, or **Create farmhand** on your first visit (name, then the game's character creation). A farmhand save cannot be played without its host: loading it from the normal load menu sends you back to the title. The same farmhand cannot play from two computers at once: the second one is turned away.
-6. While playing, `F9` opens a small panel: who is online with their ping, the address friends can use, the last chat lines and **Say something** (a short text line for everyone), the host's controls (pause, wallet, mines, town rank), **Copy logs for a bug report**, and **Leave** / **Stop hosting**. There is no permanent status in the corner: joining and leaving are short notices, problems are popups. The first time you are online after starting the game, a notice names the key that opens the panel. Show player names and the multiplayer key (F5 to F11) are changed under the game's **Settings > Multiplayer**.
+6. While playing, `F9` opens a small panel: who is online with their ping, the last chat lines, **Say something** (a short text line for everyone), and **Leave** / **Stop hosting**. The host also has **Invite friends** (Steam), **Pause game** and **Farm settings** (wallet, shared mines, town rank, and the addresses others can join at). There is no permanent status in the corner: joining and leaving are short notices, problems are popups. The first time you are online after starting the game, a notice names the key that opens the panel. Under the game's **Settings > Multiplayer** you change whether names are shown and the multiplayer key (F5 to F11), and, while playing, copy the logs for a bug report.
 
-For internet play without a VPN or relay, the host must forward TCP and UDP port 7777 on their router and share their public address. To host through a relay server instead, set it as **Relay** in Host settings; guests then join the relay's address.
+### Ways to join
+
+1. **Steam (the main way).** Both of you own the game on Steam and are Steam friends. The host opens a farm; you pick it under **Friends**, choose **Join Game** on the host in Steam, or take an invitation. No address and no port forwarding. Your game has to be running already when you choose **Join Game**. This is new and has not been tried between two real accounts yet; if it does not work for you, use the next way and please send a bug report.
+2. **By address (the backup).** Farms on the same network appear under **Local** by themselves. For anything else, **Add server** takes a host name or address, joins it once or saves it with a name. Over the internet, use a VPN such as Tailscale, or forward TCP and UDP port 7777 on the host's router. The host finds their addresses in `F9` > **Farm settings**.
+
+Nobody needs a server to play together. For a machine that is always on, see [Relay server](#relay-server-optional).
 
 The host owns the shared farm, time, weather, upgrades and decor. A guest's game adopts that world snapshot, while the guest keeps their own inventory, skills, relationships and story progress (gold is kept in the host's save, see Money above). A first backup of a farmhand save is kept under `mod_data/mistria_together/backups/` and is never overwritten on reconnect. A farmhand plays without the main story (no pet arrival, journal tutorial or Mistril trophy scene); the host has them.
 
 ### Command line
 
 ```text
-mistria-together relay [--port 7777] [--password PW]
 mistria-together logs
 mistria-together uninstall
 ```
 
-Hosting and joining happen in the game's Multiplayer menu, with the companion running in the background; the terminal `host` and `join` commands were removed in 1.4. `relay` runs a standalone session server that needs no game. Put it on any machine both players can reach (a small VPS is enough): the host sets it as **Relay** in Host settings, guests join `<server>`, and nobody has to forward a port at home. The relay's password can also be given in the `MISTRIA_TOGETHER_PASSWORD` environment variable, which keeps it out of the process list.
+Hosting and joining happen in the game's Multiplayer menu, with the companion running in the background.
 
-Passwords on a relay: a relay started **without** `--password` asks guests for the farm's password from Host settings. A relay started **with** one asks everybody for that password, so leave the farm's password the same as the relay's (a different one is refused). Anyone who knows a relay's password, or can reach a relay without one, can host there while you are not, but a farmhand leaves any host that does not hold the farm's own key.
-
-`logs` writes a ZIP for a bug report to your desktop (or downloads folder): the mod's and the companion's logs, the versions and your settings without passwords and with addresses blanked. It never contains saves. The logs do name the addresses you hosted or joined, so look before attaching it somewhere public. The same is in the game: while playing, press `F9`, then **Copy logs for a bug report**.
+`logs` writes a ZIP for a bug report to your desktop (or downloads folder): the mod's and the companion's logs, the versions and your settings without passwords and with addresses blanked. It never contains saves. The logs do name the addresses you hosted or joined, so look before attaching it somewhere public. The same is in the game: while playing, open the game's **Settings > Multiplayer** and choose **Copy** under **Logs for a bug report**.
 
 Other options: `--data-dir <folder>` if the game's data folder is not found automatically, and `--instance <name>` together with the environment variable `MISTRIA_TOGETHER_INSTANCE=<name>` on the game, to run two games on one machine.
 
@@ -101,19 +103,32 @@ Other options: `--data-dir <folder>` if the game's data folder is not found auto
 | `menu_key` | `"F9"` | Key that opens Multiplayer. Settings > Multiplayer steps through F5 to F11; any other key or chord (such as `"SHIFT+F5"`) goes in this file. |
 | `name_tags` | `true` | Names above other players. |
 | `join_passwords` | `{}` | Passwords of locked farms you joined, by address; filled in for you. A host's own password is stored with its farm. |
-| `relay` | `""` | Relay server to host through, set in Host settings (empty = host from this computer). |
-| `friends` | `[]` | Saved friends (`name` and `address`), managed from the Join menu. |
+| `relay` | `""` | Only for hosting through a [relay server](#relay-server-optional): its address. Empty = host from this computer. |
+| `friends` | `[]` | Saved servers (`name` and `address`), managed from the Join menu. |
 | `smoothing_frames` | `7` | How far behind real time other players are drawn, in frames (2 to 30). Higher is smoother on a bad connection, lower is more immediate. |
 | `send_interval` | `3` | Frames between position updates (1 to 10); 3 is 20 per second. |
 | `no_focus_pause` | `true` | Keep the game running when its window loses focus while online. |
 
+### Relay server (optional)
+
+Not needed to play with friends. A relay is a small session server without a game, for a machine that is always on (a small VPS is enough) or for players without Steam. The host's game still runs the farm; the relay only passes the traffic on.
+
+```text
+mistria-together relay [--port 7777] [--password PW]
+```
+
+The host writes its address as `relay` in the settings file (see above) before starting the game; **Host settings** then shows it and can switch it off. Guests join the relay's address with **Add server**. The password can also be given in the `MISTRIA_TOGETHER_PASSWORD` environment variable, which keeps it out of the process list.
+
+A relay started **without** `--password` asks guests for the farm's password from Host settings. A relay started **with** one asks everybody for that password, so leave the farm's password the same (a different one is refused). Anyone who knows a relay's password, or can reach a relay without one, can host there while you are not, but a farmhand leaves any host that does not hold the farm's own key.
+
 ### Troubleshooting
 
+- **"Steam is not connected" under Friends:** Steam has to be running and signed in on the same computer as the game. Join by address meanwhile.
 - **"The Mistria Together helper is not running" in game:** run the installer once, or start `mistria-together`. The background companion writes `companion.log` in its install folder (with `--instance`, `companion_<name>.log`). If it runs but says *waiting for the game*, it is looking in the wrong place: pass `--data-dir`. For the background companion, run `mistria-together install --data-dir <folder>` once; the folder is remembered.
-- **A farm on the same network is not listed under Nearby:** a firewall may be dropping the discovery broadcast. Allow incoming UDP 7778 on the joining computer, or add the host by address with **Add friend**.
-- **"Cannot reach ..." when joining:** the host must be in the farm and hosting it, and the host's port 7777 must be reachable over TCP and UDP. On Windows, allow Mistria Together in the firewall, for public networks too if that is what your network or VPN is set to. With a VPN, use the host's address in that VPN (the `F9` panel lists the ones it can find; ZeroTier and others show it in their own window). Tailscale avoids the question entirely. If only UDP is blocked the session still works, movement just rides on TCP.
+- **A farm on the same network is not listed under Local:** a firewall may be dropping the discovery broadcast. Allow incoming UDP 7778 on the joining computer, or add the host by address with **Add server**.
+- **"Cannot reach ..." when joining:** the host must be in the farm and hosting it, and the host's port 7777 must be reachable over TCP and UDP. On Windows, allow Mistria Together in the firewall, for public networks too if that is what your network or VPN is set to. With a VPN, use the host's address in that VPN (**Farm settings** in the `F9` panel lists the ones it can find; ZeroTier and others show it in their own window). Tailscale avoids the question entirely. If only UDP is blocked the session still works, movement just rides on TCP.
 - **"The host runs version ... and you run ..."** or **"mod version mismatch":** everyone needs the same release of both parts; see *Updating* above.
-- Logs: **Copy logs for a bug report** in the in-game `F9` panel (or `mistria-together logs`) collects everything into one ZIP. By hand: `companion.log` in the companion's install folder, and `mod_data/mistria_together/logs/mistria_together.log`.
+- Logs: **Logs for a bug report** in the game's Settings > Multiplayer while playing (or `mistria-together logs`) collects everything into one ZIP. By hand: `companion.log` in the companion's install folder, and `mod_data/mistria_together/logs/mistria_together.log`.
 
 ## How it works
 
@@ -124,8 +139,9 @@ See [DESIGN.md](DESIGN.md) for the architecture and save-ownership boundaries.
 ```
 
 - **File bridge** (`mod/mt/gml/MtIpc.gml`, `companion/src/bridge.rs`). Both sides exchange numbered JSON batches in the game's data folder, first writing to a temporary file and then renaming it into place. The mod also sends menu choices through a control file; the companion reports session status and LAN discoveries back to the game. Sequence numbers let both sides read messages in order without sharing or partially reading a file.
-- **Hub** (`companion/src/hub.rs`). The host's companion runs a small session server in-process; `relay` runs the same server standalone. Reliable traffic goes over TCP. Movement goes over UDP with automatic TCP fallback per player.
-- **Local discovery** (`companion/src/lan.rs`). Hosts periodically broadcast a small UDP beacon on the local network. Other companions show those sessions in the in-game join menu. Beacons do not cross the internet or VPNs, so remote friends enter an address once.
+- **Hub** (`companion/src/hub.rs`). The host's companion runs a small session server in-process. Reliable traffic goes over TCP. Movement goes over UDP with automatic TCP fallback per player.
+- **Steam** (`companion/src/steam.rs`, `tunnel.rs`). The companion uses the Steam library that comes with the game to carry the same connections through Valve's network, and to list friends with an open farm. It is connected only while the game runs.
+- **Local discovery** (`companion/src/lan.rs`). Hosts periodically broadcast a small UDP beacon on the local network. Other companions show those sessions in the in-game join menu. Beacons do not cross the internet or VPNs, so friends elsewhere join through Steam or an address.
 - **Players** (`MtPlayers.gml`). Poses carry the sender's frame number; the receiver interpolates on that timeline and bends its playback speed slightly to hold a constant delay.
 - **World** (`MtSync.gml`). Snapshots use the game's own save serializer and loader, shipped through the companion as a compressed file. Live changes are found by comparing the grid you stand in with a private copy, a slice per frame, densest around the player.
 

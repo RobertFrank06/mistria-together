@@ -153,7 +153,7 @@ function mt_menu_open_check(_before, _tries) {
     }
     _rt.menu_opening = undefined;
     // At the title: the Multiplayer screen. While playing: the panel.
-    if (mt_in_world()) { mt_panel_open(); } else { mt_mp_open("join", 0); }
+    if (mt_in_world()) { mt_panel_open(); } else { mt_mp_open("join"); }
 }
 
 // W2: the companion writes a ZIP of the logs to the desktop (or downloads)
@@ -212,7 +212,7 @@ function mt_menu_report_poll(_gen) {
 function mt_menu_toggle_mines(_on) {
     mt_mines_host_set(_on);
     mt_ui_toast("Shared mines " + (_on ? "on" : "off") + " (applies to the next trip into the mines)");
-    mt_panel_open();
+    mt_farm_settings_open();
 }
 
 // Shared town rank on or off (DESIGN.md section 3); a shared rank raises the
@@ -220,13 +220,13 @@ function mt_menu_toggle_mines(_on) {
 function mt_menu_toggle_rank(_separate) {
     mt_farm_state().rank_separate = _separate;
     mt_ui_toast(_separate ? "Town rank: each player has their own" : "Town rank: shared by the farm");
-    mt_panel_open();
+    mt_farm_settings_open();
 }
 
 // Asks before switching: the change only takes effect the next morning.
 function mt_menu_wallet_confirm(_target) {
     mt_popup("wallet_confirm", "Wallet", "Switch to the " + _target + " wallet? It takes effect tomorrow morning.", [
-        ["Cancel"], ["Switch", mt_menu_request_wallet, [_target]],
+        ["Cancel", mt_farm_settings_open], ["Switch", mt_menu_request_wallet, [_target]],
     ]);
 }
 
@@ -364,15 +364,16 @@ function mt_menu_title_add_button() {
 
         _title.mt_multiplayer_button = _button;
         _rt.title_button = _button;
+        _rt.new_game_button = _previous;
         mt_log("Multiplayer button inserted after New Game on the title screen");
 
         // Developer-only menu smoke modes keep the title screen open and show
         // one page so the isolated rig can compile and instantiate each UI.
         var _dev_mode = mt_dev_state().mode;
         switch (_dev_mode) {
-            case "menu-main": mt_mp_open("join", 0); break;
-            case "menu-join": mt_mp_open("join", 0); break;
-            case "menu-host": mt_mp_open("host", 0); break;
+            case "menu-main": mt_mp_open("join"); break;
+            case "menu-join": mt_mp_open("join"); break;
+            case "menu-host": mt_mp_open("host"); break;
         }
     } catch (_e2) {
         mt_warn("could not add Multiplayer to the title screen: " + string(_e2));

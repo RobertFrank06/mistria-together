@@ -42,8 +42,8 @@ def run(session):
 
     # Nothing about Steam while it is not there.
     guest.cmd({"cmd": "ui_open", "page": "join"})
-    until(lambda: shown(guest, "mp_join", "Add friend"), "the Join tab", 15)
-    expect(not any("Steam" in r for r in labels(guest)[1]), "no Steam section without Steam")
+    until(lambda: shown(guest, "mp_join", "Add server"), "the Join tab", 15)
+    expect("text:Steam is not connected." in labels(guest)[1], "the Friends section says that Steam is missing")
 
     # A friend opens a farm while the tab is open.
     steam = {"on": True, "join": "", "join_n": 0,
@@ -66,8 +66,8 @@ def run(session):
     # The host invites: the request must not end or change the session.
     host.cmd({"cmd": "fake_steam", "steam": steam})
     host.cmd({"cmd": "ui_open", "page": "panel"})
-    until(lambda: shown(host, "panel", "Invite a Steam friend"), "the invite button", 10)
-    host.cmd({"cmd": "ui_tap", "label": "Invite a Steam friend"})
+    until(lambda: shown(host, "panel", "Invite friends"), "the invite button", 10)
+    host.cmd({"cmd": "ui_tap", "label": "Invite friends"})
     until(lambda: shown(host, "steam_invite", "Sam"), "the friends to invite", 10)
     host.cmd({"cmd": "ui_tap", "label": "Sam"})
     seen = []

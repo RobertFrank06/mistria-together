@@ -24,23 +24,16 @@ V, X and Y: `git show 2628117:HANDOFF.md`).
   `tallies` file. MOMI 0.19.1 or newer is needed. To do: a rig on 1.0.9 with that
   MOMI, the full suite, `minInstallerVersion`, the README, the pinned MOMI in the
   workflows, and the line references in `AGENTS.md`.
-- **Join through Steam** (`DESIGN.md` section 14). Steps, each its own commit:
-  1. *Proof, before any other code:* a small program next to the running game,
-     under the game's app id (2142790), with two Steam accounts that own it. Does
-     Steam accept a second program; do messages arrive; which of the two programs
-     gets the "Join Game" request; what happens to it when the game was not
-     running (Steam then passes the address to the game's command line)? Try
-     Linux, Proton and Windows. It must connect to Steam only while the game
-     runs, or the player shows as playing all day.
-  2. A Steam transport in the companion beside TCP/UDP: reliable messages for what
-     goes over TCP, unreliable ones for movement. Rust library: `steamworks`.
-     Check how large a message may be (worlds are sent in parts).
-  3. Friends only by default. The password still applies; anyone who owns the
-     game could otherwise try to connect.
-  4. Menu: hosting Steam friends in the Join tab, **Invite friends** in the F9
-     panel. A failed Steam connection says so and offers the address way.
-  5. README, only when it ships. Steam cannot be tested in the rig: the transport
-     needs a stand-in for the tests, and one real session by hand.
+- **Join through Steam** (`DESIGN.md` section 14). Built: the tunnel, friends in
+  the Join tab, invitations, "Join Game" while the game runs (`steam_menu` and
+  `companion/tests/tunnel.rs`, both with a stand-in for Steam). Steam does accept
+  the companion as a second program under the game's app id. Open:
+  1. **The real test**, two accounts that own the game: `mistria-together
+     steam-test` on both, one with `--to steam:<the other's address>`. Do messages
+     arrive, does the farm show up for the friend, which program gets "Join Game"?
+     Then a real session. Linux, Proton and Windows.
+  2. "Join Game" or an invitation while the game is not running: Steam then puts
+     the address on the game's command line, which nothing reads yet.
 - **Play it by hand** on a copy of a real save, two people, a full in-game
   week. The rig drives the game through test commands and never did this; it is
   the last thing before the tag.
@@ -59,7 +52,7 @@ V, X and Y: `git show 2628117:HANDOFF.md`).
   returns in the same game keeps what it took or bought that day (its gold too,
   if it last changed less than 40 s before the host went). Decide: offer
   only "Back to title" when the host left on purpose? Found by reading.
-- **Both drop at the summary (relay).** If the host's connection drops too while
+- **Both drop at the summary (only with a relay server, low priority).** If the host's connection drops too while
   everyone sits at the summary and all return before anyone goes on, the night is
   announced a second time with an empty bin. Narrow; found by reading.
 - **Lost answer.** A Tesserae Tree's answer lost in a drop uses the tree up without

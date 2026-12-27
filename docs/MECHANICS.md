@@ -135,7 +135,7 @@ What the mod itself adds, with no counterpart in solo play.
 | Different versions | Stardew, Terraria and Minecraft all refuse a player on another game version | a different Mistria Together version is refused ("mod version mismatch", `MT_PROTO` in the hub). The game's own version (Fields of Mistria 1.0.8 vs a later patch) is compared in `hi`: item and object ids, scripts and save fields can differ between patches, and the mod sends objects as the game's own save data | OK `game_version_refused`: `hi` carries the game version (`gv`) and the MOMI mod list (`mods`); a farmhand whose game version differs from the host's leaves with a notice; a host only toasts about a guest on another version; a different mod list only toasts |
 | Other mods installed | tModLoader downloads the server's mods on join and refuses mismatched versions; SMAPI has no built-in check (a community mod adds one) | not compared: a content mod that adds items or objects on one side only can send ids the other game does not know | OK `mod_item_unknown` (an item id the receiver lacks loads as `unknown_item`, but each game keeps the original entry per object and slot and sends it back with its original id, so the player with the mod keeps the item), and `hi` lists each player's MOMI mods with a toast on a difference |
 | Different game languages | all three: each player sees their own language | the game's state is sent as ids, so each game shows items, townsfolk and places in its own language. The mod's own screens and messages (Multiplayer menu, "could not finish the building" reasons) are English only | OK for the game; the mod's text is English only (Known) |
-| Bug report | F9, "Copy logs for a bug report" | a ZIP with logs and versions | OK `bug_report` |
+| Bug report | Settings > Multiplayer, "Logs for a bug report" | a ZIP with logs and versions | OK `bug_report` |
 
 ### Co-op features the reference games have
 
@@ -144,15 +144,15 @@ Minecraft from their wikis). "Decision" is the proposed rule for this mod.
 
 | Feature | Stardew | Terraria | Minecraft | This mod today | Decision |
 | --- | --- | --- | --- | --- | --- |
-| Text chat | yes (T), `/emote` | yes, `/me`, team chat | yes, `/me`, `/msg` | none | OK `chat_line`: a line typed in the F9 panel (**Say something**) reaches everyone as a toast; the panel keeps the last five |
+| Text chat | yes (T), `/emote` | yes, `/me`, team chat | yes, `/me`, `/msg` | yes | OK `chat_line`: a line typed in the F9 panel (**Say something**) reaches everyone as a toast; the panel keeps the last five |
 | Emotes | yes | yes (per-emote commands) | none built in | none; Mistria has no player emotes to send | Not planned; would come with chat |
 | Other players on the map | | | names in the world and the Tab list | name tags in the world; not on the map (`Menu.Map`) | Worth adding: a marker per player on the map. Question for the maintainer |
 | Who is online, ping | the Social tab lists online players | `/playing` | `/list`, Tab | F9 panel: names and ping | OK as it is |
 | Kick, ban | host: `/kick`, `/ban` | server console | operators | none; only the password keeps people out, and the hub drops a player who stops reading | Worth adding: the host can kick from the F9 panel (a ban = a password change today). Question for the maintainer |
-| Inviting friends | Steam/GOG invites, invite code | Steam invites, IP | LAN list, IP, Realms | LAN list (Nearby), saved friends, address, relay | Planned: Steam invites as the main way in (`DESIGN.md` section 14, `TODO.md` section 1); today LAN list, address and relay |
+| Inviting friends | Steam/GOG invites, invite code | Steam invites, IP | LAN list, IP, Realms | Steam friends with an open farm, invitations and "Join Game" (`steam_menu`, with a stand-in for Steam); local list; saved servers | Built, not yet tried between two real accounts (`TODO.md` section 1) |
 | The host leaves | the farm closes for farmhands | the session ends | LAN world closes; servers stay | the session ends, the farmhand is told nothing of its day is saved (`host_gone_notice`) | OK, as Stardew |
 | Playing while the host is offline | no | no (Host & Play) | only on servers | no: a farmhand save cannot load alone | OK, as Stardew (DESIGN: the host's save is the world) |
-| Dedicated server | community only | yes | yes | a relay passes traffic, but the world still runs in the host's game | OK; a world server would need the game itself, out of scope |
+| Dedicated server | community only | yes | yes | none; the optional relay only passes traffic, the world runs in the host's game | OK; a world server would need the game itself, out of scope |
 | Who is ready to sleep | all must sleep; a count of players ready is shown | | all (or a set share) must sleep | all must; the ready list shows while someone waits | OK; a "share of players" setting like Minecraft's could follow |
 | Giving items to a player | drop or chest | drop or chest | drop or chest (no trade) | drop or chest | OK, as all three |
 

@@ -45,7 +45,7 @@ def run(session):
     time.sleep(0.5)
     guest.cmd({"cmd": "ui_open", "page": "join"})
     time.sleep(0.5)
-    guest.cmd({"cmd": "ui_tap", "label": "Add friend"})
+    guest.cmd({"cmd": "ui_tap", "label": "Add server"})
     until(lambda: page(guest)["id"].startswith("input:"), "address prompt", 8)
     guest.cmd({"cmd": "ui_type", "text": "friend.example.net"})
     until(lambda: page(guest)["id"] == "add_friend", "add friend", 8)

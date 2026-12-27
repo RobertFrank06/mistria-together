@@ -2096,8 +2096,8 @@ function mt_dev_run(_cmd) {
         // --- driving the real screens like a player ---
         case "ui_open":
             switch (_cmd.page) {
-                case "join": mt_mp_open("join", 0); break;
-                case "host": mt_mp_open("host", 0); break;
+                case "join": mt_mp_open("join"); break;
+                case "host": mt_mp_open("host"); break;
                 case "panel": mt_menu_open(); break;
                 case "settings": ANCHOR.get_menu(Menu.Title).transition_to(Menu.Settings); break;
                 case "notice": mt_menu_notice("Multiplayer", "A sample notice."); break;

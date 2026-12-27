@@ -25,7 +25,7 @@ def wait_page(g, pid, timeout=8):
 def choose_host(guest):
     guest.cmd({"cmd": "ui_open", "page": "join"})
     wait_page(guest, "mp_join")
-    until(lambda: any("(locked)" in l for l in page(guest)["labels"]), "the locked host under Nearby", 8)
+    until(lambda: any("(locked)" in l for l in page(guest)["labels"]), "the locked host under Local", 8)
     guest.cmd({"cmd": "ui_tap", "label": next(l for l in page(guest)["labels"] if "(locked)" in l)})
 
 
