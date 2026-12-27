@@ -19,9 +19,6 @@ V, X and Y: `git show 2628117:HANDOFF.md`).
 - **Play it by hand** on a copy of a real save, two people, a full in-game
   week. The rig drives the game through test commands and never did this; it is
   the last thing before the tag.
-- **Watch: `mines_door_shared`** failed once (2026-12-13) at "the farmhand's
-  door is gone the next morning" and passed 5 of 5 alone. If it comes back,
-  look at the farmhand's `wd` for the door across the night.
 - **Watch: `animal_festival_entry`** failed once (2026-12-10): the host was
   paused with no menu or scene open. Find what paused it if it comes back.
 - **Slow computers.** Playback of another player assumes both games run 60
@@ -67,8 +64,12 @@ today's behaviour. Change one only when the maintainer asks.
   machine before changing anything.
 - **X25 (perf baseline).** Sync costs on a new farm: 0.35-0.5 ms a frame, the
   signature scan 1.3-1.5 ms every 40th frame, 13 ms on entering the farm.
-  A snapshot is built a room at a time over several frames; its log line gives
-  the longest one. A note to compare against, not a bug.
+  The host builds a snapshot in 5 ms slices; only the farm is written in one
+  go (its terrain code changes live map tiles), 50-110 ms: the log line gives
+  the longest frame. A guest loads one in 330-490 ms, a third of it the farm.
+  Keeping unchanged rooms would only help when a building is finished during
+  the day, at the risk of stale rooms: not done. A note to compare against,
+  not a bug.
 - **X13 (security note).** The hub moves a player's UDP traffic to any address
   that sends a datagram with that player's token. Kept as a note: everyone in
   a session is trusted (README).
@@ -84,6 +85,3 @@ row in `docs/MECHANICS.md` and a scenario.
 Looked at with real inputs (2026-12-12): presence, name tags, the clock,
 toasts, tilling, planting, a night through the real bed and summary, the next
 morning, a shared mine floor, a quit and rejoin. All matched on both screens.
-Two things a player may still wonder about: a guest sees "Caught up with
-<host>'s world" often, and gets no hint while the host is at the summary alone
-(after a knock-out).
