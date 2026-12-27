@@ -52,6 +52,12 @@ const MAX_PRE_PER_ADDR: usize = 8;
 type AddrCounts = Arc<Mutex<HashMap<std::net::IpAddr, usize>>>;
 /// The first frame (Hello / Query) of a stranger is small.
 const MAX_FIRST_FRAME: usize = 4096;
+/// A client that says nothing for this long is gone. Later than the client itself
+/// gives up (30 s).
+const SILENCE_LIMIT: Duration = Duration::from_secs(35);
+/// A peer with more than this waiting on its TCP stream gets no poses there: they
+/// would arrive late, all of them, and hold back what matters.
+const POSE_QUEUE_LIMIT: usize = 32 * 1024;
 const UDP_FRESH: Duration = Duration::from_secs(8);
 
 struct Peer {
@@ -291,6 +297,7 @@ fn relay_unreliable(state: &mut State, udp: &UdpSocket, from: u8, to: u8, payloa
                 let pkt = udp_packet(peer.udp_token, UDP_RELAY, Some(from), payload);
                 let _ = udp.try_send_to(&pkt, addr);
             }
+            _ if peer.queued.load(Ordering::Relaxed) > POSE_QUEUE_LIMIT => {}
             _ => {
                 let bytes = tcp_fallback.get_or_insert_with(|| {
                     Arc::new(
@@ -542,7 +549,7 @@ async fn serve(
         // cannot be written to) the connection is over: announce it at once
         // instead of waiting for the next read to time out.
         let frame = tokio::select! {
-            r = tokio::time::timeout(Duration::from_secs(20), read_frame(&mut rd)) => match r {
+            r = tokio::time::timeout(SILENCE_LIMIT, read_frame(&mut rd)) => match r {
                 Ok(Ok(f)) => f,
                 _ => break,
             },

@@ -38,6 +38,10 @@ def run(session):
     r = guest.cmd({"cmd": "craft_turnips", "count": 3})
     expect(r["ok"], f"the guest can pay 3 turnips from the chest ({r})")
     time.sleep(2)
+    # The menu the host has open works on the chest in the room, not on the
+    # version the craft replaced (what is put into that one would be lost).
+    now = host.cmd({"cmd": "chest_in_room"})
+    expect(now["held"] and now["live"], f"the open chest is still the one in the room ({now})")
     host.cmd({"cmd": "chest_close"})
     until(lambda: not host.cmd({"cmd": "chest_state"})["menu"], "the host's chest menu to close")
     try:

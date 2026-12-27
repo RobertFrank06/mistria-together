@@ -17,7 +17,8 @@ use std::io::Read;
 use std::path::{Path, PathBuf};
 use tokio::sync::mpsc::Sender;
 
-const CHUNK: usize = 60 * 1024;
+/// Small enough that a slow line shows progress and lets other messages in between.
+const CHUNK: usize = 16 * 1024;
 pub(crate) const MAX_COMPRESSED: usize = 64 * 1024 * 1024;
 const MAX_RAW: u64 = 64 * 1024 * 1024;
 const MAX_CHUNKS: u32 = (MAX_COMPRESSED / CHUNK) as u32 + 2;

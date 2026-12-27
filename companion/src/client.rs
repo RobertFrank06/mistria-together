@@ -64,6 +64,9 @@ enum Ended {
     Stop,
 }
 
+/// Nothing heard for this long: the connection is given up. Longer than TCP needs
+/// to try again after 15 s without Wi-Fi (its pauses double: 1, 2, 4, 8, 16 s).
+const SILENCE_LIMIT: Duration = Duration::from_secs(30);
 const RETRY_DELAY: Duration = Duration::from_secs(3);
 const UDP_OK_WINDOW: Duration = Duration::from_secs(6);
 /// How long a player who had a place keeps asking when told the session is
@@ -644,6 +647,7 @@ async fn session(
     let started = Instant::now();
     let mut rtt_ms: u32 = 0;
     let mut last_frame = Instant::now();
+    let mut told_coming: Option<Instant> = None;
     let mut tick = tokio::time::interval(Duration::from_secs(1));
     let mut ticks: u64 = 0;
 
@@ -664,7 +668,14 @@ async fn session(
                             Ok(Some(done)) => {
                                 let _ = unpack_q.send(done);
                             }
-                            Ok(None) => {}
+                            Ok(None) => {
+                                // A world takes long on a slow connection: the
+                                // game must not ask for it again meanwhile.
+                                if told_coming.is_none_or(|t: Instant| t.elapsed() >= Duration::from_secs(1)) {
+                                    told_coming = Some(Instant::now());
+                                    system(to_game, json!({ "t": "coming" }));
+                                }
+                            }
                             Err(e) => log!("dropped a file transfer from player {peer}: {e}"),
                         }
                     }
@@ -779,7 +790,7 @@ async fn session(
             _ = tick.tick() => {
                 ticks += 1;
                 players.store(peer_count as u32, std::sync::atomic::Ordering::Relaxed);
-                if last_frame.elapsed() > Duration::from_secs(15) {
+                if last_frame.elapsed() > SILENCE_LIMIT {
                     break Ended::Lost("the host stopped responding".into());
                 }
                 if let Some(udp) = &udp {

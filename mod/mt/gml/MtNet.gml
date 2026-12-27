@@ -93,6 +93,14 @@ function mt_net_reset(_reason) {
     }
 }
 
+// Guest: still connected as far as anybody knows, but nothing has come for five
+// seconds (the hub says something every two). The connection has probably died:
+// what is done to the farm now would be lost, and what is taken from it doubled.
+function mt_net_silent() {
+    var _rt = __mt_rt();
+    return mt_is_guest() && _rt.frame - (_rt[$ "heard_frame"] ?? _rt.frame) > 300;
+}
+
 function mt_net_dispatch(_from, _d) {
     if (!is_struct(_d)) { return; }
     var _t = _d[$ "t"];
@@ -184,6 +192,12 @@ function mt_net_dispatch_system(_t, _d) {
                     if (_peer != undefined) { _peer.ping = _pings[_k].ms; }
                 }
             }
+            break;
+
+        case "coming":
+            // Part of a world has arrived: on a slow connection asking again
+            // would only put another whole world behind it.
+            mt_sync_state().coming_frame = _rt.frame;
             break;
 
         case "blob":

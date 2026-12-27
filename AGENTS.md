@@ -462,11 +462,11 @@ with the code; `tools/lint-gml.py` checks that every type has a handler.
 | `wreq` | guest -> host | yes | shipped | ask for a snapshot |
 | `wa` | guest -> host | yes | 1.6 | a snapshot was applied; `ws` = the newest change it held. The host sends every newer change again, and every hung date photo with its picture (`wo` with `dp`; 1.6.2) |
 | `wo` `wd` `wt` | guest -> host -> others | yes | shipped, changed in 1.5 (+`dp` in 1.6.2: a hung date photo's picture, `photo` `npc` `timestamp` `date`) | object put, object removed, soil cells; the host numbers them (`n`), a guest sends the last number it saw (`b`), and a stale change is answered with the host's version |
-| `nr` | any -> host | yes | 2 | ready / not ready / held |
+| `nr` | any -> host | yes | 2 | ready / not ready / held; `d` = the sender's calendar day: one held at the summary of a day that is over for the host is let go (1.6.2) |
 | `ns` | host -> all | yes | 2 | ready list |
-| `ng` | host -> all | yes | 2 (+bin in 4) | night starts |
+| `ng` | host -> all | yes | 2 (+bin in 4) | night starts; `late` = 1 only lets go a farmhand that came back after that night, and says nothing about money (1.6.2) |
 | `gd` `gx` `gb` | see 4B | yes | 4 | shared wallet: spend/earn (guest -> host), refused, balance (host -> all) |
-| `gm` | host -> guest(s) | yes | 4, changed in 1.4 | wallet `mode` and this farmhand's `gold` from the ledger (on its first `hi`, and on a switch). No `gold`: the host does not know it yet, report with `gr` at once. `cr` `cd` = the shipping share just added to `gold` and its night (1.6.2). `dup` (1.6): this farmhand is already playing, leave |
+| `gm` | host -> guest(s) | yes | 4, changed in 1.4 | wallet `mode` and this farmhand's `gold` from the ledger (on its first `hi`, and on a switch). No `gold`: the host does not know it yet, report with `gr` at once. `cr` `cd` = the shipping share just added to `gold` and its night (1.6.2). `sq` = the last `gd` (its `q`) of this game process that arrived: the farmhand sends the later ones again (shared mode, 1.6.2). `dup` (1.6): this farmhand is already playing, leave |
 | `mu` `md` | any -> all | yes | 5 | museum donation, mine depth |
 | `an` | any -> all | yes | 5 | animal care state; `hp` = heart points (1.6.1); `bt` `bw` = a breeding treat was given, and the partner's idx or -1 (1.6.2); `o` = 1 let out, 0 brought in (1.6.2) |
 | `id` `ic` `cg` `cd` `ix` `il` | see 6 | yes | 6, 7 | dropped items (announce, claim, granted, denied, gone, list) |
@@ -489,4 +489,4 @@ with the code; `tools/lint-gml.py` checks that every type has a handler.
 | `dc` | guest -> host -> others, host -> all | yes | 1.6.1, changed in 1.6.2 | an animal moved: `i` animal idx, `w` where (-1 daycare, else the building's `dyn_index`); receivers move it the game's way. A guest's carries `f` (where it was); the host applies it only from there and if it fits, passes it on, or answers the guest with where the animal is |
 
 System messages from the companion (`from = -1`): `welcome`, `join`, `leave`,
-`bye`, `stat`, `blob`.
+`bye`, `stat`, `blob`, `coming` (part of a world has arrived).

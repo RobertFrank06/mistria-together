@@ -194,7 +194,7 @@ function mt_tick() {
         try { mt_screen_tick_errors(); } catch (_e) { mt_tick_error("screen", _e); }
     }
 
-    if (!_rt.online && _in_world) {
+    if ((!_rt.online || mt_net_silent()) && _in_world) {
         try { mt_items_hold_cut_off(); } catch (_e) { mt_tick_error("cut_off_items", _e); }
     }
     if (_rt.online) {

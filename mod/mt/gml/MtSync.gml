@@ -123,7 +123,7 @@ function mt_sync_holds_player() {
 // there is lost: a farmhand is only played while joined (DESIGN section 2).
 function mt_sync_cut_off(_say = true) {
     var _rt = __mt_rt();
-    if (_rt.online || !mt_farm_is_farmhand() || !mt_farm_state().was_joined || !mt_in_world()) { return false; }
+    if ((_rt.online && !mt_net_silent()) || !mt_farm_is_farmhand() || !mt_farm_state().was_joined || !mt_in_world()) { return false; }
     // The mines are its own then.
     if (GRID == undefined || GRID.location_id == LocationId.Dungeon) { return false; }
     var _s = mt_sync_state();
@@ -1551,6 +1551,7 @@ function mt_sync_apply_object(_d) {
     var _existing = mt_sync_find_by_root(_grid, _d.x, _d.y);
     if (_existing != undefined && _obj[$ "is_open"] == true && mt_sync_open_chest(_grid, _existing, _oid)) { return; }
     var _before = mt_sync_capture_rect(_grid, _d.x - 1, _d.y - 1, _d.x + 12, _d.y + 12);
+    var _open_inv = _existing == undefined ? undefined : mt_items_open_inventory(_grid.node_parent[_existing]);
     if (_existing != undefined) {
         mt_sync_drain_storage(_grid.node_parent[_existing]);
         // Replaced, not broken: it must not count toward a mine floor's ladder.
@@ -1561,6 +1562,7 @@ function mt_sync_apply_object(_d) {
     mt_photo_each_slot_item(_d[$ "iv"], mt_photo_unpack_item);
     try { mt_sync_keep_unknown(_d.x, _d.y, _d[$ "iv"]); } catch (_eu) { mmapi_warn_rate_limited("mt_unknown_items", MT_MOD, "could not keep unknown items: " + string(_eu)); }
     _grid.load_objects([_obj], mt_sync_inventories(_d[$ "iv"]));
+    if (_open_inv != undefined) { mt_items_reattach(_grid, _d, _open_inv); }
     if (_obj[$ "is_open"] == true) {
         // The game draws it before it reads that it is open.
         var _oci = mt_sync_find_by_root(_grid, _d.x, _d.y);
@@ -1969,7 +1971,8 @@ function mt_sync_tick() {
     // First what is here already: every request costs the host a whole snapshot,
     // and the morning's is often waiting when this player wakes up.
     mt_sync_try_apply_pending();
-    if (_s.want_snapshot && !(_s[$ "gave_up"] ?? false) && !mt_sync_pending_ready(_s.pending) && _rt.frame - _s.requested_frame > 600) {
+    if (_s.want_snapshot && !(_s[$ "gave_up"] ?? false) && !mt_sync_pending_ready(_s.pending) && _rt.frame - _s.requested_frame > 600
+        && _rt.frame - (_s[$ "coming_frame"] ?? -100000) > 600) {
         _s.requested_frame = _rt.frame;
         mt_send(MT_TO_HOST, { t: "wreq" });
     }

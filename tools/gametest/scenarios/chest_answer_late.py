@@ -23,6 +23,7 @@ def run(session):
     guest.cmd({"cmd": "chest_answer"})
     expect(not state(guest)["menu"], "the chest does not open in another room")
     expect(state(guest)["held"] == "", "and the guest does not keep it locked")
+    until(lambda: not state(host)["locks"], "the host to hear that it is free", 10)
     host.cmd({"cmd": "chest_open", "x": x, "y": y})
     until(lambda: state(host)["menu"], "the host's chest menu to open", 10)
     expect(state(host)["menu"], "the host can open it")

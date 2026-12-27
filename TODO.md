@@ -29,6 +29,23 @@ V, X and Y: `git show 2628117:HANDOFF.md`).
   full run (2026-12-27): the reward chest had 10000 hit points for the host and
   9999 for the farmhand, for 15 s. Harmless to players, cause not found:
   `mine_chest_hit` hits a chest directly and passes.
+- **Keep waiting after the host quit.** A host that quits without sleeping and
+  hosts again is back at its last save; a farmhand that chose "Keep waiting" and
+  returns in the same game keeps what it took or bought that day. Decide: offer
+  only "Back to title" when the host left on purpose? Found by reading.
+- **Both drop at the summary (relay).** If the host's connection drops too while
+  everyone sits at the summary and all return before anyone goes on, the night is
+  announced a second time with an empty bin. Narrow; found by reading.
+- **Museum set finished while cut off.** The donation arrives after the return,
+  but the others do not get the set's reward. Found by reading.
+- **Lost answer.** A Tesserae Tree's answer lost in a drop uses the tree up without
+  coins; a lost `rg` leaves that day's renown out of the farm's rank.
+- **Eight players, weak upload.** Poses go to everybody 20 times a second, also to
+  players in other places: an estimated 2 Mbit/s of upload for the host with eight
+  players walking. Not measured.
+- **World transfer before small messages.** On a slow line chat, pickups and chests
+  wait for a world being sent. Sending them first would let a change overtake the
+  snapshot that lacks it (animals, museum have no `ws` check): needs care.
 - **Animals' outdoor hearts.** The game gives them when an animal appears on a
   player's own farm (`obj_player_animal.gml:375`). When only a farmhand is on
   the farm that day, the host's animals do not get them. Found by reading.

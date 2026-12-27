@@ -137,6 +137,45 @@ function mt_money_settle_late(_m) {
     _m.peer_late = {};
 }
 
+// Guest: tell the host of a change of the shared wallet. Kept for a while: the
+// connection may already be dead, and then the host names the last one it got.
+function mt_money_send_change(_value) {
+    var _m = mt_money_state();
+    _m.seq += 1;
+    if (_m[$ "sent_changes"] == undefined) { _m.sent_changes = []; }
+    array_push(_m.sent_changes, { q: _m.seq, a: _value });
+    while (array_length(_m.sent_changes) > 100) { array_delete(_m.sent_changes, 0, 1); }
+    mt_send(MT_TO_HOST, { t: "gd", a: _value, q: _m.seq });
+}
+
+// Guest, back in the session: the sum of the changes the host never got.
+function mt_money_lost_changes(_last) {
+    var _list = mt_money_state()[$ "sent_changes"] ?? [];
+    var _sum = 0;
+    if (!is_numeric(_last)) { return 0; }
+    for (var _i = 0; _i < array_length(_list); _i++) { if (_list[_i].q > _last) { _sum += _list[_i].a; } }
+    return _sum;
+}
+
+// Guest: whether the host's ledger may still hold `_gold` because a later report
+// was lost: the last report, or one of the 40 seconds before the connection went.
+function mt_money_was_reported(_gold) {
+    var _m = mt_money_state();
+    if (_gold == _m[$ "known_ledger"]) { return true; }
+    var _list = _m[$ "drop_reports"] ?? [];
+    for (var _i = 0; _i < array_length(_list); _i++) { if (_list[_i].g == _gold) { return true; } }
+    return false;
+}
+
+function mt_money_note_report(_gold) {
+    var _m = mt_money_state();
+    var _f = __mt_rt().frame;
+    if (_m[$ "reports"] == undefined) { _m.reports = []; }
+    array_push(_m.reports, { g: _gold, f: _f });
+    // The newest one from before the window is what the host surely has.
+    while (array_length(_m.reports) > 1 && _f - _m.reports[1].f > 2400) { array_delete(_m.reports, 0, 1); }
+}
+
 // player.gold_delta filter: hold back the local bin payout while others are online.
 function mt_money_filter_gold(_value, _ctx) {
     if (_value == undefined) { return undefined; }
@@ -151,8 +190,7 @@ function mt_money_filter_gold(_value, _ctx) {
     if (_m.mode == "shared") {
         if (mt_is_host()) { return max(_value, -ARI.gold); }    // the host's gold is the ledger
         if (_value != 0) {
-            _m.seq += 1;
-            mt_send(MT_TO_HOST, { t: "gd", a: _value, q: _m.seq });
+            mt_money_send_change(_value);
         }
         // A spend lowers the local mirror at once, so the next check in the
         // shop already sees it (X1); the host's balance corrects it.
@@ -199,6 +237,8 @@ function mt_money_pay_share() {
         // A night this farmhand's game ran without the host paid it the whole
         // bin, which the host sold too: once back, the ledger is right.
         _m.known_ledger = undefined;
+        _m.drop_reports = [];
+        _m.sent_changes = [];
         _m.drop_shared = false;
     }
     if (!_m.cancelled && _m.plan == undefined) { return; }
@@ -282,6 +322,14 @@ function mt_money_switch(_mode) {
             _e.gold = 0;
         }
         _m.mode = "shared";
+        // Whoever is here now is known, with no change of the pool sent yet.
+        if (_m[$ "changes_got"] == undefined) { _m.changes_got = {}; }
+        var _here = struct_get_names(_m.peer_fhid);
+        for (var _hi = 0; _hi < array_length(_here); _hi++) {
+            var _hf = _m.peer_fhid[$ _here[_hi]];
+            var _hr = _m.peer_run[$ _here[_hi]] ?? "";
+            if (_m.changes_got[$ _hf] == undefined || _m.changes_got[$ _hf].run != _hr) { _m.changes_got[$ _hf] = { run: _hr, q: 0 }; }
+        }
         ARI.set_gold(_sum);
         _m.balance_sent = _sum;
         mt_send(MT_TO_ALL, { t: "gm", mode: "shared", gold: _sum });
@@ -326,7 +374,7 @@ function mt_money_on_mode(_d) {
     // host's answer is the balance it knew before the drop, unless a wallet
     // switch changed it meanwhile (X33).
     if (!_stale && _m.mode == "separate" && !_m.synced && ARI != undefined && is_numeric(_d[$ "gold"])
-        && is_numeric(_m[$ "known_ledger"]) && _d.gold - _credit == _m.known_ledger && ARI.gold != _m[$ "drop_gold"]) {
+        && is_numeric(_m[$ "known_ledger"]) && mt_money_was_reported(_d.gold - _credit) && ARI.gold != _d.gold - _credit) {
         _stale = true;
     }
     // In a running session this game's gold is the newer one.
@@ -336,8 +384,9 @@ function mt_money_on_mode(_d) {
     // is a change of the pool. Send it as a `gd` once the pool is applied (X33).
     var _offline = 0;
     if (_m.mode == "shared" && !_m.synced && _m[$ "drop_shared"] == true && ARI != undefined && is_numeric(_m[$ "drop_gold"])) {
-        _offline = ARI.gold - _m.drop_gold;
+        _offline = ARI.gold - _m.drop_gold + mt_money_lost_changes(_d[$ "sq"]);
     }
+    if (!_m.synced) { _m.sent_changes = []; }       // the lost ones are sent again below, as one
     _m.drop_shared = false;
     if (_stale) {
         _m.synced = true;
@@ -360,14 +409,15 @@ function mt_money_on_mode(_d) {
     }
     _m.synced = true;
     if (_offline != 0) {
-        _m.seq += 1;
-        mt_send(MT_TO_HOST, { t: "gd", a: _offline, q: _m.seq });
+        mt_money_send_change(_offline);
         _m.paying = true;
         ARI.set_gold(max(0, ARI.gold + _offline));
         _m.paying = false;
     }
     if (is_numeric(_d[$ "gold"])) {
         _m.gold_reported = ARI != undefined ? ARI.gold : -1;
+        _m.reports = [];
+        if (ARI != undefined && _m.mode == "separate") { mt_money_note_report(ARI.gold); }
     } else {
         // The host does not know our gold yet: report it right away, before
         // any later switch of the wallet reaches us (R3).
@@ -381,6 +431,8 @@ function mt_money_reset() {
     var _m = mt_money_state();
     if (_m.synced && ARI != undefined) {
         if (_m.gold_reported >= 0) { _m.known_ledger = _m.gold_reported; }
+        _m.drop_reports = _m[$ "reports"] ?? [];
+        _m.reports = [];
         _m.drop_gold = ARI.gold;
         _m.drop_shared = _m.mode == "shared";
     }
@@ -441,7 +493,13 @@ function mt_money_on_hello(_peer, _d) {
         // A new farmhand joins the shared wallet with nothing of its own.
         if (_e == undefined) { _e = { gold: 0 }; _m.ledger[$ _fh] = _e; }
         _e.name = string(_peer.name);
-        mt_send(_peer.id, { t: "gm", mode: "shared", gold: ARI.gold });
+        // `sq`: the last change of it this game process sent that arrived.
+        if (_m[$ "changes_got"] == undefined) { _m.changes_got = {}; }
+        var _got = _m.changes_got[$ _fh];
+        var _known_run = _got != undefined && _got.run == _run;
+        mt_send(_peer.id, { t: "gm", mode: "shared", gold: ARI.gold, sq: _known_run ? _got.q : undefined });
+        // From here on this process is known: none so far.
+        if (!_known_run) { _m.changes_got[$ _fh] = { run: _run, q: 0 }; }
     } else if (_e != undefined && is_numeric(_e[$ "gold"])) {
         _e.name = string(_peer.name);
         mt_money_send_gold(_peer.id, _e, _credit);
@@ -469,6 +527,7 @@ function mt_money_report_now() {
     var _m = mt_money_state();
     if (!_rt.online || mt_is_host() || !_m.synced || _m.mode != "separate" || ARI == undefined) { return; }
     _m.gold_reported = ARI.gold;
+    mt_money_note_report(ARI.gold);
     mt_send(MT_TO_HOST, { t: "gr", g: ARI.gold, fh: mt_farm_fhid(), pd: _m.paid_day });
 }
 
@@ -486,6 +545,10 @@ function mt_money_on_message(_peer, _t, _d) {
             // Kept by farmhand, not by player number: a number changes on a
             // reconnect and belongs to somebody else in the next session.
             var _who = _m.peer_fhid[$ string(_peer.id)] ?? ("#" + string(_peer.id));
+            if (is_numeric(_d[$ "q"])) {
+                if (_m[$ "changes_got"] == undefined) { _m.changes_got = {}; }
+                _m.changes_got[$ _who] = { run: _m.peer_run[$ string(_peer.id)] ?? "", q: _d.q };
+            }
             var _debt = _m.debt[$ _who] ?? 0;
             if (_amt > 0 && _debt > 0) {
                 var _take = min(_amt, _debt);

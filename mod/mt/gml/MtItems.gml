@@ -43,7 +43,23 @@ function mt_items_reset() {
         if (_sm != undefined) { _sm.close(); }
     } catch (_e) {}
     mt_items_give_back();
+    try { mt_items_drop_claims(); }
+    catch (_e2) { mmapi_warn_rate_limited("mt_items_claims", MT_MOD, "could not settle item claims: " + string(_e2)); }
     __mt_rt().items = undefined;
+}
+
+// Farmhand: an item on its way into the bag whose claim the host never answered
+// is still the host's, and lies there again after the return. Without the claim
+// to hold it the game would hand it out here as well.
+function mt_items_drop_claims() {
+    var _it = __mt_rt()[$ "items"];
+    if (_it == undefined || !mt_farm_is_farmhand()) { return; }
+    var _all = mt_items_all();
+    for (var _i = 0; _i < array_length(_all); _i++) {
+        var _gid = _it.by_inst[$ string(_all[_i].id)];
+        var _t = _gid == undefined ? undefined : _it.tracked[$ _gid];
+        if (_t != undefined && _t.claim == "pending") { instance_destroy(_all[_i]); }
+    }
 }
 
 // Host: playing on alone, or no longer hosting. The items this mod keeps track
@@ -501,7 +517,7 @@ function mt_items_check_release() {
     _it.held = "";
     _it.held_node = undefined;
     try {
-        if (_node != undefined) {
+        if (_node != undefined && mt_sync_node_in_grid(GRID, _node)) {
             var _s = mt_sync_state();
             var _k = string(_node.top_left_x) + ":" + string(_node.top_left_y);
             struct_remove(_s.sig_frame, _k);
@@ -510,6 +526,31 @@ function mt_items_check_release() {
     } catch (_e) {}
     if (mt_is_host()) { struct_remove(_it.locks, _key); }
     else { mt_send(MT_TO_HOST, { t: "kr", k: _key }); }
+}
+
+// The contents of `_node` if this player has that chest open: its menu works on
+// them, and goes on doing so when the chest is replaced by a newer version
+// (somebody crafted from it, which needs no lock).
+function mt_items_open_inventory(_node) {
+    var _it = mt_items_state();
+    if (_it.held == "" || _it.held_node != _node || ANCHOR.get_menu(Menu.Storage) == undefined) { return undefined; }
+    return _node[$ "inventory"];
+}
+
+// The chest just replaced gets the contents the open menu shows, brought up to
+// date. Otherwise the menu would move items in a chest that is gone, and closing
+// it would tell everybody that the chest is empty.
+function mt_items_reattach(_grid, _d, _inv) {
+    var _ni = mt_sync_find_by_root(_grid, _d.x, _d.y);
+    var _iv = _d[$ "iv"];
+    if (_ni == undefined || !is_array(_iv) || array_length(_iv) != 1 || array_length(_iv[0]) != _inv.size()) { return; }
+    var _node = _grid.node_parent[_ni];
+    if (_node[$ "inventory"] == undefined) { return; }
+    _inv.deserialize(_iv[0]);
+    _node.inventory = _inv;
+    mt_items_state().held_node = _node;
+    var _menu = ANCHOR.get_menu(Menu.Storage);
+    if (_menu[$ "node"] != undefined) { _menu.node = _node; }     // for the chest's icon
 }
 
 // A player left: their locks are released.

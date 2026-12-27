@@ -177,7 +177,7 @@ function mt_night_report(_ready, _held) {
     if (mt_is_host()) {
         mt_night_host_set(_rt.self_id, _ready == 1, _held);
     } else {
-        mt_send(MT_TO_HOST, { t: "nr", r: _ready, held: _held });
+        mt_send(MT_TO_HOST, { t: "nr", r: _ready, held: _held, d: CALENDAR.time });
     }
 }
 
@@ -202,6 +202,16 @@ function mt_night_share_for(_shares, _id) {
         struct_remove(_out, _orphan);
     }
     return _out;
+}
+
+// Host: a farmhand held at the summary of a day that is over here (it dropped
+// out during that night and came back after it). Nobody would announce that
+// night again: let it go. Its share was settled when it said hello.
+function mt_night_release_late(_id, _d) {
+    if (_d[$ "held"] != 1 || !is_numeric(_d[$ "d"]) || _d.d >= CALENDAR.time || mt_night_state().gate_open) { return false; }
+    mt_log("night: player " + string(_id) + " is still at the summary of an earlier day, letting it go");
+    mt_send(_id, { t: "ng", day: _d.d, bin: 0, shares: {}, late: 1 });
+    return true;
 }
 
 function mt_night_host_set(_id, _on, _held) {
@@ -271,7 +281,10 @@ function mt_night_on_message(_peer, _t, _d) {
     var _n = mt_night_state();
     switch (_t) {
         case "nr":
-            if (mt_is_host()) { mt_night_host_set(_peer.id, _d[$ "r"] == 1, _d[$ "held"]); }
+            if (mt_is_host()) { 
+                if (mt_night_release_late(_peer.id, _d)) { break; }
+                mt_night_host_set(_peer.id, _d[$ "r"] == 1, _d[$ "held"]);
+            }
             break;
         case "ns":
             if (_peer.id != _rt.host_id) { break; }
@@ -283,7 +296,10 @@ function mt_night_on_message(_peer, _t, _d) {
             if (_peer.id != _rt.host_id) { break; }
             _n.day = _d[$ "day"];
             mt_log("night: announced for day " + string(_n.day) + ", share " + string(is_struct(_d[$ "shares"]) ? (_d.shares[$ string(_rt.self_id)] ?? -1) : -2));
-            mt_money_on_night(_n.day, _d[$ "bin"] ?? 0, _d[$ "shares"]);
+            // A late release says nothing about money: a share announced before stays.
+            if (_d[$ "late"] != 1 || mt_money_state().plan == undefined) {
+                mt_money_on_night(_n.day, _d[$ "bin"] ?? 0, _d[$ "shares"]);
+            }
             mt_world_state().st_night = true;
             mt_night_run();
             break;

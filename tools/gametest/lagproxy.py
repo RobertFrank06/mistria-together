@@ -9,12 +9,16 @@ import threading
 class LagProxy:
     """`delay` = one way, in seconds; `jitter` = up to this much more, new for
     each packet; `loss` = share of UDP packets lost. A lost TCP packet arrives
-    one round trip later and holds back what follows it."""
+    one round trip later and holds back what follows it.
+    `rate` = bytes a second on TCP (None: no limit). `silent = True` cuts the
+    line without a word to either side: nothing passes, and what a side sent
+    before it gave up is lost."""
 
-    def __init__(self, target_port, delay=0.05, jitter=0.02, loss=0.01, seed=1):
+    def __init__(self, target_port, delay=0.05, jitter=0.02, loss=0.01, seed=1, rate=None):
         self.target, self.delay, self.jitter, self.loss = target_port, delay, jitter, loss
         self.random = random.Random(seed)
         self.port = None
+        self.rate, self.silent = rate, False
         self.lost = self.passed = 0
         self.loop = asyncio.new_event_loop()
         self.ready = threading.Event()
@@ -56,16 +60,25 @@ class LagProxy:
         return self.delay + self.random.random() * self.jitter
 
     async def _client(self, reader, writer):
+        if self.silent:
+            writer.close()
+            return
         up_reader, up_writer = await asyncio.open_connection("127.0.0.1", self.target)
         await asyncio.gather(self._pipe(reader, up_writer), self._pipe(up_reader, writer))
 
     async def _pipe(self, reader, writer):
         queue = asyncio.Queue()
 
+        lost = False
+
         async def send():
             while True:
                 due, data = await queue.get()
                 await asyncio.sleep(max(0, due - self.loop.time()))
+                while self.silent:
+                    await asyncio.sleep(0.05)
+                if lost:
+                    data = None
                 if data is None:
                     writer.close()
                     return
@@ -73,6 +86,7 @@ class LagProxy:
                 await writer.drain()
 
         async def receive():
+            nonlocal lost
             last = 0
             while True:
                 try:
@@ -83,6 +97,10 @@ class LagProxy:
                 if self.random.random() < self.loss:
                     due += 2 * self.delay
                 last = max(last, due)       # in order
+                if self.rate:
+                    last += len(data) / self.rate
+                if not data and self.silent:
+                    lost = True
                 queue.put_nowait((last, data or None))
                 if not data:
                     return
@@ -104,7 +122,7 @@ class _Udp(asyncio.DatagramProtocol):
 
     def pass_on(self, send):
         proxy = self.proxy
-        if proxy.random.random() < proxy.loss:
+        if proxy.silent or proxy.random.random() < proxy.loss:
             proxy.lost += 1
             return
         proxy.passed += 1

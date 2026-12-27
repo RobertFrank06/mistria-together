@@ -174,7 +174,14 @@ function mt_ipc_pump() {
         var _path = _prefix + string(_rt.in_seq) + ".json";
         if (!file_exists(_path)) { break; }
         var _batch = try_read_json_file(_path, undefined, false);
-        if (mt_dev_corrupts_batch()) { _batch = undefined; }
+        var _corrupt = mt_dev_corrupts_batch();
+        if (_corrupt) { _batch = undefined; }
+        if (_batch == undefined && !_corrupt && (_rt[$ "batch_tries"] ?? 0) < 30) {
+            // A virus scanner can hold a new file for a moment: not lost yet.
+            _rt.batch_tries = (_rt[$ "batch_tries"] ?? 0) + 1;
+            return;
+        }
+        _rt.batch_tries = 0;
         try { file_delete(_path); } catch (_e) {}
         _rt.in_seq += 1;
         if (!is_struct(_batch) || !is_array(_batch[$ "m"])) {
@@ -182,6 +189,7 @@ function mt_ipc_pump() {
             mt_ipc_new_identity("unreadable message batch " + _path);
             return;
         }
+        _rt.heard_frame = _rt.frame;
         var _msgs = _batch.m;
         var _count = array_length(_msgs);
         for (var _k = 0; _k < _count; _k++) {
