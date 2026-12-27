@@ -66,6 +66,30 @@ enum Ended {
 
 const RETRY_DELAY: Duration = Duration::from_secs(3);
 const UDP_OK_WINDOW: Duration = Duration::from_secs(6);
+/// How long a player who had a place keeps asking when told the session is
+/// full. After a link hiccup the hub may still hold the old connection: it
+/// drops a silent one after 20 s, and one that reads nothing after 60 s.
+const SEAT_WAIT: Duration = Duration::from_secs(60);
+/// Shown meanwhile. The mod sends a farmhand back to the title when the state
+/// is "error" and the text says the session is full, so this must be neither.
+const SEAT_WAITING: &str = "waiting for your place in the session to free up";
+
+/// A place this companion was welcomed into, until the player picks something
+/// else or leaves the save.
+struct Seat {
+    desired: Desired,
+    sid: String,
+    /// The first "full" answer since the last welcome.
+    full_since: Option<Instant>,
+}
+
+impl Seat {
+    /// Whether this refusal is worth asking again, and not yet the final word.
+    fn waits_out(&mut self, reason: &str, now: Instant) -> bool {
+        reason.contains("session is full")
+            && now.duration_since(*self.full_since.get_or_insert(now)) < SEAT_WAIT
+    }
+}
 
 fn status(to_game: &Sender<ToGame>, state: &str, detail: impl Into<String>) {
     let _ = to_game.send(ToGame::Status {
@@ -198,7 +222,17 @@ pub async fn run(
     let mut hub_password = st.password.clone();
     let published = opts.published;
     let beacon_id = opts.beacon_id.clone();
+    let mut seat: Option<Seat> = None;
     loop {
+        // Another choice, another game or the title screen: a newcomer again.
+        if seat.as_ref().is_some_and(|s| {
+            !st.game
+                .as_ref()
+                .is_some_and(|g| g.ready && g.sid == s.sid && st.desired == s.desired)
+        }) {
+            seat = None;
+        }
+
         {
             let mut p = published.lock().unwrap();
             (p.mode, p.addr) = match &st.desired {
@@ -310,16 +344,25 @@ pub async fn run(
             "connecting",
             format!("connecting to {}", cfg.hub_addr),
         );
-        match session(
+        let mut welcomed = false;
+        let ended = session(
             &cfg,
             &info,
             announce,
             &mut from_bridge,
             &to_game,
             &published,
+            &mut welcomed,
         )
-        .await
-        {
+        .await;
+        if welcomed {
+            seat = Some(Seat {
+                desired: st.desired.clone(),
+                sid: info.sid.clone(),
+                full_since: None,
+            });
+        }
+        match ended {
             Ended::Stop => return,
             Ended::Game(g) => st.game = g,
             Ended::Control(c) => {
@@ -328,11 +371,17 @@ pub async fn run(
             }
             Ended::Lost(reason) => {
                 log!("disconnected: {reason}");
-                system(&to_game, json!({ "t": "bye", "reason": reason }));
+                let held = seat
+                    .as_mut()
+                    .is_some_and(|s| s.waits_out(&reason, Instant::now()));
+                let told = if held { SEAT_WAITING } else { &reason };
+                system(&to_game, json!({ "t": "bye", "reason": told }));
                 // Some refusals can never succeed by trying again: wait for the
                 // player to change something instead of hammering the host.
-                let fatal = is_fatal_refusal(&reason);
-                if fatal {
+                let fatal = !held && is_fatal_refusal(&reason);
+                if held {
+                    status(&to_game, "connecting", SEAT_WAITING);
+                } else if fatal {
                     status(&to_game, "error", reason.clone());
                 } else {
                     status(&to_game, "error", format!("{reason} - retrying"));
@@ -445,6 +494,7 @@ async fn session(
     from_bridge: &mut UnboundedReceiver<ToNet>,
     to_game: &Sender<ToGame>,
     published: &SharedPublished,
+    welcomed: &mut bool,
 ) -> Ended {
     let current = match cfg.role {
         Role::Host if cfg.host_key.is_some() => "host",
@@ -455,6 +505,7 @@ async fn session(
         Ok(v) => v,
         Err(e) => return Ended::Lost(e.to_string()),
     };
+    *welcomed = true;
     let (mut rd, mut wr) = stream.into_split();
     // Reading a frame must not be interrupted: the bytes already read would be
     // lost and the stream with them. So it has a task of its own, and the loop
@@ -770,6 +821,29 @@ mod fatal_tests {
         assert!(is_fatal_refusal("the session is full"));
         assert!(is_fatal_refusal("mod version mismatch (x)"));
         assert!(!is_fatal_refusal("connection lost"));
+    }
+}
+
+#[cfg(test)]
+mod seat_tests {
+    use super::{is_fatal_refusal, Desired, Instant, Seat, SEAT_WAIT, SEAT_WAITING};
+    use std::time::Duration;
+
+    #[test]
+    fn a_full_answer_is_waited_out_only_for_a_while() {
+        let mut seat = Seat {
+            desired: Desired::Off,
+            sid: String::new(),
+            full_since: None,
+        };
+        let start = Instant::now();
+        assert!(!seat.waits_out("wrong password", start));
+        assert!(seat.waits_out("the session is full", start));
+        let almost = start + SEAT_WAIT - Duration::from_secs(1);
+        assert!(seat.waits_out("the session is full", almost));
+        assert!(!seat.waits_out("the session is full", start + SEAT_WAIT));
+        // What the game reads meanwhile must not send the player away.
+        assert!(!is_fatal_refusal(SEAT_WAITING));
     }
 }
 

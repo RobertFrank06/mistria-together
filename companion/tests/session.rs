@@ -4,10 +4,16 @@
 
 mod common;
 
+use mistria_together::proto::{
+    read_frame, write_frame, Frame, Hello, Role, MAX_PEERS, WIRE_VERSION,
+};
 use mistria_together::{Companion, Mode, Options};
 use serde_json::{json, Value};
 use std::path::{Path, PathBuf};
+use std::sync::atomic::{AtomicU32, Ordering};
+use std::sync::Arc;
 use std::time::{Duration, Instant};
+use tokio::io::{AsyncReadExt, AsyncWriteExt};
 
 struct FakeGame {
     dir: PathBuf,
@@ -589,8 +595,7 @@ async fn asking_again_after_a_refusal_is_tried_again() {
 /// part already read (S7).
 #[tokio::test(flavor = "multi_thread")]
 async fn a_frame_arriving_in_pieces_is_not_lost() {
-    use mistria_together::proto::{read_frame, write_frame, Frame, RelayKind, Welcome};
-    use tokio::io::AsyncWriteExt;
+    use mistria_together::proto::{RelayKind, Welcome};
 
     let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
     let addr = listener.local_addr().unwrap().to_string();
@@ -634,9 +639,7 @@ async fn a_frame_arriving_in_pieces_is_not_lost() {
 /// one, so poses come over TCP at once, and "yes" as soon as an ack arrives.
 #[tokio::test(flavor = "multi_thread")]
 async fn the_udp_hello_says_whether_the_hub_is_heard() {
-    use mistria_together::proto::{
-        parse_udp, read_frame, udp_packet, write_frame, Frame, Welcome, UDP_ACK, UDP_HELLO,
-    };
+    use mistria_together::proto::{parse_udp, udp_packet, Welcome, UDP_ACK, UDP_HELLO};
     let port = common::free_port();
     let listener = tokio::net::TcpListener::bind(("127.0.0.1", port))
         .await
@@ -684,4 +687,190 @@ async fn the_udp_hello_says_whether_the_hub_is_heard() {
         .unwrap();
     assert_eq!(parse_udp(&buf[..n]).unwrap().body, &[1]);
     tcp.abort();
+}
+
+/// A TCP proxy in front of the hub that can play a link hiccup: once the
+/// counter is raised, nothing more from the hub reaches the connections open
+/// at that moment, and the hub does not learn that the player gave them up.
+/// Later connections work normally.
+async fn flaky_proxy(hub: String) -> (String, Arc<AtomicU32>) {
+    let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+    let addr = listener.local_addr().unwrap().to_string();
+    let hiccups = Arc::new(AtomicU32::new(0));
+    let count = hiccups.clone();
+    tokio::spawn(async move {
+        loop {
+            let (player, _) = listener.accept().await.unwrap();
+            let server = tokio::net::TcpStream::connect(&hub).await.unwrap();
+            let born = count.load(Ordering::SeqCst);
+            let (mut player_rd, mut player_wr) = player.into_split();
+            let (mut server_rd, mut server_wr) = server.into_split();
+            let up = count.clone();
+            tokio::spawn(async move {
+                let _ = tokio::io::copy(&mut player_rd, &mut server_wr).await;
+                if up.load(Ordering::SeqCst) != born {
+                    // The close is lost: the hub has to time the silence out.
+                    tokio::time::sleep(Duration::from_secs(120)).await;
+                }
+            });
+            let down = count.clone();
+            tokio::spawn(async move {
+                let mut buf = [0u8; 4096];
+                while let Ok(n @ 1..) = server_rd.read(&mut buf).await {
+                    if down.load(Ordering::SeqCst) == born
+                        && player_wr.write_all(&buf[..n]).await.is_err()
+                    {
+                        break;
+                    }
+                }
+            });
+        }
+    });
+    (addr, hiccups)
+}
+
+/// A guest without a companion: takes a place, stays alive, reads everything.
+/// The task ends when the hub closes the connection.
+async fn raw_guest(addr: &str, name: &str) -> tokio::task::JoinHandle<()> {
+    let mut stream = tokio::net::TcpStream::connect(addr).await.unwrap();
+    let hello = Frame::Hello(Hello {
+        wire: WIRE_VERSION,
+        game_proto: 1,
+        mod_version: "test".into(),
+        name: name.into(),
+        role: Role::Guest,
+        password: None,
+        host_key: None,
+        farm_id: None,
+        farm_name: None,
+    });
+    write_frame(&mut stream, &hello).await.unwrap();
+    match read_frame(&mut stream).await.unwrap() {
+        Frame::Welcome(_) => {}
+        other => panic!("{name} should get in, got {other:?}"),
+    }
+    let (mut rd, mut wr) = stream.into_split();
+    let pings = tokio::spawn(async move {
+        loop {
+            tokio::time::sleep(Duration::from_secs(2)).await;
+            let ping = Frame::Ping { t: 0, rtt_ms: 0 };
+            if write_frame(&mut wr, &ping).await.is_err() {
+                break;
+            }
+        }
+    });
+    tokio::spawn(async move {
+        while read_frame(&mut rd).await.is_ok() {}
+        pings.abort();
+    })
+}
+
+/// What `mt_farm_tick_fatal` in the mod acts on: it sends a farmhand back to
+/// the title screen when this shows up.
+fn refused_for_good(dir: &Path) -> bool {
+    let link = link(dir);
+    link["state"] == "error"
+        && link["detail"]
+            .as_str()
+            .is_some_and(|d| d.contains("session is full"))
+}
+
+/// A full session, and a guest whose link hiccups: it comes back while the hub
+/// still holds its old connection, and must get its place again instead of
+/// being told for good that the session is full.
+#[tokio::test(flavor = "multi_thread")]
+async fn a_guest_returns_to_a_full_session_after_a_hiccup() {
+    let tmp = tempfile::tempdir().unwrap();
+    let (hd, gd) = (tmp.path().join("h"), tmp.path().join("g"));
+    let mut h = FakeGame::new(hd.clone(), "Host");
+    let mut g = FakeGame::new(gd.clone(), "Guest");
+    let (_hc, addr) = host(&hd, None).await;
+    until(&mut [&mut h], "host online", |gs| {
+        gs[0].inbox.iter().any(|(_, d)| d["t"] == "welcome")
+    })
+    .await;
+    let (proxy, hiccups) = flaky_proxy(addr.clone()).await;
+    let _gc = join(&gd, &proxy, None).await;
+    until(&mut [&mut h, &mut g], "guest online", |gs| {
+        gs[1].inbox.iter().any(|(_, d)| d["t"] == "welcome")
+    })
+    .await;
+    let mut others = Vec::new();
+    for i in 2..MAX_PEERS {
+        others.push(raw_guest(&addr, &format!("G{i}")).await);
+    }
+    g.inbox.clear();
+    h.inbox.clear();
+
+    hiccups.fetch_add(1, Ordering::SeqCst);
+    let deadline = Instant::now() + Duration::from_secs(70);
+    while !g.inbox.iter().any(|(_, d)| d["t"] == "welcome") {
+        h.pump();
+        g.pump();
+        assert!(
+            !refused_for_good(&gd),
+            "the returning guest was refused for good: {}",
+            link(&gd)
+        );
+        assert!(Instant::now() < deadline, "the guest never got back in");
+        tokio::time::sleep(Duration::from_millis(16)).await;
+    }
+    assert!(g.take("bye").is_some(), "the game was told of the drop");
+    g.send(-2, false, json!({ "t": "back" }));
+    until(&mut [&mut h, &mut g], "traffic after the hiccup", |gs| {
+        gs[0].inbox.iter().any(|(_, d)| d["t"] == "back")
+    })
+    .await;
+    assert!(
+        others.iter().all(|o| !o.is_finished()),
+        "nobody else was dropped"
+    );
+}
+
+/// A newcomer to a full session is told at once, even under the name of a
+/// player inside, and nobody makes room for it.
+#[tokio::test(flavor = "multi_thread")]
+async fn a_newcomer_to_a_full_session_is_refused_at_once() {
+    let tmp = tempfile::tempdir().unwrap();
+    let (hd, gd, ld) = (
+        tmp.path().join("h"),
+        tmp.path().join("g"),
+        tmp.path().join("late"),
+    );
+    let mut h = FakeGame::new(hd.clone(), "Host");
+    let mut g = FakeGame::new(gd.clone(), "Guest");
+    let (_hc, addr) = host(&hd, None).await;
+    until(&mut [&mut h], "host online", |gs| {
+        gs[0].inbox.iter().any(|(_, d)| d["t"] == "welcome")
+    })
+    .await;
+    let _gc = join(&gd, &addr, None).await;
+    until(&mut [&mut h, &mut g], "guest online", |gs| {
+        gs[1].inbox.iter().any(|(_, d)| d["t"] == "welcome")
+    })
+    .await;
+    let mut others = Vec::new();
+    for i in 2..MAX_PEERS {
+        others.push(raw_guest(&addr, &format!("G{i}")).await);
+    }
+    h.inbox.clear();
+
+    // Same name, same machine as the guest inside.
+    let mut late = FakeGame::new(ld.clone(), "Guest");
+    late.sid = "late".into();
+    let _lc = join(&ld, &addr, None).await;
+    let asked = Instant::now();
+    until(&mut [&mut h, &mut g, &mut late], "refusal", |gs| {
+        refused_for_good(&gs[2].dir)
+    })
+    .await;
+    assert!(asked.elapsed() < Duration::from_secs(5), "not at once");
+    g.send(-2, false, json!({ "t": "still-here" }));
+    until(&mut [&mut h, &mut g], "the guest inside", |gs| {
+        gs[0].inbox.iter().any(|(_, d)| d["t"] == "still-here")
+    })
+    .await;
+    assert!(h.take("leave").is_none(), "nobody was evicted");
+    assert!(late.take("welcome").is_none());
+    assert!(others.iter().all(|o| !o.is_finished()));
 }
