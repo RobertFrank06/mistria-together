@@ -1033,6 +1033,8 @@ function mt_sync_object_data(_node) {
     var _invs = List();
     var _obj = create_grid_object_serialization_data(_node, _invs);
     var _data = { o: _obj, iv: _invs.to_array() };
+    // Which quest a town box belongs to is each player's own (mt_items_quest_boxes).
+    if (_node.object_id == ObjectId.TurnInBox && _obj[$ "quest_id"] != undefined) { _obj.quest_id = ""; }
     mt_sync_restore_unknown(_node, _data);
     // A hung date photo points into this game's own list of photos: send the
     // picture itself, the receiver finds or adds it and points at its own entry.
@@ -1681,6 +1683,7 @@ function mt_sync_apply_object(_d) {
     try { _grid.load_objects([json_parse(json_stringify(_obj))], mt_sync_inventories(_d[$ "iv"])); }
     catch (_el) { mt_sync_step_back(_aside); throw _el; }
     mt_sync_step_back(_aside);
+    if (_oid == ObjectId.TurnInBox) { mt_items_quest_boxes(); }
     if (_open_inv != undefined) { mt_items_reattach(_grid, _d, _open_inv); }
     if (_open_child != undefined) { mt_items_reattach_on_table(_grid, _d, _open_child); }
     if (_obj[$ "is_open"] == true) {

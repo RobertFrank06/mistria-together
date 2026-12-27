@@ -2538,6 +2538,10 @@ function mt_sync_dev_command(_cmd) {
         case "quest_done":
             QUEST_LOG.complete(_cmd.id);
             break;
+        case "quest_stage":
+            // The quest goes on by one stage, as when its requirements are met.
+            QUEST_LOG.active.get(_cmd.id).progress();
+            break;
         case "quest_boxes":
             // Every quest box in the world; `open` interacts with the first, `take` removes it.
             _val = { boxes: [] };
@@ -2549,7 +2553,7 @@ function mt_sync_dev_command(_cmd) {
                     var _qbn = _qbg.node_parent[_qbi];
                     if (_qbn.top_left_x != _qbi % _qbg.dims.x || _qbn.top_left_y != _qbi div _qbg.dims.x) { continue; }
                     array_push(_val.boxes, { room: location_id_to_string(_qbl), x: _qbn.top_left_x, y: _qbn.top_left_y, quest: _qbn[$ "quest_id"], here: _qbg == GRID });
-                    if (_cmd[$ "open"] == true && _qbg == GRID) { interact(_qbn); }
+                    if (_cmd[$ "open"] == true && _qbg == GRID) { with (_qbn.renderer) { interact(self.node); } }
                     if (_cmd[$ "take"] == true) { erase_object_node(_qbg, _qbi); }
                 }
             }

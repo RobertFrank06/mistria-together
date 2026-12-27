@@ -31,14 +31,18 @@ ipc() { echo "$RIG/$1/FieldsOfMistria/mod_data/mistria_together/ipc"; }
 case "${1:-}" in
 setup)
     mkdir -p "$GAME"
-    cp "$GAME_SRC"/FieldsOfMistria "$GAME_SRC"/*.so* "$GAME_SRC"/Maybe.toml "$GAME"/
+    cp "$GAME_SRC"/FieldsOfMistria "$GAME_SRC"/*.so* "$GAME_SRC"/*.toml "$GAME"/
     cp "$GAME_SRC"/open-source-licenses.html "$GAME"/ 2>/dev/null || true
-    # Always start from the pristine archive when the installer left a backup.
-    if [ -f "$GAME_SRC/assets.bak.zip" ]; then
+    # Game 1.0.9 and newer keep the sound banks beside the archive.
+    if [ -d "$GAME_SRC/audio" ]; then cp -r "$GAME_SRC/audio" "$GAME"/; fi
+    # Always the pristine archive: the installer's backup when assets.zip is
+    # modded. After a game update the backup is the old version, so look first.
+    if unzip -l "$GAME_SRC/assets.zip" | grep mmapi >/dev/null && [ -f "$GAME_SRC/assets.bak.zip" ]; then
         cp "$GAME_SRC/assets.bak.zip" "$GAME/assets.zip"
     else
         cp "$GAME_SRC/assets.zip" "$GAME/assets.zip"
     fi
+    rm -f "$GAME/assets.bak.zip"
     echo "rig game copy at $GAME"
     ;;
 install)
