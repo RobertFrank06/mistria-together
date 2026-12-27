@@ -31,7 +31,8 @@ V, X and Y: `git show 2628117:HANDOFF.md`).
   `mine_chest_hit` hits a chest directly and passes.
 - **Keep waiting after the host quit.** A host that quits without sleeping and
   hosts again is back at its last save; a farmhand that chose "Keep waiting" and
-  returns in the same game keeps what it took or bought that day. Decide: offer
+  returns in the same game keeps what it took or bought that day (its gold too,
+  if it last changed less than 40 s before the host went). Decide: offer
   only "Back to title" when the host left on purpose? Found by reading.
 - **Both drop at the summary (relay).** If the host's connection drops too while
   everyone sits at the summary and all return before anyone goes on, the night is

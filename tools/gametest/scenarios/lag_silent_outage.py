@@ -18,8 +18,8 @@ def near(g):
     return len(g.cmd({"cmd": "items_near"})["items"])
 
 
-def turnips(g):
-    return g.cmd({"cmd": "inv_count"})["count"]
+def carried(g):
+    return sum(g.cmd({"cmd": "inv_count", "item": i})["count"] for i in ("turnip", "potato"))
 
 
 def outage(net, host, guest, spend, held=None):
@@ -47,7 +47,15 @@ def run(session):
         host.cmd({"cmd": "drop"})
         until(lambda: near(host) == 1 and near(guest) == 1, "the item to lie there for both", 15)
         time.sleep(1.5)
-        had = turnips(host) + turnips(guest)
+        # A short stall: what the farmhand drops meanwhile is there for the host after it.
+        net.silent = True
+        time.sleep(7)
+        guest.cmd({"cmd": "drop", "item": "potato", "dx": -120})
+        time.sleep(2)
+        net.silent = False
+        until(lambda: near(host) == 2, "the potato to reach the host", 40)
+        expect_equal([near(g) for g in session.all], [2, 2], "both see both items after a short stall")
+        had = carried(host) + carried(guest)
 
         def held():
             guest.cmd({"cmd": "pickup_nearest"})
@@ -57,11 +65,25 @@ def run(session):
 
         outage(net, host, guest, 50, held)
         lying = near(host)
-        have = turnips(host) + turnips(guest) - had
-        expect_equal(have + lying, 1, f"the item exists once (in bags {have}, on the ground {lying})")
+        have = carried(host) + carried(guest) - had
+        expect_equal(have + lying, 2, f"each item exists once (in bags {have}, on the ground {lying})")
         expect(wait_gold(guest, 450, "farmhand"), f"the gold stays spent ({gold(guest)})")
         expect_ledger_matches(session)
         expect_equal(guest.cmd({"cmd": "tool_targets", **bin_at})["count"], 1, "tools work again")
+
+        # Dropped on a dead line and taken back once the game has given up: still the farmhand's.
+        potatoes = lambda g: g.cmd({"cmd": "inv_count", "item": "potato"})["count"]
+        bag = potatoes(guest)
+        net.silent = True
+        time.sleep(7)
+        guest.cmd({"cmd": "drop", "item": "potato", "dx": 40})
+        guest.wait(lambda s: not s.get("online"), "the farmhand's game gives up", 60)
+        time.sleep(2)
+        until(lambda: guest.cmd({"cmd": "pickup_nearest"}) and potatoes(guest) == bag + 1, "its own potato in the bag", 15, step=1)
+        host.wait(lambda s: len(s.get("peers", [])) == 0, "the host's game too", 60)
+        net.silent = False
+        guest.wait(lambda s: (s.get("sync") or {}).get("adopted"), "back on the farm", 90)
+        time.sleep(2)
 
         host.cmd({"cmd": "wallet", "mode": "shared", "now": True})
         time.sleep(3)

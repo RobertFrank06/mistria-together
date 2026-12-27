@@ -45,7 +45,15 @@ function mt_items_reset() {
     mt_items_give_back();
     try { mt_items_drop_claims(); }
     catch (_e2) { mmapi_warn_rate_limited("mt_items_claims", MT_MOD, "could not settle item claims: " + string(_e2)); }
+    // What this player dropped since the line went dead stays its own.
+    var _old = __mt_rt()[$ "items"];
     __mt_rt().items = undefined;
+    if (_old != undefined && _old[$ "cut_drops"] != undefined && mt_farm_is_farmhand()) {
+        var _new = mt_items_state();
+        _new.cut_drops = _old.cut_drops;
+        _new.cut_own = _old[$ "cut_own"] ?? {};
+        _new.cut_seen = _old[$ "cut_seen"] ?? {};
+    }
 }
 
 // Farmhand: an item on its way into the bag whose claim the host never answered
@@ -58,6 +66,7 @@ function mt_items_drop_claims() {
     for (var _i = 0; _i < array_length(_all); _i++) {
         var _gid = _it.by_inst[$ string(_all[_i].id)];
         var _t = _gid == undefined ? undefined : _it.tracked[$ _gid];
+        if ((_it[$ "cut_own"] ?? {})[$ string(_all[_i].id)] != undefined) { continue; }      // the host never heard of it
         if (_t != undefined && _t.claim == "pending") { instance_destroy(_all[_i]); }
     }
 }
@@ -108,7 +117,8 @@ function mt_items_on_dropped(_ctx) {
         var _cd = mt_items_state();
         if (_cd[$ "cut_drops"] == undefined) { _cd.cut_drops = []; }
         array_push(_cd.cut_drops, { x: _ctx.x, y: _ctx.y });
-        return;
+        // A line that is only quiet may come back: then the others hear of it.
+        if (!__mt_rt().online) { return; }
     }
     if (!mt_items_active()) { return; }
     array_push(mt_items_state().drops, { x: _ctx.x, y: _ctx.y });
@@ -550,7 +560,10 @@ function mt_items_reattach(_grid, _d, _inv) {
     _node.inventory = _inv;
     mt_items_state().held_node = _node;
     var _menu = ANCHOR.get_menu(Menu.Storage);
-    if (_menu[$ "node"] != undefined) { _menu.node = _node; }     // for the chest's icon
+    // For the chest's icon and its "use in crafting" switch.
+    if (_menu[$ "node"] != undefined) { _menu.node = _node; }
+    var _banner = _menu[$ "left_banner"];
+    if (is_struct(_banner) && _banner[$ "node"] != undefined) { _banner.node = _node; }
 }
 
 // A player left: their locks are released.
@@ -799,6 +812,12 @@ function mt_items_tick() {
         _st.company = true;
         try { mt_items_tag_loose(); mt_items_lock_open_chest(); }
         catch (_e0) { mmapi_warn_rate_limited("mt_items_company", MT_MOD, "could not share what was here before: " + string(_e0)); }
+    }
+    if (_st[$ "cut_drops"] != undefined && !mt_net_silent()) {
+        // The line is back: everybody knows of those drops now.
+        struct_remove(_st, "cut_drops");
+        struct_remove(_st, "cut_own");
+        struct_remove(_st, "cut_seen");
     }
     try { mt_items_note_room(); }
     catch (_e7) { mmapi_warn_rate_limited("mt_items_room", MT_MOD, "could not follow the room's items: " + string(_e7)); }

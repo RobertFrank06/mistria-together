@@ -141,7 +141,9 @@ function mt_money_settle_late(_m) {
 // connection may already be dead, and then the host names the last one it got.
 function mt_money_send_change(_value) {
     var _m = mt_money_state();
-    _m.seq += 1;
+    // Counted for this game process: the host remembers it by that.
+    __mt_rt().money_seq = (__mt_rt()[$ "money_seq"] ?? 0) + 1;
+    _m.seq = __mt_rt().money_seq;
     if (_m[$ "sent_changes"] == undefined) { _m.sent_changes = []; }
     array_push(_m.sent_changes, { q: _m.seq, a: _value });
     while (array_length(_m.sent_changes) > 100) { array_delete(_m.sent_changes, 0, 1); }

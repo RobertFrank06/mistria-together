@@ -71,7 +71,7 @@ const RETRY_DELAY: Duration = Duration::from_secs(3);
 const UDP_OK_WINDOW: Duration = Duration::from_secs(6);
 /// How long a player who had a place keeps asking when told the session is
 /// full. After a link hiccup the hub may still hold the old connection: it
-/// drops a silent one after 20 s, and one that reads nothing after 60 s.
+/// drops a silent one after 35 s, and one that reads nothing after 60 s.
 const SEAT_WAIT: Duration = Duration::from_secs(60);
 /// Shown meanwhile. The mod sends a farmhand back to the title when the state
 /// is "error" and the text says the session is full, so this must be neither.
