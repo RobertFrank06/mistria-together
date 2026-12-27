@@ -345,7 +345,14 @@ function mt_dev_run(_cmd) {
             mt_night_go_bed(_bed);
             break;
         case "faint":
-            pass_out(true);
+            mt_night_end_day(EndOfDayStatus.Fainted);
+            break;
+        case "night_unready_run":
+            // The night starts for a player who is neither in bed nor held (got
+            // up just as it began): the host counts as ready without being it.
+            var _nur = mt_night_state();
+            _nur.ready[$ string(__mt_rt().self_id)] = true;
+            mt_night_host_check();
             break;
         case "renown_gold":
             // Renown for the next summary, as gold earned gives it (EodMenu.gml): enough

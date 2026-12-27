@@ -25,6 +25,10 @@ V, X and Y: `git show 2628117:HANDOFF.md`).
   steps a second. In simulation a sender at 30 to 45 a second is drawn late and
   unevenly; the fix (measure the sender's pace over the last seconds) works
   there. Check on a real slow machine that the game drops steps before adding it.
+- **Enemy floor's chest, one hit apart.** `mine_enemy_floor` failed once in a
+  full run (2026-12-27): the reward chest had 10000 hit points for the host and
+  9999 for the farmhand, for 15 s. Harmless to players, cause not found:
+  `mine_chest_hit` hits a chest directly and passes.
 - **Animals' outdoor hearts.** The game gives them when an animal appears on a
   player's own farm (`obj_player_animal.gml:375`). When only a farmhand is on
   the farm that day, the host's animals do not get them. Found by reading.

@@ -51,7 +51,9 @@ function mt_items_reset() {
 // be gone: the list lives only as long as others are here.
 function mt_items_give_back() {
     var _it = __mt_rt()[$ "items"];
-    if (_it == undefined || array_length(struct_get_names(_it.meta)) == 0) { return; }
+    if (_it == undefined) { return; }
+    _it.room_seen = undefined;      // `live` goes: nothing may pass for taken
+    if (array_length(struct_get_names(_it.meta)) == 0) { return; }
     try { mt_items_park_untaken(); }
     catch (_e) { mmapi_warn_rate_limited("mt_items_give_back", MT_MOD, "could not give items back to their rooms: " + string(_e)); }
     _it.live = {};
@@ -222,7 +224,8 @@ function mt_items_note_room() {
     var _list = [];
     with (obj_item) {
         var _gid = _it.by_inst[$ string(id)];
-        if (_gid != undefined && _it.tracked[$ _gid] != undefined) { array_push(_list, { gid: _gid, x: x, y: y, item: item_id }); }
+        // One on its way into the bag is this player's if the host says so.
+        if (_gid != undefined && _it.tracked[$ _gid] != undefined && _it.tracked[$ _gid].claim == "none") { array_push(_list, { gid: _gid, x: x, y: y, item: item_id }); }
     }
     _it.room_seen = { grid: GRID, list: _list };
 }
@@ -275,6 +278,7 @@ function mt_items_scan_pickups() {
             struct_remove(_it.tracked, _gid);
             struct_remove(_it.by_inst, string(_inst.id));
             mt_items_tag(_inst);
+            if (_tidy) { _seen[$ _it.by_inst[$ string(_inst.id)]] = true; }
             continue;
         }
         try {
@@ -708,6 +712,7 @@ function mt_items_on_new_day() {
     try { mt_items_park_untaken(); }
     catch (_e) { mmapi_warn_rate_limited("mt_items_park_all", MT_MOD, "could not keep items overnight: " + string(_e)); }
     var _it = mt_items_state();
+    _it.room_seen = undefined;      // `live` goes: nothing may pass for taken
     _it.live = {};
     _it.meta = {};
     _it.tracked = {};

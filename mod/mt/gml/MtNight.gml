@@ -304,9 +304,18 @@ function mt_night_run() {
     } else if (!_was_held) {
         // Neither in bed nor held (for example got up just as the night began):
         // the night still ends for this player.
-        try { pass_out(true); }
+        try { mt_night_end_day(EndOfDayStatus.Normal); }
         catch (_e2) { mmapi_warn_rate_limited("mt_night_pass", MT_MOD, "could not end the day: " + string(_e2)); }
     }
+}
+
+// End this player's day where they stand. The status first, as the game's own
+// fainting does (obj_ari should_faint): without it the game sees 2:00 on the
+// clock once the night is on and ends the same day a second time.
+function mt_night_end_day(_status) {
+    if (ARI.end_of_day_status != undefined) { return; }     // already ending
+    ARI.end_of_day_status = _status;
+    pass_out(_status == EndOfDayStatus.Fainted);
 }
 
 // --- held at the summary ----------------------------------------------------------
