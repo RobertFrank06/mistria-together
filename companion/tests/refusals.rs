@@ -363,8 +363,14 @@ async fn poses_go_over_tcp_to_a_player_who_gets_no_udp() {
 /// must not make the new session fail.
 #[tokio::test(flavor = "multi_thread")]
 async fn hosting_waits_for_a_port_that_is_being_released() {
-    let held = tokio::net::UdpSocket::bind("127.0.0.1:0").await.unwrap();
-    let addr = held.local_addr().unwrap();
+    // A number whose TCP side is free too: Windows' own services hold some.
+    let (held, addr) = loop {
+        let udp = tokio::net::UdpSocket::bind("127.0.0.1:0").await.unwrap();
+        let addr = udp.local_addr().unwrap();
+        if tokio::net::TcpListener::bind(addr).await.is_ok() {
+            break (udp, addr);
+        }
+    };
     let release = tokio::spawn(async move {
         tokio::time::sleep(Duration::from_millis(500)).await;
         drop(held);
