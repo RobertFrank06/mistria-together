@@ -41,12 +41,13 @@ V, X and Y: `git show 2628117:HANDOFF.md`).
   coins; a lost `rg` leaves that day's renown out of the farm's rank.
 - **Findings of the 2026-12-27 reviews** (`review-notes/*.md`, each with steps, fix
   and test idea; from reading, not reproduced). First: a farmhand who leaves at the
-  summary loses the day while the host's world keeps it (saves S1); a damaged sidecar
-  loses the ledger (saves S2); both stuck at the summary when a day ends on the farm
-  (night N1, N3); chests on tables (world 2, 3, 4); grass under a tree (world 1);
-  two town quests with one turn-in box, festival turn-ins that empty shared chests, a
-  missed wedding (story S1 to S3); a copy's animations after fishing (drawing 1).
-  Done: bridge 1, 3a and 5, night N2 and N4.
+  summary loses the day while the host's world keeps it (saves S1); the ledger is per
+  farm, not per save file (saves S3 to S5); a chest on a table another player has open
+  (world 4); grass under a tree (world 1); two town quests with one turn-in box,
+  festival turn-ins that empty shared chests, a missed wedding (story S1 to S3); a
+  tool that vanishes before its swing ends (drawing 7).
+  Done: bridge 1, 3a and 5, night N1 to N4, saves S2, world 2 and 3, hub H1 to H3,
+  drawing 1 to 6 and 8 (only 1 has its own scenario).
 - **A won mine fight comes back.** Going down to the enemy floor again the same day
   starts the fight and its reward anew. An attempt to put an ordinary room there sent
   the player to the Priestess's quarters in the rig and was taken out; the cause is

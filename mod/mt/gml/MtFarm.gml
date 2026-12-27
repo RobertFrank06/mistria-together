@@ -170,6 +170,13 @@ function mt_farm_read_tag(_ident) {
         if (file_exists(_path)) {
             var _data = try_read_json_file(_path, undefined, false);
             if (is_struct(_data)) { return _data; }
+            // Damaged (a crash while saving): the copy of the save before, as the game's
+            // own loading does. Otherwise hosting would write an empty one over it, and
+            // the farmhands' gold and the farm's key would be gone.
+            if (file_exists(_path + ".bak")) {
+                _data = try_read_json_file(_path + ".bak", undefined, false);
+                if (is_struct(_data)) { return _data; }
+            }
         }
     } catch (_e) {}
     return undefined;

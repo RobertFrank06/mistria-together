@@ -1257,6 +1257,24 @@ function mt_dev_run(_cmd) {
             if (_cmd[$ "set"] != undefined) { ARI.fire_breath_time = _cmd.set; }
             _val = { t: ARI.fire_breath_time, body: ARI.fire_body_alpha };
             break;
+        case "ghost_cast":
+            // The first other player's copy here casts, waits on the last frame, and
+            // stands again, as its poses would have it: does it loop then?
+            var _gcn = instance_exists(obj_mt_player) ? instance_find(obj_mt_player, 0) : undefined;
+            _val = { found: _gcn != undefined && _gcn.mt_sample != undefined };
+            if (_val.found) {
+                var _gcs = json_parse(json_stringify(_gcn.mt_sample));
+                _gcs.a = AnimationName.FishCast; _gcs.f = 0; _gcs.ah = 1;
+                mt_ghost_set_pose(_gcn, _gcs);
+                _val.cast_holds = _gcn.par.slots[AnimationSlot.BaseArmLeft].base.end_behavior == PlayerAnimationEndBehavior.HoldLastFrame;
+                _gcs = json_parse(json_stringify(_gcs));
+                _gcs.a = AnimationName.Idle;
+                struct_remove(_gcs, "ah");
+                mt_ghost_set_pose(_gcn, _gcs);
+                _val.idle_loops = _gcn.par.slots[AnimationSlot.BaseArmLeft].base.end_behavior == PlayerAnimationEndBehavior.Loop;
+                _val.shadow = _gcn.shadow_caster != undefined && _gcn.shadow_caster.animation != undefined;
+            }
+            break;
         case "fake_bobber":
             // Send a bobber at x, y in the pose (no cast); without x: stop sending it.
             __mt_rt().dev_bobber = (_cmd[$ "x"] == undefined) ? undefined : { x: _cmd.x, y: _cmd.y };

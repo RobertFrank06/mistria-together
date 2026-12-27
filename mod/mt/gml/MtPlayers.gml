@@ -257,6 +257,12 @@ function mt_players_tick() {
             _pose.moy = obj_ari.par_offset.y - obj_ari.default_par_offset.y;
         }
     } catch (_ef) {}
+    // An animation that waits on its last frame (a cast, a faint), and one that
+    // stands still (a tool being charged, a player in a menu): no loop on a copy.
+    try {
+        if (_par.slots[AnimationSlot.BaseArmLeft].base.end_behavior == PlayerAnimationEndBehavior.HoldLastFrame) { _pose.ah = 1; }
+        if (_ari.par_anim_spd == 0 || non_cutscene_pause()) { _pose.az = 1; }
+    } catch (_eah) {}
     // Fire Breath: the caster glows while it lasts (the others draw the glow).
     try { if (ARI.fire_breath_time > 0) { _pose.fg = 1; } } catch (_efg) {}
     // A cast bobber: the others see it where it lies (the line is part of the
@@ -297,6 +303,7 @@ function mt_players_tick() {
     if (_last != undefined && _since < MT_POSE_KEEPALIVE
         && _last.x == _pose.x && _last.y == _pose.y && _last.z == _pose.z
         && _last.c == _pose.c && _last.a == _pose.a && _last.m == _pose.m && _last.l == _pose.l && _last.q == _pose.q
+        && _last[$ "ah"] == _pose[$ "ah"] && _last[$ "az"] == _pose[$ "az"]
         && _last[$ "mf"] == _pose[$ "mf"] && _last[$ "moy"] == _pose[$ "moy"]
         && _last[$ "bx"] == _pose[$ "bx"] && _last[$ "by"] == _pose[$ "by"] && _last[$ "bs"] == _pose[$ "bs"] && _last[$ "bi"] == _pose[$ "bi"] && _last[$ "fg"] == _pose[$ "fg"]
         && _last[$ "px"] == _pose[$ "px"] && _last[$ "py"] == _pose[$ "py"] && _last[$ "ps"] == _pose[$ "ps"] && _last[$ "pi"] == _pose[$ "pi"] && _last[$ "pl"] == _pose[$ "pl"] && _last[$ "pli"] == _pose[$ "pli"]) {
@@ -309,7 +316,7 @@ function mt_players_tick() {
     _rt.pose_resends = 0;
     // "h" tells receivers we stood still since the previous pose, so they hold
     // the old position until just before this one instead of sliding slowly.
-    if (_last != undefined && _since > _cfg.send_interval * 2) { _pose.h = 1; }
+    if (_last != undefined && _since > _cfg.send_interval * 2) { _pose.h = 1; _pose.hn = _cfg.send_interval; }
     _rt.pose_sent = _pose;
     _rt.pose_sent_frame = _rt.frame;
     mt_players_send_pose(_pose, _last == undefined || _last.l != _pose.l || _last.q != _pose.q);
@@ -359,14 +366,60 @@ function mt_players_on_state(_peer, _d) {
     if (_peer.inst != undefined && instance_exists(_peer.inst)) { mt_ghost_apply_state(_peer.inst, _peer); }
 }
 
+function mt_players_sample(_d, _s) {
+    return {
+        s: _s, x: _d.x, y: _d.y,
+        z: is_numeric(_d[$ "z"]) ? _d.z : 0,
+        c: _d[$ "c"], a: _d[$ "a"], f: _d[$ "f"], m: _d[$ "m"], mf: _d[$ "mf"], mox: _d[$ "mox"], moy: _d[$ "moy"],
+        bx: _d[$ "bx"], by: _d[$ "by"], bs: _d[$ "bs"], bi: _d[$ "bi"],
+        px: _d[$ "px"], py: _d[$ "py"], ps: _d[$ "ps"], pi: _d[$ "pi"], pf: _d[$ "pf"], pl: _d[$ "pl"], pli: _d[$ "pli"], fg: _d[$ "fg"],
+        ah: _d[$ "ah"], az: _d[$ "az"],
+    };
+}
+
+// How many frames later than the quickest ones this player's poses come lately. The
+// quickest are looked for over the last five to ten seconds: two computers' clocks drift.
+function mt_players_note_lateness(_peer, _s, _restart) {
+    var _now = __mt_rt().frame;
+    var _off = _now - _s;
+    if (_restart && _s < _peer.last_s) { _peer.off_until = undefined; _peer.late = 0; }
+    if (_peer[$ "off_until"] == undefined) { _peer.off_prev = _off; _peer.off_cur = _off; _peer.off_until = _now + 300; }
+    else if (_now >= _peer.off_until) { _peer.off_prev = _peer.off_cur; _peer.off_cur = _off; _peer.off_until = _now + 300; }
+    _peer.off_cur = min(_peer.off_cur, _off);
+    var _late = _off - min(_peer.off_cur, _peer.off_prev);
+    // Up at once, back by about a frame a second.
+    _peer.late = max(min(_late, 21), (_peer[$ "late"] ?? 0) - 0.05);
+}
+
+function mt_players_gait(_a) {
+    return _a == AnimationName.Walk || _a == AnimationName.Run;
+}
+
+// Poses go over UDP, which does not keep their order.
+function mt_players_late_pose(_peer, _d, _s) {
+    var _g = _peer.inst;
+    if (_d[$ "l"] != _peer.loc || _g == undefined || !instance_exists(_g) || _s <= _g.mt_play) { return; }
+    var _buf = _peer.buf;
+    var _i = array_length(_buf) - 1;
+    while (_i >= 0 && _buf[_i].s > _s) { _i -= 1; }
+    if (_i < 0 || _buf[_i].s == _s) { return; }
+    array_insert(_buf, _i + 1, mt_players_sample(_d, _s));
+    __mt_rt().poses_late = (__mt_rt()[$ "poses_late"] ?? 0) + 1;
+}
+
 function mt_players_on_pose(_peer, _d) {
     var _s = _d[$ "s"];
     if (!is_numeric(_s) || !is_numeric(_d[$ "x"]) || !is_numeric(_d[$ "y"])) { return; }
-    if (_s <= _peer.last_s && _peer.last_s - _s < 600) { return; }   // stale / duplicate
+    if (_s <= _peer.last_s && _peer.last_s - _s < 600) {
+        // Overtaken on the way: still good for a gap that is not played yet.
+        mt_players_late_pose(_peer, _d, _s);
+        return;
+    }
     _peer.hidden = _d[$ "q"] == 1;
     var _loc = _d[$ "l"];
     var _buf = _peer.buf;
     var _n = array_length(_buf);
+    mt_players_note_lateness(_peer, _s, _loc != _peer.loc || _s < _peer.last_s);
     if (_loc != _peer.loc || _s < _peer.last_s) {
         // Changed room (or the sender restarted): start a fresh timeline.
         _peer.loc = _loc;
@@ -379,20 +432,15 @@ function mt_players_on_pose(_peer, _d) {
         var _prev = _buf[_n - 1];
         // This pose already holds one send interval of walking: hold until then,
         // or those steps are played in a single frame.
-        var _hs = _s - mt_config().send_interval;
+        var _hs = _s - (is_numeric(_d[$ "hn"]) ? clamp(_d.hn, 1, 10) : mt_config().send_interval);
         if (_hs > _prev.s) {
-            array_push(_buf, { s: _hs, x: _prev.x, y: _prev.y, z: _prev.z, c: _prev.c, a: _prev.a, f: _prev.f, m: _prev.m, mf: _prev[$ "mf"], mox: _prev[$ "mox"], moy: _prev[$ "moy"], bx: _prev[$ "bx"], by: _prev[$ "by"], bs: _prev[$ "bs"], bi: _prev[$ "bi"], px: _prev[$ "px"], py: _prev[$ "py"], ps: _prev[$ "ps"], pi: _prev[$ "pi"], pf: _prev[$ "pf"], pl: _prev[$ "pl"], pli: _prev[$ "pli"], fg: _prev[$ "fg"] });
+            array_push(_buf, { s: _hs, x: _prev.x, y: _prev.y, z: _prev.z, c: _prev.c, a: _prev.a, f: _prev.f, m: _prev.m, mf: _prev[$ "mf"], mox: _prev[$ "mox"], moy: _prev[$ "moy"], bx: _prev[$ "bx"], by: _prev[$ "by"], bs: _prev[$ "bs"], bi: _prev[$ "bi"], px: _prev[$ "px"], py: _prev[$ "py"], ps: _prev[$ "ps"], pi: _prev[$ "pi"], pf: _prev[$ "pf"], pl: _prev[$ "pl"], pli: _prev[$ "pli"], fg: _prev[$ "fg"], ah: _prev[$ "ah"], az: _prev[$ "az"] });
         }
     }
     var _m = array_length(_buf);
-    _peer.moving = _m > 0 && _d[$ "a"] == _buf[_m - 1].a && (_d.x != _buf[_m - 1].x || _d.y != _buf[_m - 1].y);
-    array_push(_buf, {
-        s: _s, x: _d.x, y: _d.y,
-        z: is_numeric(_d[$ "z"]) ? _d.z : 0,
-        c: _d[$ "c"], a: _d[$ "a"], f: _d[$ "f"], m: _d[$ "m"], mf: _d[$ "mf"], mox: _d[$ "mox"], moy: _d[$ "moy"],
-        bx: _d[$ "bx"], by: _d[$ "by"], bs: _d[$ "bs"], bi: _d[$ "bi"],
-        px: _d[$ "px"], py: _d[$ "py"], ps: _d[$ "ps"], pi: _d[$ "pi"], pf: _d[$ "pf"], pl: _d[$ "pl"], pli: _d[$ "pli"], fg: _d[$ "fg"],
-    });
+    // Going from a walk to a run is still going.
+    _peer.moving = _m > 0 && (_d[$ "a"] == _buf[_m - 1].a || mt_players_gait(_d[$ "a"])) && (_d.x != _buf[_m - 1].x || _d.y != _buf[_m - 1].y);
+    array_push(_buf, mt_players_sample(_d, _s));
     while (array_length(_buf) > 120) { array_delete(_buf, 0, 1); }
     _peer.last_s = _s;
     _peer.last_pose_frame = __mt_rt().frame;
@@ -486,7 +534,8 @@ function mt_ghost_pet_update(_g) {
     try {
         var _sm = _g.mt_sample;
         var _r = _g[$ "mt_pet_r"];
-        var _on = _sm != undefined && is_numeric(_sm[$ "px"]) && is_string(_sm[$ "ps"]) && is_string(_sm[$ "pl"]);
+        var _op = mt_peer(_g.mt_peer_id);
+        var _on = !(_op != undefined && _op.hidden) && _sm != undefined && is_numeric(_sm[$ "px"]) && is_string(_sm[$ "ps"]) && is_string(_sm[$ "pl"]);
         if (!_on) {
             if (_r != undefined) { _r.animation = undefined; }
             return;
@@ -526,11 +575,9 @@ function mt_ghost_set_pose(_g, _sample) {
     if (is_numeric(_a) && _a >= 0 && _a < AnimationName.LEN) {
         if (_a != _g.mt_anim) {
             _g.mt_anim = _a;
+            _par.set_base_loop();       // whatever the one before did at its end
             _par.set_animation(_a);
             if (is_numeric(_sample.f) && _sample.f > 0) { _par.base_to_frame(_a, _sample.f); }
-            // The caster's rod waits on the cast's last frame; a copy that loops
-            // the animation swings the rod back.
-            if (_a == AnimationName.FishCast) { try { _par.set_base_hold_on_last_frame(); } catch (_ehf) {} }
         } else if (is_numeric(_sample.f) && _sample != _g.mt_sample) {
             // Same animation: nudge the frame only when we drifted visibly.
             var _off = abs(_par.base_current_frame_index() - _sample.f);
@@ -540,6 +587,10 @@ function mt_ghost_set_pose(_g, _sample) {
             }
             if (_off > 1) { _par.base_to_frame(_a, _sample.f); }
         }
+    }
+    // As it is with the player itself: waiting on the last frame, or standing still.
+    if ((_sample[$ "ah"] == 1) != (_g.mt_sample != undefined && _g.mt_sample[$ "ah"] == 1) || _sample[$ "ah"] == 1) {
+        if (_sample[$ "ah"] == 1) { _par.set_base_hold_on_last_frame(); } else { _par.set_base_loop(); }
     }
     var _m = _sample.m;
     if (_m != _g.mt_modifier) {
@@ -579,7 +630,8 @@ function mt_ghost_step(_g) {
     var _n = array_length(_buf);
     if (_n == 0) { return; }
 
-    var _delay = mt_config().smoothing_frames;
+    // On an uneven line, as far behind as its poses are late.
+    var _delay = clamp((_peer[$ "late"] ?? 0) + 3, mt_config().smoothing_frames, 24);
     var _moving = _peer.moving;
     var _newest = _buf[_n - 1].s;
     var _latest = _newest;
@@ -678,11 +730,13 @@ function mt_ghost_step(_g) {
             if (_p1.age > 30) { array_delete(_pf, _pi, 1); }
         }
     } catch (_epf) { _g.mt_puffs = []; mmapi_warn_rate_limited("mt_puffs", MT_MOD, "could not move fire puffs: " + string(_epf)); }
-    _g.par.animate(_g.par_anim_spd);
+    _g.par.animate(_g.mt_sample != undefined && _g.mt_sample[$ "az"] == 1 ? 0 : _g.par_anim_spd);
 
     if (_g.shadow_caster != undefined) {
         _g.shadow_caster.x = _nx;
         _g.shadow_caster.y = _ny;
+        // None under a swimmer, as in the game, nor for a player in a scene.
+        _g.shadow_caster.animation = (_peer.hidden || _g.mt_anim == AnimationName.Swim || _g.mt_anim == AnimationName.SwimIdle) ? undefined : spr_npc_shadow;
     }
 }
 

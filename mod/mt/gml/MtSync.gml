@@ -496,7 +496,18 @@ function mt_sync_node_in_grid(_grid, _node) {
 }
 
 // Is this node in a grid of the world now?
+// What stands in the room itself: the table, for a chest on it.
+function mt_sync_room_node(_node) {
+    for (var _i = 0; _i < 4; _i++) {
+        var _pg = _node[$ "parent_grid"];
+        if (_pg == undefined || _pg[$ "parent_node"] == undefined) { break; }
+        _node = _pg.parent_node;
+    }
+    return _node;
+}
+
 function mt_sync_node_live(_node) {
+    _node = mt_sync_room_node(_node);
     var _grids = mt_sync_current_grids();
     for (var _i = 0; _i < array_length(_grids); _i++) {
         if (mt_sync_node_in_grid(_grids[_i], _node)) { return true; }
@@ -523,7 +534,7 @@ function mt_sync_forget_replaced(_old) {
             var _list = _lists[_l];
             if (_list == undefined) { continue; }
             for (var _k = _list.count() - 1; _k >= 0; _k--) {
-                var _node = _list.get(_k);
+                var _node = mt_sync_room_node(_list.get(_k));
                 for (var _m = 0; _m < array_length(_gone); _m++) {
                     if (mt_sync_node_in_grid(_gone[_m], _node)) { _list.remove(_k); break; }
                 }
@@ -772,6 +783,10 @@ function mt_sync_try_apply_pending() {
     var _p = _s.pending;
     if (!mt_sync_pending_ready(_p)) { return; }
     if (mt_dev_holds_apply()) { return; }
+    // Not over the night summary. A player whose day ended on the farm is still
+    // there while it shows: the new morning would come in under it, and its
+    // button would lock for a night that is over. Its own new day comes first.
+    if (!mt_is_host() && ANCHOR.get_menu(Menu.Eod) != undefined) { return; }
     // Not in the middle of a room change, cutscene or menu-less pause.
     if (!mt_in_world() || TAXI.itinerary != undefined) { return; }
     // Applying rebuilds the room: wait for a scene or an open chest to end.
@@ -1360,7 +1375,7 @@ function mt_sync_scan_storage(_s, _grid) {
     var _n = STORAGE_NODES.count();
     if (_n == 0) { return; }
     _s.stor_cursor = (_s.stor_cursor + 1) % _n;
-    var _node = STORAGE_NODES.get(_s.stor_cursor);
+    var _node = mt_sync_room_node(STORAGE_NODES.get(_s.stor_cursor));
     if (!mt_sync_object_synced(_node.object_id)) { return; }
     var _x = _node.top_left_x;
     var _y = _node.top_left_y;
@@ -1387,7 +1402,7 @@ function mt_sync_prime_storage(_s, _grid) {
     var _first = array_length(struct_get_names(_s[$ "far_sigs"] ?? {})) == 0;
     var _grids = _first ? mt_sync_current_grids() : [];
     for (var _i = 0; _i < _n; _i++) {
-        var _node = STORAGE_NODES.get(_i);
+        var _node = mt_sync_room_node(STORAGE_NODES.get(_i));
         if (!mt_sync_object_synced(_node.object_id)) { continue; }
         if (mt_sync_node_in_grid(_grid, _node)) {
             var _key = string(_node.top_left_x) + ":" + string(_node.top_left_y);
@@ -1581,7 +1596,7 @@ function mt_sync_apply_object(_d) {
         // A rug or path lives in its own layer (X61).
         var _old_rug = mt_sync_find_rug_by_root(_grid, _d.x, _d.y);
         if (_old_rug != undefined) { erase_rug_node(_grid, _old_rug); }
-        _grid.load_objects([_obj], mt_sync_inventories(_d[$ "iv"]));
+        _grid.load_objects([json_parse(json_stringify(_obj))], mt_sync_inventories(_d[$ "iv"]));
         mt_sync_rug_rebaseline(_grid, _d.x - 1, _d.y - 1, _d.x + 12, _d.y + 12);
         return;
     }
@@ -1606,7 +1621,9 @@ function mt_sync_apply_object(_d) {
     mt_sync_import_photo(_obj, _d);
     mt_photo_each_slot_item(_d[$ "iv"], mt_photo_unpack_item);
     try { mt_sync_keep_unknown(_d.x, _d.y, _d[$ "iv"]); } catch (_eu) { mmapi_warn_rate_limited("mt_unknown_items", MT_MOD, "could not keep unknown items: " + string(_eu)); }
-    _grid.load_objects([_obj], mt_sync_inventories(_d[$ "iv"]));
+    // A copy: the game writes live inventories into the things on a table, and this
+    // message still goes to the other players, now or again later.
+    _grid.load_objects([json_parse(json_stringify(_obj))], mt_sync_inventories(_d[$ "iv"]));
     if (_open_inv != undefined) { mt_items_reattach(_grid, _d, _open_inv); }
     if (_obj[$ "is_open"] == true) {
         // The game draws it before it reads that it is open.
@@ -1988,7 +2005,8 @@ function mt_sync_tick() {
             _s.send_to = [];
             mt_sync_note_sent(MT_TO_ALL);
             mt_sync_send_snapshot(MT_TO_ALL);
-        } else if (_s[$ "job"] == undefined && array_length(_s.send_to) > 0) {
+        } else if (_s[$ "job"] == undefined && array_length(_s.send_to) > 0 && !mt_night_state().gate_open) {
+            // (Between the night and the host's morning there is only yesterday's world.)
             var _to = _s.send_to[0];
             array_delete(_s.send_to, 0, 1);
             if (mt_peer(_to) != undefined) { mt_sync_note_sent(_to); mt_sync_send_snapshot(_to); }

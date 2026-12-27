@@ -8,6 +8,7 @@ use crate::log;
 use crate::proto::*;
 use anyhow::{anyhow, Result};
 use serde_json::json;
+use std::collections::VecDeque;
 use std::net::SocketAddr;
 use std::sync::mpsc::Sender;
 use std::time::{Duration, Instant};
@@ -253,7 +254,13 @@ pub async fn run(
             _ => None,
         };
         match want_port {
-            None => hub = None,
+            None => {
+                if hub.is_some() {
+                    // Let it tell the others that the host has left.
+                    tokio::time::sleep(Duration::from_millis(300)).await;
+                }
+                hub = None
+            }
             Some(port) => {
                 let stale = hub
                     .as_ref()
@@ -578,8 +585,11 @@ async fn session(
     let writer = tokio::spawn(async move {
         use tokio::io::AsyncWriteExt;
         while let Some(bytes) = rx.recv().await {
-            if wr.write_all(&bytes).await.is_err() {
-                break;
+            // A line that died without a word would hold this, and then everything
+            // that waits for a place in the queue, for many minutes.
+            match tokio::time::timeout(SILENCE_LIMIT, wr.write_all(&bytes)).await {
+                Ok(Ok(())) => {}
+                _ => break,
             }
         }
     });
@@ -609,7 +619,20 @@ async fn session(
     let blob_sender = {
         let (dir, tx) = (info.dir.clone(), tx.clone());
         tokio::spawn(async move {
-            while let Some((req, id)) = blob_rx.recv().await {
+            let mut waiting: VecDeque<(serde_json::Value, u32)> = VecDeque::new();
+            loop {
+                if waiting.is_empty() {
+                    match blob_rx.recv().await {
+                        Some(next) => waiting.push_back(next),
+                        None => break,
+                    }
+                }
+                while let Ok(next) = blob_rx.try_recv() {
+                    queue_transfer(&dir, &mut waiting, next);
+                }
+                let Some((req, id)) = waiting.pop_front() else {
+                    continue;
+                };
                 if let Err(e) = blob::send(&dir, &req, id, tx.clone()).await {
                     log!("file transfer failed: {e}");
                 }
@@ -820,6 +843,57 @@ async fn session(
         }
     }
     ended
+}
+
+/// Queue a file for sending. A newer world for a player whose older one is still
+/// waiting takes its place: on a slow line the copies would pile up otherwise.
+fn queue_transfer(
+    dir: &std::path::Path,
+    waiting: &mut VecDeque<(serde_json::Value, u32)>,
+    next: (serde_json::Value, u32),
+) {
+    let same = |a: &serde_json::Value, b: &serde_json::Value| {
+        a.get("to") == b.get("to") && a.get("kind") == b.get("kind")
+    };
+    match waiting.iter_mut().find(|w| same(&w.0, &next.0)) {
+        Some(old) => {
+            if let Some(file) = old.0.get("file").and_then(|f| f.as_str()) {
+                if file.starts_with("blob_out_") && !file.contains(['/', '\\']) {
+                    let _ = std::fs::remove_file(dir.join(file));
+                }
+            }
+            *old = next;
+        }
+        None => waiting.push_back(next),
+    }
+}
+
+#[cfg(test)]
+mod transfer_tests {
+    use super::queue_transfer;
+    use serde_json::json;
+    use std::collections::VecDeque;
+
+    #[test]
+    fn a_newer_world_replaces_the_one_that_waits() {
+        let dir = std::env::temp_dir().join(format!("mt-queue-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        std::fs::write(dir.join("blob_out_1_world.json"), "x").unwrap();
+        let mut q = VecDeque::new();
+        let req = |to: i32, kind: &str, n: u32| {
+            (
+                json!({"to": to, "kind": kind, "file": format!("blob_out_{n}_{kind}.json")}),
+                n,
+            )
+        };
+        queue_transfer(&dir, &mut q, req(1, "world", 1));
+        queue_transfer(&dir, &mut q, req(2, "world", 2));
+        queue_transfer(&dir, &mut q, req(1, "terrain", 3));
+        queue_transfer(&dir, &mut q, req(1, "world", 4));
+        assert_eq!(q.iter().map(|w| w.1).collect::<Vec<_>>(), vec![4, 2, 3]);
+        assert!(!dir.join("blob_out_1_world.json").exists());
+        let _ = std::fs::remove_dir_all(&dir);
+    }
 }
 
 #[cfg(test)]
