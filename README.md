@@ -37,8 +37,6 @@ Open your farm from the title screen, and your friends join through Steam with t
 
 > [!NOTE]
 > Unofficial fan project, not affiliated with NPC Studio. Everyone needs their own copy of the game. It is still early, so back up your saves.
->
-> This page describes version 1.7. Until it is on the releases page, 1.6.3 is the newest: there the story, quests, villagers and monsters are still separate for each player.
 
 ## Install
 

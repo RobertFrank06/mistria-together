@@ -95,9 +95,9 @@ V, X and Y: `git show 2628117:HANDOFF.md`).
 
 ## 2. After release 1.6.2
 
-1.6.2 and 1.6.3 were released on 2026-12-27 on the maintainer's word, before the two checks at the top of
+1.6.2, 1.6.3 and 1.7.0 were released on 2026-12-27 on the maintainer's word, before the two checks at the top of
 section 1: a real session between two Steam accounts, and a week played by hand. Do
-those first; fixes go into `1.7.0`.
+those first; fixes go into `1.7.1`.
 
 ## 3. Decided (maintainer, 2026-12-12: apply the recommendations)
 
