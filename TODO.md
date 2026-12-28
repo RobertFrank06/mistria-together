@@ -5,8 +5,7 @@ in [AGENTS.md](AGENTS.md). A finished task is deleted from here.
 
 ## Bugs
 
-- The host once stood paused at the animal festival with no menu open (`animal_festival_entry`,
-  2026-12-10). Cause unknown, not seen since.
+None known.
 
 ## Rough edges
 

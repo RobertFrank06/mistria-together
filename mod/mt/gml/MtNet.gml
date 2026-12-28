@@ -217,4 +217,22 @@ function mt_net_tick() {
     if (_cfg.no_focus_pause && has_flag(PAUSE_STATUS, PauseStatus.WINDOW)) {
         PAUSE_STATUS = remove_flag(PAUSE_STATUS, PauseStatus.WINDOW);
     }
+    mt_net_free_pause();
+}
+
+// The game stands paused, but the menu or scene that paused it is not there (one that
+// failed while it opened never lets go). Nobody could end that: after a second the mod does.
+function mt_net_free_pause() {
+    var _rt = __mt_rt();
+    var _held = PAUSE_STATUS & (PauseStatus.MENU | PauseStatus.CUTSCENE);
+    if (_held != 0 && _rt.online && mt_in_world() && _rt[$ "dev_menu"] != true && ARI.end_of_day_status == undefined && !TAXI.is_traveling()) {
+        if (MIST.is_running()) { _held = 0; }
+        for (var _i = 0; _i < ANCHOR.open_menus.count(); _i++) { _held = _held & ~ANCHOR.open_menus.get(_i).data.pause; }
+    } else { _held = 0; }
+    if (_held == 0) { _rt.pause_left = undefined; return; }
+    if (_rt[$ "pause_left"] == undefined) { _rt.pause_left = _rt.frame; }
+    if (_rt.frame - _rt.pause_left < 60) { return; }
+    _rt.pause_left = undefined;
+    PAUSE_STATUS = PAUSE_STATUS & ~_held;
+    mt_warn("the game stood paused with nothing open (" + string(_held) + "): it goes on");
 }

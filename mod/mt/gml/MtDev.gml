@@ -127,7 +127,7 @@ function mt_dev_reset(_cmd) {
     // registrations, the ipc folder and the title button.
     var _modules = ["farm", "money", "sync", "items", "bag", "arrive", "arrive_loc", "dev_no_step", "night", "mines", "progress", "story", "couple", "lying", "woke_side", "wed_ours", "naming", "mp",
         "session_password", "host_setup", "host_new", "join_addr", "ui_page", "ui_input", "menu_opening",
-        "host_error_shown", "flush_fail", "dev_fail_writes", "dev_fail_control", "control_wait", "dev_hold_apply", "dev_corrupt_batch", "dev_apply_throws", "dev_tick_throws", "tick_errors", "dev_ghost_draw_fails", "dev_chest_wait", "game_wake", "dev_lan", "dev_steam", "dev_people", "dev_update", "update_told", "steam_join_seen", "join_after", "beat_at", "beat_last", "session_access", "dev_esc", "text_escaped", "pending_join", "pending_friend_addr", "key_hint", "dev_keys", "dev_gv", "dev_mods", "mine_keep", "arena_won", "heard_frame", "batch_tries", "pose_all_frame", "money_seq", "tree_got", "rank_owed", "rank_got", "dev_lose_tree", "dev_lose_rank", "dev_slow"];
+        "host_error_shown", "flush_fail", "dev_fail_writes", "dev_fail_control", "control_wait", "dev_hold_apply", "dev_corrupt_batch", "dev_apply_throws", "dev_tick_throws", "tick_errors", "dev_ghost_draw_fails", "dev_chest_wait", "game_wake", "dev_lan", "dev_steam", "dev_people", "dev_update", "update_told", "steam_join_seen", "join_after", "beat_at", "beat_last", "session_access", "dev_esc", "text_escaped", "pending_join", "pending_friend_addr", "key_hint", "dev_keys", "dev_gv", "dev_mods", "mine_keep", "arena_won", "heard_frame", "batch_tries", "pose_all_frame", "money_seq", "tree_got", "rank_owed", "rank_got", "dev_lose_tree", "dev_lose_rank", "dev_slow", "dev_menu", "pause_left"];
     for (var _m = 0; _m < array_length(_modules); _m++) {
         if (struct_exists(_rt, _modules[_m])) { struct_remove(_rt, _modules[_m]); }
     }
@@ -1696,6 +1696,7 @@ function mt_dev_run(_cmd) {
             break;
         case "scene_flag":
             // As a story scene does: the cutscene pause flag.
+            __mt_rt().dev_menu = _cmd.on == true ? true : undefined;
             if (_cmd.on == true) { PAUSE_STATUS = PAUSE_STATUS | PauseStatus.CUTSCENE; }
             else { PAUSE_STATUS = remove_flag(PAUSE_STATUS, PauseStatus.CUTSCENE); }
             break;
@@ -2088,9 +2089,12 @@ function mt_dev_run(_cmd) {
             break;
         case "menu_open":
             // Freeze only this game, as an open menu does.
+            // `stuck`: as one that failed while it opened leaves it.
+            __mt_rt().dev_menu = _cmd[$ "stuck"] != true;
             PAUSE_STATUS = PAUSE_STATUS | PauseStatus.MENU;
             break;
         case "menu_close":
+            __mt_rt().dev_menu = undefined;
             PAUSE_STATUS = remove_flag(PAUSE_STATUS, PauseStatus.MENU);
             break;
         case "setmpd":
@@ -2235,6 +2239,7 @@ function mt_dev_run(_cmd) {
             CLOCK.jump(_cmd.clk);
             break;
         case "pause":
+            __mt_rt().dev_menu = _cmd.on ? true : undefined;
             PAUSE_STATUS = _cmd.on ? set_flag(PAUSE_STATUS, PauseStatus.MENU) : remove_flag(PAUSE_STATUS, PauseStatus.MENU);
             break;
         case "weather":
