@@ -290,8 +290,22 @@ impl Computer {
     fn play(&self, farm: Option<&str>) {
         self.process.lock().unwrap().get_or_insert_with(|| {
             let program = self.home.join(format!("mt{}", self.port));
-            std::fs::copy("/bin/sleep", &program).unwrap();
-            Stop(Command::new(&program).arg("600").spawn().unwrap())
+            // Its own small program: some systems' `sleep` goes by its name. The
+            // compiler writes it, so no other test holds it open for writing.
+            if !program.exists() {
+                let source = program.with_extension("c");
+                std::fs::write(
+                    &source,
+                    "#include <unistd.h>\nint main(void) { sleep(600); return 0; }\n",
+                )
+                .unwrap();
+                let built = Command::new("cc")
+                    .arg("-o")
+                    .args([&program, &source])
+                    .status();
+                assert!(built.unwrap().success(), "no C compiler");
+            }
+            Stop(Command::new(&program).spawn().unwrap())
         });
         *self.game.lock().unwrap() = Some(serde_json::json!({
             "proto": 31, "ver": "1.0.0", "sid": self.port.to_string(),
