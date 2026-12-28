@@ -101,6 +101,13 @@ where the mouse was put, the journal key opens the journal, screenshots work.
   click the rod's toolbar slot with `mouse --screen --click left`, then click
   the water with `mouse` (the tool keys and the game's own use function from a
   dev command start no cast).
+- A door opens first: press `Interact`, wait about 25 frames, then walk through it.
+- On day one the game itself has no "Sleep" at the bed; `cmd` with
+  `{"cmd": "bed", "action": "sleep"}` lies down as the button does.
+- `{"cmd": "pos", "x": ..., "y": ...}` puts a player on a spot in the same room, also
+  inside a wall: look afterwards.
+- `MT_RIG=<folder>` before the shell command plays another rig (another game version);
+  the MCP tools use the default one.
 - `walk_to` goes in straight lines with simple side-steps: around a building
   or a fence, walk to a point beside it first.
 - Linux only (gamescope, X). It is a test copy of the game with the dev hooks

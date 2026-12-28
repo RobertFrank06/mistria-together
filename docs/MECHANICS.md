@@ -1,7 +1,8 @@
 # Fields of Mistria mechanics in multiplayer
 
 Every system of the game, what should happen when two or more people play one
-farm, what the mod does, and the proof. Written 2026-12-09 for 1.6.2; festivals, shops and visitors added the same day.
+farm, what the mod does, and the proof. Written 2026-12-09 for 1.6.2, updated
+2026-12-28 for 1.7.1 (story, mines, money and animals shared).
 
 How this was made, so you know how far to trust it:
 
@@ -29,22 +30,21 @@ How this was made, so you know how far to trust it:
   nothing newer than 1.0.8 was found then (1.0.9 came on 2026-12-18; the scenarios run on it).
 - **The test rig**: scenario names in the Proof column run real games against
   each other (`tools/gametest.py run <name>`).
-- **Not** a playthrough. Nobody has played a full in-game week with two
-  people yet. The rig drives the game through test commands; it does not play
-  it the way a person does. Lines marked "untested" are reasoning from the
+- **Little play by hand.** Two players' first day and half of the second were played step by
+  step on 2026-12-28 (farming, chest, bed, night, leaving and rejoining, a mine fight); nobody
+  has played a full in-game week yet. The scenarios drive the game through test
+  commands, not the way a person plays. Lines marked "untested" are reasoning from the
   scripts, not seen in a game.
 
 Status: **OK** tested and works. **Untested** the mod handles it, no scenario
 proves it. **Gap** does not work as a player would expect, or probably does
 not. **Personal** each player has their own, on purpose (as in Stardew).
 
-## At a glance (2026-12-12)
+## At a glance (2026-12-28, 1.7.1)
 
-About 195 rows: about 105 tested and working (OK), about 60 personal by
-design or by decision, 5 known limits the README names, about 20 gaps (some
-minor), none untested. Questions for the maintainer are the decisions near
-the end and `TODO.md` section 2; what has to be done for each gap found by
-testing is in `TODO.md` section 1. A date photo card dropped on the ground or left in a chest carries its picture (`dpp` on the item) and the receiver points it at its own list: OK `date_photo_item` (drop) and `date_photo_chest` (a chest). The game makes a card only at the end of a date, into the player's own bag (`Dates.gml:296`); no gift scene or mail gives one, so a card reaches another player only by being dropped or put in a chest (both covered). The Fire Breath glow and flame puffs are drawn on the caster's copy (looked at 2026-12-13, `fire_glow_seen`).
+About 125 rows tested and working (OK), about 35 personal on purpose, the rest
+tables that explain or things with nothing to share. What is still wrong is in
+[TODO.md](../TODO.md).
 
 How this list was checked (2026-12-11, game v1.0.8), so it need not be
 redone: every `fiddle/` data file; every requirement kind; every location,
@@ -125,9 +125,9 @@ What the mod itself adds, with no counterpart in solo play.
 | Joining late (during the night, at the summary) | the newcomer gets the morning, is not counted for tonight | yes | OK `night_join_during`, `night_join_at_summary` |
 | Leaving, dropped connection | the others play on; a ready player who leaves does not block the night | yes; an open chest is closed, gold spent offline stays spent; the farm cannot be used until the farmhand is back (chests, tools, planting, placing, items on the ground), a bed can; a full session keeps the place for a minute | OK `night_disconnect`, `night_drop_three_players`, `chest_closed_on_drop`, `money_offline_spend`, `lag_silent_outage`, `reconnect`, `farm_held_while_cut_off`, `lag_silent_outage`, `lag_slow_join`, `items_held_while_cut_off`, `offline_notice_closes` |
 | The host quits | the session ends; nothing of a farmhand's day is saved | the farmhand is told and sent back | OK `host_gone_notice`, `join_never_arrives` |
-| Saving | the host's save is the world; each farmhand's own save holds the character | only at the night, after the host's world is in | OK `farmhand_no_early_save`, `wallet_conservation` |
+| Saving | the host's save is the world; each farmhand's own save holds the character | at the night and when leaving, after the host's world is in; a save at the bedside diary is written but never used (TODO) | OK `farmhand_no_early_save`, `wallet_conservation` |
 | Seeing each other | others drawn with look, tools, held item, name; up to 8 players | a player in a scene is hidden | OK `movement_smooth`, `movement_start_stop`, `scene_hides_player`, `peer_faults`, `tool_with_swing`, `real_actions` (every tool, both ways; fishing only with `ghost_after_cast`) |
-| What others see a player doing (`PlayerState`: walking, swimming, diving and resurfacing, jumping, fishing, tools, sword, spells, kissing, being hurt or knocked back, riding) | all three draw every player's actions | the pose (`p`) carries the player's own animation, frame, height and room, so every state is drawn as the game animates it; a rider is drawn without the mount (Gap, mounts); a player in a scene is hidden | Walking OK `movement_smooth`. Looked at with the playtest tools (2026-12-12, the farmhand acting, the host watching): jumping, sword swings, swimming and being hurt are drawn as the farmhand sees them. Gaps (cosmetic, TODO section 1): a spell's look is not drawn (during Fire Breath the farmhand glows and breathes fire in their own game, while the host sees them standing idle); the cast bobber is drawn since 2026-12-13 (`bx` `by` `bs` `bi` in the pose; looked at, no scenario) |
+| What others see a player doing (`PlayerState`: walking, swimming, diving and resurfacing, jumping, fishing, tools, sword, spells, kissing, being hurt or knocked back, riding) | all three draw every player's actions | the pose (`p`) carries the player's own animation, frame, height and room, so every state is drawn as the game animates it; a rider is drawn on the mount; a player in a scene is hidden | Walking OK `movement_smooth`. Looked at with the playtest tools (2026-12-12, the farmhand acting, the host watching): jumping, sword swings, swimming and being hurt are drawn as the farmhand sees them. On the same spot each sees their own character in front OK `same_spot`. Fire Breath's glow and puffs are drawn on the caster's copy OK `fire_glow_seen`; the cast bobber is drawn since 2026-12-13 (`bx` `by` `bs` `bi` in the pose; looked at, no scenario) |
 | Hurting or bumping into each other | Terraria: PvP off by default, a toggle; Minecraft: PvP a server setting; Stardew: none | others are drawn only (`obj_mt_player`, no hit box or collision): tools, bombs (`CombatTarget.Enemy`) and spells never touch another player, and players walk through each other. Kept: a cozy game, like Stardew, no PvP option | OK by design (from the code) |
 | Giving items | drop it or put it in a chest (no trade window) | dropped items are picked up once | OK `items_pickup_once`, `items_taken_gone_for_host`, `items_kept_between_guests`, `items_taken_while_away`, `items_bag_full`, `chest_lock`; also `items_survive_last_leave`, `chest_open_before_join`, `chest_fresh_on_grant`, `chest_on_table`, `table_chest_watched`, `chest_handover_no_resend` |
 | Poor connection | play holds, changes arrive late but arrive | movement falls back to TCP | OK `bad_network` |
@@ -146,10 +146,10 @@ Minecraft from their wikis). "Decision" is the proposed rule for this mod.
 | --- | --- | --- | --- | --- | --- |
 | Text chat | yes (T), `/emote` | yes, `/me`, team chat | yes, `/me`, `/msg` | yes | OK `chat_line`: a line typed in the Multiplayer panel (**Say something**) reaches everyone as a toast; the panel keeps the last five |
 | Emotes | yes | yes (per-emote commands) | none built in | none; Mistria has no player emotes to send | Not planned; would come with chat |
-| Other players on the map | | | names in the world and the Tab list | name tags in the world; not on the map (`Menu.Map`) | Worth adding: a marker per player on the map. Question for the maintainer |
+| Other players on the map | | | names in the world and the Tab list | name tags in the world; not on the map (`Menu.Map`) | Worth adding: a marker per player on the map. Undecided (TODO) |
 | Who is online, ping | the Social tab lists online players | `/playing` | `/list`, Tab | the panel: names and ping | OK as it is |
-| Kick, ban | host: `/kick`, `/ban` | server console | operators | none; only the password keeps people out, and the hub drops a player who stops reading | Worth adding: the host can kick from the panel (a ban = a password change today). Question for the maintainer |
-| Inviting friends | Steam/GOG invites, invite code | Steam invites, IP | LAN list, IP, Realms | Steam friends with an open farm, invitations (offline friends too), "invited only" farms and "Join Game" (`steam_menu` and `tests/steam_sessions.rs`, with a stand-in for Steam); local list; saved servers | Built, not yet tried between two real accounts (`TODO.md` section 1) |
+| Kick, ban | host: `/kick`, `/ban` | server console | operators | none; only the password keeps people out, and the hub drops a player who stops reading | Worth adding: the host can kick from the panel (a ban = a password change today). Undecided (TODO) |
+| Inviting friends | Steam/GOG invites, invite code | Steam invites, IP | LAN list, IP, Realms | Steam friends with an open farm, invitations (offline friends too), "invited only" farms and "Join Game" (`steam_menu` and `tests/steam_sessions.rs`, with a stand-in for Steam); local list; saved servers | Built, not yet tried between two real accounts (TODO) |
 | The host leaves | the farm closes for farmhands | the session ends | LAN world closes; servers stay | the session ends, the farmhand is told nothing of its day is saved (`host_gone_notice`) | OK, as Stardew |
 | Playing while the host is offline | no | no (Host & Play) | only on servers | no: a farmhand save cannot load alone | OK, as Stardew (DESIGN: the host's save is the world) |
 | Dedicated server | community only | yes | yes | none; the optional relay only passes traffic, the world runs in the host's game | OK; a world server would need the game itself, out of scope |
@@ -177,7 +177,7 @@ Each game reads its own settings file. Most are looks, sound and controls
 | Time skips | timed recipes, scene time jumps, oversleeping jump the clock | they do not move the shared clock | yes | OK `clock_no_skip`, `scene_clock_runs` |
 | Going to bed | ends the day | everyone must be in bed | "ready" list, night starts when all are | OK `night_both_sleep`, `night_one_waits`; also `night_guest_acts_early`, `night_guest_cannot_advance` |
 | Which bed (`ARI.last_bed_used`) | the player wakes at the bed they last slept in | Stardew: each farmhand has a bed in their own cabin; Minecraft: each player's own spawn bed | any bed in the shared world counts; each player wakes at the bed they chose (`mt_night_go_bed`); two players may pick the same bed and wake on top of each other. Fine: Mistria has no cabins, and DESIGN section 2 has everyone in the host's house | OK by the night tests, all of which put both players in the same bed (the dev `bed` command lies down in the house's first bed); that they are drawn on top of each other in the morning is cosmetic |
-| Lying in bed | in the sleep scene only | seen by everyone | going to bed lies the character down in it, two players beside each other; getting up puts them back where they stood. They fall asleep lying there (scene `mt_sleep`); with a spouse from the town the game's own scene plays | `bed_shared` |
+| Lying in bed | in the sleep scene only | seen by everyone | going to bed lies the character down in it, two players beside each other; getting up puts them back where they stood. They fall asleep lying there (scene `mt_sleep`); with a spouse from the town the game's own scene plays | OK `bed_shared` (also: the last one in bed gets no waiting window) |
 | Passing out at 2:00, dying in the mines | wake at 10:00 with 75 % | the same, for each player | yes | OK `night_two_am`, `night_faint_holds`, `night_host_faints`, `night_faint_on_farm`, `night_guest_first_host_on_farm`, `night_ends_day_once`, `night_return_after_it`; also `clock_two_am` |
 | Overnight summary, shipping payout | summary screen, bin sold | each player sees their own; bin split (separate wallets) | yes | OK `money_bin_split`, `night_drop_at_summary`; a farmhand that quits at the summary still gets its share: `night_leave_keeps_share`, `night_rejoin_keeps_share`; one whose game ran the night alone after a drop does not keep a second copy of the bin: `money_night_offline` |
 | Renown level-up at night | reward popup in the summary | each player's own | yes | OK `night_renown_level_up` |
@@ -195,7 +195,7 @@ Each game reads its own settings file. Most are looks, sound and controls
 | Trees, stumps, rocks, bushes, grass, breakables (`Data/Grid`; cutting grass drops feed as loose items, which sync as dropped items) | grid objects | shared | yes | OK `live_changes` |
 | Clod Bombs (a monster drop; thrown, break rocks, trees and objects within 32 px) | the explosion hits grid objects as a tool does | shared | the broken objects sync as changes | OK `bomb_shared` (the farmhand's bomb breaks a rock on the farm; it is gone for the host) |
 | Placing objects, fences, machines | grid objects | shared | yes, retried when someone stands on the spot | OK `live_place_refused` |
-| Objects placed in a room the other player is not in; animal details, house upgrades, decor | | shared live | reach the other player with the next morning's snapshot | Known (README): can differ until morning |
+| Objects placed in a room the other player is not in; animal details, house upgrades | | shared live | reach the other player with the next morning's snapshot | Known (README): can differ until morning |
 | Chests | storage | shared, one player at a time | chest lock | OK `chest_lock`, `chest_change_far_room`; also `chest_answer_late`, `chest_update_no_drop`, `coop_twin_chest`, `storage_not_stale` |
 | Shipping bin | sold overnight | shared bin, value split or pooled | yes | OK `money_bin_split`, `money_empty_bin` |
 | Machines (apiary, terrarium: `factory` objects) | fill, wait, it asks for an item, giving it drops a reward | shared, whoever gives gets the reward | contents and request sync as farm objects; the reward is a loose item | OK `apiary_shared`, `feeder_one_at_a_time` (contents both ways), `factory_collect_farmhand` (the farmhand gives: the request clears for the host, one reward for both) |
@@ -256,7 +256,7 @@ Each game reads its own settings file. Most are looks, sound and controls
 | Mechanic | Solo | Multiplayer rule | Mod | Status, proof |
 | --- | --- | --- | --- | --- |
 | Floors, ladders | random layout | Stardew: shared floors | shared by default (`mines_own` in the host's tag switches it off): the same layout, and the ladder needs the same amount broken or beaten in every game | OK `mine_same_ladder`, `mine_same_floor_perks` (players with different perks), `mine_host_alone_first` (the host was there first, alone), `mine_same_floor`, `mine_different_floors`; also `mine_floor_late_arrival`, `mines_restored_before_guest`, `mines_setting_kept` |
-| Floor kinds (`DungeonImpl`: standard, enemy, fountain, interact, ladder choice, offering, treasure, ritual) | the floor's kind comes with its layout | Stardew: one floor, shared | the kind is part of the host's itinerary, so a shared floor has the same kind for both. On an enemy floor the ladder opens when the monsters are cleared, and monsters are each player's own: each player clears their own and gets their own ladder | Enemy floor tested (`mine_enemy_floor`, `mine_arena_chest`; once won it has no second fight that day, `mine_arena_stays_won`): each game runs its own fight, the host's win does not end the farmhand's, each gets its own ladder. The locked reward chest's tier is seeded from the host's mine seed and floor, so both games have the same chest. Other kinds untested |
+| Floor kinds (`DungeonImpl`: standard, enemy, fountain, interact, ladder choice, offering, treasure, ritual) | the floor's kind comes with its layout | Stardew: one floor, shared | the kind is part of the host's itinerary, so a shared floor has the same kind for both. On an enemy floor the ladder opens when the monsters are cleared, and a kill counts for everyone; the ladder is each player's own | Enemy floor tested (`mine_enemy_floor`, `mine_arena_chest`; once won it has no second fight that day, `mine_arena_stays_won`): each game runs its own fight, the host's win does not end the farmhand's, each gets its own ladder. The locked reward chest's tier is seeded from the host's mine seed and floor, so both games have the same chest. Other kinds untested |
 | Rocks | break for ore | shared on a shared floor | yes | OK `mine_rock_shared` |
 | Treasure chests on a floor (wood to gold; ore and extras inside) | opening sets the chest's `is_open` and drops the loot | Stardew: a second player has reported opening a chest another already opened (Steam forum; not a firm rule) | the opened chest syncs like other floor objects | OK `mine_chest_shared`, `mine_chest_hit` (the host opens it; it is open for the farmhand, so it cannot be looted twice) |
 | Monsters, their drops | | Stardew: shared | the same monsters on a shared floor (built from the host's seed, numbered in spawn order); a kill is sent (`mk`) and the other games remove that monster without its drops, which go to who killed it. One player's game thinks for each monster (the nearest player's, or whoever hit it last) and the others move it along (`mv` `mo` `mh`) | OK `monsters_together`, `monsters_shared`, `monsters_two_at_once` (a kill by either player removes the monster in the other game, once). Not tried by hand with real sword kills, and monsters that appear later (a split, a summon) are each game's own |
@@ -340,7 +340,7 @@ stays the farmhand's own.
 | --- | --- | --- | --- |
 | Wishing well (one wish, `used_wishing_well`) | player | personal | Personal: each player gets their own wish |
 | World fountains, Ate the soup | player | personal | Personal |
-| Date photos (`DATE_PHOTOS`, save section `date_photos`; the photo items are placeable, `date_photo_*` in `dating.toml`, and a placed one keeps an index into its owner's list, `node.date_photo`, `Furniture.gml:651`) | player | each player's own photos. A photo a farmhand places in the shared house sends that index with the object; another player who looks at it (`Interact.gml:494`) sees their own photo at that index, or a placeholder if they have fewer (`spawn_date_photo` checks the range, no crash), and picking it up (`Pick.gml:495`) makes an item pointing into the picker's list | each player's own photos. A photo hangs on a wall (`rule_grid = "W"`, `furniture.toml`) and shows a fixed frame sprite for its date kind; only viewing it reads the picture, by index into the viewer's own list (`Interact.gml:494`): another player sees their own photo at that index, or a placeholder if they have fewer (`spawn_date_photo` checks the range, no crash). The house is shared (the host's, DESIGN section 2), so a photo a farmhand hangs there is seen by everyone; picking it up (`Pick.gml:495`) makes an item pointing into the picker's list | OK for a photo hung while others are online: `wo` carries the picture (`dp`) and the receiver points at its own entry, `date_photo_shared` (2026-12-13; an apiary stands in for the wall object). A photo already hung when a player joins: the host sends the hung photos again with their pictures once the snapshot is applied (`wa`), `date_photo_join`. Gap: picking one up gives an item that points into the picker's list 
+| Date photos (`DATE_PHOTOS`, save section `date_photos`; the photo items are placeable, `date_photo_*` in `dating.toml`, and a placed one keeps an index into its owner's list, `node.date_photo`, `Furniture.gml:651`) | player | each player's own photos. A photo a farmhand places in the shared house sends that index with the object; another player who looks at it (`Interact.gml:494`) sees their own photo at that index, or a placeholder if they have fewer (`spawn_date_photo` checks the range, no crash), and picking it up (`Pick.gml:495`) makes an item pointing into the picker's list | each player's own photos. A photo hangs on a wall (`rule_grid = "W"`, `furniture.toml`) and shows a fixed frame sprite for its date kind; only viewing it reads the picture, by index into the viewer's own list (`Interact.gml:494`): another player sees their own photo at that index, or a placeholder if they have fewer (`spawn_date_photo` checks the range, no crash). The house is shared (the host's, DESIGN section 2), so a photo a farmhand hangs there is seen by everyone; picking it up (`Pick.gml:495`) makes an item pointing into the picker's list | OK for a photo hung while others are online: `wo` carries the picture (`dp`) and the receiver points at its own entry, `date_photo_shared` (2026-12-13; an apiary stands in for the wall object). A photo already hung when a player joins: the host sends the hung photos again with their pictures once the snapshot is applied (`wa`), `date_photo_join`. A photo card on the ground or in a chest carries its picture (`dpp`) OK `date_photo_item`, `date_photo_chest` |
 | Perpetual soup pot (placed object; one bowl a day, `ARI.ate_perpetual_soup_today`) | the object: world; the bowl: player | shared pot, each player eats once a day | Personal use of a shared object (from the scripts, `Furniture.gml:1035`) |
 | Tesserae Tree (Flora wing reward; placed furniture, counts days in `day_count`; using it drops 10 coins of 10 gold each and resets the count, `Interact.gml:312`, `Grid.gml:422`) | the object: world; the coins: loose items | shared tree; whoever picks up a coin gets its gold; the coins sync as dropped items (one pickup each). The reset count is part of the object's save data (`day_count`, `Grid.gml:1401`), which the mod sends when an object changes (`mt_sync_object_data`), so the others see the tree reset; only two players shaking it within that moment could both harvest | OK `tesserae_shared`: a guest asks the host (`tq`/`tg`) and shakes only when granted, so one ready tree gives 10 coins even when both press at once |
 | Bug pheromones and pheromone-only bugs (Ant Queen, Biggest Beetle: `pheromones_only` in `bugs.toml`; made in a Terrarium) | using pheromones spawns special bugs | Stardew: fish and bugs spawn per player; bugs spawn in each game on its own, so only the player who used the pheromones sees and catches them | Personal (from the data), like fish schools |
@@ -350,8 +350,8 @@ stays the farmhand's own.
 | Health and stamina orbs (`create_morsel`, from restoring furniture and some scenes) | small orbs that fly to the player | only in the game of the player who caused them; not sent (the mod has no morsel sync), so the others do not see them | Personal, look only |
 | Spouse's 10-heart gifts as furniture (Adeline's planner, Balor's gem, Celine's flower, ...: `restoration` in `furniture.toml`) | the object: world | each placed gift restores health and stamina when used, once a day per player (`used_object_today`) | OK (`once_a_day_shared_object`): Adeline's planner placed by the host in the shared house is used once by the farmhand and once by the host the same day, and stays in both games |
 | Animal toys (seesaw, ball, hot spring, gramophone) | farm objects | shared objects; the animals playing with them are drawn by each game's own animal behaviour | Shared object, look only (from the scripts) |
-| Pet dishes | farm objects | the host's pet eats from them | follows the pet (Gap: farmhands have no pet) |
-| Story guests (Wiscar, Wynne, Darren, Linnet, the great bird: `fiddle/cameos`) | only in story scenes | follows the story | Host only (story) |
+| Pet dishes | farm objects | the host's pet eats from them | follows the pet, the host's |
+| Story guests (Wiscar, Wynne, Darren, Linnet, the great bird: `fiddle/cameos`) | only in story scenes | follows the story | with the story, for everyone (`st`) |
 | Chicken statue rolls (gold animal statue scrolls) | rolled when used | the item goes to whoever uses it | Personal |
 | Lost and found (items left behind) | player | personal; the box only opens after the player's own `lost_and_found` scene | OK `farmhand_unlocks`: the farmhand's box opens once the host has seen `lost_and_found` |
 | Gossip (once a day) | player | personal | Personal |
@@ -366,7 +366,7 @@ stays the farmhand's own.
 | Legendary fish caught (`legendary_fish_caught`) | player | personal: each player can catch each legendary fish once | Personal (differs from "once per save"); OK `legendary_fish_personal` |
 | Secret areas: Narrows cave, beach, tower (`secret_*`) | player flag + world unlock | the opening is shared as a world unlock | OK `secret_caves_shared` (Narrows and beach caves open for the farmhand) |
 | Secret area chests (Narrows: Ocarina Sprite Statue; beach: Water Sprite Statue; tower: song crystal) | player (`secret_beach`, `secret_narrows`, `secret_tower` count what was taken) | personal: the chest refills from the player's own count, so each player loots it once; the loot drops as loose items, which the other player could pick up if standing there | OK `secret_chest_personal` (the mod never sends `TreasureChestSecret`, so each game opens its own chest: both players get one statue; the loot drops as loose items, which the other player may pick up if standing there) |
-| Seals (offerings in `SEAL_INVENTORIES`) | world | not sent; tied to story quests | Host only (story) |
+| Seals (offerings in `SEAL_INVENTORIES`) | world | what is offered is not sent; the scenes and quests around it are shared (`st` `qs`) | Untested with two players (TODO) |
 | Summit, shooting stars | world unlock (`unlocked_summit`) + scene | the stairs are a world unlock; shooting stars are only drawn | OK `night_festival_scene` (a farmhand at the Shooting Star festival) |
 | Fish trap haul (`fish_trap_rarity`, `fish_trap_timestamp`) | world | shared: one trap; a bait or an emptying is sent at once (`ft`), and the host sends it to newcomers and every morning | OK `fish_trap_once` (the host's bait shows for the farmhand; the farmhand's haul empties it for the host) |
 | Apiaries, terrariums | farm objects | shared like machines | OK `apiary_shared`, `factory_collect_farmhand`. (There are no trellis crops in v1.0.8: "trellis" is only a wallpaper.) |
@@ -410,7 +410,7 @@ snippets and guides):
 Decisions (2026-12-11):
 
 1. **Town rank and town upgrades: the farm's** (the maintainer). A joining
-   farmhand's higher rank stays their own (`TODO.md` section 1).
+   farmhand's higher rank stays their own.
 2. **Pet: the host's**: Stardew's starting pet is the farm's (1.6 adds more
    pets bought from Marnie; Mistria has only the one story pet). Keep the
    Gap row only for drawing others' pets.
@@ -438,13 +438,7 @@ Decisions (2026-12-11):
    online** (DESIGN section 6). Stardew pays each player for what they put
    in. The even split is simpler and needs no record of who put what, but a
    player who shipped nothing earns as much as one who shipped a lot.
-   Question for the maintainer (`TODO.md` section 2).
+   Decided 2026-12-12: stays.
 10. **Night perks on shared animals and debris: count a perk if any player
    of the farm has it** (proposed), as Terraria counts what either player
    did. Done 2026-12-12 (`pk`).
-
-## What to do next
-
-Open work is in [TODO.md](../TODO.md). The best proof is still a real
-evening of play: one week of in-game days on two computers, with the kept
-logs (docs/HELP.md) after anything odd.

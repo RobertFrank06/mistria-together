@@ -255,8 +255,8 @@ all of it is recorded in the host's save.
 ## 9. Not synchronized
 
 Each game simulates these on its own from the shared clock and calendar, and
-they may differ between players: townspeople's exact positions, wild animals,
-monsters, and visual effects. The design accepts this; nothing may depend on
+they may differ between players: townspeople's exact steps (where they go is
+the host's), wild animals, and visual effects. The design accepts this; nothing may depend on
 them matching.
 
 ## 10. Menus

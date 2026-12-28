@@ -1,12 +1,12 @@
 # Contributor and Agent Notes
 
-**Starting a new session?** Read [TODO.md](TODO.md) first: it is the
-current task list (what is open, in which order, and how to mark work done).
-Then [DESIGN.md](DESIGN.md) for the rules the fixes must follow, and
+**Starting a new session?** Read [TODO.md](TODO.md) first: the list of
+what is wrong and what is missing. Then [DESIGN.md](DESIGN.md) for the rules the fixes must follow, and
 [docs/MECHANICS.md](docs/MECHANICS.md) for the state of each game system. If
 `TODO.md` is missing or empty, there is no planned work: ask the maintainer.
-Finished review notes (N, R, V, X, Y findings) are in git history:
-`git show 2628117:HANDOFF.md`.
+Finished review notes are in git history: `git show 2628117:HANDOFF.md` (N, R,
+V, X, Y findings) and `git show 7ef2ab9:review-notes/saves.md` with the files beside
+it (2026-12-27; lost or doubled items are S1 there).
 
 ## Ownership and attribution
 
@@ -62,10 +62,10 @@ Finished review notes (N, R, V, X, Y findings) are in git history:
   tools (registered in `.mcp.json`); see `docs/PLAYTEST.md`.
 - `docs/MECHANICS.md`: every game system in multiplayer (shared or personal, what the mod does, the
   proof or "untested"). Update its row when a fix or scenario changes one.
-- `TODO.md`: the open work: findings, tests to add, decisions, and their
-  order. Write the
-  scenario first, see it fail, then fix; record what was verified there.
-  Change `DESIGN.md` first if a fix needs a rule to change.
+- `TODO.md`: the open work in short plain lines: what is wrong, what is missing,
+  what is undecided. No instructions, causes or results in it: how to work is here,
+  results go in the commit message. Change `DESIGN.md` first if a fix needs a rule
+  to change.
 
 ## Rules
 
@@ -126,8 +126,11 @@ actual game folder.
 
 1. Read `DESIGN.md` first. Never install into the real game or touch real
    saves; use `tools/rig.sh` only.
-2. The plan is `TODO.md`. One item = one commit (or a few), in its order.
-3. Test first. For each finding: add the scenario named in it, run it, see
+2. The tasks are in `TODO.md`. One task = one commit (or a few) that names it. When it
+   is done, delete it there and update its row in `docs/MECHANICS.md`. Tasks under
+   "Decide first" and "Needs real computers or accounts" need the maintainer. A bug
+   found on the way that is not fixed at once becomes a new line there.
+3. Test first. For each bug: write a scenario for it, run it, see
    it fail for the expected reason, then implement until it passes, then run
    the affected scenarios (before a release see the checklist).
    Before writing a scenario for something players see (a farmhand's unlocks,
@@ -473,6 +476,24 @@ Found while building the session clock (no separate spike needed):
 - The `clock.time_advance` filter returning `0` stops the local clock fully;
   setting `CLOCK.time` directly each frame keeps it on session time.
 - Location ids are strings such as `farm` and `player_home`.
+
+What it costs, to compare against (new farm): 0.35-0.5 ms a frame, the signature
+scan 1.3-1.5 ms every 40th frame, 13 ms on entering the farm. The host builds a
+snapshot in 5 ms slices, only the farm in one go (50-110 ms: its terrain code changes
+live map tiles). A farmhand loads one in 330-490 ms, 0.5-0.6 s on a big farm
+(`spike_big_farm`); slicing that would show a half-loaded world. The helper looks for
+files every 3 ms, the game writes about 20 a second.
+
+Traps for some open tasks:
+- Sending small messages before a world transfer lets a change overtake the snapshot
+  that lacks it (animals and museum have no `ws` check).
+- Saving a farmhand during the day does not by itself stop lost or doubled items: the
+  host going back to its morning is far more common than a crash. Both saves must say
+  which morning they belong to.
+- Two rooms on one mine floor: the room's kind and id have to go into `mt_mines_room`,
+  and `mt_mines_monsters_tick` returns below 0. Bump `MT_PROTO`.
+- Animals' outdoor hearts are given in `obj_player_animal.gml:375`, when an animal
+  appears on a player's own farm.
 
 ## Message reference
 

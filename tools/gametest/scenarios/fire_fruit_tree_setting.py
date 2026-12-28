@@ -1,7 +1,7 @@
 """Fire and fruit trees: the game's setting "can burn fruit trees" decides
 whether fire hurts them (Chop.gml:60, read in the burning player's game).
 The farm's trees are shared, so the proposed rule (docs/MECHANICS.md, "Fire
-burns fruit trees"; TODO.md section 3) is that the host's setting counts. The
+burns fruit trees") is that the host's setting counts. The
 host turns it off, the farmhand leaves it on and burns an apple tree on the
 shared farm (the call the fire makes each frame it touches a tree). Under
 the proposed rule the tree stays. Control: with the farmhand's setting off

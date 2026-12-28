@@ -37,7 +37,12 @@ def run(session):
     until(lambda: not any(o["asleep"] for o in host.cmd(L)["others"]), "the host to see it up again", 10)
     c0 = cal(host)
     guest.cmd({"cmd": "bed", "action": "sleep"})
+    until(lambda: host.cmd({"cmd": "night_state"})["ready"], "the host to know the farmhand is in bed", 5)
     host.cmd({"cmd": "bed", "action": "sleep"})
+    # The host lay down last: its night starts at once, and no "Waiting for
+    # everyone" window may open after it (it stayed over the summary until morning).
+    n = host.cmd({"cmd": "night_state"})
+    expect(n["gate_open"] and n["popup_text"] == "", f"the last one in bed gets no waiting window ({n['popup_text']!r})")
     h, g = host.cmd(L), guest.cmd(L)
     print(f"    host at {h['x']}, {h['y']}; farmhand at {g['x']}, {g['y']}")
     expect(h["y"] == g["y"] and 10 <= abs(h["x"] - g["x"]) <= 24, "side by side in one bed")

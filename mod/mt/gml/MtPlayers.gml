@@ -774,6 +774,8 @@ function mt_ghost_step(_g) {
     _g.y = _ny;
     _g.z = _nz;
     _g.depth = get_instance_depth(_ny);
+    // On the same line the player's own character is in front.
+    if (instance_exists(obj_ari) && _g.depth == obj_ari.depth) { _g.depth += 1; }
     if (_pose != _g.mt_sample) { mt_ghost_set_pose(_g, _pose); }
     mt_ghost_pet_update(_g);
     // Fire Breath on the other player: the body glow the caster's own game

@@ -1,12 +1,9 @@
 """Night perks on the shared animals: Close Bond gives a petted and fed
 animal 2 more heart points in the night (Stable.gml:348, `ARI.perk_value`).
-The host's game runs the night for the shared farm, so today only the
-host's perks count. The proposed rule (docs/MECHANICS.md decision 10, not
-decided yet) is to count a perk if any player of the farm has it. A first
-night without the perk gives the chicken's usual gain; in the second only
-the farmhand has Close Bond: under the proposed rule the gain is 2 higher.
-Fails today, as expected (TODO.md section 1, "Night perks only count for
-the host")."""
+The host's game runs the night for the shared farm; a perk counts if any
+player of the farm has it (docs/MECHANICS.md decision 10). A first night
+without the perk gives the chicken's usual gain; in the second only the
+farmhand has Close Bond: the gain is 2 higher."""
 from gametest import expect, expect_equal, until
 from gametest.scenarios.animal_products import night
 

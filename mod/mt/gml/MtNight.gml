@@ -121,7 +121,8 @@ function mt_night_go_bed(_node) {
     try { mt_bed_lie_down(_node); } catch (_el) { mmapi_warn_rate_limited("mt_bed_lie", MT_MOD, "could not lie down: " + string(_el)); }
     _n.bed = true;
     mt_night_report(1, 0);
-    mt_night_show_popup();
+    // For a host who is the last one, that report has just started the night.
+    if (_n.bed) { mt_night_show_popup(); }
 }
 
 function mt_night_get_up(_unused = 0) {
