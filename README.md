@@ -49,7 +49,7 @@ Everyone who plays does this, with the same version of the mod and the game.
 
 The program is not signed. Windows: **More info**, then **Run anyway**. macOS: **System Settings > Privacy & Security > Open Anyway**.
 
-To update, do steps 2 to 4 again.
+From version 1.7.1 on, updates install themselves: a new one is downloaded while you play and goes in when you close the game.
 
 ## Play
 

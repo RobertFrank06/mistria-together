@@ -16,6 +16,11 @@ V, X and Y: `git show 2628117:HANDOFF.md`).
 
 ## 1. Next
 
+- **Automatic updates.** Tested on Linux with a pretend release and MOMI
+  (`companion/tests/update.rs`); the first real one, 1.7.1 to the next version, needs a
+  look on Windows.
+- **Inviting.** The game gives mods no Steam overlay. Invitations go out through
+  Steam from the in-game list; not yet tried between two real accounts.
 - **1.7.1 on both computers.** Check on Windows that the helper starts with the
   game and ends with it, and that a friend's farm can be joined; why it was off
   there in 1.7.0 is not known (its `companion.log` would show it).
@@ -59,8 +64,8 @@ V, X and Y: `git show 2628117:HANDOFF.md`).
   announced a second time with an empty bin. Narrow; found by reading.
 - **Lost answer.** A Tesserae Tree's answer lost in a drop uses the tree up without
   coins; a lost `rg` leaves that day's renown out of the farm's rank.
-- **Findings of the 2026-12-27 reviews** (`review-notes/*.md`, each with steps, fix
-  and test idea; from reading, not reproduced). Open: a farmhand
+- **Findings of the 2026-12-27 reviews** (each with steps, fix and test idea:
+  `git show 7ef2ab9:review-notes/saves.md` and beside it; from reading, not reproduced). Open: a farmhand
   whose game crashes loses its day while the host's world keeps it, and one that
   left properly keeps its day when the host then quits without sleeping, which can
   double or lose an item (rest of saves S1). Saving a farmhand during the day is no
@@ -97,13 +102,7 @@ V, X and Y: `git show 2628117:HANDOFF.md`).
 - Three-player scenarios need more than 8 GB of memory (the kernel kills the
   third game); `--retries 1` gets past it.
 
-## 2. After release 1.6.2
-
-1.6.2, 1.6.3 and 1.7.0 were released on 2026-12-27 on the maintainer's word, before the two checks at the top of
-section 1: a real session between two Steam accounts, and a week played by hand. Do
-those first; fixes go into `1.7.1`.
-
-## 3. Decided (maintainer, 2026-12-12: apply the recommendations)
+## 2. Decided (maintainer, 2026-12-12: apply the recommendations)
 
 Done: 1 game versions refused (`game_version_refused`), 2 one player per
 townsperson (`marry_same_townsperson`), 3 fire follows the host's setting
@@ -115,7 +114,7 @@ player steps on a later day, the town rank join change
 README), 8 the shipping bin's even split. Later, not planned: 9 players on
 the map and a host kick. 10 (the story for farmhands) is done in 1.7.0.
 
-## 4. Known limits (README), not planned
+## 3. Known limits (README), not planned
 
 `docs/MECHANICS.md` keeps these as Gap rows, each with a scenario showing
 today's behaviour. Change one only when the maintainer asks.
@@ -123,7 +122,7 @@ today's behaviour. Change one only when the maintainer asks.
 - **The pet** is the host's; farmhands have none, see it and can pet it beside the
   host (`pet_host_only`, `pet_seen`) with the same coat (the pose carries its palette).
 
-## 5. Small, open on purpose
+## 4. Small, open on purpose
 
 - **X5 (perf).** The file bridge polls every 3 ms and the game writes about 20
   batch files a second. Fine on Linux; needs a CPU reading on a Windows
@@ -145,9 +144,3 @@ today's behaviour. Change one only when the maintainer asks.
 `tools/playtest.py` and its MCP server (`docs/PLAYTEST.md`): look at what a
 farmhand sees before writing a scenario for it. New game systems found get a
 row in `docs/MECHANICS.md` and a scenario.
-
-## Playthrough notes
-
-Looked at with real inputs (2026-12-12): presence, name tags, the clock,
-toasts, tilling, planting, a night through the real bed and summary, the next
-morning, a shared mine floor, a quit and rejoin. All matched on both screens.

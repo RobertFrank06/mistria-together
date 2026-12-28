@@ -1958,10 +1958,6 @@ function mt_sync_object_key(_msg) {
     return (_msg[$ "r"] == 1 ? "r" : (mt_sync_msg_tree(_msg) ? "t" : "o")) + json_stringify(_msg[$ "g"]) + ":" + string(_msg[$ "x"]) + ":" + string(_msg[$ "y"]);
 }
 
-function mt_sync_cell_key(_ref, _cell) {
-    return mt_sync_cell_key_s(json_stringify(_ref), _cell);
-}
-
 // The same with the grid reference already stringified (once per message).
 function mt_sync_cell_key_s(_refkey, _cell) {
     return "c" + _refkey + ":" + string(_cell[0]) + ":" + string(_cell[1]);

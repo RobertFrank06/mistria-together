@@ -725,7 +725,7 @@ async fn session(
                 };
                 last_frame = Instant::now();
                 match frame {
-                    Frame::Relay { peer, kind: RelayKind::Blob, payload } => {
+                    Frame::Msg { peer, kind: MsgKind::Blob, payload } => {
                         // Only the host sends a world, and the host receives none.
                         if welcome.host == me || peer != welcome.host {
                             continue;
@@ -745,12 +745,12 @@ async fn session(
                             Err(e) => log!("dropped a file transfer from player {peer}: {e}"),
                         }
                     }
-                    Frame::Relay { peer, kind, payload } => {
+                    Frame::Msg { peer, kind, payload } => {
                         // Never hand the game something that is not JSON: one
                         // bad message would poison the whole batch it rides in.
                         if serde_json::from_slice::<&serde_json::value::RawValue>(&payload).is_ok() {
                             let json = String::from_utf8(payload).unwrap_or_default();
-                            let _ = to_game.send(ToGame::Msg { from: peer as i32, unreliable: kind == RelayKind::Unreliable, json });
+                            let _ = to_game.send(ToGame::Msg { from: peer as i32, unreliable: kind == MsgKind::Unreliable, json });
                         }
                     }
                     Frame::PeerJoined(p) => {
@@ -793,7 +793,7 @@ async fn session(
                         }
                         udp_acked = Some(Instant::now());
                     }
-                    UDP_RELAY if pkt.body.len() > 1 => {
+                    UDP_MSG if pkt.body.len() > 1 => {
                         udp_acked = Some(Instant::now());
                         let payload = &pkt.body[1..];
                         if serde_json::from_slice::<&serde_json::value::RawValue>(payload).is_ok() {
@@ -829,15 +829,15 @@ async fn session(
                     }
                     Some(ToNet::Out(OutMsg::Peer { json, .. })) if json.len() + 64 > MAX_FRAME => {
                         // The hub ends a connection that sends a frame this long: drop the message instead.
-                        log!("dropped a game message of {} bytes: too large to relay", json.len());
+                        log!("dropped a game message of {} bytes: too large to send", json.len());
                     }
                     Some(ToNet::Out(OutMsg::Peer { to, unreliable, json })) => {
                         if unreliable && udp_ok(udp_acked) && json.len() <= MAX_DATAGRAM_PAYLOAD {
-                            let pkt = udp_packet(welcome.udp_token, UDP_RELAY, Some(to), json.as_bytes());
+                            let pkt = udp_packet(welcome.udp_token, UDP_MSG, Some(to), json.as_bytes());
                             let _ = udp.as_ref().unwrap().try_send(&pkt);
                         } else {
-                            let kind = if unreliable { RelayKind::Unreliable } else { RelayKind::Msg };
-                            let frame = Frame::Relay { peer: to, kind, payload: json.into_bytes() }.encode();
+                            let kind = if unreliable { MsgKind::Unreliable } else { MsgKind::Msg };
+                            let frame = Frame::Msg { peer: to, kind, payload: json.into_bytes() }.encode();
                             if unreliable {
                                 // Droppable traffic must never block the loop.
                                 let _ = tx.try_send(frame);

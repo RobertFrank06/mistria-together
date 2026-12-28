@@ -127,7 +127,7 @@ function mt_dev_reset(_cmd) {
     // registrations, the ipc folder and the title button.
     var _modules = ["farm", "money", "sync", "items", "night", "mines", "progress", "story", "couple", "lying", "woke_side", "wed_ours", "naming", "mp",
         "session_password", "host_setup", "host_new", "join_addr", "ui_page", "ui_input", "menu_opening",
-        "host_error_shown", "flush_fail", "dev_fail_writes", "dev_fail_control", "control_wait", "dev_hold_apply", "dev_corrupt_batch", "dev_apply_throws", "dev_tick_throws", "tick_errors", "dev_ghost_draw_fails", "dev_chest_wait", "game_wake", "dev_lan", "dev_steam", "steam_join_seen", "join_after", "beat_at", "beat_last", "session_access", "dev_esc", "text_escaped", "pending_join", "pending_friend_addr", "key_hint", "dev_keys", "dev_gv", "dev_mods", "mine_keep", "arena_won", "heard_frame", "batch_tries", "pose_all_frame", "money_seq"];
+        "host_error_shown", "flush_fail", "dev_fail_writes", "dev_fail_control", "control_wait", "dev_hold_apply", "dev_corrupt_batch", "dev_apply_throws", "dev_tick_throws", "tick_errors", "dev_ghost_draw_fails", "dev_chest_wait", "game_wake", "dev_lan", "dev_steam", "dev_update", "update_told", "steam_join_seen", "join_after", "beat_at", "beat_last", "session_access", "dev_esc", "text_escaped", "pending_join", "pending_friend_addr", "key_hint", "dev_keys", "dev_gv", "dev_mods", "mine_keep", "arena_won", "heard_frame", "batch_tries", "pose_all_frame", "money_seq"];
     for (var _m = 0; _m < array_length(_modules); _m++) {
         if (struct_exists(_rt, _modules[_m])) { struct_remove(_rt, _modules[_m]); }
     }
@@ -2230,6 +2230,7 @@ function mt_dev_run(_cmd) {
         case "fake_steam":
             // What the helper program would report ("steam" omitted: the real one).
             __mt_rt().dev_steam = _cmd[$ "steam"];
+            if (_cmd[$ "update"] != undefined) { __mt_rt().dev_update = _cmd.update; }
             break;
         case "join_probe":
             // Join an address; with `again`, cancel at once and join once more.

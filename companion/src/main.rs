@@ -56,6 +56,12 @@ enum Command {
     Install,
     /// Undo `install`.
     Uninstall,
+    /// An update gets itself ready (`update.rs`).
+    #[command(hide = true)]
+    UpdatePrepare,
+    /// An update puts itself in place (`update.rs`).
+    #[command(hide = true)]
+    UpdateApply,
     /// Run in the background mode `install` sets up: wait for the game and
     /// do what the player picks in its Multiplayer menu.
     Daemon,
@@ -258,6 +264,23 @@ fn stop_worker(child: &mut std::process::Child) {
     let _ = child.wait();
 }
 
+/// An update has replaced this program: go on as the new one.
+fn start_again() -> Result<()> {
+    let exe = mistria_together::install::installed_exe().unwrap_or(std::env::current_exe()?);
+    let mut new = std::process::Command::new(exe);
+    new.args(std::env::args_os().skip(1));
+    #[cfg(unix)]
+    {
+        use std::os::unix::process::CommandExt;
+        Err(new.exec().into())
+    }
+    #[cfg(not(unix))]
+    {
+        new.spawn()?;
+        Ok(())
+    }
+}
+
 /// The companion only works while the game runs. This part waits for a game, does
 /// nothing else, and starts the program that does the work.
 ///
@@ -278,6 +301,11 @@ fn supervise() -> Result<()> {
     let one_game = std::env::var_os(ONE_GAME).is_some();
     let mut game = GameWatch::default();
     let mut played = false;
+    let updates = mistria_together::update::wanted();
+    if updates {
+        // The worker has its own log.
+        mistria_together::log_to_file(mistria_together::install::log_file(Some("update")), true);
+    }
     let mut turn = "1";
     let mut pause = LOOK;
     let mut seen = Instant::now();
@@ -290,6 +318,9 @@ fn supervise() -> Result<()> {
                     .map_or_else(paths::data_dir_candidates, |d| vec![d]);
                 mistria_together::report::keep_last_game(&dirs);
             }
+            if updates && mistria_together::update::apply() {
+                return start_again();
+            }
             if one_game && seen.elapsed() > GONE {
                 return Ok(());
             }
@@ -298,6 +329,9 @@ fn supervise() -> Result<()> {
         }
         let started = Instant::now();
         seen = started;
+        if updates && !played {
+            std::thread::spawn(mistria_together::update::prepare);
+        }
         played = true;
         let child = std::process::Command::new(&exe)
             .args(std::env::args_os().skip(1))
@@ -345,6 +379,11 @@ fn main() -> Result<()> {
     {
         return supervise();
     }
+    match cli.command {
+        Some(Command::UpdatePrepare) => return mistria_together::update::new_prepare(),
+        Some(Command::UpdateApply) => return mistria_together::update::new_apply(),
+        _ => {}
+    }
     work(cli)
 }
 
@@ -360,7 +399,7 @@ async fn work(cli: Cli) -> Result<()> {
         )
         .await?;
         log!("relay listening on {} (TCP + UDP)", hub.tcp_addr);
-        log!("host:   in the game: Multiplayer > Host > your farm > Host settings > Relay: <this machine>:{port}");
+        log!("host:   `relay` in the mod's settings file (docs/HELP.md): <this machine>:{port}");
         log!("guests: join <this machine>:{port} from the game's Multiplayer menu");
         wait_for_shutdown().await?;
         return Ok(());
@@ -409,7 +448,7 @@ Its logs name the addresses you hosted or joined.",
         eprintln!(
             "The host and join commands were removed in 1.4.\n\
              Host and join from the game: choose Multiplayer on the title screen.\n\
-             To host through a relay server, set Relay in Multiplayer > Host > your farm > Host settings."
+             To host through a relay server, set `relay` in the mod's settings file (docs/HELP.md)."
         );
         pause_if_double_clicked();
         std::process::exit(2);
@@ -421,6 +460,7 @@ Its logs name the addresses you hosted or joined.",
             // player on Steam.
             if cli.data_dir.is_none() && cli.instance.is_none() {
                 mistria_together::steam::enable();
+                mistria_together::update::show();
             }
             mistria_together::log_to_file(
                 mistria_together::install::log_file(cli.instance.as_deref()),
@@ -441,6 +481,8 @@ Its logs name the addresses you hosted or joined.",
         | Some(Command::Logs)
         | Some(Command::Host { .. })
         | Some(Command::Join { .. })
+        | Some(Command::UpdatePrepare)
+        | Some(Command::UpdateApply)
         | Some(Command::SteamTest { .. }) => unreachable!(),
     };
 

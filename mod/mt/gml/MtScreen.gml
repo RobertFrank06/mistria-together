@@ -78,7 +78,7 @@ function mt_button_quiet(_b) {
 }
 
 function mt_label_is_quiet(_label) {
-    return _label == "Back" || _label == "Close" || _label == "Cancel";
+    return _label == "Back" || _label == "Close" || _label == "Cancel" || _label == "Later";
 }
 
 // A text popup with buttons. `_buttons` is an array of [label, callback, args].
@@ -255,14 +255,6 @@ function mt_window_row(_s, _label, _name, _detail, _right, _locked, _callback, _
             .set_sprite(spr_ui_generic_lock_icon);
     }
     return _row;
-}
-
-// Close whatever screen of ours is on top (before opening the next one).
-function mt_screen_close_top() {
-    try {
-        var _top = ANCHOR.get_menu(Menu.Popup);
-        if (_top != undefined && !_top.close_requested) { _top.close(); }
-    } catch (_e) {}
 }
 
 // --- the Multiplayer screen (title) -------------------------------------------------
@@ -696,7 +688,7 @@ function mt_host_settings() {
     // Only for a farm that chose separate ranks in an older version.
     if (_hs.rank == "separate") { mt_screen_button(_s, "Town rank: separate", mt_host_toggle, ["rank"]); }
     // Set in the settings file; shown here so that it can be switched off.
-    if (_cfg.relay != "") { mt_screen_button(_s, "Relay: " + _cfg.relay, mt_host_set_relay, [], 0, 1, 34); }
+    if (_cfg.relay != "") { mt_screen_button(_s, "Stop using " + _cfg.relay, mt_host_leave_relay, [], 0, 1, 34); }
     mt_screen_button(_s, "Back", _hs.index >= 0 ? mt_mp_open : mt_panel_open, _hs.index >= 0 ? ["host"] : [], 0, 2);
     mt_screen_button(_s, _hs.index >= 0 ? "Play" : "Start hosting", mt_host_play, [], 1, 2);
     mt_screen_done(_s);
@@ -733,24 +725,9 @@ function mt_host_password_entered(_password) {
     mt_host_settings();
 }
 
-function mt_host_set_relay(_unused = 0) {
-    if (mt_config().relay != "") {
-        mt_popup("host_relay", "Relay", "Hosting through " + mt_config().relay + ".", [
-            ["Back", mt_host_settings],
-            ["Change", mt_host_ask_relay],
-            ["Host here", mt_host_relay_entered, [""]],
-        ]);
-        return;
-    }
-    mt_host_ask_relay();
-}
-
-function mt_host_ask_relay(_unused = 0) {
-    mt_text_input("Relay server address", mt_config().relay, 253, mt_host_relay_entered, [], mt_host_settings);
-}
-
-function mt_host_relay_entered(_addr) {
-    mt_config().relay = string_trim(string(_addr));
+// Host from this computer again.
+function mt_host_leave_relay(_unused = 0) {
+    mt_config().relay = "";
     mt_menu_save_config();
     mt_host_settings();
 }
@@ -1051,11 +1028,32 @@ function mt_steam_title_loop(_turn) {
             mt_mp_choose(_go.addr, _go.locked, _go.label);
         }
     } catch (_ej) { _rt.join_after = undefined; mt_warn("could not go on with the join: " + string(_ej)); }
+    try { mt_update_tell(); }
+    catch (_eu) { mmapi_warn_rate_limited("mt_update", MT_MOD, "could not tell about an update: " + string(_eu)); }
     try { mt_steam_check_join(); }
     catch (_e) { mmapi_warn_rate_limited("mt_steam_join", MT_MOD, "could not look for a Steam join: " + string(_e)); }
     new_chain()
         .join(LinkId.Timer, 60)
         .append(LinkId.Function, mt_steam_title_loop, [_turn]);
+}
+
+// A newer version has been downloaded (`update` in link.json): it can only go in
+// while the game is closed. Said once, when nothing else is open.
+function mt_update_tell() {
+    var _rt = __mt_rt();
+    var _link = mt_menu_link();
+    var _v = _rt[$ "dev_update"] ?? (_link != undefined ? _link[$ "update"] : undefined);
+    if (!is_string(_v) || _v == "" || _rt[$ "update_told"] == _v) { return; }
+    if (!mt_title_ready() || ANCHOR.get_menu(Menu.Popup) != undefined) { return; }
+    _rt.update_told = _v;
+    mt_popup("update", "Update ready", "Mistria Together " + _v + " goes in when you close the game. Wait about a minute, then start it again.", [
+        ["Later"],
+        ["Close the game", mt_update_quit],
+    ]);
+}
+
+function mt_update_quit(_unused = 0) {
+    game_end();
 }
 
 // The player chose "Join Game" or took an invitation in Steam.

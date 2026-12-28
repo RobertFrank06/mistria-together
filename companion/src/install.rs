@@ -39,7 +39,7 @@ pub fn install_dir() -> Result<PathBuf> {
     }
 }
 
-fn exe_name() -> &'static str {
+pub(crate) fn exe_name() -> &'static str {
     if cfg!(windows) {
         "mistria-together.exe"
     } else {
@@ -226,7 +226,44 @@ fn place_mod(report: &mut Vec<String>) {
     }
 }
 
-fn copy_self(dir: &Path) -> Result<PathBuf> {
+/// The copy that runs in the background.
+pub fn installed_exe() -> Option<PathBuf> {
+    install_dir().ok().map(|d| d.join(exe_name()))
+}
+
+/// The folder MOMI reads this mod from.
+pub(crate) fn our_mods_folder() -> Result<PathBuf> {
+    mods_folders()
+        .into_iter()
+        .find(|m| {
+            std::fs::read_to_string(m.join(MOD_DIR).join("manifest.toml"))
+                .is_ok_and(|t| t.contains(MOD_MANIFEST_NAME))
+        })
+        .context("the mod is in no mods folder of MOMI")
+}
+
+/// The game's folder and the archive in it that MOMI writes to. On macOS both are
+/// in the game's bundle.
+pub(crate) fn game_archive() -> Result<(PathBuf, PathBuf)> {
+    game_folders()
+        .into_iter()
+        .flat_map(|g| {
+            let bundle = g.join("Fields of Mistria.app/Contents/Resources");
+            [g, bundle]
+        })
+        .find(|g| g.join("Maybe.toml").is_file() && g.join("assets.zip").is_file())
+        .map(|g| (g.clone(), g.join("assets.zip")))
+        .context("the game was not found")
+}
+
+/// Put the mod that lies beside this program into `mods`.
+pub(crate) fn install_mod_beside(mods: &Path) -> Result<()> {
+    let me = std::env::current_exe()?;
+    let source = me.parent().context("no folder")?.join(MOD_DIR);
+    install_mod_dir(&source, mods)
+}
+
+pub(crate) fn copy_self(dir: &Path) -> Result<PathBuf> {
     std::fs::create_dir_all(dir).with_context(|| format!("cannot create {}", dir.display()))?;
     let dest = dir.join(exe_name());
     let me = std::env::current_exe()?;

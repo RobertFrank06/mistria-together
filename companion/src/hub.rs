@@ -1,7 +1,7 @@
 //! The session hub: every player's companion connects here and the hub
-//! forwards traffic between them. The host's companion runs one in-process;
-//! `mistria-together relay` runs one standalone for people who cannot open a
-//! port (both players then connect outwards to it).
+//! passes on what their games send each other. It runs inside the host's companion;
+//! players reach it through Steam (`tunnel`) or directly. It can also run without a
+//! game, for servers (`mistria-together relay`).
 
 use crate::log;
 use crate::proto::*;
@@ -306,7 +306,7 @@ fn targets(state: &State, from: u8, to: u8) -> Vec<u8> {
 
 /// Deliver an unreliable payload: over UDP where the receiver has a working
 /// UDP path, otherwise over its TCP stream.
-fn relay_unreliable(state: &mut State, udp: &UdpSocket, from: u8, to: u8, payload: &[u8]) {
+fn send_unreliable(state: &mut State, udp: &UdpSocket, from: u8, to: u8, payload: &[u8]) {
     let now = Instant::now();
     let mut tcp_fallback: Option<Arc<Vec<u8>>> = None;
     for id in targets(state, from, to) {
@@ -319,16 +319,16 @@ fn relay_unreliable(state: &mut State, udp: &UdpSocket, from: u8, to: u8, payloa
                     && now.duration_since(peer.udp_seen) < UDP_FRESH
                     && payload.len() <= MAX_DATAGRAM_PAYLOAD =>
             {
-                let pkt = udp_packet(peer.udp_token, UDP_RELAY, Some(from), payload);
+                let pkt = udp_packet(peer.udp_token, UDP_MSG, Some(from), payload);
                 let _ = udp.try_send_to(&pkt, addr);
             }
             _ if peer.queued.load(Ordering::Relaxed) > POSE_QUEUE_LIMIT => {}
             _ => {
                 let bytes = tcp_fallback.get_or_insert_with(|| {
                     Arc::new(
-                        Frame::Relay {
+                        Frame::Msg {
                             peer: from,
-                            kind: RelayKind::Unreliable,
+                            kind: MsgKind::Unreliable,
                             payload: payload.to_vec(),
                         }
                         .encode(),
@@ -370,9 +370,9 @@ async fn udp_loop(udp: Arc<UdpSocket>, state: Shared) {
                 let ack = udp_packet(pkt.token, UDP_ACK, None, &[]);
                 let _ = udp.try_send_to(&ack, addr);
             }
-            UDP_RELAY if !pkt.body.is_empty() => {
+            UDP_MSG if !pkt.body.is_empty() => {
                 let to = pkt.body[0];
-                relay_unreliable(&mut st, &udp, id, to, &pkt.body[1..]);
+                send_unreliable(&mut st, &udp, id, to, &pkt.body[1..]);
             }
             _ => {}
         }
@@ -589,20 +589,20 @@ async fn serve(
             break;
         }
         match frame {
-            Frame::Relay {
+            Frame::Msg {
                 peer: to,
-                kind: RelayKind::Unreliable,
+                kind: MsgKind::Unreliable,
                 payload,
             } => {
-                relay_unreliable(&mut st, &udp, id, to, &payload);
+                send_unreliable(&mut st, &udp, id, to, &payload);
             }
-            Frame::Relay {
+            Frame::Msg {
                 peer: to,
                 kind,
                 payload,
             } => {
                 let bytes = Arc::new(
-                    Frame::Relay {
+                    Frame::Msg {
                         peer: id,
                         kind,
                         payload,

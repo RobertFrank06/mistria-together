@@ -263,7 +263,7 @@ async fn a_full_session_refuses_the_next_player() {
 /// limit, and the host is told it left.
 #[tokio::test]
 async fn a_peer_that_stops_reading_is_dropped() {
-    use mistria_together::proto::RelayKind;
+    use mistria_together::proto::MsgKind;
     let (_hub, addr) = start(None).await;
     let mut host = host_in(addr, None).await;
     let mut slow = TcpStream::connect(addr).await.unwrap();
@@ -281,9 +281,9 @@ async fn a_peer_that_stops_reading_is_dropped() {
     let payload = vec![7u8; 1024 * 1024];
     let sender = tokio::spawn(async move {
         for _ in 0..130 {
-            let f = Frame::Relay {
+            let f = Frame::Msg {
                 peer: guest_id,
-                kind: RelayKind::Msg,
+                kind: MsgKind::Msg,
                 payload: payload.clone(),
             };
             if write_frame(&mut host, &f).await.is_err() {
@@ -312,7 +312,7 @@ async fn a_peer_that_stops_reading_is_dropped() {
 #[tokio::test]
 async fn poses_go_over_tcp_to_a_player_who_gets_no_udp() {
     use mistria_together::proto::{
-        parse_udp, udp_packet, RelayKind, TO_ALL, UDP_ACK, UDP_HELLO, UDP_RELAY,
+        parse_udp, udp_packet, MsgKind, TO_ALL, UDP_ACK, UDP_HELLO, UDP_MSG,
     };
     let (_hub, addr) = start(None).await;
     let mut host = host_in(addr, None).await;
@@ -334,9 +334,9 @@ async fn poses_go_over_tcp_to_a_player_who_gets_no_udp() {
             .unwrap();
         let n = udp.recv(&mut buf).await.unwrap();
         assert_eq!(parse_udp(&buf[..n]).unwrap().kind, UDP_ACK);
-        let pose = Frame::Relay {
+        let pose = Frame::Msg {
             peer: TO_ALL,
-            kind: RelayKind::Unreliable,
+            kind: MsgKind::Unreliable,
             payload: b"{}".to_vec(),
         };
         write_frame(&mut host, &pose).await.unwrap();
@@ -344,12 +344,12 @@ async fn poses_go_over_tcp_to_a_player_who_gets_no_udp() {
             tokio::select! {
                 r = udp.recv(&mut buf) => {
                     r.unwrap();
-                    assert_eq!(buf[12], UDP_RELAY);
+                    assert_eq!(buf[12], UDP_MSG);
                     true
                 }
                 // Past the hub's ping statistics, which come on their own.
                 _ = async {
-                    while !matches!(read_frame(&mut guest).await.unwrap(), Frame::Relay { .. }) {}
+                    while !matches!(read_frame(&mut guest).await.unwrap(), Frame::Msg { .. }) {}
                 } => false,
             }
         })

@@ -800,6 +800,7 @@ impl Bridge {
                 "info_nonce": p.info_nonce,
                 "info_error": p.info_error,
                 "steam": p.steam.json(),
+                "update": crate::update::shown().unwrap_or_default(),
             })
             .to_string()
         };

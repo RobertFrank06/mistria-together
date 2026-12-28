@@ -102,7 +102,7 @@ async fn next(stream: &mut TcpStream) -> Frame {
 /// Frames until a relayed one comes: its payload.
 async fn relayed(stream: &mut TcpStream) -> Vec<u8> {
     loop {
-        if let Frame::Relay { payload, .. } = next(stream).await {
+        if let Frame::Msg { payload, .. } = next(stream).await {
             return payload;
         }
     }
@@ -142,9 +142,9 @@ async fn a_farmhand_plays_through_the_tunnel() {
         let world: Vec<u8> = (0..900_000u32)
             .map(|i| (i.wrapping_mul(31) >> 3) as u8 ^ u8::from(up))
             .collect();
-        let frame = Frame::Relay {
+        let frame = Frame::Msg {
             peer: TO_ALL,
-            kind: RelayKind::Msg,
+            kind: MsgKind::Msg,
             payload: world.clone(),
         };
         let (sent, got) = tokio::join!(write_frame(from, &frame), relayed(to));
@@ -164,10 +164,10 @@ async fn a_farmhand_plays_through_the_tunnel() {
         socket.send_to(&hello, addr).await.unwrap();
         assert_eq!(datagram(socket).await.0, UDP_ACK);
     }
-    let step = udp_packet(host_welcome.udp_token, UDP_RELAY, Some(TO_ALL), b"step");
+    let step = udp_packet(host_welcome.udp_token, UDP_MSG, Some(TO_ALL), b"step");
     near.send_to(&step, hub.tcp_addr).await.unwrap();
     let (kind, body) = datagram(&far).await;
-    assert_eq!(kind, UDP_RELAY);
+    assert_eq!(kind, UDP_MSG);
     assert!(body.ends_with(b"step"));
 
     // Leaving is noticed on the other side at once.

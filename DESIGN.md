@@ -412,6 +412,15 @@ MOMI installs the extracted `mt/` directory with `manifest.toml` at its root.
 Release bundles contain that directory, a convenience ZIP of it, the companion
 and an installer for each operating system.
 
+**Updates.** The installed companion looks for a newer release when a game starts,
+downloads it (GitHub, HTTPS, the published SHA-256 must match) and installs it when
+the game is closed: the game's archive cannot change under a running game. The game
+is patched by MOMI's own command line program, of a version and checksum built into
+the release. It is not done when the player has switched mods off in MOMI, because
+that program installs all of them. The companion replaces itself last, so a failed
+update changes nothing that runs; after three tries a release is left to the player.
+`auto_update: false` turns it off.
+
 ## 16. Decisions
 
 | Date | Decision | Why |
@@ -432,6 +441,7 @@ and an installer for each operating system.
 | 2026-12-27 | Share by default: money, mines and town rank; anyone trades animals and decorates. The menus keep only password and money | Co-op players expect one farm; the options were guesses nobody asked for. Others come back when players ask |
 | 2026-12-27 | The main story and the town's quests together, villagers and mine monsters in the same place for everyone | Maintainer's direction: only the character and its relationships stay personal |
 | 2026-12-28 | After the first evening of real play: the helper works only while the game runs, the panel is in the journal instead of on F9, Escape goes back everywhere, the host picks who can join, logs are kept by themselves | The helper was off when it was needed, and nobody could find or leave the menus |
+| 2026-12-28 | Updates install themselves | Both players need the same version, and doing it by hand every time kept people from playing |
 
 ## 17. References
 

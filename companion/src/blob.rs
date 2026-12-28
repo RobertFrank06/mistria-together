@@ -7,7 +7,7 @@
 //! game's ipc directory as `blob_in_<n>.dat`. File names never cross the
 //! network: the receiver picks its own.
 
-use crate::proto::{Frame, RelayKind, TO_ALL, TO_HOST};
+use crate::proto::{Frame, MsgKind, TO_ALL, TO_HOST};
 use anyhow::{anyhow, bail, Result};
 use flate2::read::{DeflateDecoder, DeflateEncoder};
 use flate2::Compression;
@@ -118,9 +118,9 @@ pub async fn send(
         payload.extend_from_slice(&(idx as u32).to_be_bytes());
         payload.extend_from_slice(&total.to_be_bytes());
         payload.extend_from_slice(chunk);
-        let frame = Frame::Relay {
+        let frame = Frame::Msg {
             peer: to,
-            kind: RelayKind::Blob,
+            kind: MsgKind::Blob,
             payload,
         }
         .encode();
@@ -335,8 +335,8 @@ mod tests {
         let mut got = HashMap::new();
         let mut n = 0;
         while let Some(frame) = rx.recv().await {
-            let Frame::Relay { payload, .. } = Frame::decode(&frame[4..]).unwrap() else {
-                panic!("not a relay frame");
+            let Frame::Msg { payload, .. } = Frame::decode(&frame[4..]).unwrap() else {
+                panic!("not a message frame");
             };
             if let Some(done) = asm.push(1, &payload).unwrap() {
                 n += 1;

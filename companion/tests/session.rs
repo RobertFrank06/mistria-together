@@ -595,7 +595,7 @@ async fn asking_again_after_a_refusal_is_tried_again() {
 /// part already read (S7).
 #[tokio::test(flavor = "multi_thread")]
 async fn a_frame_arriving_in_pieces_is_not_lost() {
-    use mistria_together::proto::{RelayKind, Welcome};
+    use mistria_together::proto::{MsgKind, Welcome};
 
     let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
     let addr = listener.local_addr().unwrap().to_string();
@@ -609,9 +609,9 @@ async fn a_frame_arriving_in_pieces_is_not_lost() {
             peers: Vec::new(),
         };
         write_frame(&mut s, &Frame::Welcome(welcome)).await.unwrap();
-        let frame = Frame::Relay {
+        let frame = Frame::Msg {
             peer: 1,
-            kind: RelayKind::Msg,
+            kind: MsgKind::Msg,
             payload: br#"{"t":"split","n":7}"#.to_vec(),
         }
         .encode();

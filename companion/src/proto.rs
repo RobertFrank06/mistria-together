@@ -1,8 +1,8 @@
 //! Wire protocol between a companion and a session hub.
 //!
 //! TCP carries length-prefixed frames: `[u32 len][u8 kind][body]`. Control
-//! frames have JSON bodies; relay frames carry an opaque payload from one
-//! game to others. UDP carries the same relay payloads for traffic that is
+//! frames have JSON bodies; message frames carry an opaque payload from one
+//! game to others. UDP carries the same payloads for traffic that is
 //! allowed to get lost (player movement), so it never waits behind a resend.
 
 use anyhow::{anyhow, bail, Result};
@@ -95,7 +95,7 @@ pub struct PeerPing {
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 #[repr(u8)]
-pub enum RelayKind {
+pub enum MsgKind {
     /// A JSON message from one game to another, delivered in order.
     Msg = 0,
     /// A JSON message that may be dropped (it arrived here over TCP only
@@ -105,13 +105,13 @@ pub enum RelayKind {
     Blob = 2,
 }
 
-impl RelayKind {
+impl MsgKind {
     fn from_u8(v: u8) -> Result<Self> {
         Ok(match v {
-            0 => RelayKind::Msg,
-            1 => RelayKind::Unreliable,
-            2 => RelayKind::Blob,
-            _ => bail!("unknown relay kind {v}"),
+            0 => MsgKind::Msg,
+            1 => MsgKind::Unreliable,
+            2 => MsgKind::Blob,
+            _ => bail!("unknown message kind {v}"),
         })
     }
 }
@@ -140,9 +140,9 @@ pub enum Frame {
         pings: Vec<PeerPing>,
     },
     /// Client to hub: `peer` is the destination. Hub to client: the sender.
-    Relay {
+    Msg {
         peer: u8,
-        kind: RelayKind,
+        kind: MsgKind,
         payload: Vec<u8>,
     },
     /// Client to hub, instead of `Hello`: tell me about the farm. With a
@@ -163,7 +163,7 @@ const K_LEFT: u8 = 5;
 const K_PING: u8 = 6;
 const K_PONG: u8 = 7;
 const K_STATS: u8 = 8;
-const K_RELAY: u8 = 9;
+const K_MSG: u8 = 9;
 const K_QUERY: u8 = 10;
 
 #[derive(Serialize, Deserialize)]
@@ -234,13 +234,13 @@ impl Frame {
                 },
             ),
             Frame::Info(i) => json(K_INFO, i),
-            Frame::Relay {
+            Frame::Msg {
                 peer,
                 kind,
                 payload,
             } => {
                 let mut out = Vec::with_capacity(7 + payload.len());
-                out.extend_from_slice(&[0, 0, 0, 0, K_RELAY, *peer, *kind as u8]);
+                out.extend_from_slice(&[0, 0, 0, 0, K_MSG, *peer, *kind as u8]);
                 out.extend_from_slice(payload);
                 out
             }
@@ -284,13 +284,13 @@ impl Frame {
                 },
             },
             K_INFO => Frame::Info(serde_json::from_slice(body)?),
-            K_RELAY => {
+            K_MSG => {
                 if body.len() < 2 {
-                    bail!("short relay frame");
+                    bail!("short message frame");
                 }
-                Frame::Relay {
+                Frame::Msg {
                     peer: body[0],
-                    kind: RelayKind::from_u8(body[1])?,
+                    kind: MsgKind::from_u8(body[1])?,
                     payload: body[2..].to_vec(),
                 }
             }
@@ -329,7 +329,7 @@ pub async fn write_frame<W: AsyncWrite + Unpin>(w: &mut W, frame: &Frame) -> Res
 /// `[0]` while it does not; older clients send none, which counts as 1.
 pub const UDP_HELLO: u8 = 1;
 pub const UDP_ACK: u8 = 2; // hub -> client, no body
-pub const UDP_RELAY: u8 = 3; // body: [peer u8][payload]
+pub const UDP_MSG: u8 = 3; // body: [peer u8][payload]
 
 pub fn udp_packet(token: u64, kind: u8, peer: Option<u8>, payload: &[u8]) -> Vec<u8> {
     let mut out = Vec::with_capacity(14 + payload.len());
@@ -409,9 +409,9 @@ mod tests {
             Frame::Stats {
                 pings: vec![PeerPing { id: 1, ms: 20 }],
             },
-            Frame::Relay {
+            Frame::Msg {
                 peer: TO_ALL,
-                kind: RelayKind::Blob,
+                kind: MsgKind::Blob,
                 payload: vec![1, 2, 3, 0, 255],
             },
         ];
@@ -426,10 +426,10 @@ mod tests {
 
     #[test]
     fn udp_round_trip() {
-        let p = udp_packet(7, UDP_RELAY, Some(TO_ALL), b"{}");
+        let p = udp_packet(7, UDP_MSG, Some(TO_ALL), b"{}");
         let parsed = parse_udp(&p).unwrap();
         assert_eq!(parsed.token, 7);
-        assert_eq!(parsed.kind, UDP_RELAY);
+        assert_eq!(parsed.kind, UDP_MSG);
         assert_eq!(parsed.body, &[TO_ALL, b'{', b'}']);
         assert!(parse_udp(b"nope").is_none());
     }

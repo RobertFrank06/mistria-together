@@ -16,6 +16,7 @@ pub mod proto;
 pub mod report;
 pub mod steam;
 pub mod tunnel;
+pub mod update;
 
 use anyhow::Result;
 use std::net::SocketAddr;

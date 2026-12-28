@@ -6,6 +6,7 @@ Troubleshooting and the things most players never need.
 
 - **"Steam is not connected" under Friends:** Steam has to be running and signed in on the same computer as the game. Join by address meanwhile.
 - **"The Mistria Together helper is not running" in game:** run the installer once and press **Try again**. The helper is the part that talks to Steam and the network, which the game cannot do for mods. It starts with the game and ends with it. It writes `companion.log` in its install folder (with `--instance`, `companion_<name>.log`). If it runs but says *waiting for the game*, it is looking in the wrong place: pass `--data-dir`. For the background companion, run `mistria-together install --data-dir <folder>` once; the folder is remembered.
+- **An update did not go in:** `companion_update.log` in the helper's install folder says why. If some mods are switched off in MOMI, updates are left to you (MOMI's automatic way would switch them on): install by hand as the [first time](../README.md#install).
 - **A farm on the same network is not listed under Local:** a firewall may be dropping the discovery broadcast. Allow incoming UDP 7778 on the joining computer, or add the host by address with **Add server**.
 - **"Cannot reach ..." when joining:** the host must be in the farm and hosting it, and the host's port 7777 must be reachable over TCP and UDP. On Windows, allow Mistria Together in the firewall, for public networks too if that is what your network or VPN is set to. With a VPN, use the host's address in that VPN (**Settings** in the Multiplayer panel lists the ones it can find; ZeroTier and others show it in their own window). Tailscale avoids the question entirely. If only UDP is blocked the session still works, movement just rides on TCP.
 - **"The host runs version ... and you run ..."** or **"mod version mismatch":** everyone needs the same release of both parts; see [Install](../README.md#install).
@@ -36,6 +37,7 @@ A ZIP holds the logs of the mod, the helper and the game, the versions, and your
 | `relay` | `""` | Only for hosting through a [relay server](#relay-server): its address. Empty = host from this computer. |
 | `friends` | `[]` | Saved servers (`name` and `address`), managed from the Join menu. |
 | `draw_delay` | `5` | How far behind real time other players are drawn, in frames (2 to 30). Higher is smoother on a bad connection, lower is more immediate. |
+| `auto_update` | `true` | Install new versions when the game is closed. |
 | `send_interval` | `3` | Frames between position updates (1 to 10); 3 is 20 per second. |
 | `no_focus_pause` | `true` | Keep the game running when its window loses focus while online. |
 

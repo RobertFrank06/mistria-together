@@ -118,6 +118,8 @@ function mt_config() {
         draw_delay: mmapi_config_number(_src, "draw_delay", (is_numeric(_src[$ "smoothing_frames"]) && _src.smoothing_frames != 7) ? clamp(_src.smoothing_frames, 2, 30) : 5, 2, 30),
         // Frames between position updates (3 = 20 per second).
         send_interval: mmapi_config_number(_src, "send_interval", 3, 1, 10),
+        // Newer versions install themselves when the game is closed (the helper reads this).
+        auto_update: mmapi_config_bool(_src, "auto_update", true),
         // Keep the game running when the window loses focus while online.
         no_focus_pause: mmapi_config_bool(_src, "no_focus_pause", true),
     };
