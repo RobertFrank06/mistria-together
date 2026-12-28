@@ -473,17 +473,21 @@ fn the_helper_works_only_while_the_game_runs() {
     assert!(!pc.log().contains("steam: closed"), "{}", pc.log());
     pc.quit();
     // At once: Steam does not start the game again before.
-    wait_for("the end of the helper", 5, || pc.worker().is_none());
+    let start = Instant::now();
+    while pc.worker().is_some() {
+        assert!(start.elapsed() < Duration::from_secs(5), "{}", pc.log());
+        std::thread::sleep(Duration::from_millis(100));
+    }
     std::thread::sleep(Duration::from_secs(3));
     assert_eq!(pc.worker(), None, "and nothing after it");
-    // The next game: the same log goes on, and the last one's is kept.
-    pc.play(None);
-    wait_for("second Steam", 20, || {
-        pc.log().matches("steam: open").count() == 2
-    });
+    // Its logs are kept before the next game starts them anew.
     let logs = pc.home.join(".local/share/mistria-together/logs");
     wait_for("the kept logs", 5, || {
         std::fs::read_dir(&logs).is_ok_and(|d| d.count() > 0)
+    });
+    pc.play(None);
+    wait_for("second Steam", 20, || {
+        pc.log().matches("steam: open").count() == 2
     });
 }
 

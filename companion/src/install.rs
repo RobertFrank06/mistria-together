@@ -685,7 +685,6 @@ mod tests {
     }
 
     #[cfg(target_os = "linux")]
-    #[cfg(target_os = "linux")]
     #[test]
     fn the_game_itself_starts_the_service() {
         let unit = super::path_unit(&["/a b/100%/ipc".into(), "/c/ipc".into()]);
@@ -694,6 +693,7 @@ mod tests {
         assert!(unit.contains("\nUnit=mistria-together.service\n"));
     }
 
+    #[cfg(target_os = "linux")]
     #[test]
     fn paths_are_escaped_for_service_files() {
         assert_eq!(exec_quote("/a b/c%d", true), "/a b/c%%d");

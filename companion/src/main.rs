@@ -277,11 +277,19 @@ fn supervise() -> Result<()> {
     let exe = std::env::current_exe()?;
     let one_game = std::env::var_os(ONE_GAME).is_some();
     let mut game = GameWatch::default();
+    let mut played = false;
     let mut turn = "1";
     let mut pause = LOOK;
     let mut seen = Instant::now();
     loop {
         if !game.on() {
+            if played {
+                // Now: the next game starts its log anew.
+                played = false;
+                let dirs = mistria_together::install::saved_data_dir()
+                    .map_or_else(paths::data_dir_candidates, |d| vec![d]);
+                mistria_together::report::keep_last_game(&dirs);
+            }
             if one_game && seen.elapsed() > GONE {
                 return Ok(());
             }
@@ -290,6 +298,7 @@ fn supervise() -> Result<()> {
         }
         let started = Instant::now();
         seen = started;
+        played = true;
         let child = std::process::Command::new(&exe)
             .args(std::env::args_os().skip(1))
             .env(WORKER, turn)
@@ -417,12 +426,6 @@ Its logs name the addresses you hosted or joined.",
                 mistria_together::install::log_file(cli.instance.as_deref()),
                 std::env::var_os(WORKER).is_some_and(|w| w == "2"),
             );
-            // A fresh worker follows every game that ended: keep what it logged.
-            if std::env::var_os(WORKER).is_some() {
-                let dirs = mistria_together::install::saved_data_dir()
-                    .map_or_else(paths::data_dir_candidates, |d| vec![d]);
-                std::thread::spawn(move || mistria_together::report::keep_last_game(&dirs));
-            }
             Mode::Menu
         }
         Some(Command::Uninstall) => run_setup(false),
