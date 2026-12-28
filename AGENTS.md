@@ -536,10 +536,12 @@ with the code; `tools/lint-gml.py` checks that every type has a handler.
 | `de` | guest -> host -> others, host -> all | yes | 1.7 | the wallpaper `w` and flooring `f` of the house room `r` |
 | `st` | any -> all | yes | 1.7 | a story scene began (`i`): play it too, when free |
 | `qs` | any -> all | yes | 1.7 | a shared quest `q` is at stage `s` (-1 = done) |
-| `qa` | host -> guest | yes | 1.7 | where the farm is: quests `q`, seen scenes `sc`, story facts `f`, story on `e`, one town rank `r`, the board `b`. Taken once, when joining |
+| `qa` | host -> guest | yes | 1.7 | where the farm is: quests `q`, seen scenes `sc`, story facts `f`, story on `e`, one town rank `r`, the board `b`, what lies at the seals `se`. Taken once, when joining |
+| `se` | guest -> host, host -> all | yes | 1.7.1 | offerings at the seal `s`: a guest's `d` = what it just gave; the host answers all with `l` = what lies there now, and the giver with `ok` = 1 and `b` = what was too much and comes back |
 | `rb` `sf` | host -> all | yes | 1.7 | the request board; the story facts about Caldarus and Seridia |
 | `vs` | host -> all | yes | 1.7 | the villagers' schedules (`l` by npc id) of day `c` |
 | `va` | host -> all | yes | 1.7.1 | what villagers do where they are, by npc id (`l`), of day `c`: `[routine, activity, place, x, y, pose, until]` (x -1: no spot of its own, until -1: still walking there); sent for each new pick, and all of them to a newcomer |
+| `am` | any -> players in the place, any -> all | no, yes | 1.7.1 | where the animals of place `k` are, from the one player there whose game moves them: `l` = `[idx, x, y, animation, way it looks]`; reliably to all: `h` = the animal in the sender's arms, `d` = put down at `x` `y` of `k` |
 | `mv` | any -> players on the floor | no | 1.7 | monsters this game thinks for: `[number, epoch, x, y, z, sprite, frame, direction, receiver status, health]`; `f` floor, `s` the frame; for a rock stack, a mimic and one that came out of another (number 1000 and up) also `[state, kind, stack]`; `p` = what this game's monsters threw: `[number, x, y, sprite, frame, angle, depth, alpha]`, only drawn by the others (1.7.1) |
 | `mo` | any -> all | yes | 1.7 | monster `i` is player `o`'s from now on (`e` = epoch, the higher one counts) |
 | `mh` | any -> all | yes | 1.7 | monster `i` lost `d` health; never to death, that is `mk` |

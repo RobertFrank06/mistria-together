@@ -91,6 +91,7 @@ function mt_story_tick() {
     mt_story_scene_tick(_s);
     if (_rt.frame % 20 == 9 && _s.idle > 20) { mt_story_quest_tick(_s); }
     if (_rt.frame % 60 == 14) { mt_story_town_tick(_s); }
+    if (_rt.frame % 15 == 4) { mt_story_seal_tick(_s); }
     if (_rt.frame % 6 == 2) { mt_story_busy_tick(_s); }
 }
 
@@ -129,6 +130,11 @@ function mt_story_scene_tick(_s) {
     _s.joined = _next;
     _s.idle = 0;
     MIST.request_scene(_next);
+    if (_s[$ "seal_scene"] == _next) {
+        MIST.arbitrary_quest_to_progress = QUEST_LOG.active.get(fiddle_get("seals/" + _s.seal_name + "/quest"));
+        _s.joined = undefined;      // begun here: the others are told
+        _s.seal_scene = undefined;
+    }
 }
 
 // --- quests --------------------------------------------------------------------
@@ -272,7 +278,7 @@ function mt_story_send_all(_to) {
     if (!mt_is_host() || MIST == undefined || QUEST_LOG == undefined) { return; }
     var _s = mt_story_state();
     mt_send(_to, { t: "qa", q: mt_story_quest_map(), sc: mt_story_seen_list(), f: mt_story_facts(), e: global.__story_enabled ? 1 : 0, r: mt_progress_rank_shared() ? 1 : 0,
-        b: REQUEST_BOARD == undefined ? [] : REQUEST_BOARD.to_array() });
+        b: REQUEST_BOARD == undefined ? [] : REQUEST_BOARD.to_array(), se: mt_story_seals() });
     mt_send(_to, { t: "vs", c: CALENDAR.time, l: mt_story_schedules() });
     mt_send(_to, { t: "va", c: CALENDAR.time, l: _s.busy_sent });
 }
@@ -292,6 +298,7 @@ function mt_story_take_over(_d) {
     }
     mt_story_apply_facts(_d[$ "f"]);
     mt_story_apply_board(_d[$ "b"]);
+    mt_story_seals_take(_d[$ "se"]);
     var _f = mt_farm_state();
     if (_f[$ "story_prev"] == undefined) { _f.story_prev = global.__story_enabled; }
     global.__story_enabled = _d[$ "e"] == 1;
@@ -462,6 +469,152 @@ function mt_story_can_reach(_npc, _x, _y) {
     return PATHFINDING.calculate_local_path(_at.pos.x, _at.pos.y, _x, _y, true) != undefined;
 }
 
+// --- the seals ---------------------------------------------------------------------
+// What was offered at a seal is the farm's (`se`): a guest tells the host what it gave,
+// the host adds it up and tells all. The game itself completes a seal only for who
+// gives the last thing; when two last things cross, the host does.
+
+// What each seal holds: { seal: { item: count } }.
+function mt_story_seals() {
+    var _out = {};
+    for (var _i = 0; _i < Seal.LEN; _i++) {
+        var _have = {};
+        var _slots = SEAL_INVENTORIES[_i].slots;
+        for (var _k = 0; _k < _slots.count(); _k++) {
+            var _l = _slots.get(_k);
+            if (_l.item == undefined) { continue; }
+            var _id = item_id_to_string(_l.item.item_id);
+            _have[$ _id] = (_have[$ _id] ?? 0) + _l.count;
+        }
+        _out[$ seal_to_string(_i)] = _have;
+    }
+    return _out;
+}
+
+// What a seal asks for: { item: count }.
+function mt_story_seal_wants(_name) {
+    var _out = {};
+    var _quest = QUESTS.get(fiddle_get("seals/" + _name + "/quest"));
+    for (var _i = 0; _i < _quest.tasks.count(); _i++) {
+        var _req = _quest.tasks.get(_i).requirements[Requirement.SuppliedItems];
+        if (!is_array(_req) || array_length(_req) == 0) { continue; }
+        for (var _k = 0; _k < ItemId.LEN; _k++) { if (_req[0].items[_k] != 0) { _out[$ item_id_to_string(_k)] = _req[0].items[_k]; } }
+    }
+    return _out;
+}
+
+// The host's word at joining: exactly that lies there.
+function mt_story_seals_take(_l) {
+    if (!is_struct(_l)) { return; }
+    for (var _i = 0; _i < Seal.LEN; _i++) {
+        SEAL_INVENTORIES[_i].drain();
+        mt_story_seal_fill(_i, _l[$ seal_to_string(_i)]);
+    }
+    mt_story_state().seals = mt_story_seals();
+    // Offered just before the line broke: the host has not confirmed it.
+    var _owed = __mt_rt()[$ "seal_owed"];
+    if (_owed != undefined) {
+        var _names = struct_get_names(_owed);
+        for (var _n = 0; _n < array_length(_names); _n++) { mt_send(MT_TO_HOST, { t: "se", s: _names[_n], d: _owed[$ _names[_n]] }); }
+    }
+}
+
+// Adds what is missing up to `_want` ({ item: count }).
+function mt_story_seal_fill(_seal, _want) {
+    if (!is_struct(_want)) { return; }
+    var _names = struct_get_names(_want);
+    for (var _i = 0; _i < array_length(_names); _i++) {
+        if (!is_numeric(_want[$ _names[_i]]) || try_string_to_item_id(_names[_i]) == undefined) { continue; }
+        var _id = string_to_item_id(_names[_i]);
+        var _more = min(999, _want[$ _names[_i]]) - SEAL_INVENTORIES[_seal].item_id_quantity(_id);
+        if (_more > 0) { SEAL_INVENTORIES[_seal].add(_id, _more); }
+    }
+}
+
+function mt_story_seal_tick(_s) {
+    var _now = mt_story_seals();
+    var _was = _s[$ "seals"];
+    _s.seals = _now;
+    if (_was == undefined) { return; }
+    var _host = mt_is_host();
+    for (var _i = 0; _i < Seal.LEN; _i++) {
+        var _name = seal_to_string(_i);
+        var _gave = {};
+        var _ids = struct_get_names(_now[$ _name]);
+        for (var _k = 0; _k < array_length(_ids); _k++) {
+            var _more = _now[$ _name][$ _ids[_k]] - (_was[$ _name][$ _ids[_k]] ?? 0);
+            if (_more > 0) { _gave[$ _ids[_k]] = _more; }
+        }
+        if (array_length(struct_get_names(_gave)) == 0) { continue; }
+        if (_host) { mt_send(MT_TO_ALL, { t: "se", s: _name, l: _now[$ _name] }); continue; }
+        var _rt = __mt_rt();
+        if (_rt[$ "seal_owed"] == undefined) { _rt.seal_owed = {}; }
+        var _o = _rt.seal_owed[$ _name] ?? {};
+        var _g = struct_get_names(_gave);
+        for (var _q = 0; _q < array_length(_g); _q++) { _o[$ _g[_q]] = (_o[$ _g[_q]] ?? 0) + _gave[$ _g[_q]]; }
+        _rt.seal_owed[$ _name] = _o;
+        mt_send(MT_TO_HOST, { t: "se", s: _name, d: _gave });
+    }
+    if (!_host || _s[$ "seal_check"] == undefined || __mt_rt().frame < _s.seal_check.at || MIST.is_running() || array_length(_s.due) > 0) { return; }
+    // A guest gave the last thing, three seconds ago, and no scene came of it.
+    var _c = _s.seal_check.name;
+    _s.seal_check = undefined;
+    var _f = fiddle_get("seals/" + _c);
+    var _quest = QUEST_LOG.active.get(_f.quest);
+    if (_quest == undefined || _quest.current_stage != _f.stage) { return; }
+    if (_f[$ "cutscene"] == undefined) {
+        _quest.progress();
+        drop_item(ItemId.SeedMagicKey, obj_ari.x, obj_ari.y);
+    } else if (!MIST.scene_history.contains(_f.cutscene)) {
+        _s.seal_scene = _f.cutscene;
+        _s.seal_name = _c;
+        array_push(_s.due, _f.cutscene);
+    }
+}
+
+function mt_story_seal_heard(_peer, _d) {
+    if (!is_string(_d[$ "s"]) || !struct_exists(mt_story_seals(), _d.s)) { return; }
+    var _seal = string_to_seal(_d.s);
+    var _s = mt_story_state();
+    if (!mt_is_host()) {
+        if (_peer.id != __mt_rt().host_id || !_s.ready) { return; }
+        if (is_struct(_d[$ "l"])) {
+            mt_story_seal_tick(_s);     // this player's own of this moment is told first
+            mt_story_seal_fill(_seal, _d.l);
+            _s.seals = mt_story_seals();
+        }
+        if (_d[$ "ok"] == 1 && __mt_rt()[$ "seal_owed"] != undefined) { struct_remove(__mt_rt().seal_owed, _d.s); }
+        if (is_struct(_d[$ "b"])) {
+            // Somebody else had given that already.
+            var _back = struct_get_names(_d.b);
+            for (var _i = 0; _i < array_length(_back); _i++) { drop_item(array_create(min(99, _d.b[$ _back[_i]]), new LiveItem(string_to_item_id(_back[_i]))), obj_ari.x, obj_ari.y); }
+        }
+        return;
+    }
+    if (!is_struct(_d[$ "d"])) { return; }
+    mt_story_seal_tick(_s);
+    var _want = mt_story_seal_wants(_d.s);
+    var _names = struct_get_names(_d.d);
+    var _over = {};
+    for (var _k = 0; _k < array_length(_names); _k++) {
+        var _n = _d.d[$ _names[_k]];
+        if (!is_numeric(_n) || _n <= 0 || _want[$ _names[_k]] == undefined) { continue; }
+        var _id = string_to_item_id(_names[_k]);
+        var _fits = clamp(_want[$ _names[_k]] - SEAL_INVENTORIES[_seal].item_id_quantity(_id), 0, _n);
+        if (_fits > 0) { SEAL_INVENTORIES[_seal].add(_id, _fits); }
+        if (_n > _fits) { _over[$ _names[_k]] = _n - _fits; }
+    }
+    _s.seals = mt_story_seals();
+    var _all = true;
+    var _w = struct_get_names(_want);
+    for (var _q = 0; _q < array_length(_w); _q++) { if ((_s.seals[$ _d.s][$ _w[_q]] ?? 0) < _want[$ _w[_q]]) { _all = false; } }
+    if (_all) { _s.seal_check = { name: _d.s, at: __mt_rt().frame + 180 }; }
+    mt_send(MT_TO_ALL, { t: "se", s: _d.s, l: _s.seals[$ _d.s] });
+    var _answer = { t: "se", s: _d.s, ok: 1 };
+    if (array_length(struct_get_names(_over)) > 0) { _answer.b = _over; }
+    mt_send(_peer.id, _answer);
+}
+
 // --- messages ------------------------------------------------------------------------
 
 function mt_story_on_message(_peer, _t, _d) {
@@ -471,6 +624,7 @@ function mt_story_on_message(_peer, _t, _d) {
         if (_s.ready && MIST != undefined && !MIST.scene_history.contains(_d.i) && _s.running != _d.i && !array_contains(_s.due, _d.i)) { array_push(_s.due, _d.i); }
     }
     if (_t == "qs" && is_string(_d[$ "q"]) && is_numeric(_d[$ "s"]) && _s.ready) { array_push(_s.quests, { q: _d.q, s: _d.s }); }
+    if (_t == "se") { mt_story_seal_heard(_peer, _d); }
     if (_t == "qa" && _from_host && !_s.ready) { _s.waiting = _d; }
     if (_t == "rb" && _from_host && _s.ready) { mt_story_apply_board(_d[$ "l"]); }
     if (_t == "sf" && _from_host && _s.ready) { mt_story_apply_facts(_d[$ "f"]); }

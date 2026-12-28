@@ -151,6 +151,7 @@ function mt_world_tick() {
     try { mt_mines_tick(); } catch (_e) { mt_tick_error("mines", _e); }
     try { mt_story_tick(); } catch (_e) { mt_tick_error("story", _e); }
     try { mt_progress_tick(); } catch (_e) { mt_tick_error("progress", _e); }
+    try { if (mt_night_active() && mt_in_world()) { mt_herd_tick(); } } catch (_e) { mt_tick_error("herd", _e); }
     try { mt_items_tick(); } catch (_e) { mt_tick_error("items", _e); }
     try { mt_sync_tick(); } catch (_e) { mt_tick_error("sync", _e); }
     // After the chests: what went into one is told before the bag lacks it.
@@ -262,7 +263,7 @@ function mt_world_on_message(_peer, _t, _d) {
         mt_world_on_time(_peer, _d);
         return;
     }
-    if (_t == "st" || _t == "qs" || _t == "qa" || _t == "rb" || _t == "sf" || _t == "vs" || _t == "va") {
+    if (_t == "st" || _t == "qs" || _t == "qa" || _t == "rb" || _t == "sf" || _t == "vs" || _t == "va" || _t == "se") {
         try { mt_story_on_message(_peer, _t, _d); } catch (_est) { mmapi_warn_rate_limited("mt_story_msg", MT_MOD, "could not apply " + _t + ": " + string(_est)); }
         return;
     }
@@ -288,6 +289,10 @@ function mt_world_on_message(_peer, _t, _d) {
     }
     if (_t == "bg") {
         try { mt_bag_on_message(_peer, _d); } catch (_ebg) { mmapi_warn_rate_limited("mt_bag_msg", MT_MOD, "could not take a bag: " + string(_ebg)); }
+        return;
+    }
+    if (_t == "am") {
+        try { mt_herd_on_message(_peer, _d); } catch (_eam) { mmapi_warn_rate_limited("mt_herd_msg", MT_MOD, "could not move the animals: " + string(_eam)); }
         return;
     }
     if (_t == "aa" || _t == "ar" || _t == "ax" || _t == "de") {

@@ -147,6 +147,46 @@ function mt_items_on_dropped(_ctx) {
     array_push(mt_items_state().drops, { x: _ctx.x, y: _ctx.y, o: _from });
 }
 
+// The game tells only of what `drop_item` makes. What is thrown out of the bag, shaken
+// out of a tree, dug or crafted, and furniture taken up, it creates directly.
+// What appears at the player's own feet (a catch, what did not fit in the bag) is theirs
+// for a moment first.
+#macro MT_OWN_FRAMES 180
+
+function mt_items_on_created(_inst) {
+    var _it = mt_items_state();
+    if (_it[$ "spawning"] == true || !instance_exists(obj_ari) || !(mt_items_active() || mt_sync_cut_off(false))) { return; }
+    if (has_flag(PAUSE_STATUS, PauseStatus.CUTSCENE) || TAXI.is_traveling()) { return; }
+    for (var _i = 0; _i < array_length(_it.drops); _i++) { if (_it.drops[_i].x == _inst.x && _it.drops[_i].y == _inst.y) { return; } }
+    if (mt_sync_cut_off(false)) {
+        if (_it[$ "cut_drops"] == undefined) { _it.cut_drops = []; }
+        array_push(_it.cut_drops, { x: _inst.x, y: _inst.y });
+        if (!__mt_rt().online) { return; }
+    }
+    var _own = obj_ari.fsm.current_state_id() != PlayerState.ThrowItem && point_distance(_inst.x, _inst.y, obj_ari.x, obj_ari.y) < 4;
+    var _from = undefined;
+    if (!_own) { try { _from = mt_items_source(_inst.x, _inst.y); } catch (_e) { mmapi_warn_rate_limited("mt_items_source", MT_MOD, "could not tell where an item came from: " + string(_e)); } }
+    if (_it[$ "born"] == undefined) { _it.born = []; }
+    array_push(_it.born, { inst: _inst, o: _from, at: __mt_rt().frame, own: _own });
+}
+
+function mt_items_tag_born() {
+    var _it = mt_items_state();
+    var _list = _it[$ "born"];
+    if (_list == undefined || array_length(_list) == 0) { return; }
+    _it.born = [];
+    var _now = __mt_rt().frame;
+    for (var _i = 0; _i < array_length(_list); _i++) {
+        var _b = _list[_i];
+        if (!instance_exists(_b.inst) || _it.by_inst[$ string(_b.inst.id)] != undefined) { continue; }
+        // One the game puts back when a room is entered starts at 60.
+        if (_b[$ "seen"] != true && _b.inst.v_counter >= 50) { continue; }
+        _b.seen = true;
+        if (_b.own && (_now - _b.at < MT_OWN_FRAMES || _b.inst.kill_timer != -1)) { array_push(_it.born, _b); continue; }
+        mt_items_tag(_b.inst, _b.o);
+    }
+}
+
 function mt_items_serialize(_inst) {
     var _out = [];
     for (var _i = 0; _i < _inst.items.count(); _i++) { var _se = _inst.items.get(_i).serialize(); mt_photo_pack_item(_se); array_push(_out, _se); }
@@ -302,7 +342,9 @@ function mt_items_spawn(_d) {
         // brings it back when somebody enters the room (mt_items_enter_room).
         return;
     }
+    _it.spawning = true;
     var _inst = instance_create_layer(_d.x, _d.y, "Instances", obj_item);
+    _it.spawning = false;
     _inst.final_x = _d.fx;
     _inst.final_y = _d.fy;
     _inst.setup(ListFromArray(_items));
@@ -416,7 +458,8 @@ function mt_items_scan_pickups() {
         try {
             if (_inst.kill_timer == -1 || _t.claim == "granted") { continue; }
             var _kt = _inst.kill_target;
-            if (_kt == undefined || !instance_exists(_kt) || _kt.object_index != obj_ari) { continue; }
+            // Into this player's bag, or thrown into a chest.
+            if (_kt == undefined || !instance_exists(_kt) || (_kt.object_index != obj_ari && !_inst.thrown_by_ari)) { continue; }
         } catch (_ek) { continue; }
         if (_t.claim == "none") {
             _t.claim = "pending";
@@ -1070,7 +1113,7 @@ function mt_items_tick() {
     }
     try { mt_items_note_room(); }
     catch (_e7) { mmapi_warn_rate_limited("mt_items_room", MT_MOD, "could not follow the room's items: " + string(_e7)); }
-    try { mt_items_tag_new(); }
+    try { mt_items_tag_new(); mt_items_tag_born(); }
     catch (_e1) { mmapi_warn_rate_limited("mt_items_tag", MT_MOD, "items tag failed: " + string(_e1)); }
     try { mt_items_scan_pickups(); }
     catch (_e2) { mmapi_warn_rate_limited("mt_items_scan", MT_MOD, "items scan failed: " + string(_e2)); }

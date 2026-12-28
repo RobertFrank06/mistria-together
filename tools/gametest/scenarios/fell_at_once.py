@@ -4,7 +4,7 @@ once, not twice. A tree drops its wood only when it hits the ground."""
 import threading
 import time
 
-from gametest import expect, expect_same_world, until
+from gametest import Failure, expect, expect_same_world, until
 
 NAME = "fell_at_once"
 TAGS = ("sync", "items")
@@ -45,7 +45,12 @@ def once(session, what):
     """What fell is one player's, and the same for both."""
     host, guest = session.all
     time.sleep(2.5)
-    until(lambda: owners(host) == owners(guest), "the same drops for both", 5)
+    try:
+        until(lambda: owners(host) == owners(guest), "the same drops for both", 5)
+    except Failure:
+        for g in session.all:
+            print(f"    {g.name} has {[(i['gid'], i['o'], i['item'], i['x'], i['y']) for i in g.cmd({'cmd': 'items_near'})['items']]}", flush=True)
+        raise
     got = owners(host)
     if len(got) > 1:
         print(f"    {[(i['gid'], i['o'], i['item'], i['x'], i['y']) for i in host.cmd({'cmd': 'items_near'})['items']]}", flush=True)

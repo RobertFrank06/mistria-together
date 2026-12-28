@@ -261,6 +261,7 @@ function mt_register() {
     mmapi_on("game.new_day", mt_world_on_new_day);
     mmapi_on("museum.donate_item", mt_progress_on_donate);
     mmapi_on("items.dropped", mt_items_on_dropped);
+    mmapi_on("instance.created", mt_items_on_created, { object: obj_item });
     mmapi_on("dungeon.runner_created", mt_mines_on_runner_created);
     mmapi_on("dungeon.room_build_begin", mt_mines_on_build_begin);
     mmapi_on("dungeon.floor_built", mt_mines_on_floor_built);

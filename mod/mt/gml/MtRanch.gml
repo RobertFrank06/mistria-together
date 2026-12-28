@@ -5,7 +5,7 @@
 // Nothing here hooks the game's menus: each game compares what it has once a
 // second and tells what is new. A guest tells the host, the host decides and
 // passes it on. Messages: aa (new animal), ar (animal gone), ax (the host has no
-// room for it), de (a room's wallpaper or flooring).
+// room for it), de (a room's wallpaper or flooring), am (where the animals walk).
 
 // --- animals ------------------------------------------------------------------------
 
@@ -193,5 +193,161 @@ function mt_ranch_on_message(_peer, _t, _d) {
         }
     } catch (_e) {
         mmapi_warn_rate_limited("mt_ranch_msg", MT_MOD, "could not apply " + string(_t) + ": " + string(_e));
+    }
+}
+
+// --- where the animals walk -----------------------------------------------------------
+// The game rolls dice for every step of an animal. Of the players in a place, the game
+// of the one who leads does so for all: it tells where each animal is and what it does
+// (`am`), and in the other games they stay in their Idle state and are moved along. Who
+// comes in listens first; when two lead, the lower number goes on. A pet, a carried
+// animal, a toy and an animal called in play in the game where it happens.
+
+#macro MT_HERD_WAIT 90
+#macro MT_HERD_LOST 150
+
+function mt_herd_state() {
+    var _rt = __mt_rt();
+    if (_rt[$ "herd"] == undefined) { _rt.herd = { loc: undefined, since: 0, heard: -1000, from: -1, to: {}, sent: {}, kept: {}, held: undefined, away: {} }; }
+    return _rt.herd;
+}
+
+function mt_herd_tick() {
+    var _rt = __mt_rt();
+    var _h = mt_herd_state();
+    if (!instance_exists(obj_ari) || TAXI.is_traveling()) { return; }
+    var _loc = mt_location_key();
+    if (_loc != _h.loc) {
+        _h.loc = _loc;
+        _h.since = _rt.frame;
+        _h.heard = -1000;
+        _h.to = {};
+        _h.sent = {};
+        _h.kept = {};
+    }
+    mt_herd_carry(_h, _loc);
+    if (instance_number(obj_player_animal) == 0) { return; }
+    var _others = mt_monsters_others();
+    var _follow = array_length(_others) > 0 && _rt.frame - _h.heard < MT_HERD_WAIT;
+    var _lead = !_follow && array_length(_others) > 0 && _rt.frame - _h.since >= MT_HERD_WAIT && !non_cutscene_pause() && _rt.frame % 6 == 0;
+    var _all = get_all_animals();
+    var _list = [];
+    for (var _i = 0; _i < _all.count(); _i++) {
+        var _a = _all.get(_i);
+        var _in = _a.instance;
+        if (_in == undefined || !instance_exists(_in) || _a.idx == ARI.held_animal_id) { continue; }
+        var _key = string(_a.idx);
+        if (_h.away[$ _key] != undefined) {
+            // In somebody's arms: not standing here as well.
+            if (mt_herd_keep(_h, _key, _in)) { _in.x = -1000; _in.y = -1000; }
+            continue;
+        }
+        if (_follow) {
+            var _t = _h.to[$ _key];
+            if (_t != undefined && _rt.frame - _t.at < MT_HERD_LOST) { mt_herd_follow(_h, _key, _a, _in, _t); }
+            else { mt_herd_let_go(_h, _key, _a, _in); }
+            continue;
+        }
+        mt_herd_let_go(_h, _key, _a, _in);
+        if (!_lead || _in.fsm.current_state_id() == AnimalState.UsingToy) { continue; }
+        var _now = [_a.idx, round(_in.x * 10) / 10, round(_in.y * 10) / 10, _a.animation, _a.cardinality];
+        var _was = json_stringify(_now);
+        var _s = _h.sent[$ _key];
+        if (_s != undefined && _s.k == _was && _rt.frame - _s.at < 30) { continue; }
+        _h.sent[$ _key] = { k: _was, at: _rt.frame };
+        array_push(_list, _now);
+    }
+    if (array_length(_list) == 0) { return; }
+    for (var _o = 0; _o < array_length(_others); _o++) { mt_send(_others[_o].id, { t: "am", k: _loc, l: _list }, true); }
+}
+
+// Keeps an animal's own mind still. False: it is doing something of this game's own.
+function mt_herd_keep(_h, _key, _in) {
+    var _id = _in.fsm.current_state_id();
+    var _st = _in.fsm.current_state();
+    if (_in.fsm.next_state != undefined) { return false; }
+    if (_id == AnimalState.Idle) {
+        _st.timer_max = I32_MAX;
+        _h.kept[$ _key] = true;
+        return true;
+    }
+    if (_id == AnimalState.Eat || (_id == AnimalState.Wander && !_st.wander_out_of_building)
+        || (_id == AnimalState.Animate && _st.cycle_count == undefined)
+        || (_id == AnimalState.Pathfinding && _in.wants_to_eat != undefined)) {
+        _in.fsm.change_state(AnimalState.Idle);
+    }
+    return false;
+}
+
+function mt_herd_follow(_h, _key, _a, _in, _t) {
+    if (!mt_herd_keep(_h, _key, _in)) { return; }
+    var _far = point_distance(_in.x, _in.y, _t.x, _t.y) > 48;
+    _in.x = _far ? _t.x : lerp(_in.x, _t.x, 0.2);
+    _in.y = _far ? _t.y : lerp(_in.y, _t.y, 0.2);
+    if (_a.animation != _t.a && _a.animations().contains_key(_t.a)) {
+        _in.set_sprites(_t.a);
+        _in.image_index = 0;
+    }
+    _a.set_cardinality(_t.c);
+    if (_in.can_update_location_position && _a.location_position != undefined) {
+        _a.location_position.pos.x = _in.x;
+        _a.location_position.pos.y = _in.y;
+    }
+}
+
+// Nobody tells about it any more: it walks by itself again, from where it is.
+function mt_herd_let_go(_h, _key, _a, _in) {
+    if (_h.kept[$ _key] != true) { return; }
+    struct_remove(_h.kept, _key);
+    if (_in.x < -500 && _a.location_position != undefined) {
+        _in.x = _a.location_position.pos.x;
+        _in.y = _a.location_position.pos.y;
+    }
+    if (_in.fsm.current_state_id() == AnimalState.Idle) { _in.fsm.current_state().timer_max = _in.fsm.state_frame + 60; }
+}
+
+// The animal in this player's arms is told to all, and where it was put down.
+function mt_herd_carry(_h, _loc) {
+    var _rt = __mt_rt();
+    var _mine = ARI.held_animal_id;
+    if (_mine != undefined && (_mine != _h.held || _rt.frame % 30 == 0)) { mt_send(MT_TO_ALL, { t: "am", h: _mine }); }
+    if (_h.held != undefined && _mine != _h.held) {
+        var _a = find_animal(_h.held, true);
+        var _in = _a == undefined ? undefined : _a.instance;
+        if (_in != undefined && instance_exists(_in)) { mt_send(MT_TO_ALL, { t: "am", d: _h.held, k: _loc, x: round(_in.x), y: round(_in.y) }); }
+        else { mt_send(MT_TO_ALL, { t: "am", d: _h.held }); }
+    }
+    _h.held = _mine;
+    var _keys = struct_get_names(_h.away);
+    for (var _i = 0; _i < array_length(_keys); _i++) {
+        if (_rt.frame - _h.away[$ _keys[_i]] > MT_HERD_LOST) { struct_remove(_h.away, _keys[_i]); }
+    }
+}
+
+function mt_herd_on_message(_peer, _d) {
+    var _rt = __mt_rt();
+    var _h = mt_herd_state();
+    if (is_numeric(_d[$ "h"])) { _h.away[$ string(_d.h)] = _rt.frame; return; }
+    if (is_numeric(_d[$ "d"])) {
+        var _key = string(_d.d);
+        struct_remove(_h.away, _key);
+        struct_remove(_h.to, _key);
+        if (!is_numeric(_d[$ "x"]) || !is_numeric(_d[$ "y"]) || _d[$ "k"] != mt_location_key()) { return; }
+        var _put = find_animal(_d.d, true);
+        if (_put == undefined || _put.instance == undefined || !instance_exists(_put.instance) || _put.idx == ARI.held_animal_id) { return; }
+        _put.instance.x = _d.x;
+        _put.instance.y = _d.y;
+        return;
+    }
+    if (!is_array(_d[$ "l"]) || _d[$ "k"] != mt_location_key() || mt_location_key() != _h.loc) { return; }
+    // Both lead: the lower number goes on. Who listens keeps to the one it hears.
+    var _listens = _rt.frame - _h.heard < MT_HERD_WAIT;
+    if (_listens ? (_peer.id > _h.from) : (_peer.id > _rt.self_id && _rt.frame - _h.since >= MT_HERD_WAIT && !non_cutscene_pause())) { return; }
+    _h.heard = _rt.frame;
+    _h.from = _peer.id;
+    for (var _i = 0; _i < array_length(_d.l); _i++) {
+        var _e = _d.l[_i];
+        if (!is_array(_e) || array_length(_e) < 5 || !is_numeric(_e[1]) || !is_numeric(_e[2]) || !is_string(_e[3]) || !is_numeric(_e[4]) || _e[4] < 0 || _e[4] > 3) { continue; }
+        _h.to[$ string(_e[0])] = { x: _e[1], y: _e[2], a: _e[3], c: _e[4], at: _rt.frame };
     }
 }

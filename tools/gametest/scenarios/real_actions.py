@@ -5,6 +5,7 @@ import json
 import time
 
 from gametest import expect
+from gametest.scenarios.monsters_special import play_on
 
 NAME = "real_actions"
 TAGS = ("sync", "smoke")
@@ -23,6 +24,7 @@ def run(session):
     time.sleep(1)
     for actor, watcher in ((session.guests[0], session.host), (session.host, session.guests[0])):
         used = 0
+        play_on(actor)      # it may have picked up the bread the other threw: a window for a new item
         for tool in TOOLS:
             actor.cmd({"cmd": "give", "item": tool, "hold": True})
             trace(watcher), trace(actor)

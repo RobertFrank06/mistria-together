@@ -90,7 +90,7 @@ game touches it.
 | World and area unlocks (bridges, repaired places, opened regions) | Health and stamina |
 | Gold, by default; the mines' floors, by default | Town rank, in farms that chose it before 1.7 |
 | Town rank (renown), by default | |
-| The main story; the story's, the town's and the request board's quests | |
+| The main story and what was offered at the seals; the story's, the town's and the request board's quests | |
 | Where the villagers and the mines' monsters stand | |
 
 Rules that follow from the table:
@@ -109,6 +109,8 @@ Rules that follow from the table:
   town. Players in bed lie in it, two beside each other.
 - Everyone lives in the host's house: farmhands get no cabin of their own, and a farmhand's spouse and children move into the host's house (maintainer's decision, 2026-12-10).
 - Buildings belong to the host's save: only the host finishes, removes or renames one, or upgrades the house. Anyone buys and sells animals and changes wallpaper and flooring (maintainer, 2026-12-27): a guest's change goes to the host, which passes it on; an animal bought for a coop that has just filled up is given back with its price. A farmhand who tries is told so and loses nothing. A guest can still place a blueprint and fill its box, which sync like other objects; a guest's "Build" asks the host, which finishes it (X46, X47, X52, X54, X55).
+- What lies on the ground is everybody's, whoever threw, dug or shook it out: one player picks it up, the host decides who. What appears at a player's own feet (a catch, what did not fit in the bag) is theirs for 3 seconds first.
+- The animals walk the same way for everyone: in each place the game of one player there moves them, the others follow (`am`). An animal in somebody's arms is not also on the ground.
 - The daycare is shared like the animals: anyone may send an animal there or take it back, and the move is replayed on every game (`dc`, X43). The host decides when two moves of one animal cross: a guest's move counts only if the host still has the animal where the guest had it (Y2).
 - World and area unlocks follow the farm: the host's are sent to everyone, and one a guest makes goes to the host (X36), which tells the rest. The host trusts a guest's list as it trusts its other changes. The two areas that hang on a romance heart event (the Dragonsworn Glade, Balor's room) are the exception: they open for a farmhand only when it has seen the scene itself (X51).
   A farmhand starts
