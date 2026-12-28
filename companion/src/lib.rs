@@ -11,6 +11,7 @@ pub mod hub;
 pub mod install;
 pub mod lan;
 pub mod paths;
+pub mod play;
 pub mod process;
 pub mod proto;
 pub mod report;
@@ -199,6 +200,9 @@ pub fn log_line(args: std::fmt::Arguments<'_>) {
 macro_rules! log {
     ($($arg:tt)*) => { $crate::log_line(format_args!($($arg)*)) };
 }
+
+/// Set for a supervising companion that ends with the game instead of waiting on.
+pub const ONE_GAME: &str = "MISTRIA_TOGETHER_ONE_GAME";
 
 #[derive(Debug, Clone)]
 pub enum Mode {

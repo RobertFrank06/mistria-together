@@ -19,6 +19,9 @@ V, X and Y: `git show 2628117:HANDOFF.md`).
 - **Automatic updates.** Tested on Linux with a pretend release and MOMI
   (`companion/tests/update.rs`); the first real one, 1.7.1 to the next version, needs a
   look on Windows.
+- **`play` in Steam's launch options.** Tested on Linux without Steam; open: Steam
+  itself, Windows (its console window must go when the game comes), a controller that
+  is really plugged in.
 - **Inviting.** The game gives mods no Steam overlay. Invitations go out through
   Steam from the in-game list; not yet tried between two real accounts.
 - **1.7.1 on both computers.** Check on Windows that the helper starts with the

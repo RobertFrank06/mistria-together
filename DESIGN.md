@@ -421,6 +421,11 @@ that program installs all of them. The companion replaces itself last, so a fail
 update changes nothing that runs; after three tries a release is left to the player.
 `auto_update: false` turns it off.
 
+With `mistria-together play %command%` in Steam's launch options the same happens
+before the game starts, and an installation that is going on is waited for. Nothing
+may keep the game from starting: the look for a release takes 5 seconds at most, each
+download 60, and every failure ends in starting the game.
+
 ## 16. Decisions
 
 | Date | Decision | Why |
@@ -441,6 +446,7 @@ update changes nothing that runs; after three tries a release is left to the pla
 | 2026-12-27 | Share by default: money, mines and town rank; anyone trades animals and decorates. The menus keep only password and money | Co-op players expect one farm; the options were guesses nobody asked for. Others come back when players ask |
 | 2026-12-27 | The main story and the town's quests together, villagers and mine monsters in the same place for everyone | Maintainer's direction: only the character and its relationships stay personal |
 | 2026-12-28 | After the first evening of real play: the helper works only while the game runs, the panel is in the journal instead of on F9, Escape goes back everywhere, the host picks who can join, logs are kept by themselves | The helper was off when it was needed, and nobody could find or leave the menus |
+| 2026-12-28 | An optional line in Steam's launch options updates before the game starts | The files cannot change while the game runs; the player pastes the line, because Steam overwrites its settings while it runs |
 | 2026-12-28 | Updates install themselves | Both players need the same version, and doing it by hand every time kept people from playing |
 
 ## 17. References

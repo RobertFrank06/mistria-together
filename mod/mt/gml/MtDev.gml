@@ -127,7 +127,7 @@ function mt_dev_reset(_cmd) {
     // registrations, the ipc folder and the title button.
     var _modules = ["farm", "money", "sync", "items", "night", "mines", "progress", "story", "couple", "lying", "woke_side", "wed_ours", "naming", "mp",
         "session_password", "host_setup", "host_new", "join_addr", "ui_page", "ui_input", "menu_opening",
-        "host_error_shown", "flush_fail", "dev_fail_writes", "dev_fail_control", "control_wait", "dev_hold_apply", "dev_corrupt_batch", "dev_apply_throws", "dev_tick_throws", "tick_errors", "dev_ghost_draw_fails", "dev_chest_wait", "game_wake", "dev_lan", "dev_steam", "dev_update", "update_told", "steam_join_seen", "join_after", "beat_at", "beat_last", "session_access", "dev_esc", "text_escaped", "pending_join", "pending_friend_addr", "key_hint", "dev_keys", "dev_gv", "dev_mods", "mine_keep", "arena_won", "heard_frame", "batch_tries", "pose_all_frame", "money_seq"];
+        "host_error_shown", "flush_fail", "dev_fail_writes", "dev_fail_control", "control_wait", "dev_hold_apply", "dev_corrupt_batch", "dev_apply_throws", "dev_tick_throws", "tick_errors", "dev_ghost_draw_fails", "dev_chest_wait", "game_wake", "dev_lan", "dev_steam", "dev_people", "dev_update", "update_told", "steam_join_seen", "join_after", "beat_at", "beat_last", "session_access", "dev_esc", "text_escaped", "pending_join", "pending_friend_addr", "key_hint", "dev_keys", "dev_gv", "dev_mods", "mine_keep", "arena_won", "heard_frame", "batch_tries", "pose_all_frame", "money_seq"];
     for (var _m = 0; _m < array_length(_modules); _m++) {
         if (struct_exists(_rt, _modules[_m])) { struct_remove(_rt, _modules[_m]); }
     }
@@ -2232,6 +2232,11 @@ function mt_dev_run(_cmd) {
             __mt_rt().dev_steam = _cmd[$ "steam"];
             if (_cmd[$ "update"] != undefined) { __mt_rt().dev_update = _cmd.update; }
             break;
+        case "fake_people":
+            // More players in the panel (names), and things they said.
+            __mt_rt().dev_people = _cmd[$ "names"];
+            for (var _fp = 0; _fp < array_length(_cmd[$ "said"] ?? []); _fp++) { mt_chat_add(_cmd.said[_fp][0], _cmd.said[_fp][1]); }
+            break;
         case "join_probe":
             // Join an address; with `again`, cancel at once and join once more.
             mt_farm_begin_join("203.0.113.1", "", true, false);
@@ -2249,6 +2254,7 @@ function mt_dev_run(_cmd) {
             var _pg = __mt_rt()[$ "ui_page"];
             var _labels = [];
             if (_pg != undefined) { for (var _li = 0; _li < array_length(_pg.items); _li++) { array_push(_labels, _pg.items[_li].label); } }
+            if (_cmd[$ "boxes"] == true) { _val = mt_dev_page_boxes(_pg); break; }
             _val = { id: _pg == undefined ? "" : _pg.id, seq: __mt_rt()[$ "ui_page_seq"] ?? 0, labels: _labels, popup: ANCHOR.get_menu(Menu.Popup) != undefined, open: ANCHOR.get_menu(Menu.Popup) != undefined && ANCHOR.get_menu(Menu.Popup).canvas.is_unlocked(), settings: ANCHOR.get_menu(Menu.Settings) != undefined };
             break;
         case "ui_tap":
@@ -3016,4 +3022,37 @@ function mt_dev_input_apply() {
         _k.left -= 1;
         if (_k.left < 0) { array_delete(_q, _i, 1); }
     }
+}
+
+function mt_dev_box(_n) {
+    return [_n.cache_bbox_left, _n.cache_bbox_top, _n.cache_bbox_right, _n.cache_bbox_bottom];
+}
+
+// Where everything of the open page is, in the menus' own pixels.
+function mt_dev_page_boxes(_pg) {
+    var _p = ANCHOR.get_menu(Menu.Popup);
+    var _out = { id: _pg == undefined ? "" : _pg.id, view: [ANCHOR.screen_canvas.width, ANCHOR.screen_canvas.height], items: [] };
+    var _jm = ANCHOR.get_menu(Menu.Journal);
+    var _jb = _jm == undefined ? undefined : _jm[$ "mt_button"];
+    if (_jb != undefined && !_jb.freed) { _out.journal = mt_dev_box(_jb); }
+    if (__mt_rt().title_button != undefined) { _out.title = mt_dev_box(__mt_rt().title_button); }
+    if (_p == undefined || _pg == undefined) { return _out; }
+    _out.popup = mt_dev_box(_p.backplate);
+    if (_p[$ "header"] != undefined) { _out.header = mt_dev_box(_p.header); }
+    for (var _i = 0; _i < array_length(_pg.items); _i++) {
+        var _n = _pg.items[_i].node;
+        if (_n == undefined || _n.freed) { continue; }
+        var _it = { label: _pg.items[_i].label, box: mt_dev_box(_n) };
+        if (_n == ANCHOR.current_hovered_node) { _out.focus = _it.label; }
+        if (_n[$ "text_label"] != undefined) { _it.text = _n.text_label.get_width(); }
+        array_push(_out.items, _it);
+    }
+    return _out;
+}
+
+function mt_dev_people(_real) {
+    var _names = __mt_rt()[$ "dev_people"];
+    if (_names == undefined) { return _real; }
+    for (var _i = 0; _i < array_length(_names); _i++) { array_push(_real, { id: 100 + _i, name: _names[_i], ping: 123 }); }
+    return _real;
 }

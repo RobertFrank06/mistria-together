@@ -56,3 +56,5 @@ function mt_dev_tick() {
 function mt_dev_escape() {
     return false;
 }
+
+function mt_dev_people(_real) { return _real; }

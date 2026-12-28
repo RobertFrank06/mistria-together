@@ -10,8 +10,8 @@ Everyone who plays does this once:
         Windows:  double-click  Install.bat
         Linux / macOS:  ./install.sh
      It sets up a small helper (no window; it works only while the game
-     runs, and installs new versions by itself) and copies the extracted mt folder into your MOMI
-     mods folder. MOMI needs manifest.toml directly inside that folder;
+     runs, and installs new versions by itself) and copies the extracted
+     mt folder into your MOMI mods folder. MOMI needs manifest.toml directly inside that folder;
      it cannot install the convenience ZIP by itself.
 
      The helper is not code-signed, so the first start may be stopped:
@@ -20,6 +20,9 @@ Everyone who plays does this once:
                   Privacy & Security, Open Anyway; then run it again.
 
   3. Open MOMI and press Install. Remove any other multiplayer mod first.
+
+  4. To get updates when you press Play in Steam: right-click the game,
+     Properties, Launch Options, and paste the line the installer showed.
 
 Then, in the game:
 
@@ -35,5 +38,6 @@ Then, in the game:
 To remove it again, in a terminal in this folder:
         Windows:        mistria-together.exe uninstall
         Linux / macOS:  ./mistria-together uninstall
+and delete its line from the game's Launch Options in Steam, if it is there.
 
 More: https://github.com/RobertFrank06/mistria-together

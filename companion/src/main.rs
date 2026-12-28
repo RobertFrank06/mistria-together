@@ -56,6 +56,12 @@ enum Command {
     Install,
     /// Undo `install`.
     Uninstall,
+    /// For Steam's launch options: bring the mod up to date, then start the game
+    /// (`mistria-together play %command%`).
+    Play {
+        #[arg(trailing_var_arg = true, allow_hyphen_values = true, required = true)]
+        command: Vec<std::ffi::OsString>,
+    },
     /// An update gets itself ready (`update.rs`).
     #[command(hide = true)]
     UpdatePrepare,
@@ -217,10 +223,6 @@ async fn steam_test(to: Option<&str>, invite: Option<&str>, seconds: u64) -> Res
 /// when it follows another one.
 const WORKER: &str = "MISTRIA_TOGETHER_WORKER";
 
-/// Set in the systemd service: end with the game instead of waiting for the next
-/// one, because systemd starts the companion again when a game does.
-const ONE_GAME: &str = "MISTRIA_TOGETHER_ONE_GAME";
-
 /// Is a game running?
 #[derive(Default)]
 struct GameWatch {
@@ -298,7 +300,13 @@ fn supervise() -> Result<()> {
 
     // Read once: a reinstall can replace the file under us.
     let exe = std::env::current_exe()?;
-    let one_game = std::env::var_os(ONE_GAME).is_some();
+    // `play` starts one too, where the one from the login may have died.
+    let Some(only) = mistria_together::install::only_supervisor() else {
+        return Ok(());
+    };
+    let changed = || std::fs::metadata(&exe).and_then(|m| m.modified()).ok();
+    let born = changed();
+    let one_game = std::env::var_os(mistria_together::ONE_GAME).is_some();
     let mut game = GameWatch::default();
     let mut played = false;
     let updates = mistria_together::update::wanted();
@@ -319,6 +327,12 @@ fn supervise() -> Result<()> {
                 mistria_together::report::keep_last_game(&dirs);
             }
             if updates && mistria_together::update::apply() {
+                drop(only);
+                return start_again();
+            }
+            // `play` or an installer has put another one in our place.
+            if changed().is_some() && changed() != born {
+                drop(only);
                 return start_again();
             }
             if one_game && seen.elapsed() > GONE {
@@ -379,7 +393,8 @@ fn main() -> Result<()> {
     {
         return supervise();
     }
-    match cli.command {
+    match &cli.command {
+        Some(Command::Play { command }) => return mistria_together::play::play(command),
         Some(Command::UpdatePrepare) => return mistria_together::update::new_prepare(),
         Some(Command::UpdateApply) => return mistria_together::update::new_apply(),
         _ => {}
@@ -481,6 +496,7 @@ Its logs name the addresses you hosted or joined.",
         | Some(Command::Logs)
         | Some(Command::Host { .. })
         | Some(Command::Join { .. })
+        | Some(Command::Play { .. })
         | Some(Command::UpdatePrepare)
         | Some(Command::UpdateApply)
         | Some(Command::SteamTest { .. }) => unreachable!(),

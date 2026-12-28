@@ -126,6 +126,7 @@ function mt_screen(_id, _title, _width = MT_SCREEN_WIDTH) {
 // One full-width button, or `_cols` buttons side by side when called with
 // _col 0.._cols-1 (the last one ends the row).
 function mt_screen_button(_s, _label, _callback, _args = [], _col = 0, _cols = 1, _max_chars = 0) {
+    if (_s[$ "after_label"] == true) { _s.y += 4; _s.after_label = false; }
     var _gap = 6;
     var _inner = _s.width - 24;
     var _w = floor((_inner - _gap * (_cols - 1)) / _cols);
@@ -148,14 +149,19 @@ function mt_screen_button(_s, _label, _callback, _args = [], _col = 0, _cols = 1
 
 // A line of text; `_heading` draws a section heading in the header colour.
 function mt_screen_label(_s, _text, _heading = false) {
-    ANCHOR.text(_s.popup.backplate)
+    var _t = ANCHOR.text(_s.popup.backplate)
         .set_align(Align.Center, Align.TopIn)
         .set_y(_s.y)
         .set_lut(COMMON_LUT, _heading ? CommonLutIndex.Header : CommonLutIndex.Standard)
         .set_text_align(TextAlign.Center)
-        .set_key(mt_menu_text(mt_ui_fit(_text, floor(_s.width / 5))));
+        .set_key(mt_menu_text(string(_text)));
+    // By its width: letters differ.
+    for (var _n = string_length(_text) - 1; _n > 8 && _t.get_width() > _s.width - 20; _n--) {
+        _t.set_key(mt_menu_text(mt_ui_fit(_text, _n)));
+    }
+    _s.after_label = true;
     _s.y += 15;
-    array_push(__mt_rt().ui_page.items, { label: "text:" + string(_text), node: undefined });
+    mt_ui_page_add("text:" + string(_text), _t);
 }
 
 function mt_screen_done(_s) {
@@ -172,18 +178,22 @@ function mt_window(_id, _title) {
     _p.backplate.set_width(MT_WINDOW_WIDTH);
     _p.add_title(mt_menu_text(_title));
     _p.header.set_width(130).set_y(-10);
-    _p.backplate.set_height(MT_WINDOW_HEIGHT + 32).set_y(floor((MT_WINDOW_HEIGHT + 32) / 2) - 115);
+    // The title sticks out 10 above it. Centred, and lower on a small screen.
+    var _room = ANCHOR.screen_canvas.height;
+    var _high = min(MT_WINDOW_HEIGHT, _room - 50);
+    var _top = floor((_room - _high - 32 + 10) / 2);
+    _p.backplate.set_height(_high + 32).set_y(_top + floor((_high + 32) / 2) - floor(_room / 2));
     _p.mt_placed = true;
     _p.title.set_think_callback(mt_menu_place, [_p]);
     mt_menu_escape(_p);
     _p.spawn();
     mt_ui_page_begin(_id);
-    return { popup: _p, y: 14, width: MT_WINDOW_WIDTH, id: _id, list: undefined };
+    return { popup: _p, y: 14, width: MT_WINDOW_WIDTH, high: _high, id: _id, list: undefined };
 }
 
 // The list fills the window below what is already in it.
 function mt_window_list(_s) {
-    _s.list = create_scroller(_s.popup.backplate, Vec2(10, _s.y), Vec2(MT_WINDOW_WIDTH - 36, MT_WINDOW_HEIGHT - _s.y - 10));
+    _s.list = create_scroller(_s.popup.backplate, Vec2(10, _s.y), Vec2(MT_WINDOW_WIDTH - 36, _s.high - _s.y - 10));
     _s.list.subscribe_to_pilot(_s.popup.pilot);
     _s.list.outline.enable();
     return _s.list;
@@ -191,7 +201,7 @@ function mt_window_list(_s) {
 
 function mt_window_button(_s, _label, _callback, _args, _col, _cols) {
     var _b = mt_screen_button(_s, _label, _callback, _args, _col, _cols);
-    _b.set_y(MT_WINDOW_HEIGHT - 1);
+    _b.set_y(_s.high - 1);
     return _b;
 }
 
@@ -836,6 +846,17 @@ function mt_chat_open() {
     mt_text_input("Say something", "", 80, mt_chat_entered, [], mt_panel_open);
 }
 
+// The other players, for the panel.
+function mt_panel_people() {
+    var _rt = __mt_rt();
+    var _out = [];
+    for (var _i = 0; _i < array_length(_rt.peer_ids); _i++) {
+        var _peer = _rt.peers[$ string(_rt.peer_ids[_i])];
+        if (_peer != undefined) { array_push(_out, _peer); }
+    }
+    return mt_dev_people(_out);
+}
+
 function mt_panel_open(_unused = 0) {
     var _rt = __mt_rt();
     var _link = mt_menu_link();
@@ -850,27 +871,31 @@ function mt_panel_open(_unused = 0) {
     if (_mode == "off" && _rt.menu_mode != "off") { _mode = _rt.menu_mode; }
     if (_rt.online) {
         mt_screen_label(_s, (mt_is_host() ? "Hosting: " : "Playing on " + mt_peer_name(_rt.host_id) + "'s farm: ") + string(array_length(_rt.peer_ids) + 1) + "/8");
-        // Four lines fit: with more players the last one counts the rest.
-        var _others = array_length(_rt.peer_ids);
-        var _named = _others > 4 ? 3 : _others;
+        // As many lines as the screen has room for beside the buttons: the players
+        // first (the last line counts the rest), then the newest chat.
+        var _people = mt_panel_people();
+        var _chat = mt_chat_log();
+        var _couple = mt_couple_line();
+        var _rows = 3 + (_couple != undefined ? 1 : 0) - (mt_is_host() ? 0 : 1);
+        var _lines = floor((ANCHOR.screen_canvas.height - 8 - _s.y - 12 - _rows * 27) / 15);
+        var _said = min(array_length(_chat), 3, max(1, _lines - array_length(_people)));
+        var _others = array_length(_people);
+        var _named = _others <= _lines - _said ? _others : max(1, _lines - _said - 1);
         for (var _i = 0; _i < _named; _i++) {
-            var _peer = _rt.peers[$ string(_rt.peer_ids[_i])];
-            if (_peer == undefined) { continue; }
+            var _peer = _people[_i];
             mt_screen_label(_s, mt_ui_fit(_peer.name, 14) + (_peer.id == _rt.host_id ? " (host)" : "") + (_peer.ping >= 0 ? "  " + string(round(_peer.ping)) + " ms" : ""));
         }
         if (_others > _named) { mt_screen_label(_s, "and " + string(_others - _named) + " more"); }
         // The last chat lines, and a button to say something.
-        var _chat = mt_chat_log();
-        for (var _c = max(0, array_length(_chat) - 3); _c < array_length(_chat); _c++) {
+        for (var _c = array_length(_chat) - _said; _c < array_length(_chat); _c++) {
             mt_screen_label(_s, mt_ui_fit(_chat[_c].n, 10) + ": " + _chat[_c].m);
         }
-        if (mt_couple_line() != undefined) { mt_screen_button(_s, mt_couple_line(), mt_couple_open); }
+        if (_couple != undefined) { mt_screen_button(_s, _couple, mt_couple_open); }
         if (mt_is_host()) {
             // Through a relay the farm is not on this computer.
-            if (mt_steam().on && mt_config().relay == "") {
-                mt_screen_button(_s, "Invite friends", mt_steam_invite_open);
-            }
-            mt_screen_button(_s, "Say something", mt_chat_open);
+            var _invite = mt_steam().on && mt_config().relay == "";
+            if (_invite) { mt_screen_button(_s, "Invite friends", mt_steam_invite_open, [], 0, 2); }
+            mt_screen_button(_s, "Say something", mt_chat_open, [], _invite ? 1 : 0, _invite ? 2 : 1);
             mt_screen_button(_s, mt_world_state().st_paused ? "Resume game" : "Pause game", mt_menu_toggle_pause, [], 0, 2);
             mt_screen_button(_s, "Settings", mt_farm_settings_open, [], 1, 2);
         } else {
@@ -1083,7 +1108,13 @@ function mt_journal_tick() {
     var _j = ANCHOR.get_menu(Menu.Journal);
     if (_j == undefined || _j.close_requested || !_j.canvas.is_unlocked()) { return; }
     var _b = _j[$ "mt_button"];
-    if (_b != undefined && !_b.freed) { return; }
+    if (_b != undefined && !_b.freed) {
+        // The journal's pages own the controller's directions: a button of its own, one
+        // that no page uses. (Not where the player is choosing keys.)
+        var _set = ANCHOR.get_menu(Menu.Settings);
+        if ((_set == undefined || _set.active_page != "controls") && INPUT.take_press(InputId.Ride)) { mt_menu_open(); }
+        return;
+    }
     _b = ANCHOR.nine_slice(_j.canvas)
         .set_align(Align.Center, Align.BottomIn)
         .set_y(-6)
@@ -1091,6 +1122,7 @@ function mt_journal_tick() {
         .set_sprites_from_key("spr_ui_button")
         .add_text_label(mt_menu_text("Multiplayer"), COMMON_LUT, CommonLutIndex.Dark)
         .add_hover_outline()
+        .add_glyph(InputId.Ride)
         .set_tap_callback(mt_menu_open);
     _j.mt_button = _b;
 }

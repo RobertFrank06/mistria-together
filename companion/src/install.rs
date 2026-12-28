@@ -48,6 +48,20 @@ pub(crate) fn exe_name() -> &'static str {
 }
 
 /// The background companion's log; each `--instance` has its own.
+/// Held by the one supervising companion. A new one may wait for the one it replaces.
+pub fn only_supervisor() -> Option<std::fs::File> {
+    let dir = install_dir().ok()?;
+    std::fs::create_dir_all(&dir).ok()?;
+    let lock = std::fs::File::create(dir.join("supervisor.lock")).ok()?;
+    for _ in 0..50 {
+        if lock.try_lock().is_ok() {
+            return Some(lock);
+        }
+        std::thread::sleep(std::time::Duration::from_millis(100));
+    }
+    None
+}
+
 pub fn log_file(instance: Option<&str>) -> Option<PathBuf> {
     let name = match instance {
         Some(i) if !i.is_empty() => format!("companion_{i}.log"),
@@ -596,6 +610,9 @@ pub fn install() -> Result<Vec<String>> {
     autostart(&exe, true, &mut report)?;
     place_mod(&mut report);
     report.push("In the game: choose Multiplayer on the title screen to host or join.".into());
+    if let Some(line) = crate::play::launch_options() {
+        report.push(format!("To get updates before the game starts: in Steam, right-click Fields of Mistria > Properties > Launch Options, and paste this line:\n\n    {line}\n"));
+    }
     Ok(report)
 }
 
@@ -652,7 +669,7 @@ pub fn uninstall() -> Result<Vec<String>> {
         remove_status_files(&data);
     }
     match std::fs::remove_dir_all(&dir) {
-        Ok(()) => report.push("Background companion removed.".into()),
+        Ok(()) => report.push("Background companion removed. If its line is in the game's launch options in Steam, delete it there, or the game does not start.".into()),
         Err(e) => report.push(format!(
             "The background companion no longer starts at login, but its folder {} could not be deleted ({e}). Delete it by hand.",
             dir.display()

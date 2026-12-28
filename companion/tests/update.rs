@@ -200,6 +200,69 @@ fn an_update_goes_in_when_the_game_is_closed() {
     });
 }
 
+/// What Steam runs with `play %command%` as launch options.
+fn play(pc: &Pc) -> std::process::Output {
+    Command::new(pc.program())
+        .args(["play", "sh", "-c"])
+        .arg("cat \"$1\"; echo \"$2\"; exit 7")
+        .args(["game", "assets.zip", "-window --help"])
+        .current_dir(pc.game())
+        .env("HOME", pc.path("home"))
+        .env_remove("XDG_DATA_HOME")
+        .env_remove("XDG_CONFIG_HOME")
+        .env_remove("DBUS_SESSION_BUS_ADDRESS")
+        .env("LD_PRELOAD", "/nowhere/gameoverlayrenderer.so")
+        .env("MISTRIA_TOGETHER_GAME_PROCESS", format!("{GAME}4"))
+        .env(
+            "MISTRIA_TOGETHER_UPDATE_URL",
+            format!("file://{}", pc.path("latest.json").display()),
+        )
+        .env("MISTRIA_TOGETHER_MOMI", pc.path("momi"))
+        .output()
+        .unwrap()
+}
+
+#[test]
+fn play_updates_before_the_game_starts() {
+    let pc = Pc::new("#!/bin/sh\nsleep 0.1\necho modded > assets.zip\n", true);
+    let out = play(&pc);
+    let said = String::from_utf8_lossy(&out.stdout);
+    assert!(said.ends_with("modded\n-window --help\n"), "{said}");
+    assert_eq!(out.status.code(), Some(7), "the game's own end");
+    assert!(pc.is_new() && pc.version_in_mods().contains("99.0.0"));
+}
+
+#[test]
+fn play_starts_the_game_when_the_update_fails() {
+    for (momi, checksum) in [("#!/bin/sh\nexit 1\n", true), ("#!/bin/sh\n", false)] {
+        let pc = Pc::new(momi, checksum);
+        let out = play(&pc);
+        assert_eq!(out.status.code(), Some(7));
+        assert!(String::from_utf8_lossy(&out.stdout).ends_with("old-window --help\n"));
+        assert!(!pc.is_new());
+    }
+    // Offline.
+    let pc = Pc::new("#!/bin/sh\n", true);
+    std::fs::remove_file(pc.path("latest.json")).unwrap();
+    assert_eq!(play(&pc).status.code(), Some(7));
+}
+
+#[test]
+fn play_waits_for_an_installation_that_is_going_on() {
+    let pc = Pc::new("#!/bin/sh\nsleep 3\necho modded > assets.zip\n", true);
+    std::thread::scope(|s| {
+        let first = s.spawn(|| play(&pc));
+        wait_for("installation", &pc, 20, || {
+            std::fs::read_to_string(pc.ours().join("companion_play.log"))
+                .is_ok_and(|l| l.contains("installing"))
+        });
+        let second = play(&pc);
+        for out in [second, first.join().unwrap()] {
+            assert!(String::from_utf8_lossy(&out.stdout).ends_with("modded\n-window --help\n"));
+        }
+    });
+}
+
 #[test]
 fn a_failed_update_leaves_the_program_and_stops_trying() {
     let pc = Pc::new("#!/bin/sh\necho broken\nexit 1\n", true);

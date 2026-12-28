@@ -69,7 +69,10 @@ function mt_menu_place(_popup) {
     if (_popup[$ "mt_placed"] == true) { return; }
     _popup.mt_placed = true;
     var _h = _popup.backplate.get_height();
-    _popup.backplate.set_y(floor(_h / 2) - 113);
+    // Never past the lower edge: 720p and 1440p have 240 lines, 1080p 270.
+    var _room = ANCHOR.screen_canvas.height;
+    var _top = max(4, min(floor(_room / 2) - 113, _room - _h - 4));
+    _popup.backplate.set_y(_top + floor(_h / 2) - floor(_room / 2));
 }
 
 // The press that left a text input is not one for the page it leads back to.
@@ -194,7 +197,7 @@ function mt_menu_on_disconnect() {
     var _text = mt_farm_is_farmhand() ? "Leave the farm and go back to the title screen?" : "Stop the session?";
     if (mt_is_host() && _rt.online) {
         var _n = array_length(_rt.peer_ids);
-        _text = "This ends the session for " + string(_n) + (_n == 1 ? " player." : " players.");
+        if (_n > 0) { _text = "This ends the session for " + string(_n) + " other player" + (_n == 1 ? "." : "s."); }
     }
     var _what = mt_is_host() || _rt[$ "menu_mode"] == "host" ? "Stop hosting" : "Leave";
     mt_popup("disconnect_confirm", _what, _text, [["Cancel", mt_panel_open], [_what, mt_menu_do_disconnect]]);

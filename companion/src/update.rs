@@ -108,13 +108,68 @@ fn newest(description: &[u8]) -> Result<Option<Release>> {
     }))
 }
 
+/// A program of the system or of ours. Steam's own libraries, which `play` is
+/// started with, are not for it.
+fn command(program: impl AsRef<std::ffi::OsStr>) -> Command {
+    let mut c = Command::new(program);
+    c.env_remove("LD_PRELOAD")
+        .env_remove("LD_LIBRARY_PATH")
+        .stdin(Stdio::null());
+    c
+}
+
+/// Seconds that one download may take: little while the player waits for the game.
+const HURRY_ENV: &str = "MISTRIA_TOGETHER_UPDATE_SECONDS";
+static HURRY: AtomicBool = AtomicBool::new(false);
+
+fn hurry() -> Option<u32> {
+    let told = std::env::var(HURRY_ENV).ok().and_then(|s| s.parse().ok());
+    told.or(HURRY.load(Ordering::Relaxed).then_some(60))
+}
+
+/// Only one program prepares, and one installs, at a time.
+fn lock(name: &str) -> Result<std::fs::File> {
+    let dir = install::install_dir()?;
+    std::fs::create_dir_all(&dir)?;
+    Ok(std::fs::File::create(dir.join(name))?)
+}
+
+/// `play`: the player waits. A newer release goes in now if it is here soon.
+pub fn before_game() {
+    HURRY.store(true, Ordering::Relaxed);
+    // One that is being installed must be done before the game reads its files.
+    let Ok(busy) = lock("update-apply.lock") else {
+        return;
+    };
+    if busy.lock().is_err() {
+        return;
+    }
+    drop(busy);
+    if ready().is_none() {
+        prepare();
+    }
+    if let Some(version) = ready() {
+        println!("Installing Mistria Together {version}. The game starts in a moment.");
+        if cfg!(target_os = "linux") {
+            let _ = command("notify-send")
+                .args(["-a", "Mistria Together", "Mistria Together"])
+                .arg(format!(
+                    "Installing version {version}. The game starts in a moment."
+                ))
+                .stdout(Stdio::null())
+                .stderr(Stdio::null())
+                .status();
+        }
+        apply();
+    }
+}
+
 /// curl comes with Windows 10, macOS and every desktop Linux.
 fn curl(url: &str, seconds: u32) -> Command {
-    let mut c = Command::new("curl");
+    let mut c = command("curl");
     c.args(["-fsSL", "-A", "mistria-together", "--max-time"])
         .arg(seconds.to_string())
         .arg(url)
-        .stdin(Stdio::null())
         .stderr(Stdio::null());
     c
 }
@@ -131,7 +186,10 @@ fn fetch(url: &str, expected: &str, dest: &Path) -> Result<()> {
         return Ok(());
     }
     let part = dest.with_extension("part");
-    let ok = curl(url, 1800).arg("-o").arg(&part).status();
+    let ok = curl(url, hurry().unwrap_or(1800))
+        .arg("-o")
+        .arg(&part)
+        .status();
     let checked = ok.is_ok_and(|s| s.success()) && sha256(&part)? == expected;
     if !checked {
         let _ = std::fs::remove_file(&part);
@@ -149,12 +207,11 @@ fn unpack(archive: &Path, dir: &Path) -> Result<()> {
         .map(|r| Path::new(&r).join("System32").join("tar.exe"))
         .filter(|p| cfg!(windows) && p.is_file())
         .unwrap_or_else(|| "tar".into());
-    let tar = Command::new(program)
+    let tar = command(program)
         .arg("-xf")
         .arg(archive)
         .arg("-C")
         .arg(dir)
-        .stdin(Stdio::null())
         .status()?;
     ensure!(tar.success(), "could not unpack {}", archive.display());
     Ok(())
@@ -179,7 +236,13 @@ pub fn prepare() {
 
 fn try_prepare() -> Result<Option<String>> {
     let url = std::env::var(LATEST_ENV).unwrap_or_else(|_| LATEST.into());
-    let answer = curl(&url, 30).output().context("curl")?;
+    let one = lock("update-prepare.lock")?;
+    if one.try_lock().is_err() {
+        return Ok(None);
+    }
+    let answer = curl(&url, if hurry().is_some() { 5 } else { 30 })
+        .output()
+        .context("curl")?;
     ensure!(answer.status.success(), "GitHub did not answer");
     let dir = folder()?;
     let Some(new) = newest(&answer.stdout)? else {
@@ -205,10 +268,11 @@ fn try_prepare() -> Result<Option<String>> {
         let _ = std::fs::remove_file(&archive);
     }
     // The new release knows which MOMI it needs.
-    let ok = Command::new(&program)
-        .arg("update-prepare")
-        .stdin(Stdio::null())
-        .status()?;
+    let mut get_ready = command(&program);
+    if let Some(seconds) = hurry() {
+        get_ready.env(HURRY_ENV, seconds.to_string());
+    }
+    let ok = get_ready.arg("update-prepare").status()?;
     ensure!(ok.success(), "{} could not get ready", new.version);
     std::fs::write(dir.join("ready"), &new.version)?;
     Ok(Some(new.version))
@@ -240,6 +304,16 @@ pub fn shown() -> Option<String> {
 /// The game is closed: put the release in place that is ready. True: this program
 /// has been replaced.
 pub fn apply() -> bool {
+    if ready().is_none() {
+        return false;
+    }
+    let Ok(one) = lock("update-apply.lock") else {
+        return false;
+    };
+    // Whoever waited here finds nothing left to do.
+    if one.lock().is_err() {
+        return false;
+    }
     let Some(version) = ready() else {
         return false;
     };
@@ -253,9 +327,8 @@ pub fn apply() -> bool {
             .open(dir.join(format!("tries-{version}")))?;
         std::io::Write::write_all(&mut count, b"x")?;
         std::fs::remove_file(dir.join("ready"))?;
-        let out = Command::new(new_program(&version)?)
+        let out = command(new_program(&version)?)
             .arg("update-apply")
-            .stdin(Stdio::null())
             .output()?;
         ensure!(
             out.status.success(),
@@ -330,10 +403,9 @@ pub fn new_apply() -> Result<()> {
     install::install_mod_beside(&mods)?;
     let written = || std::fs::metadata(&archive).and_then(|m| m.modified()).ok();
     let before = written();
-    let out = Command::new(momi)
+    let out = command(momi)
         .current_dir(&game)
         .env("EXIT_ON_COMPLETE", "true")
-        .stdin(Stdio::null())
         .output()?;
     // It also ends well when it did not find the game.
     let changed = written() != before;

@@ -190,7 +190,7 @@ class Game:
         tail = self.name.rsplit("p", 1)[-1]
         return int(tail) if tail.isdigit() else 0
 
-    def start(self, mode="new", dev_name=None, customize=False):
+    def start(self, mode="new", dev_name=None, customize=False, size=None):
         # A new farmhand gets the character-creation screen only in scenarios
         # that ask for it (CUSTOMIZE = True); everywhere else it costs time.
         self.customize = customize
@@ -200,6 +200,8 @@ class Game:
                    MISTRIA_TOGETHER_BEACON_PORT=BEACON_PORT,
                    MISTRIA_TOGETHER_DEV_CUSTOMIZE="1" if customize else "0",
                    MISTRIA_TOGETHER_DEV_NAME=dev_name or f"P{self.number}")
+        if size:
+            env["MT_RIG_SIZE"] = size
         env["MISTRIA_TOGETHER_DEV_LOOK"] = str(self.number)
         self._start_companion("wb")
         self.proc = subprocess.Popen(
@@ -622,7 +624,7 @@ def run_scenario(module, players, keep=False, timeout=90, pool=None):
             g = Game(game_name)
             games.append(g)
             g.wipe()
-            g.start(mode, customize=customize)
+            g.start(mode, customize=customize, size=getattr(module, "SIZE", None))
         for g, mode in zip(games, modes):
             ready(g, mode)
         if getattr(module, "SETUP", None) == "farm":

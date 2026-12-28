@@ -60,6 +60,13 @@ run)
             -e 's/"window_x": [0-9]*/"window_x": 960/' -e 's/"window_y": [0-9]*/"window_y": 540/' \
             "$HOME/.local/share/FieldsOfMistria/settings.json" > "$RIG/$p/FieldsOfMistria/settings.json"
     fi
+    # MT_RIG_SIZE: the screen, for example 854x480 (as little room as 720p and 1440p
+    # give the menus) or 640x360.
+    size="${MT_RIG_SIZE:-960x540}"; W="${size%x*}"; H="${size#*x}"
+    if [ -f "$RIG/$p/FieldsOfMistria/settings.json" ]; then
+        sed -i -e "s/\"window_x\": [0-9]*/\"window_x\": $W/" -e "s/\"window_y\": [0-9]*/\"window_y\": $H/" \
+            "$RIG/$p/FieldsOfMistria/settings.json"
+    fi
     cd "$GAME"
     # Short of memory, the kernel must kill a rig game, never the desktop.
     echo 1000 2>/dev/null > /proc/self/oom_score_adj || true
@@ -74,7 +81,7 @@ run)
     done
     exec env -u SteamAppId -u SteamGameId -u SteamClientLaunch -u STEAM_RUNTIME \
         XDG_DATA_HOME="$RIG/$p" MISTRIA_TOGETHER_DEV="${MISTRIA_TOGETHER_DEV:-new}" "$@" HOME="$FAKE_HOME" \
-        gamescope --backend headless -W 960 -H 540 -- \
+        gamescope --backend headless -W "$W" -H "$H" -w "$W" -h "$H" -- \
         bwrap --dev-bind / / "${hide[@]}" --die-with-parent --chdir "$GAME" -- ./FieldsOfMistria
     ;;
 cmd)

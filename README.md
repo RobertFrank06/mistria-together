@@ -51,6 +51,8 @@ The program is not signed. Windows: **More info**, then **Run anyway**. macOS: *
 
 From version 1.7.1 on, updates install themselves: a new one is downloaded while you play and goes in when you close the game.
 
+To have them installed when you press Play instead, paste the line that the installer shows into Steam once: right-click the game > Properties > Launch Options. Steam then starts the game through Mistria Together, which updates first if there is something new. If you uninstall Mistria Together, delete that line too.
+
 ## Play
 
 - **Host:** title screen, **Multiplayer > Host**, pick your farm, **Play**.

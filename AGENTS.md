@@ -26,7 +26,7 @@ Finished review notes (N, R, V, X, Y findings) are in git history:
 | `1.6.2` | Y findings after 1.6.1 and the shared town rank (wire change: `MT_PROTO` 30 (also `hi` field `pl` and `gr` field `pd` for an unpaid shipping share, also item field `dpp`, `wo` field `dp`, `ms` field `o`, `hi` fields `gv` `mods`, `ps` fields `mn` `mt` and pose fields `mf` `mox` `moy` for a mount, `bx` `by` `bs` `bi` for a bobber, `fg` for Fire Breath, `pl` `pli` for a pet's coat), new game messages `mk`, `ch`, `ms`, `pk`, `tq`, `tg`, `bn`, `rg`, `rt`, `dc` decided by the host, `wu` field `sc`, `ft`, `an` fields `bt` `bw` `o`; everyone must update); tagged `v1.6.2` |
 | `1.6.3` | Steam stays open while the game is at the title (in `1.6.2` it closed after 15 s: no friends list, no joining) and is let go after the game closes (`supervise` in `main.rs`), a won mine fight stays won for the day, other players drawn 2 frames sooner (setting `draw_delay` replaces `smoothing_frames`), animals moved right after a world loads (no wire change: plays with `1.6.2`); tagged `v1.6.3` |
 | `1.7.0` | money, mines and town rank shared by default, animals traded and the house decorated by anyone, a new farm made in the Host tab is hosted by itself, simpler menus, the story and town quests played together, villagers and monsters in the same place (wire change: `MT_PROTO` 31, new game messages `aa` `ar` `ax` `de` `st` `qs` `qa` `rb` `sf` `vs` `mv` `mo` `mh` `pp` `cq` `cp`; everyone must update); tagged `v1.7.0` |
-| `1.7.1` | fixes after the first evening of real play: the helper works only while the game runs and comes back when it ended, farmhands no longer get stuck in the bed or a corner, the title's buttons fit, Escape everywhere, inviting from the journal, who can join, logs kept by themselves; updates install themselves; no F9 (no wire change: plays with `1.7.0`) |
+| `1.7.1` | fixes after the first evening of real play: the helper works only while the game runs and comes back when it ended, farmhands no longer get stuck in the bed or a corner, the title's buttons fit, Escape everywhere, inviting from the journal, who can join, logs kept by themselves; updates install themselves, before the game starts with a line in Steam's launch options; the menus fit at 720p and 1440p and work with a controller; no F9 (no wire change: plays with `1.7.0`) |
 
 ## Release checklist
 
@@ -249,6 +249,11 @@ files are read-only until you `chmod -R u+rwX` them.
   lost; `tools/gametest/lagproxy.py`). Scenarios that measure time closely can
   fail with it. `lag_play_together` always uses one; `spike_lag` (by name)
   measures how smoothly the other player is drawn over five connections.
+- The screen is 960x540, which gives the menus as much room (480x270) as 1080p.
+  720p and 1440p give 427x240: a scenario with `SIZE = "854x480"` (and `FRESH`) runs
+  there, or any with `MT_RIG_SIZE`. After a change to a page run `menus_by_mouse`,
+  `menus_by_mouse_720p` and `menus_by_controller`, and look at their pictures in
+  `<rig>/screenshots/mouse/`.
 - `MT_RIG_PHASES=1` prints each scenario's setup and connect time and each
   game's memory, and why a pooled game was replaced. The engine's own
   `--fps` option does not speed runs up much (two games share the CPU) and
