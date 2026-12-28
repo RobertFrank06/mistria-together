@@ -127,7 +127,7 @@ function mt_dev_reset(_cmd) {
     // registrations, the ipc folder and the title button.
     var _modules = ["farm", "money", "sync", "items", "bag", "arrive", "arrive_loc", "dev_no_step", "night", "mines", "progress", "story", "couple", "lying", "woke_side", "wed_ours", "naming", "mp",
         "session_password", "host_setup", "host_new", "join_addr", "ui_page", "ui_input", "menu_opening",
-        "host_error_shown", "flush_fail", "dev_fail_writes", "dev_fail_control", "control_wait", "dev_hold_apply", "dev_corrupt_batch", "dev_apply_throws", "dev_tick_throws", "tick_errors", "dev_ghost_draw_fails", "dev_chest_wait", "game_wake", "dev_lan", "dev_steam", "dev_people", "dev_update", "update_told", "steam_join_seen", "join_after", "beat_at", "beat_last", "session_access", "dev_esc", "text_escaped", "pending_join", "pending_friend_addr", "key_hint", "dev_keys", "dev_gv", "dev_mods", "mine_keep", "arena_won", "heard_frame", "batch_tries", "pose_all_frame", "money_seq", "tree_got", "rank_owed", "rank_got", "dev_lose_tree", "dev_lose_rank"];
+        "host_error_shown", "flush_fail", "dev_fail_writes", "dev_fail_control", "control_wait", "dev_hold_apply", "dev_corrupt_batch", "dev_apply_throws", "dev_tick_throws", "tick_errors", "dev_ghost_draw_fails", "dev_chest_wait", "game_wake", "dev_lan", "dev_steam", "dev_people", "dev_update", "update_told", "steam_join_seen", "join_after", "beat_at", "beat_last", "session_access", "dev_esc", "text_escaped", "pending_join", "pending_friend_addr", "key_hint", "dev_keys", "dev_gv", "dev_mods", "mine_keep", "arena_won", "heard_frame", "batch_tries", "pose_all_frame", "money_seq", "tree_got", "rank_owed", "rank_got", "dev_lose_tree", "dev_lose_rank", "dev_slow"];
     for (var _m = 0; _m < array_length(_modules); _m++) {
         if (struct_exists(_rt, _modules[_m])) { struct_remove(_rt, _modules[_m]); }
     }
@@ -2352,6 +2352,12 @@ function mt_dev_run(_cmd) {
             ANCHOR.spawn_menu(Menu.Journal).set_active_sub_menu(Menu.Settings);
             ANCHOR.tap_node(ANCHOR.get_menu(Menu.Settings).categories.exit_cat);
             break;
+        case "slow":
+            // Play as on a slow computer: at least `ms` a frame, up and down by `swing`.
+            if (__mt_rt()[$ "dev_slow"] == undefined) { __mt_rt().dev_slow = { ms: 0, swing: 0, last: get_timer(), fps: 60 }; }
+            if (is_numeric(_cmd[$ "ms"])) { __mt_rt().dev_slow.ms = _cmd.ms; __mt_rt().dev_slow.swing = _cmd[$ "swing"] ?? 0; }
+            _val = { fps: __mt_rt().dev_slow.fps };
+            break;
         case "trace":
             // Dump and clear the motion trace.
             mt_ipc_write("dev_trace.json", json_stringify({ trace: _dev.trace }));
@@ -2426,6 +2432,15 @@ function mt_dev_tick() {
     if (!_dev.enabled) { return; }
     var _rt = __mt_rt();
     if (_rt.dir == undefined) { return; }
+
+    // A slow computer: every frame takes at least this long.
+    var _slow = _rt[$ "dev_slow"];
+    if (_slow != undefined) {
+        var _until = _slow.last + 1000 * (_slow.ms + (_slow.swing > 0 ? _slow.swing * sin(_rt.frame / 15) : 0));
+        while (_slow.ms > 0 && get_timer() < _until) { }
+        _slow.fps = lerp(_slow.fps, 1000000 / max(1, get_timer() - _slow.last), 0.05);
+        _slow.last = get_timer();
+    }
 
     if (_dev.move != undefined && instance_exists(obj_ari)) {
         obj_ari.x += _dev.move.dx;

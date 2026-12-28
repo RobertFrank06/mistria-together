@@ -35,7 +35,7 @@ def run(session):
     until(lambda: not tree(host, x, y)["ready"], "the host to see the tree used", 15)
     h = tree(host, x, y, shake=True)
     expect(not h["shook"], f"the host cannot shake it again the same day ({h})")
-    until(lambda: coins(host) >= 10, "the host to see the coins", 15)
+    until(lambda: coins(host) >= 9, "the host to see the coins", 15)   # one may be drawn in at once
     time.sleep(3)
     for g in (host, guest):
         cs = [i for i in g.cmd({"cmd": "items_near"})["items"] if i["item"] == "tree_coin"]

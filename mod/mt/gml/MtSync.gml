@@ -2234,6 +2234,12 @@ function mt_sync_on_message(_peer, _t, _d) {
             }
             // Changes reach a guest through the host only.
             if (_peer.id != _rt.host_id) { break; }
+            // Gone for the host, and broken here too without having been told yet: the
+            // host takes back what fell out of it here (before its number is known).
+            if (_t == "wd" && _s.adopted && _s.grid != undefined && _s.grid == GRID && is_numeric(_d[$ "x"]) && is_numeric(_d[$ "y"])
+                && mt_sync_find_by_root(GRID, _d.x, _d.y, mt_sync_msg_tree(_d)) == undefined) {
+                try { mt_sync_tell_own(_s, _d); } catch (_eo) { mmapi_warn_rate_limited("mt_sync_own", MT_MOD, "could not tell an own change first: " + string(_eo)); }
+            }
             if (is_numeric(_d[$ "n"])) { _s.seen = max(_s.seen, _d.n); }
             // A guest that has not loaded the host's world yet has nothing
             // these changes could apply to.

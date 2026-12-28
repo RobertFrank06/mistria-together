@@ -12,7 +12,6 @@ in [AGENTS.md](AGENTS.md). A finished task is deleted from here.
 
 - Loading the farm still stops a farmhand's game for about 0.15 s, each morning and when a
   building is done.
-- On a slow computer the other player probably moves late and unevenly.
 
 ## Not tested yet
 

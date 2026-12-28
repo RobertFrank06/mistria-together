@@ -77,7 +77,7 @@ def run(session):
     other = guest if keeper is host else host
     keeper.cmd({"cmd": "ui_open", "page": "journal"})
     keeper.wait(lambda s: s["paused"], "the keeper in a menu", 10)
-    until(lambda: monsters(other)[0]["ow"] == me[other] and not monsters(other)[0]["rest"], "the other player's game to take the monster", 5)
+    until(lambda: play_on(other) and monsters(other)[0]["ow"] == me[other] and not monsters(other)[0]["rest"], "the other player's game to take the monster", 5)
     keeper.cmd({"cmd": "ui_escape"})
     keeper.wait(lambda s: not s["paused"], "the menu closed", 10)
     same(session, "one keeper again", 1)

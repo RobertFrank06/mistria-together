@@ -28,7 +28,7 @@ def run(session):
     host, guest = session.all
     expect_same_world(session.all, "near", timeout=10)
     targets = sturdy_objects(host)
-    expect(len(targets) >= 3, f"three sturdy objects near the start ({len(targets)})")
+    expect(len(targets) >= 5, f"sturdy objects near the start ({len(targets)})")
     time.sleep(3)
 
     # The host first; the farmhand has not heard of it.
@@ -46,7 +46,7 @@ def run(session):
 
     # Both within the same moment.
     n = 1
-    for x, y in targets[1:3]:
+    for x, y in targets[1:7]:
         ts = [threading.Thread(target=g.cmd, args=({"cmd": "fell", "x": x, "y": y, "item": ITEM},)) for g in session.all]
         [t.start() for t in ts]
         [t.join() for t in ts]
