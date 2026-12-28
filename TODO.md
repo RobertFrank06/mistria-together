@@ -16,6 +16,10 @@ V, X and Y: `git show 2628117:HANDOFF.md`).
 
 ## 1. Next
 
+- **1.7.1 on both computers.** Check on Windows that the helper starts with the
+  game and ends with it, and that a friend's farm can be joined; why it was off
+  there in 1.7.0 is not known (its `companion.log` would show it).
+
 - **After sharing the story and the town (1.7.0):** play the main story through with
   two people; the rig only checks single scenes. Left over: what a monster throws
   is seen by one player only, the mimic and rock stack are each game's own.

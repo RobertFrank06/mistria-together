@@ -1,4 +1,4 @@
-"""Text chat (decision 6): a line typed in the Multiplayer panel (F9) reaches
+"""Text chat (decision 6): a line typed in the Multiplayer panel reaches
 the other players, who see it as a toast and in the panel's last lines."""
 from gametest import expect, until
 

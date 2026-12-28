@@ -83,7 +83,7 @@ function mt_night_on_interact(_node) {
         if (!is_home_location(CURRENT_LOCATION_ID) || !requirements_pass(Requirement.Sleep)) { return undefined; }
         var _n = mt_night_state();
         if (_n.bed || _n.held) { return true; }
-        var _popup = popup_creator("misc_local/bed", "misc_local/go_to_sleep");
+        var _popup = mt_menu_escape(popup_creator("misc_local/bed", "misc_local/go_to_sleep"));
         _popup.create_button("misc_local/cancel");
         _popup.create_button("misc_local/sleep", mt_night_go_bed, [_node]);
         _popup.spawn();
@@ -158,7 +158,7 @@ function mt_night_show_popup() {
         return;
     }
     _n.popup_text = _text;
-    var _popup = popup_creator(mt_menu_text("In bed"), mt_menu_text(_n.popup_text));
+    var _popup = mt_menu_escape(popup_creator(mt_menu_text("In bed"), mt_menu_text(_n.popup_text)));
     _popup.create_button(mt_menu_text("Get up"), mt_night_get_up);
     // Low on the screen: whoever lies in the bed is in its middle.
     _popup.backplate.set_y(68);
@@ -437,7 +437,7 @@ function mt_night_on_new_day(_ctx) {
 function mt_night_morning_popup() {
     var _popup = undefined;
     try {
-        _popup = popup_creator(mt_menu_text("Good morning"), mt_menu_text("Waiting for the host's morning..."));
+        _popup = mt_menu_escape(popup_creator(mt_menu_text("Good morning"), mt_menu_text("Waiting for the host's morning...")));
         _popup.create_button(mt_menu_text("OK"));
         _popup.spawn();
     } catch (_e) { _popup = undefined; }

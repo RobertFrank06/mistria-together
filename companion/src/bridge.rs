@@ -60,8 +60,8 @@ pub enum OutMsg {
 pub struct Control {
     #[serde(default)]
     pub seq: f64,
-    /// "off", "host" or "join"; "query" and "invite" ask for something beside
-    /// the session.
+    /// "off", "host" or "join"; "query", "invite" and "access" ask for something
+    /// beside the session.
     #[serde(default)]
     pub mode: String,
     #[serde(default)]
@@ -74,6 +74,10 @@ pub struct Control {
     /// this machine ("" = host here).
     #[serde(default)]
     pub relay: String,
+    /// With mode "host", or alone with mode "access": "invite" lets only invited
+    /// Steam friends in; anything else, every friend.
+    #[serde(default)]
+    pub access: String,
     /// With mode "query": echoed with the answer, so the game can tell it from
     /// the answer to an earlier question.
     #[serde(default)]
@@ -134,6 +138,7 @@ impl SteamView {
                     "addr": crate::steam::address(f.id),
                     "name": f.name,
                     "playing": f.playing,
+                    "online": f.online,
                     "farm": f.farm,
                     "locked": f.locked,
                 })
@@ -472,6 +477,13 @@ impl Bridge {
             if self.control_seen[i].as_deref() == Some(text.as_str()) {
                 continue;
             }
+            // The choice an earlier game left behind counts only once a game is
+            // there: nobody hosts because the computer was switched on.
+            if self.control_seen[i].is_none() && self.adopt_control && c.info.is_none() {
+                self.active_until
+                    .get_or_insert_with(|| Instant::now() + ACTIVE_WINDOW);
+                continue;
+            }
             self.control_seen[i] = Some(text.clone());
             self.active_until = Some(Instant::now() + ACTIVE_WINDOW);
             if first && !self.adopt_control {
@@ -639,13 +651,6 @@ impl Bridge {
                         json: entry.d.get().to_owned(),
                     },
                     -3 => match serde_json::from_str::<serde_json::Value>(entry.d.get()) {
-                        Ok(v) if v.get("t").and_then(|t| t.as_str()) == Some("logs") => {
-                            // W2: the game's "Copy logs for a bug report". The
-                            // answer is a file the game picks up: report.json.
-                            let ipc = p.info.dir.clone();
-                            std::thread::spawn(move || write_report_for_game(&ipc));
-                            continue;
-                        }
                         Ok(v) => OutMsg::Link(v),
                         Err(_) => continue,
                     },
@@ -858,26 +863,6 @@ pub fn host_addresses() -> Vec<String> {
         out.push(format!("{ip} (same network)"));
     }
     out
-}
-
-/// Write the bug report for the game whose exchange folder is `ipc`
-/// (`<data>/mod_data/mistria_together/ipc[_<instance>]`) and leave the answer
-/// in `report.json` there: `{ ok, path }` or `{ ok: false, error }`.
-fn write_report_for_game(ipc: &Path) {
-    let data = ipc.parent().and_then(Path::parent).and_then(Path::parent);
-    let instance = ipc
-        .file_name()
-        .and_then(|n| n.to_str())
-        .and_then(|n| n.strip_prefix("ipc_"))
-        .map(str::to_owned);
-    let answer = match data {
-        Some(d) => match crate::report::write(&[d.to_path_buf()], instance.as_deref()) {
-            Ok(path) => serde_json::json!({ "ok": true, "path": path.display().to_string() }),
-            Err(e) => serde_json::json!({ "ok": false, "error": format!("{e:#}") }),
-        },
-        None => serde_json::json!({ "ok": false, "error": "unknown game folder" }),
-    };
-    let _ = write_atomic(ipc, "report.json", answer.to_string().as_bytes());
 }
 
 #[cfg(test)]

@@ -37,6 +37,8 @@ const RESULT_LIMIT_EXCEEDED: c_int = 25;
 const FRIEND_IMMEDIATE: c_int = 4;
 
 const JOIN_REQUESTED: c_int = 337;
+/// Steam itself is closing (`SteamShutdown_t`).
+const STEAM_CLOSES: c_int = 704;
 const SESSION_REQUEST: c_int = 1251;
 const SESSION_FAILED: c_int = 1252;
 /// Where `SteamNetConnectionInfo_t` holds the reason and its text.
@@ -180,8 +182,13 @@ struct Shared {
     app: u64,
     /// Players this side has written to: their answers are welcome.
     dialed: Mutex<HashSet<u64>>,
-    /// Friends may connect.
+    /// A farm is open.
     open: AtomicBool,
+    /// Only to friends who were invited.
+    invite_only: AtomicBool,
+    invited: Mutex<HashSet<u64>>,
+    /// Steam said that it closes.
+    closing: AtomicBool,
 }
 
 struct Link(std::sync::RwLock<Option<Shared>>);
@@ -318,8 +325,10 @@ impl Shared {
                 };
                 let friend =
                     unsafe { (self.api.has_friend)(self.api.friends, from, FRIEND_IMMEDIATE) };
+                let asked = !self.invite_only.load(Ordering::Relaxed)
+                    || self.invited.lock().unwrap().contains(&from);
                 let welcome = self.dialed.lock().unwrap().contains(&from)
-                    || (friend && self.open.load(Ordering::Relaxed));
+                    || (friend && asked && self.open.load(Ordering::Relaxed));
                 unsafe {
                     if welcome {
                         (self.api.accept)(self.api.messages, &identity);
@@ -328,7 +337,7 @@ impl Shared {
                     }
                 }
                 if !welcome {
-                    log!("steam: turned away a player who is not a friend, or came while no farm is open");
+                    log!("steam: turned away a player: not a friend, not invited, or no farm is open");
                 }
             }
             SESSION_FAILED => {
@@ -347,6 +356,7 @@ impl Shared {
                 unsafe { (self.api.close)(self.api.messages, &identity) };
                 let _ = events.send(Event::Lost(from));
             }
+            STEAM_CLOSES => self.closing.store(true, Ordering::Relaxed),
             JOIN_REQUESTED => {
                 // The friend's number, then what they published to connect to.
                 let connect = data.get(8..).map(text_in).unwrap_or_default();
@@ -408,6 +418,9 @@ impl Steam {
             app: app.parse().map_err(|_| anyhow!("bad app id {app}"))?,
             dialed: Default::default(),
             open: AtomicBool::new(false),
+            invite_only: AtomicBool::new(false),
+            invited: Default::default(),
+            closing: AtomicBool::new(false),
         }))));
         let (events, receiver) = mpsc::unbounded_channel();
         let joins = Joins::default();
@@ -445,10 +458,16 @@ impl Steam {
         self.link.0.read().unwrap().as_ref().map(f)
     }
 
-    /// Show friends the open farm ("Join Game" appears), or close it.
-    pub fn set_farm(&self, farm: Option<&str>, locked: bool) {
+    /// Show friends the open farm ("Join Game" appears), or close it. One for
+    /// invited friends only is open, but not shown.
+    pub fn set_farm(&self, farm: Option<&str>, locked: bool, invite_only: bool) {
         self.with(|s| {
             s.open.store(farm.is_some(), Ordering::Relaxed);
+            s.invite_only.store(invite_only, Ordering::Relaxed);
+            if farm.is_none() {
+                s.invited.lock().unwrap().clear();
+            }
+            let farm = farm.filter(|_| !invite_only);
             let clean: String = farm
                 .unwrap_or_default()
                 .chars()
@@ -501,8 +520,17 @@ impl Steam {
     /// Send a friend an invitation to this player's farm.
     pub fn invite(&self, friend: u64) -> bool {
         let connect = CString::new(address(self.me)).unwrap_or_default();
-        self.with(|s| unsafe { (s.api.invite)(s.api.friends, friend, connect.as_ptr()) })
-            .unwrap_or(false)
+        self.with(|s| {
+            s.invited.lock().unwrap().insert(friend);
+            unsafe { (s.api.invite)(s.api.friends, friend, connect.as_ptr()) }
+        })
+        .unwrap_or(false)
+    }
+
+    /// Steam is closing: whatever is asked of it now fails.
+    pub fn closing(&self) -> bool {
+        self.with(|s| s.closing.load(Ordering::Relaxed))
+            .unwrap_or(true)
     }
 
     /// Addresses the player chose with "Join Game" or by taking an invitation.
@@ -540,6 +568,7 @@ struct Door {
     /// The game is running, so Steam may be open.
     game: bool,
     farm: Option<Farm>,
+    invite_only: bool,
     invites: Vec<u64>,
     tunnel: Option<Arc<Tunnel>>,
 }
@@ -567,6 +596,11 @@ pub fn want(game: bool, farm: Option<Farm>) {
     });
 }
 
+/// Who may join: every friend, or only the invited ones.
+pub fn invite_only(only: bool) {
+    door(|d| d.invite_only = only);
+}
+
 pub fn invite(addr: &str) {
     if let Some(id) = parse_address(addr) {
         door(|d| d.invites.push(id));
@@ -583,7 +617,7 @@ pub async fn gate(player: u64) -> Result<std::net::SocketAddr> {
 
 /// The friend in a command line of the game. Steam adds what the friend's farm
 /// published when "Join Game" or an invitation has to start the game first.
-#[cfg_attr(not(target_os = "linux"), allow(dead_code))]
+#[cfg_attr(not(any(target_os = "linux", windows)), allow(dead_code))]
 fn launched_for(command_line: &[u8]) -> Option<String> {
     let mut args = command_line
         .split(|b| *b == 0)
@@ -617,8 +651,30 @@ fn launch_join() -> Option<String> {
         })
 }
 
+#[cfg(windows)]
+fn launch_join() -> Option<String> {
+    // No window for it, and no "steam:" in the question, which is a command line too.
+    const NO_WINDOW: u32 = 0x0800_0000;
+    use std::os::windows::process::CommandExt;
+    let out = std::process::Command::new("powershell")
+        .args(["-NoProfile", "-NonInteractive", "-Command"])
+        .arg("Get-CimInstance Win32_Process -Filter \"Name='FieldsOfMistria.exe'\" | Where-Object { ((Get-Date) - $_.CreationDate).TotalSeconds -lt 180 } | ForEach-Object { [Console]::WriteLine($_.CommandLine) }")
+        .stdin(std::process::Stdio::null())
+        .creation_flags(NO_WINDOW)
+        .output()
+        .ok()?;
+    launched_for(&windows_arguments(&String::from_utf8_lossy(&out.stdout)))
+}
+
+/// A Windows command line split at spaces and quotes, as Linux gives it. The
+/// friend's address has no spaces, which is all that matters here.
+#[cfg_attr(not(windows), allow(dead_code))]
+fn windows_arguments(line: &str) -> Vec<u8> {
+    line.replace([' ', '"', '\r', '\n'], "\0").into_bytes()
+}
+
 /// Other systems do not show another program's command line this simply.
-#[cfg(not(target_os = "linux"))]
+#[cfg(not(any(target_os = "linux", windows)))]
 fn launch_join() -> Option<String> {
     None
 }
@@ -637,7 +693,9 @@ pub async fn run(published: crate::bridge::SharedPublished) {
     }
     let mut closed: Option<tokio::time::Instant> = None;
     let mut open: Option<(Steam, Arc<Tunnel>)> = None;
-    let mut shown: Option<Farm> = None;
+    let mut shown: Option<(Farm, bool)> = None;
+    // The game's process was there, so that its end can be told at once.
+    let mut process = false;
     let mut next_try = tokio::time::Instant::now();
     let mut told = String::new();
     let mut joins = 0u32;
@@ -646,8 +704,34 @@ pub async fn run(published: crate::bridge::SharedPublished) {
     loop {
         tokio::time::sleep(Duration::from_millis(250)).await;
         turn = turn.wrapping_add(1);
-        let (game, farm, invites) =
-            door(|d| (d.game, d.farm.clone(), std::mem::take(&mut d.invites)));
+        let (game, farm, invites) = door(|d| {
+            let farm = d.farm.clone().map(|f| (f, d.invite_only));
+            (d.game, farm, std::mem::take(&mut d.invites))
+        });
+
+        if open.is_some() && turn.is_multiple_of(2) {
+            match crate::process::game_runs() {
+                Some(true) => process = true,
+                Some(false) if process => {
+                    // Steam starts the game again only after this program let go.
+                    door(|d| d.tunnel = None);
+                    let closing = open.take();
+                    let _ = tokio::task::spawn_blocking(move || drop(closing)).await;
+                    log!("steam: closed, the game has ended; starting afresh");
+                    std::process::exit(LET_GO);
+                }
+                _ => {}
+            }
+        }
+        if open.as_ref().is_some_and(|(steam, _)| steam.closing()) {
+            log!("steam: it is closing; trying again when it is back");
+            door(|d| d.tunnel = None);
+            published.lock().unwrap().steam = Default::default();
+            let closing = open.take();
+            let _ = tokio::task::spawn_blocking(move || drop(closing)).await;
+            shown = None;
+            next_try = tokio::time::Instant::now() + RETRY;
+        }
 
         if !game {
             started = false;
@@ -712,17 +796,18 @@ pub async fn run(published: crate::bridge::SharedPublished) {
         if farm != shown {
             log!(
                 "steam: {}",
-                if farm.is_some() {
-                    "friends can see the farm"
-                } else {
-                    "the farm is no longer shown"
+                match &farm {
+                    Some((_, false)) => "friends can see the farm",
+                    Some((_, true)) => "the farm is open to invited friends",
+                    None => "the farm is no longer shown",
                 }
             );
             steam.set_farm(
-                farm.as_ref().map(|f| f.name.as_str()),
-                farm.as_ref().is_some_and(|f| f.locked),
+                farm.as_ref().map(|(f, _)| f.name.as_str()),
+                farm.as_ref().is_some_and(|(f, _)| f.locked),
+                farm.as_ref().is_some_and(|(_, only)| *only),
             );
-            tunnel.host(farm.as_ref().map(|f| f.port));
+            tunnel.host(farm.as_ref().map(|(f, _)| f.port));
             shown = farm;
         }
         for friend in invites {
@@ -732,7 +817,12 @@ pub async fn run(published: crate::bridge::SharedPublished) {
         }
         let mut chosen = steam.take_joins();
         if !std::mem::replace(&mut started, true) {
-            chosen.extend(launch_join());
+            // Asking Windows takes a second or two.
+            chosen.extend(
+                tokio::task::spawn_blocking(launch_join)
+                    .await
+                    .unwrap_or_default(),
+            );
         }
         for addr in chosen {
             log!("steam: asked to join {addr}");
@@ -742,13 +832,17 @@ pub async fn run(published: crate::bridge::SharedPublished) {
             p.steam.join_n = joins;
         }
         if turn.is_multiple_of(4) {
-            let mut friends: Vec<Friend> = steam
-                .friends()
-                .into_iter()
-                .filter(|f| f.online || f.playing)
-                .collect();
-            friends.sort_by_key(|f| (f.farm.is_none(), !f.playing, f.name.to_lowercase()));
-            friends.truncate(100);
+            // The offline ones too: an invitation waits for them in Steam.
+            let mut friends = steam.friends();
+            friends.sort_by_cached_key(|f| {
+                (
+                    f.farm.is_none(),
+                    !f.playing,
+                    !f.online,
+                    f.name.to_lowercase(),
+                )
+            });
+            friends.truncate(200);
             let mut p = published.lock().unwrap();
             p.steam.on = true;
             p.steam.friends = friends;
@@ -788,6 +882,11 @@ mod tests {
             assert_eq!(launched_for(&line(&[game])), None);
             assert_eq!(launched_for(&line(&[game, "steam:12"])), None);
         }
+        let windows = r#""C:\Program Files\FieldsOfMistria.exe" steam:76561197960287930"#;
+        assert_eq!(
+            launched_for(&windows_arguments(windows)).as_deref(),
+            Some(friend)
+        );
         // Another program that only names a friend.
         assert_eq!(
             launched_for(&line(&["mistria-together", "steam-test", "--to", friend])),

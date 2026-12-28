@@ -1082,7 +1082,7 @@ function mt_progress_guard_romance(_ctx) {
 
 
 // --- text chat (decision 6) ---------------------------------------------------------------------
-// A line from the Multiplayer panel (F9): shown to everyone as a toast and kept
+// A line from the Multiplayer panel (in the journal): shown to everyone as a toast and kept
 // (the last five) in the panel.
 
 function mt_chat_log() {

@@ -58,7 +58,7 @@ To update, do steps 2 to 4 again.
 
 You see each other under **Friends** if you are friends on Steam, and under **Local** on the same network. Otherwise the host's address works with **Add server** ([help](docs/HELP.md#troubleshooting)).
 
-`F9` opens the multiplayer panel while you play: who is here, invite, chat, pause, leave.
+While you play, open the journal and press **Multiplayer**: who is here, invite friends, chat, pause, leave.
 
 > Joining through Steam is new and has not been tried between two real accounts yet. On Linux it needs the native version of the game.
 
@@ -86,7 +86,7 @@ The day ends when everyone is in bed, and two of you fit in one. You can also ma
 
 - [Help](docs/HELP.md): problems, settings, playing without Steam, uninstall
 - [How it works and how to build it](docs/BUILDING.md)
-- Found a bug? Open an [issue](https://github.com/RobertFrank06/mistria-together/issues) with the file from **Settings > Multiplayer > Logs for a bug report**.
+- Found a bug? Open an [issue](https://github.com/RobertFrank06/mistria-together/issues) with the [logs of that game](docs/HELP.md#logs).
 
 ## License
 

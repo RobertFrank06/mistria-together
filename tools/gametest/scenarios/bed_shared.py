@@ -34,6 +34,7 @@ def run(session):
     until(lambda: not guest.cmd(L)["lying"], "the farmhand to get up", 5)
     expect(abs(guest.cmd(L)["x"] - x0) < 16 and not guest.cmd(L)["asleep"], "and stands where it stood")
     settle(guest)
+    until(lambda: not any(o["asleep"] for o in host.cmd(L)["others"]), "the host to see it up again", 10)
     c0 = cal(host)
     guest.cmd({"cmd": "bed", "action": "sleep"})
     host.cmd({"cmd": "bed", "action": "sleep"})
@@ -56,4 +57,6 @@ def run(session):
     for g in session.all:
         settle(g, 60)
         expect_equal(g.state()["tick_errors"], {}, f"no errors on {g.name}")
-        expect(not g.cmd(L)["lying"] and not g.cmd(L)["asleep"], f"{g.name} is up")
+        t0 = time.time()     # the game's own waking up takes a moment
+        until(lambda: not g.cmd(L)["lying"] and not g.cmd(L)["asleep"], f"{g.name} is up", 8)
+        print(f"    {g.name} got up {time.time() - t0:.1f} s after the world was there")

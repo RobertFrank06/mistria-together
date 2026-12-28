@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 //
 // Hosting and joining use the game's native menu choices: Multiplayer from the
-// title screen, and F9 while playing.
+// title screen, and Multiplayer in the journal (Escape) while playing.
 // The choice is written to <ipc dir>/control.json, which the background
 // companion obeys; what the companion knows (its state, and the games it has
 // found on the local network) comes back in link.json.
@@ -54,6 +54,7 @@ function mt_menu_set(_mode, _addr = "") {
         // remembered for that address.
         password: _mode == "host" ? (_rt[$ "session_password"] ?? "") : mt_join_password(_addr),
         relay: _mode == "host" ? _cfg.relay : "",
+        access: _mode == "host" ? (_rt[$ "session_access"] ?? "friends") : "",
     }));
     _rt.menu_mode = _mode;
     if (_mode == "join") { _rt.join_addr = _addr; }
@@ -71,30 +72,36 @@ function mt_menu_place(_popup) {
     _popup.backplate.set_y(floor(_h / 2) - 113);
 }
 
-// List-style menu: placed as above, and Escape (or a controller's back button) closes it.
-function mt_menu_list(_title) {
-    var _menu = new MultipleChoicePopup(_title);
-    _menu.popup.title.set_think_callback(mt_menu_list_think, [_menu.popup]);
-    return _menu;
+// The press that left a text input is not one for the page it leads back to.
+function mt_text_escaped() {
+    var _at = __mt_rt()[$ "text_escaped"];
+    return _at != undefined && get_timer() - _at < 100000;
 }
 
-function mt_menu_list_think(_popup) {
-    mt_menu_place(_popup);
-    if (!_popup.canvas.is_unlocked() || ANCHOR.get_menu(Menu.Popup) != _popup) { return; }
-    if (!INPUT.take_press(InputId.MenuBack)) { return; }
-    _popup.lock();
-    new_chain()
-        .append(LinkId.Ease, new Ease(EaseId.QuartOut, 1, 0, 12), function(_, a, popup) {
-            popup.canvas.set_alpha(a);
-        }, [_popup])
-        .append(LinkId.Function, function(popup) { popup.close(); }, [_popup]);
+// Escape (or a controller's back button) presses a page's Back, Close or Cancel
+// button (`mt_back`, else the first one), so it goes back one page. In place of the
+// game's own listener, which takes the key first and only closes the popup.
+function mt_menu_escape(_popup) {
+    // One that is fading out still swallows every key, also the next Escape.
+    for (var _i = 0; _i < ANCHOR.open_menus.count(); _i++) {
+        var _m = ANCHOR.open_menus.get(_i);
+        if (_m != _popup && _m.type == Menu.Popup && _m.close_requested) { _m.mutes_input = false; }
+    }
+    _popup.run_exit_listening = method(_popup, function() {
+        GLYPH_GUIDE.set_input(InputId.MenuBack, "misc_local/back");
+        if (!self.canvas.is_unlocked() || !INPUT.take_press(InputId.MenuBack)) { return; }
+        if (mt_text_escaped()) { return; }
+        var _b = self[$ "mt_back"] ?? (self.buttons.count() > 0 ? self.buttons.first() : undefined);
+        if (_b != undefined && !_b.freed) { ANCHOR.tap_node(_b); } else { self.close(); }
+    });
+    return _popup;
 }
 
 // A text popup with buttons (first button = Escape): placed like the lists.
 function mt_menu_text_popup(_title, _text) {
     var _popup = popup_creator(_title, _text);
     _popup.title.set_think_callback(mt_menu_place, [_popup]);
-    return _popup;
+    return mt_menu_escape(_popup);
 }
 
 function mt_menu_notice(_title, _text) {
@@ -126,6 +133,8 @@ function mt_menu_open(_unused = undefined) {
     // Pressed twice. A time and not a flag: leaving the world drops the check
     // below, and the button must not stay dead for it.
     if (_rt[$ "menu_opening"] != undefined && get_timer() - _rt.menu_opening < MT_MENU_CHECK_MAX) { return; }
+    // The title screen looks at the helper once a second: seen just now, no need to wait.
+    if (!mt_in_world() && _rt[$ "beat_at"] != undefined && get_timer() - _rt.beat_at < MT_MENU_CHECK_MAX) { mt_mp_open("join"); return; }
     _rt.menu_opening = get_timer();
     // The companion stops publishing after a long idle time on the title
     // screen. Give it a sign of life before looking.
@@ -148,65 +157,12 @@ function mt_menu_open_check(_before, _tries) {
             return;
         }
         _rt.menu_opening = undefined;
-        mt_menu_notice("Multiplayer", "The Mistria Together helper is not running. Run its installer once (it then starts by itself), and try again.");
+        mt_popup("helper_gone", "Multiplayer", "The Mistria Together helper is not running. It starts again by itself within a few seconds. If it does not, run its installer once.", [["Close"], ["Try again", mt_menu_open]]);
         return;
     }
     _rt.menu_opening = undefined;
     // At the title: the Multiplayer screen. While playing: the panel.
     if (mt_in_world()) { mt_panel_open(); } else { mt_mp_open("join"); }
-}
-
-// W2: the companion writes a ZIP of the logs to the desktop (or downloads)
-// folder and answers with report.json in the exchange folder.
-function mt_menu_copy_logs(_unused = 0) {
-    var _rt = __mt_rt();
-    var _fallback = "Run \"mistria-together logs\" in a terminal to write the report instead.";
-    if (!_rt.link_alive || _rt.dir == undefined) {
-        mt_menu_notice("Bug report", "The companion is not running. " + _fallback);
-        return;
-    }
-    try { if (file_exists(_rt.dir + "/report.json")) { file_delete(_rt.dir + "/report.json"); } } catch (_e) {}
-    mt_send_link({ t: "logs" });
-    mt_ipc_flush();
-    _rt.report_polls = 0;
-    // Pressed again: only the newest press waits for the answer.
-    _rt.report_gen = (_rt[$ "report_gen"] ?? 0) + 1;
-    mt_ui_toast("Writing the bug report...");
-    new_chain().join(LinkId.Timer, 15).append(LinkId.Function, mt_menu_report_poll, [_rt.report_gen]);
-}
-
-function mt_menu_report_poll(_gen) {
-    var _rt = __mt_rt();
-    if (_gen != _rt.report_gen) { return; }
-    var _path = _rt.dir + "/report.json";
-    try {
-        if (file_exists(_path)) {
-            var _r = try_read_json_file(_path, undefined, false);
-            file_delete(_path);
-            if (is_struct(_r) && _r[$ "ok"] == true) {
-                mt_log("bug report written: " + string(_r.path));
-                mt_menu_notice("Bug report", "Saved to " + string(_r.path) + ". Attach this file to your bug report. No saves or passwords are in it; its logs name the addresses you joined.");
-            } else {
-                mt_menu_notice("Bug report", "Could not write the report: " + string(is_struct(_r) ? _r[$ "error"] : "no answer"));
-            }
-            return;
-        }
-    } catch (_e) {
-        mmapi_warn_rate_limited("mt_menu_report", MT_MOD, "bug report: " + string(_e));
-    }
-    _rt.report_polls += 1;
-    // A request sent just before the game re-paired with its companion is
-    // lost with that pairing's messages: ask again (one ZIP is enough).
-    if (_rt.report_polls == 12 || _rt.report_polls == 24) {
-        mt_send_link({ t: "logs" });
-        mt_ipc_flush();
-    }
-    if (_rt.report_polls > 40) {
-        mt_log("the companion did not answer the bug report request");
-        mt_menu_notice("Bug report", "The companion did not answer. Run \"mistria-together logs\" in a terminal to write the report instead.");
-        return;
-    }
-    new_chain().join(LinkId.Timer, 15).append(LinkId.Function, mt_menu_report_poll, [_gen]);
 }
 
 // Shared town rank on or off (DESIGN.md section 3); a shared rank raises the
@@ -241,7 +197,7 @@ function mt_menu_on_disconnect() {
         _text = "This ends the session for " + string(_n) + (_n == 1 ? " player." : " players.");
     }
     var _what = mt_is_host() || _rt[$ "menu_mode"] == "host" ? "Stop hosting" : "Leave";
-    mt_popup("disconnect_confirm", _what, _text, [["Cancel"], [_what, mt_menu_do_disconnect]]);
+    mt_popup("disconnect_confirm", _what, _text, [["Cancel", mt_panel_open], [_what, mt_menu_do_disconnect]]);
 }
 
 function mt_menu_do_disconnect() {
@@ -261,6 +217,13 @@ function mt_menu_on_title(_ctx) {
     var _rt = __mt_rt();
     _rt.title_boot = _ctx[$ "from_game"] != true;
     _rt.exit_wrapped = false;
+    mt_menu_free_title_button();
+    new_chain()
+        .append(LinkId.Await, function() {
+            var _t = ANCHOR.get_menu(Menu.Title);
+            return _t != undefined && _t[$ "button_root"] != undefined && _t[$ "pilot"] != undefined && array_length(_t.pilot.map) > 1;
+        })
+        .append(LinkId.Function, mt_menu_title_add_button);
     new_chain()
         .join(LinkId.Timer, 20)
         .append(LinkId.Function, mt_menu_title_setup);
@@ -283,27 +246,14 @@ function mt_menu_title_setup() {
     _rtl.host_new = undefined;
     _rtl.steam_loop = (_rtl[$ "steam_loop"] ?? 0) + 1;
     mt_steam_title_loop(_rtl.steam_loop);
-    mt_menu_free_title_button();
-    new_chain()
-        .append(LinkId.Await, function() {
-            var _title = ANCHOR.get_menu(Menu.Title);
-            if (_title == undefined || _title[$ "button_root"] == undefined || _title[$ "pilot"] == undefined) { return false; }
-            // The game animates its own buttons into place (setting their
-            // positions), so wait until that has finished: shifting them
-            // earlier would be undone and leave two buttons on top of each other.
-            var _map = _title.pilot.map;
-            if (array_length(_map) == 0) { return false; }
-            for (var _r = 0; _r < array_length(_map); _r++) {
-                for (var _c = 0; _c < array_length(_map[_r]); _c++) {
-                    var _n = _map[_r][_c];
-                    if (_n != undefined && _n.get_alpha() < 1) { return false; }
-                }
-            }
-            return true;
-        })
-        .append(LinkId.Function, mt_menu_title_add_button);
 }
 
+// Seven buttons have to fit where the game has six: a little lower and closer.
+#macro MT_TITLE_HEIGHT 20
+#macro MT_TITLE_STEP 24
+
+// The game has made its buttons and is about to let them fly in one by one: put
+// ours in their row, and in that animation, after New Game.
 function mt_menu_title_add_button() {
     var _rt = __mt_rt();
     try {
@@ -311,21 +261,19 @@ function mt_menu_title_add_button() {
         if (_title == undefined || _title[$ "button_root"] == undefined || _title.pilot == undefined) { return; }
         if (_title[$ "mt_multiplayer_button"] != undefined && !_title[$ "mt_multiplayer_button"].freed) { return; }
 
-        var _saves = Setup.save_manager.get_saves_ordered();
-        var _has_continue = !array_is_empty(_saves);
-        var _insert_row = _has_continue ? 2 : 1;
+        var _insert_row = array_is_empty(Setup.save_manager.get_saves_ordered()) ? 1 : 2;
         var _rows = _title.pilot.map;
         if (_insert_row >= array_length(_rows) || array_length(_rows[_insert_row - 1]) == 0) {
             throw "title button list is not in the expected order";
         }
-
         var _previous = _rows[_insert_row - 1][0];
-        var _button_y = _previous.get_y() + _previous.get_height() + 6;
+        var _continue = _insert_row == 2 ? _rows[0][0] : undefined;
+        var _button_y = _insert_row * MT_TITLE_STEP;
         var _button = ANCHOR.nine_slice(_title.button_root)
-            .set_size(90, 24)
+            .set_size(90, MT_TITLE_HEIGHT)
             .set_align(Align.Center, Align.TopIn)
             .set_y(_button_y)
-            .set_alpha(1)
+            .set_alpha(0)
             .add_to_pilot(_title.pilot, true)
             .set_sprites_from_key("spr_ui_main_menu_button")
             .set_locked_sprite(spr_ui_main_menu_button_main)
@@ -334,47 +282,79 @@ function mt_menu_title_add_button() {
             .add_hover_outline(spr_ui_main_menu_button_hover_outline)
             .lock();
         _button.text_label.add_y(-1);
-        _button.hover_outline.set_size(_button.width + 4, _button.height + 4);
-        _button.update_width = function(_self) {
-            static WIDTH_DATA = fiddle_get("ui/misc/local_adjustments/title_menu_button");
-            _self.set_width(WIDTH_DATA[$ local_language()] ?? WIDTH_DATA[$ "default"]);
-            _self.hover_outline.set_size(_self.width + 4, _self.height + 4);
-        };
-        _button.set_think_callback(_button.update_width, [_button], true);
-        _button.unlock();
 
-        // The native title menu adds each button as a one-node pilot row.
-        // Insert after New Game and shift the later rows down one slot.
-        var _row_count = array_length(_title.pilot.map);
-        for (var _row_index = _row_count - 2; _row_index >= _insert_row; _row_index--) {
-            var _row = _title.pilot.map[_row_index];
-            for (var _col = 0; _col < array_length(_row); _col++) {
-                var _node = _row[_col];
-                if (_node != undefined) { _node.add_y(_button.height + 6); }
+        // Each button is a row of its own: ours goes after New Game.
+        _rows = _title.pilot.map;
+        for (var _r = array_length(_rows) - 1; _r >= 0; _r--) {
+            for (var _c = array_length(_rows[_r]) - 1; _c >= 0; _c--) {
+                if (_rows[_r][_c] == _button) { array_delete(_rows[_r], _c, 1); }
             }
-            _title.pilot.map[_row_index + 1] = _row;
+            if (array_length(_rows[_r]) == 0) { array_delete(_rows, _r, 1); }
         }
-        _title.pilot.map[_insert_row] = [_button];
-        _title.button_position += _button.height + 6;
-        _title.total_height += _button.height + 6;
+        array_insert(_rows, _insert_row, [_button]);
+        for (var _i = 0; _i < array_length(_rows); _i++) {
+            var _n = _rows[_i][0];
+            if (_n == undefined) { continue; }
+            _n.set_height(MT_TITLE_HEIGHT);
+            _n.update_width = mt_menu_title_width;
+            // Continue has a look of its own at the saves, and calls update_width.
+            if (_n != _continue) { _n.set_think_callback(mt_menu_title_width, [_n], true); }
+            if (_n == _button) { continue; }
+            // The game's animation still counts in its own places.
+            _n.mt_shift = _i * MT_TITLE_STEP - _n.get_y();
+            _n.set_y(_i * MT_TITLE_STEP);
+            _n.mt_set_y = _n.set_y;
+            _n.set_y = method(_n, function(_y) { return self.mt_set_y(_y + self.mt_shift); });
+        }
+        _title.button_position = array_length(_rows) * MT_TITLE_STEP;
+        _title.total_height = _title.button_position - MT_TITLE_STEP + MT_TITLE_HEIGHT;
         _title.button_root.set_height(_title.total_height);
+        mt_menu_title_fly_in(_title, _button, _previous, _button_y);
 
         _title.mt_multiplayer_button = _button;
         _rt.title_button = _button;
         _rt.new_game_button = _previous;
         mt_log("Multiplayer button inserted after New Game on the title screen");
-
-        // Developer-only menu smoke modes keep the title screen open and show
-        // one page so the isolated rig can compile and instantiate each UI.
-        var _dev_mode = mt_dev_state().mode;
-        switch (_dev_mode) {
-            case "menu-main": mt_mp_open("join"); break;
-            case "menu-join": mt_mp_open("join"); break;
-            case "menu-host": mt_mp_open("host"); break;
-        }
     } catch (_e2) {
         mt_warn("could not add Multiplayer to the title screen: " + string(_e2));
     }
+}
+
+function mt_menu_title_width(_self) {
+    static WIDTH_DATA = fiddle_get("ui/misc/local_adjustments/title_menu_button");
+    _self.set_width(WIDTH_DATA[$ local_language()] ?? WIDTH_DATA[$ "default"]);
+    _self.hover_outline.set_size(_self.width + 4, _self.height + 4);
+}
+
+// The same fade and drop as the game's own buttons, in the same chain, so that a
+// player who skips the animation skips ours too.
+function mt_menu_title_fly_in(_title, _button, _after, _y) {
+    var _chain = _title.chain;
+    var _at = -1;
+    if (_chain != undefined && _chain.running) {
+        for (var _i = 0; _i < array_length(_chain.links); _i++) {
+            var _l = _chain.links[_i];
+            if (_l.type == LinkId.Function && is_array(_l.args) && array_length(_l.args) == 1 && _l.args[0] == _after) { _at = _i + 1; }
+        }
+    }
+    if (_at < 0) {      // it is over already
+        _button.set_alpha(1);
+        _button.unlock();
+        _button.mt_in = true;
+        return;
+    }
+    _chain.insert(_at, LinkId.Wait);
+    _chain.insert(_at + 1, LinkId.Ease, new Ease(EaseId.QuartOut, 0, 1, 12), function(_d, _a, _b) { _b.set_alpha(_a); }, [_button]);
+    _chain.insert(_at + 2, LinkId.Ease, new Ease(EaseId.BackOut, _y - 30, _y, 12), function(_d, _a, _b) { _b.set_y(_a); }, [_button]);
+    _chain.insert(_at + 3, LinkId.Wait);
+    _chain.insert(_at + 4, LinkId.Function, function(_b) { _b.unlock(); _b.mt_in = true; }, [_button]);
+}
+
+// The title screen has finished opening. (A window over it locks its buttons, but
+// must not hold back an invitation.)
+function mt_title_ready() {
+    var _b = __mt_rt().title_button;
+    return ANCHOR.get_menu(Menu.Title) != undefined && _b != undefined && !_b.freed && _b[$ "mt_in"] == true;
 }
 
 function mt_menu_free_title_button() {

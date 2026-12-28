@@ -11,7 +11,7 @@
 #macro MT_MOD "mistria_together"
 // Pixels in a grid cell. The game's own name for it (OBJECT_CELL_SIZE) is gone in 1.0.9.
 #macro MT_CELL 8
-#macro MT_VERSION "1.7.0"
+#macro MT_VERSION "1.7.1"
 // Bumped whenever game-to-game messages change shape. Peers with a different
 // value are refused by the companion before they ever reach the game.
 #macro MT_PROTO 31
@@ -100,14 +100,10 @@ function mt_config() {
     var _rt = __mt_rt();
     if (_rt.cfg != undefined) { return _rt.cfg; }
     var _src = mmapi_config_read_valid(MT_MOD, MT_CONFIG_VERSION);
-    var _key = _src[$ "menu_key"];
-    if (!is_string(_key) || mmapi_hotkey_binding_from_name(_key) == undefined) { _key = "F9"; }
     var _relay = _src[$ "relay"];
     _rt.cfg = {
         // Draw each player's name above their head.
         name_tags: mmapi_config_bool(_src, "name_tags", true),
-        // Key that opens the Multiplayer menu.
-        menu_key: _key,
         // Passwords remembered per address for locked farms (a host's own
         // password is stored with its farm, in the host tag).
         join_passwords: is_struct(_src[$ "join_passwords"]) ? _src.join_passwords : {},
@@ -174,7 +170,6 @@ function mt_tick() {
         mt_config();
         if (_rt.dir == undefined) { mt_ipc_init(); }
         mt_menu_free_title_button();
-        mt_ui_init();
         mt_log("Mistria Together " + MT_VERSION + " ready, ipc dir " + string(_rt.dir));
     }
 
@@ -200,6 +195,7 @@ function mt_tick() {
     if (_in_world) { try { mt_farm_wrap_exit(); } catch (_e) { mt_tick_error("farm_exit", _e); } }
     try { mt_farm_tick_offline(); } catch (_e) { mt_tick_error("farm_offline", _e); }
     if (_in_world) {
+        try { mt_journal_tick(); } catch (_e) { mt_tick_error("journal", _e); }
         try { mt_screen_tick_errors(); } catch (_e) { mt_tick_error("screen", _e); }
     }
 
@@ -252,7 +248,6 @@ function mt_register() {
     mmapi_register(mt_tick);
     mt_farm_register();
     mmapi_on("game.title_entered", mt_on_title_entered);
-    mmapi_on("ui.menu_opened", mt_settings_on_menu_opened);
     mmapi_on("ui.menu_opened", mt_progress_guard_menus);
     mmapi_on("ui.menu_opened", mt_progress_rank_on_menu);
     mmapi_on("ui.menu_opened", mt_progress_perks_on_menu);

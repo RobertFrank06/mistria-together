@@ -8,7 +8,7 @@
 // against each other headlessly.
 //
 //   MISTRIA_TOGETHER_DEV=new|continue   start a new game / load the latest save
-//   MISTRIA_TOGETHER_DEV=menu-*         leave the title open on a menu page
+//   MISTRIA_TOGETHER_DEV=menu-*         stay at the title
 //   MISTRIA_TOGETHER_DEV_NAME=<name>    character name for a new game
 //   MISTRIA_TOGETHER_DEV_LOOK=<n>       vary the default look (hair / outfit colour)
 //
@@ -126,8 +126,8 @@ function mt_dev_reset(_cmd) {
     // Everything the mod keeps per run. What stays: hook and hotkey
     // registrations, the ipc folder and the title button.
     var _modules = ["farm", "money", "sync", "items", "night", "mines", "progress", "story", "couple", "lying", "woke_side", "wed_ours", "naming", "mp",
-        "session_password", "host_setup", "host_new", "join_addr", "ui_page", "ui_input", "report_polls", "menu_opening",
-        "host_error_shown", "flush_fail", "dev_fail_writes", "dev_fail_control", "control_wait", "dev_hold_apply", "dev_corrupt_batch", "dev_apply_throws", "dev_tick_throws", "tick_errors", "dev_ghost_draw_fails", "dev_chest_wait", "game_wake", "dev_lan", "dev_steam", "steam_join_seen", "pending_join", "pending_friend_addr", "key_hint", "dev_keys", "dev_gv", "dev_mods", "mine_keep", "arena_won", "heard_frame", "batch_tries", "pose_all_frame", "money_seq"];
+        "session_password", "host_setup", "host_new", "join_addr", "ui_page", "ui_input", "menu_opening",
+        "host_error_shown", "flush_fail", "dev_fail_writes", "dev_fail_control", "control_wait", "dev_hold_apply", "dev_corrupt_batch", "dev_apply_throws", "dev_tick_throws", "tick_errors", "dev_ghost_draw_fails", "dev_chest_wait", "game_wake", "dev_lan", "dev_steam", "steam_join_seen", "join_after", "beat_at", "beat_last", "session_access", "dev_esc", "text_escaped", "pending_join", "pending_friend_addr", "key_hint", "dev_keys", "dev_gv", "dev_mods", "mine_keep", "arena_won", "heard_frame", "batch_tries", "pose_all_frame", "money_seq"];
     for (var _m = 0; _m < array_length(_modules); _m++) {
         if (struct_exists(_rt, _modules[_m])) { struct_remove(_rt, _modules[_m]); }
     }
@@ -1481,8 +1481,8 @@ function mt_dev_run(_cmd) {
             if (_cmd[$ "tap"] == true) { ANCHOR.tap_node(_tb); }
             _val = {
                 exists: true, unlocked: _tb.is_unlocked(), alpha: _tb.get_alpha(),
-                x: _tb.get_x(), y: _tb.get_y(), w: _tb.width, h: _tb.height,
-                popup: ANCHOR.get_menu(Menu.Popup) != undefined,
+                x: _tb.get_x(), y: _tb.get_y(), ready: mt_title_ready(), w: _tb.width, h: _tb.height,
+                popup: ANCHOR.get_menu(Menu.Popup) != undefined, screen_h: ANCHOR.screen_canvas.height,
                 hovers: _tb.listens_for_hovers, taps: _tb.listens_for_taps, enabled: _tb.safe_enabled,
                 run_logic: _tb.run_logic, bbox: [_tb.cache_bbox_left, _tb.cache_bbox_top, _tb.cache_bbox_right, _tb.cache_bbox_bottom],
                 rows: [],
@@ -1867,7 +1867,7 @@ function mt_dev_run(_cmd) {
             }
             break;
         case "lying":
-            _val = { lying: __mt_rt()[$ "lying"] != undefined, x: obj_ari.x, y: obj_ari.y, anim: obj_ari.par.base_animation(), scene: MIST.is_running(), asleep: obj_ari.par.base_animation() == AnimationName.SleepLoop, others: [] };
+            _val = { lying: __mt_rt()[$ "lying"] != undefined, x: obj_ari.x, y: obj_ari.y, open: mt_sync_spot_open(GRID, obj_ari.x, obj_ari.y), anim: obj_ari.par.base_animation(), scene: MIST.is_running(), asleep: obj_ari.par.base_animation() == AnimationName.SleepLoop, others: [] };
             for (var _lyi = 0; _lyi < instance_number(obj_mt_player); _lyi++) {
                 var _lyg = instance_find(obj_mt_player, _lyi);
                 array_push(_val.others, { x: _lyg.x, y: _lyg.y, asleep: _lyg.mt_anim == AnimationName.SleepLoop, depth: _lyg.depth, own: obj_ari.depth, hidden: mt_peer(_lyg.mt_peer_id) != undefined && mt_peer(_lyg.mt_peer_id).hidden });
@@ -2159,9 +2159,6 @@ function mt_dev_run(_cmd) {
             __mt_rt().dev_fail_writes = _cmd[$ "count"] ?? 90;
             __mt_rt().dev_fail_control = _cmd[$ "control"] == true;
             break;
-        case "copy_logs":
-            mt_menu_copy_logs();
-            break;
         case "ledger":
             // The wallet ledger as this game sees it (the host's is the record).
             _val = mt_money_ledger_dev();
@@ -2222,7 +2219,7 @@ function mt_dev_run(_cmd) {
                 case "join": mt_mp_open("join"); break;
                 case "host": mt_mp_open("host"); break;
                 case "panel": mt_menu_open(); break;
-                case "settings": ANCHOR.get_menu(Menu.Title).transition_to(Menu.Settings); break;
+                case "journal": mt_dev_open_journal(); break;
                 case "notice": mt_menu_notice("Multiplayer", "A sample notice."); break;
             }
             break;
@@ -2251,7 +2248,7 @@ function mt_dev_run(_cmd) {
             var _pg = __mt_rt()[$ "ui_page"];
             var _labels = [];
             if (_pg != undefined) { for (var _li = 0; _li < array_length(_pg.items); _li++) { array_push(_labels, _pg.items[_li].label); } }
-            _val = { id: _pg == undefined ? "" : _pg.id, seq: __mt_rt()[$ "ui_page_seq"] ?? 0, labels: _labels, popup: ANCHOR.get_menu(Menu.Popup) != undefined, settings: ANCHOR.get_menu(Menu.Settings) != undefined };
+            _val = { id: _pg == undefined ? "" : _pg.id, seq: __mt_rt()[$ "ui_page_seq"] ?? 0, labels: _labels, popup: ANCHOR.get_menu(Menu.Popup) != undefined, open: ANCHOR.get_menu(Menu.Popup) != undefined && ANCHOR.get_menu(Menu.Popup).canvas.is_unlocked(), settings: ANCHOR.get_menu(Menu.Settings) != undefined };
             break;
         case "ui_tap":
             // Tap the button with this label (exact, else the first that starts with it).
@@ -2263,6 +2260,20 @@ function mt_dev_run(_cmd) {
             }
             if (_hit == undefined) { throw "no button " + string(_cmd.label) + " on page " + (_tp == undefined ? "none" : _tp.id); }
             ANCHOR.tap_node(_hit);
+            break;
+        case "journal_button":
+            var _jm = ANCHOR.get_menu(Menu.Journal);
+            var _jb = _jm == undefined ? undefined : _jm[$ "mt_button"];
+            _val = { there: _jb != undefined && !_jb.freed };
+            if (_val.there && _cmd[$ "look"] != true) { ANCHOR.tap_node(_jb); }
+            break;
+        case "ui_escape":
+            // The Escape key, as the menus and text inputs see it.
+            __mt_rt().dev_esc = get_timer();
+            mt_dev_input_hook();
+            var _eq = __mt_rt()[$ "dev_keys"] ?? [];
+            array_push(_eq, { id: InputId.MenuBack, left: 1, first: true });
+            __mt_rt().dev_keys = _eq;
             break;
         case "ui_type":
             // Answer the open text input, as typing and Confirm would.
@@ -2276,12 +2287,6 @@ function mt_dev_run(_cmd) {
             // The way out in the game's Settings, opened from the world.
             ANCHOR.spawn_menu(Menu.Journal).set_active_sub_menu(Menu.Settings);
             ANCHOR.tap_node(ANCHOR.get_menu(Menu.Settings).categories.exit_cat);
-            break;
-        case "settings_category":
-            // Open the Multiplayer section of the game's Settings.
-            var _sm = ANCHOR.get_menu(Menu.Settings);
-            if (_sm == undefined || _sm.categories[$ "mt_multiplayer"] == undefined) { throw "no Multiplayer section in Settings"; }
-            ANCHOR.tap_node(_sm.categories.mt_multiplayer);
             break;
         case "trace":
             // Dump and clear the motion trace.
@@ -2342,7 +2347,6 @@ function mt_dev_title_loop() {
                 title: true, in_world: false, online: false, cmd_seq: _dev.cmd_seq,
                 log: _dev.log, saves: _idents, notice: mt_farm_state().notice, notice_shown: mt_farm_state().notices_shown, notice_last: mt_farm_state()[$ "notice_last"] ?? "",
                 join: mt_farm_state().join != undefined,
-                menu_keys: _rt[$ "bound_keys"] ?? [],
             }));
         }
     } catch (_e) {
@@ -2922,6 +2926,16 @@ function mt_sync_dev_state() {
 }
 
 // Playtest bridge: game inputs by name.
+function mt_dev_escape() {
+    var _at = __mt_rt()[$ "dev_esc"];
+    __mt_rt().dev_esc = undefined;
+    return _at != undefined && get_timer() - _at < 200000;
+}
+
+function mt_dev_open_journal() {
+    ANCHOR.spawn_menu(Menu.Journal).set_active_sub_menu(Menu.QuestLog);
+}
+
 function mt_dev_input_id(_name) {
     switch (string(_name)) {
         case "Up": return InputId.Up;

@@ -10,7 +10,7 @@ use std::path::PathBuf;
 #[command(
     name = "mistria-together",
     version,
-    about = "Companion for the Mistria Together co-op mod.\n\nRun it without arguments once to set it up; after that, host and join from the game's Multiplayer menu (F9)."
+    about = "Companion for the Mistria Together co-op mod.\n\nRun it without arguments once to set it up; after that, host and join from the game's Multiplayer menu."
 )]
 struct Cli {
     #[command(subcommand)]
@@ -38,7 +38,7 @@ struct Cli {
 
 #[derive(Subcommand)]
 enum Command {
-    /// Removed in 1.4: host from the game's Multiplayer menu (F9).
+    /// Removed in 1.4: host from the game's Multiplayer menu.
     #[command(hide = true)]
     Host {
         #[arg(trailing_var_arg = true, allow_hyphen_values = true)]
@@ -50,8 +50,8 @@ enum Command {
         #[arg(trailing_var_arg = true, allow_hyphen_values = true)]
         rest: Vec<String>,
     },
-    /// Set everything up: run in the background from now on (no window,
-    /// starts when you log in) and hand the mod to MOMI. This is also what
+    /// Set everything up: start with the game from now on (no window) and
+    /// hand the mod to MOMI. This is also what
     /// happens when the program is started without arguments.
     Install,
     /// Undo `install`.
@@ -136,7 +136,7 @@ async fn steam_test(to: Option<&str>, invite: Option<&str>, seconds: u64) -> Res
     };
     let (steam, mut events) = steam::Steam::open(&library, paths::STEAM_APP_ID)?;
     println!("Steam is open. Your address: {}", steam::address(steam.me));
-    steam.set_farm(Some("Connection test"), false);
+    steam.set_farm(Some("Connection test"), false, false);
     for f in steam.friends().iter().filter(|f| f.playing) {
         println!(
             "In the game: {} ({}) {:?}",
@@ -208,25 +208,121 @@ async fn steam_test(to: Option<&str>, invite: Option<&str>, seconds: u64) -> Res
 }
 
 /// Set for the program that does the work, started by `supervise`: "1", or "2"
-/// when it follows one that ended to let go of Steam.
+/// when it follows another one.
 const WORKER: &str = "MISTRIA_TOGETHER_WORKER";
 
+/// Set in the systemd service: end with the game instead of waiting for the next
+/// one, because systemd starts the companion again when a game does.
+const ONE_GAME: &str = "MISTRIA_TOGETHER_ONE_GAME";
+
+/// Is a game running?
+#[derive(Default)]
+struct GameWatch {
+    /// The system has shown the game's process: from then on only that counts.
+    by_name: bool,
+}
+
+impl GameWatch {
+    /// The process, or, where the system is not asked or the game goes by another
+    /// name, the file it keeps writing.
+    fn on(&mut self) -> bool {
+        let named = mistria_together::process::game_runs() == Some(true);
+        self.by_name |= named;
+        if self.by_name {
+            return named;
+        }
+        let saved = mistria_together::install::saved_data_dir();
+        paths::ipc_dirs(saved.as_deref(), None).iter().any(|d| {
+            std::fs::metadata(d.join("game.json"))
+                .and_then(|m| m.modified())
+                .is_ok_and(|t| t.elapsed().is_ok_and(|e| e.as_secs() < 20))
+        })
+    }
+}
+
+/// End the worker: politely where that exists, so that it cleans up.
+fn stop_worker(child: &mut std::process::Child) {
+    #[cfg(unix)]
+    {
+        let _ = std::process::Command::new("kill")
+            .arg(child.id().to_string())
+            .status();
+        for _ in 0..50 {
+            if matches!(child.try_wait(), Ok(Some(_))) {
+                return;
+            }
+            std::thread::sleep(std::time::Duration::from_millis(100));
+        }
+    }
+    let _ = child.kill();
+    let _ = child.wait();
+}
+
+/// The companion only works while the game runs. This part waits for a game, does
+/// nothing else, and starts the program that does the work.
+///
 /// Steam counts the game as running for as long as a program that opened it under
-/// the game's number lives, closed connection or not. So the background companion
-/// works in a second process, which ends after the game did and is started afresh.
+/// the game's number lives, closed connection or not: another reason for the work
+/// to be a second process, which ends when the game does.
+///
+/// While the game runs it is started again however it ended: Steam's Stop button
+/// ends it together with the game, and nobody could join if it stayed away.
 fn supervise() -> Result<()> {
+    use std::time::{Duration, Instant};
+    const LOOK: Duration = Duration::from_secs(1);
+    /// A game that restarts, or one look that missed it, does not count as gone.
+    const GONE: Duration = Duration::from_secs(10);
+
     // Read once: a reinstall can replace the file under us.
     let exe = std::env::current_exe()?;
+    let one_game = std::env::var_os(ONE_GAME).is_some();
+    let mut game = GameWatch::default();
     let mut turn = "1";
+    let mut pause = LOOK;
+    let mut seen = Instant::now();
     loop {
-        let status = std::process::Command::new(&exe)
+        if !game.on() {
+            if one_game && seen.elapsed() > GONE {
+                return Ok(());
+            }
+            std::thread::sleep(LOOK);
+            continue;
+        }
+        let started = Instant::now();
+        seen = started;
+        let child = std::process::Command::new(&exe)
             .args(std::env::args_os().skip(1))
             .env(WORKER, turn)
-            .status()?;
-        if status.code() != Some(mistria_together::steam::LET_GO) {
-            std::process::exit(status.code().unwrap_or(1));
-        }
+            .spawn();
         turn = "2";
+        let mut let_go = false;
+        if let Ok(mut child) = child {
+            loop {
+                if let Ok(Some(status)) = child.try_wait() {
+                    let_go = status.code() == Some(mistria_together::steam::LET_GO);
+                    break;
+                }
+                std::thread::sleep(LOOK);
+                if game.on() {
+                    seen = Instant::now();
+                } else if seen.elapsed() > GONE {
+                    stop_worker(&mut child);
+                    let_go = true;
+                    break;
+                }
+            }
+        }
+        if let_go {
+            pause = LOOK;
+            continue;
+        }
+        // One that cannot even start is not asked every second for ever.
+        pause = if started.elapsed() > Duration::from_secs(60) {
+            LOOK
+        } else {
+            (pause * 2).min(Duration::from_secs(30))
+        };
+        std::thread::sleep(pause);
     }
 }
 
@@ -303,7 +399,7 @@ Its logs name the addresses you hosted or joined.",
         // broke sessions before. The game's menu does both now.
         eprintln!(
             "The host and join commands were removed in 1.4.\n\
-             Host and join from the game: open Multiplayer on the title screen or press F9.\n\
+             Host and join from the game: choose Multiplayer on the title screen.\n\
              To host through a relay server, set Relay in Multiplayer > Host > your farm > Host settings."
         );
         pause_if_double_clicked();
@@ -321,6 +417,12 @@ Its logs name the addresses you hosted or joined.",
                 mistria_together::install::log_file(cli.instance.as_deref()),
                 std::env::var_os(WORKER).is_some_and(|w| w == "2"),
             );
+            // A fresh worker follows every game that ended: keep what it logged.
+            if std::env::var_os(WORKER).is_some() {
+                let dirs = mistria_together::install::saved_data_dir()
+                    .map_or_else(paths::data_dir_candidates, |d| vec![d]);
+                std::thread::spawn(move || mistria_together::report::keep_last_game(&dirs));
+            }
             Mode::Menu
         }
         Some(Command::Uninstall) => run_setup(false),
@@ -373,7 +475,7 @@ Its logs name the addresses you hosted or joined.",
             std::process::exit(1);
         }
     };
-    log!("waiting for the game; host or join from its Multiplayer menu (F9)");
+    log!("waiting for the game; host or join from its Multiplayer menu");
 
     wait_for_shutdown().await?;
     log!("shutting down");

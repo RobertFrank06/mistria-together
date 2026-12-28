@@ -1,45 +1,6 @@
 // Mistria Together - MtUi.gml: status HUD, toasts and name tags.
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-function mt_ui_init() {
-    var _rt = __mt_rt();
-    if (_rt[$ "hotkey_registered"] == true) { return; }
-    _rt.hotkey_registered = true;
-    mt_ui_bind_menu_key(mt_config().menu_key);
-}
-
-// MMAPI cannot take a binding back, so every key chosen in this run stays
-// registered, and only the one the config names does anything.
-function mt_ui_bind_menu_key(_name) {
-    var _rt = __mt_rt();
-    if (_rt[$ "bound_keys"] == undefined) { _rt.bound_keys = []; }
-    for (var _i = 0; _i < array_length(_rt.bound_keys); _i++) {
-        if (_rt.bound_keys[_i] == _name) { return; }
-    }
-    var _binding = mmapi_hotkey_binding_from_name(_name);
-    if (_binding == undefined) { return; }
-    array_push(_rt.bound_keys, _name);
-    mmapi_hotkey_register_binding(_binding, method({ key: _name }, function() {
-        if (mt_config().menu_key == key) { mt_ui_on_menu_key(); }
-    }));
-}
-
-// The keys Settings steps through. Any other key or chord can still be written
-// into the config file; stepping from one of those starts at the first.
-function mt_ui_next_menu_key(_current) {
-    var _keys = ["F5", "F6", "F7", "F8", "F9", "F10", "F11"];
-    for (var _i = 0; _i < array_length(_keys); _i++) {
-        if (_keys[_i] == _current) { return _keys[(_i + 1) % array_length(_keys)]; }
-    }
-    return _keys[0];
-}
-
-function mt_ui_on_menu_key() {
-    // Not on top of another menu, cutscene or popup.
-    if (!mt_in_world() || game_paused()) { return; }
-    mt_menu_open();
-}
-
 // A toast in the game's own notification stack. Logged too, so a bug report
 // (and the test rig) shows what the player was told.
 function mt_ui_toast(_text) {
@@ -52,13 +13,13 @@ function mt_ui_toast(_text) {
 }
 
 // Nothing on screen says how to reach the Multiplayer panel: the first time
-// this game is online and free to play, a notice names the key. Once per game
-// process, not at every reconnect.
+// this game is online and free to play, a notice says so. Once per game process,
+// not at every reconnect.
 function mt_ui_tick_key_hint() {
     var _rt = __mt_rt();
     if (_rt[$ "key_hint"] == true || game_paused()) { return; }
     _rt.key_hint = true;
-    mt_ui_toast(string(mt_config().menu_key) + " opens the Multiplayer panel");
+    mt_ui_toast("Invite friends and chat: open the journal, then Multiplayer");
 }
 
 // The game's fonts are palette-indexed: text has to be drawn through a colour

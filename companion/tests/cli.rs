@@ -19,7 +19,7 @@ fn host_and_join_point_at_the_game_menu() {
         assert_eq!(out.status.code(), Some(2), "{args:?}");
         let err = String::from_utf8_lossy(&out.stderr);
         assert!(
-            err.contains("removed in 1.4") && err.contains("F9"),
+            err.contains("removed in 1.4") && err.contains("title screen"),
             "{args:?}: {err}"
         );
     }

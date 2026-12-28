@@ -1,7 +1,7 @@
 """Every screen opens without an error and has the buttons the design names
-(DESIGN.md section 10): the Join and Host tabs at the title, the panel while
-playing, and the Multiplayer section of the game's Settings. A missing runtime
-function once made a menu throw and no scenario noticed."""
+(DESIGN.md section 10): the Join and Host tabs at the title, and the panel
+while playing. A missing runtime function once made a menu throw and no scenario noticed."""
+import json
 import time
 
 from gametest import expect, until
@@ -30,12 +30,17 @@ def run(session):
     # The panel while hosting.
     host.cmd({"cmd": "ui_open", "page": "panel"})
     p = wait_page(host, "panel")
-    for label in ("Say something", "Pause game", "Farm settings", "Stop hosting", "Close"):
+    for label in ("Say something", "Pause game", "Settings", "Stop hosting", "Close"):
         expect(label in p["labels"], f"the panel has {label}")
-    host.cmd({"cmd": "ui_tap", "label": "Farm settings"})
+    host.cmd({"cmd": "ui_tap", "label": "Settings"})
     p = wait_page(host, "farm_settings")
     expect("Money: shared" in p["labels"], "money is shared unless changed")
-    expect(not any(l.startswith(("Town rank", "Shared mines")) for l in p["labels"]), "and there is nothing else to choose")
+    expect(not any(l.startswith(("Town rank", "Shared mines")) for l in p["labels"]), "nothing older versions had")
+    cfg = host.data / "mod_data" / "mistria_together" / "mistria_together.json"
+    before = json.loads(cfg.read_text()).get("name_tags")
+    host.cmd({"cmd": "ui_tap", "label": "Player names"})
+    until(lambda: json.loads(cfg.read_text()).get("name_tags") == (not before), "the names setting changed", 5)
+    wait_page(host, "farm_settings")
     host.cmd({"cmd": "ui_tap", "label": "Money: "})
     wait_page(host, "wallet_confirm")
     host.cmd({"cmd": "ui_tap", "label": "Cancel"})
@@ -73,25 +78,3 @@ def run(session):
     p = wait_page(guest, "mp_join")
     expect("Pal" not in p["labels"], "and removed again")
     guest.cmd({"cmd": "ui_tap", "label": "Back"})
-
-    # The game's Settings screen has a Multiplayer section.
-    time.sleep(1)
-    guest.cmd({"cmd": "ui_open", "page": "settings"})
-    until(lambda: page(guest)["settings"], "the game's Settings opened", 10)
-    time.sleep(1.5)
-    guest.cmd({"cmd": "settings_category"})
-    p = wait_page(guest, "settings_multiplayer")
-    expect("Show player names" in p["labels"] and "Multiplayer key" in p["labels"], f"the Multiplayer section ({p['labels']})")
-    cfg = guest.data / "mod_data" / "mistria_together" / "mistria_together.json"
-    import json
-    before = json.loads(cfg.read_text()).get("name_tags")
-    guest.cmd({"cmd": "ui_tap", "label": "Show player names"})
-    until(lambda: json.loads(cfg.read_text()).get("name_tags") == (not before), "the names setting changed", 5)
-    expect(True, "Show player names switches the setting")
-
-    # The multiplayer key is changed there too, and the new key is bound.
-    expect(json.loads(cfg.read_text()).get("menu_key") == "F9", "F9 is the default key")
-    guest.cmd({"cmd": "ui_tap", "label": "Multiplayer key"})
-    until(lambda: json.loads(cfg.read_text()).get("menu_key") == "F10", "the key setting changed", 5)
-    until(lambda: "F10" in guest.state().get("menu_keys", []), "the new key is bound", 5)
-    expect(True, "Multiplayer key moves from F9 to F10")

@@ -11,6 +11,7 @@ pub mod hub;
 pub mod install;
 pub mod lan;
 pub mod paths;
+pub mod process;
 pub mod proto;
 pub mod report;
 pub mod steam;

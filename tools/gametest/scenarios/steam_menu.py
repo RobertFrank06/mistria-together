@@ -23,6 +23,10 @@ def link(g):
         return {}
 
 
+def control(g):
+    return json.loads((g.ipc / "control.json").read_text())
+
+
 def labels(g):
     page = g.cmd({"cmd": "ui_page"})
     return page["id"], page["labels"]
@@ -63,16 +67,39 @@ def run(session):
     guest.cmd({"cmd": "fake_steam", "steam": dict(steam, join=here, join_n=2)})
     until(lambda: any(r.startswith("Create farmhand") for r in labels(guest)[1]), "the farmhand step", 25)
 
-    # The host invites: the request must not end or change the session.
-    host.cmd({"cmd": "fake_steam", "steam": steam})
+    # The host invites: the request must not end or change the session. Friends
+    # who are offline are there too, and the list stays open for the next one.
+    host.cmd({"cmd": "fake_steam", "steam": dict(steam, friends=steam["friends"] + [dict(friend("steam:3", "Zoe", playing=False), online=False)])})
     host.cmd({"cmd": "ui_open", "page": "panel"})
     until(lambda: shown(host, "panel", "Invite friends"), "the invite button", 10)
     host.cmd({"cmd": "ui_tap", "label": "Invite friends"})
-    until(lambda: shown(host, "steam_invite", "Sam"), "the friends to invite", 10)
+    until(lambda: shown(host, "steam_invite", "Zoe"), "the friends to invite", 10)
     host.cmd({"cmd": "ui_tap", "label": "Sam"})
+    host.cmd({"cmd": "ui_tap", "label": "Zoe"})
+    expect_equal(control(host)["addr"], "steam:3", "the helper is asked to invite")
     seen = []
     for _ in range(12):
         seen.append(host.state()["online"])
-        host.cmd({"cmd": "ui_page"})
+        expect(shown(host, "steam_invite", "Sam"), "the list stays")
     expect(all(seen), "still hosting after an invitation")
+
+    # Only for invited friends, from now on.
+    host.cmd({"cmd": "ui_escape"})
+    until(lambda: labels(host)[0] == "panel", "back in the panel", 5)
+    host.cmd({"cmd": "ui_tap", "label": "Settings"})
+    until(lambda: shown(host, "farm_settings", "Who can join: Steam friends"), "the settings", 5)
+    host.cmd({"cmd": "ui_tap", "label": "Who can join"})
+    until(lambda: shown(host, "farm_settings", "Who can join: Invited only"), "the other choice", 5)
+    expect_equal((control(host)["mode"], control(host)["access"]), ("access", "invite"), "the helper is told")
+
+    # An invitation taken while playing: leave, and the join goes on at the title.
+    host.cmd({"cmd": "ui_escape"})
+    until(lambda: labels(host)[0] == "panel", "back in the panel", 5)
+    host.cmd({"cmd": "ui_escape"})
+    time.sleep(1)
+    host.cmd({"cmd": "fake_steam", "steam": dict(steam, join="203.0.113.7", join_n=5)})
+    until(lambda: labels(host)[0] == "leave_and_join", "the question", 10)
     expect_equal(host.state()["tick_errors"], {}, "no errors on the host")
+    host.cmd({"cmd": "ui_tap", "label": "Leave and join"})
+    until(lambda: labels(host)[0] == "contacting", "the join at the title", 60)
+    expect(control(host)["addr"] == "203.0.113.7", "for that farm")

@@ -135,16 +135,20 @@ fn desired_from(control: &Control) -> Desired {
 }
 
 /// `control.json` asking for something beside the session: about a farm
-/// (`query`), or to invite a Steam friend (`invite`).
+/// (`query`), to invite a Steam friend (`invite`), or who may join (`access`).
 fn is_aside(control: &Control) -> bool {
-    matches!(control.mode.as_str(), "query" | "invite") && !control.addr.trim().is_empty()
+    match control.mode.as_str() {
+        "query" | "invite" => !control.addr.trim().is_empty(),
+        "access" => true,
+        _ => false,
+    }
 }
 
 fn do_aside(published: &SharedPublished, control: &Control) {
-    if control.mode == "invite" {
-        crate::steam::invite(&control.addr);
-    } else {
-        start_query(published, control);
+    match control.mode.as_str() {
+        "invite" => crate::steam::invite(&control.addr),
+        "access" => crate::steam::invite_only(control.access == "invite"),
+        _ => start_query(published, control),
     }
 }
 
@@ -208,6 +212,9 @@ struct State {
 impl State {
     fn apply_control(&mut self, control: &Control) {
         self.desired = desired_from(control);
+        if control.mode == "host" {
+            crate::steam::invite_only(control.access == "invite");
+        }
         self.password = Some(control.password.clone()).filter(|p| !p.is_empty());
     }
 
@@ -818,6 +825,7 @@ async fn session(
                             _ => false,
                         } && Some(c.password.clone()).filter(|p| !p.is_empty()) == cfg.password;
                         if !same { break Ended::Control(c); }
+                        if c.mode == "host" { crate::steam::invite_only(c.access == "invite"); }
                     }
                     Some(ToNet::Out(OutMsg::Peer { json, .. })) if json.len() + 64 > MAX_FRAME => {
                         // The hub ends a connection that sends a frame this long: drop the message instead.

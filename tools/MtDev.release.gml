@@ -52,3 +52,7 @@ function mt_dev_note(_text) {
 
 function mt_dev_tick() {
 }
+
+function mt_dev_escape() {
+    return false;
+}

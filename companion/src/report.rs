@@ -232,6 +232,58 @@ fn add_text(zip: &mut Zip, name: &str, text: &str, homes: &[String]) -> Result<(
 /// Write the report for the given game data folders (the folders that hold
 /// `mod_data`). Returns the ZIP's path.
 pub fn write(data_dirs: &[PathBuf], instance: Option<&str>) -> Result<PathBuf> {
+    write_to(&output_dir()?, data_dirs, instance)
+}
+
+/// How many games' reports are kept.
+const KEPT: usize = 10;
+
+/// The game starts its log anew each time. Keep the last one, with ours, in
+/// `logs` beside this program, without anyone having to ask for it.
+pub fn keep_last_game(data_dirs: &[PathBuf]) {
+    let Ok(dir) = crate::install::install_dir().map(|d| d.join("logs")) else {
+        return;
+    };
+    let changed = |p: &Path| std::fs::metadata(p).and_then(|m| m.modified()).ok();
+    let mut kept: Vec<PathBuf> = std::fs::read_dir(&dir)
+        .into_iter()
+        .flatten()
+        .flatten()
+        .map(|e| e.path())
+        .filter(|p| p.extension().is_some_and(|x| x == "zip"))
+        .collect();
+    kept.sort(); // named by the time they were written
+    let played = data_dirs
+        .iter()
+        .filter_map(|d| changed(&d.join(GAME_LOG)))
+        .max();
+    let Some(played) = played else { return };
+    if kept
+        .last()
+        .and_then(|p| changed(p))
+        .is_some_and(|t| t >= played)
+    {
+        return;
+    }
+    let written = std::fs::create_dir_all(&dir)
+        .map_err(Into::into)
+        .and_then(|()| write_to(&dir, data_dirs, None));
+    match written {
+        Ok(path) => {
+            crate::log!("the last game's logs are kept in {}", path.display());
+            let old = (kept.len() + 1).saturating_sub(KEPT);
+            for path in &kept[..old] {
+                let _ = std::fs::remove_file(path);
+            }
+        }
+        Err(e) => crate::log!("could not keep the last game's logs: {e:#}"),
+    }
+}
+
+/// The game's own log, in its data folder: every mod's lines, and a crash.
+const GAME_LOG: &str = "log.txt";
+
+fn write_to(out: &Path, data_dirs: &[PathBuf], instance: Option<&str>) -> Result<PathBuf> {
     let homes: Vec<String> = ["HOME", "USERPROFILE"]
         .iter()
         .filter_map(|v| std::env::var(v).ok())
@@ -254,6 +306,12 @@ pub fn write(data_dirs: &[PathBuf], instance: Option<&str>) -> Result<PathBuf> {
             "game/".into()
         };
         found.push(data.display().to_string());
+        add_file(
+            &mut zip,
+            &format!("{prefix}{GAME_LOG}"),
+            &data.join(GAME_LOG),
+            &homes,
+        )?;
         if let Ok(entries) = std::fs::read_dir(root.join("logs")) {
             for e in entries.flatten() {
                 let p = e.path();
@@ -307,7 +365,7 @@ pub fn write(data_dirs: &[PathBuf], instance: Option<&str>) -> Result<PathBuf> {
     );
     add_text(&mut zip, "versions.txt", &info, &homes)?;
 
-    let path = output_dir()?.join(format!("mistria-together-logs-{secs}.zip"));
+    let path = out.join(format!("mistria-together-logs-{secs}.zip"));
     std::fs::write(&path, zip.finish())?;
     Ok(path)
 }

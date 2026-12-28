@@ -256,11 +256,10 @@ function mt_couple_open() {
     var _line = mt_couple_line();
     if (_line == undefined) { return; }
     var _c = mt_couple_of(mt_couple_key(0));
-    var _b = [["End it", mt_couple_end_ask]];
+    var _b = [["Close"], ["End it", mt_couple_end_ask]];
     if (_c.m != 1 && _c.a == mt_couple_key(0)) { array_push(_b, ["Pick the day", mt_couple_pick_day]); }
     if (_c.m == 1 && _c.due < 0 && array_length(_c.k) < 2) { array_push(_b, ["Have a child", mt_kids_ask]); }
     if (_c.due >= 0) { _line += ". A child is on the way!"; }
-    array_push(_b, ["Close"]);
     mt_popup("couple", "The two of you", _line, _b);
 }
 
@@ -361,7 +360,7 @@ function mt_couple_pick_day(_unused = 0) {
         .with_today(CALENDAR.time)
         .with_banner("misc_local/select_your_wedding_day")
         .enable_selection(function(_ui) {
-            var _p = popup_creator("misc_local/confirmation", ANCHOR.wrap_for_local(format(local_get("misc_local/wedding_date_confirmation"), localize_date(_ui.time, false))));
+            var _p = mt_menu_escape(popup_creator("misc_local/confirmation", ANCHOR.wrap_for_local(format(local_get("misc_local/wedding_date_confirmation"), localize_date(_ui.time, false)))));
             _p.create_button("misc_local/no");
             _p.create_button("misc_local/yes", function(_u) { mt_couple_say_day(_u.time); _u.close(); }, [_ui]);
             _p.spawn();

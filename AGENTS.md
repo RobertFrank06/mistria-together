@@ -26,6 +26,7 @@ Finished review notes (N, R, V, X, Y findings) are in git history:
 | `1.6.2` | Y findings after 1.6.1 and the shared town rank (wire change: `MT_PROTO` 30 (also `hi` field `pl` and `gr` field `pd` for an unpaid shipping share, also item field `dpp`, `wo` field `dp`, `ms` field `o`, `hi` fields `gv` `mods`, `ps` fields `mn` `mt` and pose fields `mf` `mox` `moy` for a mount, `bx` `by` `bs` `bi` for a bobber, `fg` for Fire Breath, `pl` `pli` for a pet's coat), new game messages `mk`, `ch`, `ms`, `pk`, `tq`, `tg`, `bn`, `rg`, `rt`, `dc` decided by the host, `wu` field `sc`, `ft`, `an` fields `bt` `bw` `o`; everyone must update); tagged `v1.6.2` |
 | `1.6.3` | Steam stays open while the game is at the title (in `1.6.2` it closed after 15 s: no friends list, no joining) and is let go after the game closes (`supervise` in `main.rs`), a won mine fight stays won for the day, other players drawn 2 frames sooner (setting `draw_delay` replaces `smoothing_frames`), animals moved right after a world loads (no wire change: plays with `1.6.2`); tagged `v1.6.3` |
 | `1.7.0` | money, mines and town rank shared by default, animals traded and the house decorated by anyone, a new farm made in the Host tab is hosted by itself, simpler menus, the story and town quests played together, villagers and monsters in the same place (wire change: `MT_PROTO` 31, new game messages `aa` `ar` `ax` `de` `st` `qs` `qa` `rb` `sf` `vs` `mv` `mo` `mh` `pp` `cq` `cp`; everyone must update); tagged `v1.7.0` |
+| `1.7.1` | fixes after the first evening of real play: the helper works only while the game runs and comes back when it ended, farmhands no longer get stuck in the bed or a corner, the title's buttons fit, Escape everywhere, inviting from the journal, who can join, logs kept by themselves; no F9 (no wire change: plays with `1.7.0`) |
 
 ## Release checklist
 
@@ -280,15 +281,19 @@ files are read-only until you `chmod -R u+rwX` them.
     `session_join {addr}`, `session_off`, `friend_add`. They call the same
     functions as the screens (`mt_host_begin`, `mt_menu_set`).
   - *UI driving*, which presses real buttons: `ui_open {page}` (`join`,
-    `host`, `panel`, `settings`), `ui_page` (the open page's id and the labels
+    `host`, `panel`, `journal`), `ui_page` (the open page's id and the labels
     of its buttons; `text:` entries are plain lines), `ui_tap {label}` (exact
     label, else the first that starts with it), `ui_type {text}` (answers the
-    open text input), `settings_category` (the Multiplayer section of the
-    game's Settings). Every screen registers its buttons through
+    open text input), `ui_escape` (the Escape key; wait for `open` in `ui_page`
+    first, a page takes no keys while it opens), `journal_button` (the journal's
+    Multiplayer button). Every screen registers its buttons through
     `mt_screen_button` / `mt_popup` / `mt_text_input` (`MtScreen.gml`): use
     them for new screens, or the rig cannot press them. `fake_steam {steam}` stands in
   for the companion's Steam answer in the menus; the rig runs companions with
   `MISTRIA_TOGETHER_STEAM=off`, so no test ever uses the player's Steam account.
+  Everything between the helper and Steam is tested without the game in
+  `companion/tests/steam_sessions.rs` (a stand-in Steam library, two helpers, a
+  pretend game process named by `MISTRIA_TOGETHER_GAME_PROCESS`).
   Release packages replace that file with
   `tools/MtDev.release.gml`.
 - A failed scenario's logs and `dev_state.json` are copied to

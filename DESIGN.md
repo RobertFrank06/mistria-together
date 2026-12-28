@@ -288,8 +288,8 @@ navigable without leaving the screen.
   belongs to one farm.
 - **Host tab:** the player's own farms (never farmhand saves), shown like the
   game's Load menu: farm, character, date. Choosing one opens
-  **Host settings**: **Password** (none / set) and **Money** (shared /
-  separate), with **Back** and **Play**. Play
+  **Host settings**: **Who can join** (Steam friends / invited only),
+  **Password** (none / set) and **Money** (shared / separate), with **Back** and **Play**. Play
   loads the farm and starts hosting. These settings are stored with that
   farm and prefilled next time. **New** starts the game's own New Game; that farm
   is hosted by itself as soon as the opening is over, as in Terraria.
@@ -301,19 +301,22 @@ navigable without leaving the screen.
   do (port in use, wrong password, host gone, world could not load).
 - Shown only when it matters: the ready list while someone waits in bed, and
   "Paused by <host>" while the session is paused. Name tags above players.
-- The multiplayer key (default F9) opens a small panel: who is online (with
-  ping), the last chat lines, **Say something**, and **Leave** / **Stop hosting**
-  with a confirmation. The host also gets **Invite friends**, **Pause game** and
-  **Farm settings** (money, the addresses for the backup way).
+- A **Multiplayer** button in the game's journal (the menu that Escape opens) opens
+  a small panel: who is online (with ping), the last chat lines, **Say something**,
+  **Settings**, and **Leave** / **Stop hosting** with a confirmation. The host also
+  gets **Invite friends** and **Pause game**. No key of its own.
+- **Invite friends** lists all Steam friends, those in the game first, then online,
+  then offline, and stays open for the next one.
+- **Settings** in the panel: who can join, money, names above players, and the
+  addresses for the backup way. Tuning values (movement smoothing, send rate,
+  keep running unfocused) stay in the config file only.
 
-**Settings**
+**Everywhere**
 
-- Personal preferences live in the game's own Settings screen, in a
-  **Multiplayer** section: show player names, the multiplayer key,
-  and (while playing) the logs for a bug report.
-  Session settings (password, money) belong to hosting a farm, not to
-  Settings. Tuning values (movement smoothing, send rate, keep running
-  unfocused) stay in the config file only.
+- Escape does what the page's **Back**, **Close** or **Cancel** button does: one
+  page back, also out of a text input.
+- The title's buttons all fit on the screen, and Multiplayer appears with the others.
+- Logs are never the player's work: they are kept by themselves after every game.
 
 ## 11. Technical constraints
 
@@ -362,7 +365,11 @@ navigable without leaving the screen.
   detection, and the rules in sections 4 to 8.
 - `companion` is the Rust program: session hub, connections, LAN discovery,
   file transfer, and the file bridge.
-- The companion runs in the background and does what the in-game menu asks.
+- The companion does what the in-game menu asks, and works only while the game
+  runs. The game cannot start a program for a mod, so the system does: on Linux
+  systemd watches a file the game writes, and nothing of ours runs without the
+  game. Windows, macOS and Linux without systemd have no such watch that needs no
+  administrator: a small process waits there and looks for the game once a second.
 - Shared state flows from the host: snapshots replace a guest's world on join
   and every morning, and live changes go through the host (section 2). A
   snapshot a guest cannot apply ends that guest's session with a message;
@@ -378,8 +385,8 @@ Two ways for players, in this order, and the relay apart from them.
    to share, no server to run. It is spoken by the companion with the game's own
    Steam library, loaded at run time; nothing is put inside the game or in place
    of that library. It is a tunnel for hub connections, so the session code does
-   not know about it. Only Steam friends are let in, and only while a farm is
-   open. Built and tested with a stand-in; **not yet tried between
+   not know about it. Only Steam friends are let in (or only invited ones, as the
+   host chose), and only while a farm is open. Built and tested with a stand-in; **not yet tried between
    two real accounts**.
 2. **Direct (the backup).** Farms on the local network and a hostname or address, on a home
    network, a VPN or a forwarded port. It must always work without Steam.
@@ -424,6 +431,7 @@ and an installer for each operating system.
 | 2026-12-27 | The menus shrink to what Steam joining needs: a Terraria-like window with Friends, Local and Servers; the relay leaves the menus; the host's rarer controls move to Farm settings | Too much was on screen for what most players do: pick a friend's farm |
 | 2026-12-27 | Share by default: money, mines and town rank; anyone trades animals and decorates. The menus keep only password and money | Co-op players expect one farm; the options were guesses nobody asked for. Others come back when players ask |
 | 2026-12-27 | The main story and the town's quests together, villagers and mine monsters in the same place for everyone | Maintainer's direction: only the character and its relationships stay personal |
+| 2026-12-28 | After the first evening of real play: the helper works only while the game runs, the panel is in the journal instead of on F9, Escape goes back everywhere, the host picks who can join, logs are kept by themselves | The helper was off when it was needed, and nobody could find or leave the menus |
 
 ## 17. References
 

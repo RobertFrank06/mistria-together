@@ -9,6 +9,8 @@ const MOD_DIR: &str = "mt";
 const MOD_MANIFEST_NAME: &str = "name = \"Mistria Together\"";
 #[allow(dead_code)]
 const UNIT: &str = "mistria-together.service";
+#[cfg(target_os = "linux")]
+const PATH_UNIT: &str = "mistria-together.path";
 #[allow(dead_code)]
 const MAC_LABEL: &str = "io.github.robertfrank06.mistria-together";
 
@@ -365,9 +367,11 @@ fn autostart(exe: &Path, enable: bool, report: &mut Vec<String>) -> Result<()> {
     let has_systemd = run(Command::new("systemctl").args(["--user", "show-environment"]));
     if !enable {
         if has_systemd {
+            run(Command::new("systemctl").args(["--user", "disable", "--now", PATH_UNIT]));
             run(Command::new("systemctl").args(["--user", "disable", "--now", UNIT]));
         }
         let _ = std::fs::remove_file(&unit);
+        let _ = std::fs::remove_file(unit.with_file_name(PATH_UNIT));
         let _ = std::fs::remove_file(&desktop);
         if has_systemd {
             run(Command::new("systemctl").args(["--user", "daemon-reload"]));
@@ -381,19 +385,25 @@ fn autostart(exe: &Path, enable: bool, report: &mut Vec<String>) -> Result<()> {
         std::fs::write(
             &unit,
             format!(
-                "[Unit]\nDescription=Mistria Together companion (co-op for Fields of Mistria)\n\n[Service]\nExecStart=\"{}\" daemon\nRestart=on-failure\nRestartSec=5\n\n[Install]\nWantedBy=default.target\n",
+                "[Unit]\nDescription=Mistria Together companion (co-op for Fields of Mistria)\n\n[Service]\nEnvironment=MISTRIA_TOGETHER_ONE_GAME=1\nExecStart=\"{}\" daemon\nRestart=on-failure\nRestartSec=2\n",
                 exec_quote(&exe.display().to_string(), true)
             ),
         )?;
+        // Up to 1.7.0 the service itself started at login and ran all day.
+        run(Command::new("systemctl").args(["--user", "disable", "--now", UNIT]));
+        let dirs = crate::paths::ipc_dirs(saved_data_dir().as_deref(), None);
+        std::fs::write(unit.with_file_name(PATH_UNIT), path_unit(&dirs))?;
         run(Command::new("systemctl").args(["--user", "daemon-reload"]));
-        if !run(Command::new("systemctl").args(["--user", "enable", UNIT]))
-            || !run(Command::new("systemctl").args(["--user", "restart", UNIT]))
+        // The start is for a game that is running now; without one it ends by itself.
+        if !run(Command::new("systemctl").args(["--user", "enable", PATH_UNIT]))
+            || !run(Command::new("systemctl").args(["--user", "restart", PATH_UNIT]))
+            || !run(Command::new("systemctl").args(["--user", "start", UNIT]))
         {
             return Err(anyhow!(
                 "systemctl could not start the service (try: systemctl --user status {UNIT})"
             ));
         }
-        report.push("Companion is running in the background and starts with your session (systemd user service).".into());
+        report.push("Helper installed. It starts with the game and ends with it.".into());
     } else {
         std::fs::create_dir_all(desktop.parent().unwrap())?;
         std::fs::write(
@@ -407,9 +417,25 @@ fn autostart(exe: &Path, enable: bool, report: &mut Vec<String>) -> Result<()> {
             .stdout(Stdio::null())
             .stderr(Stdio::null())
             .spawn()?;
-        report.push("Companion is running in the background and starts when you log in.".into());
+        report.push(
+            "Helper installed. It waits in the background and works only while the game runs."
+                .into(),
+        );
     }
     Ok(())
+}
+
+/// systemd watches the file with the game's sign of life and starts the companion
+/// when a game writes it: nothing of ours runs before that.
+#[cfg(target_os = "linux")]
+fn path_unit(ipc_dirs: &[PathBuf]) -> String {
+    let mut text = format!("[Unit]\nDescription=Starts the Mistria Together companion with the game\n\n[Path]\nUnit={UNIT}\n");
+    for dir in ipc_dirs {
+        let file = dir.join("game.json").display().to_string();
+        text.push_str(&format!("PathChanged={}\n", file.replace('%', "%%")));
+    }
+    text.push_str("\n[Install]\nWantedBy=default.target\n");
+    text
 }
 
 #[cfg(target_os = "macos")]
@@ -433,7 +459,9 @@ fn autostart(exe: &Path, enable: bool, report: &mut Vec<String>) -> Result<()> {
     if !run(Command::new("launchctl").arg("load").arg(&plist)) {
         return Err(anyhow!("launchctl could not load {}", plist.display()));
     }
-    report.push("Companion is running in the background and starts when you log in.".into());
+    report.push(
+        "Helper installed. It waits in the background and works only while the game runs.".into(),
+    );
     Ok(())
 }
 
@@ -480,8 +508,10 @@ fn autostart(exe: &Path, enable: bool, report: &mut Vec<String>) -> Result<()> {
     if !run(Command::new("wscript.exe").arg(&vbs)) {
         return Err(anyhow!("could not start the companion in the background"));
     }
-    report
-        .push("Companion is running in the background and starts with Windows (no window).".into());
+    report.push(
+        "Helper installed (no window). It waits in the background and works only while the game runs."
+            .into(),
+    );
     report.push("The first time you host, Windows Firewall will ask to allow it: say yes.".into());
     Ok(())
 }
@@ -528,9 +558,7 @@ pub fn install() -> Result<Vec<String>> {
     let exe = copy_self(&dir)?;
     autostart(&exe, true, &mut report)?;
     place_mod(&mut report);
-    report.push(
-        "In the game: press F9 (or use Multiplayer on the title screen) to host or join.".into(),
-    );
+    report.push("In the game: choose Multiplayer on the title screen to host or join.".into());
     Ok(report)
 }
 
@@ -657,6 +685,15 @@ mod tests {
     }
 
     #[cfg(target_os = "linux")]
+    #[cfg(target_os = "linux")]
+    #[test]
+    fn the_game_itself_starts_the_service() {
+        let unit = super::path_unit(&["/a b/100%/ipc".into(), "/c/ipc".into()]);
+        assert!(unit.contains("\nPathChanged=/a b/100%%/ipc/game.json\n"));
+        assert!(unit.contains("\nPathChanged=/c/ipc/game.json\n"));
+        assert!(unit.contains("\nUnit=mistria-together.service\n"));
+    }
+
     #[test]
     fn paths_are_escaped_for_service_files() {
         assert_eq!(exec_quote("/a b/c%d", true), "/a b/c%%d");

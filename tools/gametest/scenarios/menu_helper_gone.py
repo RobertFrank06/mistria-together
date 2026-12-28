@@ -25,6 +25,7 @@ def run(session):
     game.companion.wait(timeout=10)
     expect(link.exists(), "the killed companion left link.json behind")
 
+    time.sleep(4)  # the title screen notices within seconds
     game.cmd({"cmd": "ui_open", "page": "panel"})
     time.sleep(3)  # nothing must happen: no Multiplayer screen
     p = page(game)

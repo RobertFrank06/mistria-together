@@ -779,19 +779,63 @@ function mt_sync_after_taxi(_x, _y, _dir) {
     obj_ari.face_dir(_dir);
 }
 
-// The host may have built something where we are standing.
+// Can the player stand at (x, y) of `_grid`? The four corners of its feet must be
+// clear, as the game's own walking checks them.
+function mt_sync_spot_clear(_grid, _x, _y) {
+    var _xs = [_x - 4, _x + 4];
+    var _ys = [_y - 4, _y + 3];
+    if (instance_exists(obj_ari)) {
+        _xs = [_x + obj_ari.bbox_left - obj_ari.x, _x + obj_ari.bbox_right - obj_ari.x];
+        _ys = [_y + obj_ari.bbox_top - obj_ari.y, _y + obj_ari.bbox_bottom - obj_ari.y];
+    }
+    for (var _i = 0; _i < 2; _i++) {
+        for (var _j = 0; _j < 2; _j++) {
+            var _ni = _grid.try_node_index_for_room_position(_xs[_i], _ys[_j]);
+            if (_ni == undefined || _grid.node_collideable[_ni]) { return false; }
+        }
+    }
+    return true;
+}
+
+// And walk away from there? Outside the walls of a room the floor is clear too,
+// and so is a gap between two pieces of furniture: count the steps that can be made.
+#macro MT_SPOT_STEPS 60
+
+function mt_sync_spot_open(_grid, _x, _y) {
+    if (!mt_sync_spot_clear(_grid, _x, _y)) { return false; }
+    var _todo = [[_x, _y]];
+    var _seen = {};
+    _seen[$ string(_x) + "," + string(_y)] = true;
+    for (var _i = 0; _i < array_length(_todo); _i++) {
+        if (array_length(_todo) >= MT_SPOT_STEPS) { return true; }
+        var _at = _todo[_i];
+        for (var _d = 0; _d < 4; _d++) {
+            var _nx = _at[0] + (_d == 0 ? 8 : (_d == 1 ? -8 : 0));
+            var _ny = _at[1] + (_d == 2 ? 8 : (_d == 3 ? -8 : 0));
+            var _k = string(_nx) + "," + string(_ny);
+            if (_seen[$ _k] == true) { continue; }
+            _seen[$ _k] = true;
+            if (mt_sync_spot_clear(_grid, _nx, _ny)) { array_push(_todo, [_nx, _ny]); }
+        }
+    }
+    return false;
+}
+
+// Where the player can stand: here, if it is free (the host may have built
+// something), else the nearest place it can walk away from, else the place the
+// game itself puts a player who is stuck.
 function mt_sync_free_spot(_grid, _x, _y) {
     for (var _r = 0; _r <= 96; _r += 8) {
-        for (var _dy = -_r; _dy <= _r; _dy += 8) {
+        for (var _dy = _r; _dy >= -_r; _dy -= 8) {
             for (var _dx = -_r; _dx <= _r; _dx += 8) {
                 if (_r > 0 && abs(_dx) != _r && abs(_dy) != _r) { continue; }
-                var _ni = _grid.try_node_index_for_cell((_x + _dx) div MT_CELL, (_y + _dy) div MT_CELL);
-                if (_ni == undefined) { continue; }
-                if (_grid.node_object_id[_ni] == undefined) { return { x: _x + _dx, y: _y + _dy }; }
+                if (mt_sync_spot_open(_grid, _x + _dx, _y + _dy)) { return { x: _x + _dx, y: _y + _dy }; }
             }
         }
     }
-    return { x: _x, y: _y };
+    var _safe = is_home_location(_grid.location_id) ? player_home_safe_position(_grid.location_id) : LOCATIONS[_grid.location_id].safe_position;
+    if (_safe == undefined) { return { x: _x, y: _y }; }
+    return is_array(_safe) ? { x: _safe[0], y: _safe[1] } : { x: _safe.x, y: _safe.y };
 }
 
 // Whether every part of a snapshot is here. One that lost a part is asked for again.

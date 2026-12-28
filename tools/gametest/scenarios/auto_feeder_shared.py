@@ -5,7 +5,7 @@ host sees the stock, the host's night fills the trough once, and both players
 wake to the same trough and the same stock left."""
 import time
 
-from gametest import expect, expect_equal, settle
+from gametest import Failure, expect, expect_equal, settle, until
 from gametest.scenarios.animal_products import night
 from gametest.scenarios.parked_items_overnight import enter
 
@@ -20,11 +20,20 @@ def feeder(g, dyn):
     return g.cmd({"cmd": "feeder_get", "dyn": dyn})
 
 
+def has_feeder(g, dyn):
+    try:
+        return feeder(g, dyn) is not None
+    except Failure:
+        return False
+
+
 def run(session):
     session.connect()
     host, guest = session.host, session.guests[0]
     dyn = host.cmd({"cmd": "animal_add", "building": "large_coop"})["dyn"]
     night(session)
+    # Under load the farmhand is up before the host's morning, with the coop, is there.
+    until(lambda: has_feeder(guest, dyn), "the coop on the farmhand's farm", 30)
     enter(guest, dyn)
     settle(guest, 30)
     # Walk up to it first, as a player does, then fill it.

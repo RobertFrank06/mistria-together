@@ -165,7 +165,7 @@ function mt_farm_use_file(_tag, _path) {
 function mt_farm_ensure_host_tag() {
     var _f = mt_farm_state();
     if (is_struct(_f.tag) || is_struct(_f.pending) || ARI == undefined) { return; }
-    _f.tag = { v: 1, role: "host", farm_id: mt_farm_id(), farm_name: string(ARI.farm_name), host_name: string(ARI.name), wallet: mt_money_state().mode, farmhands: mt_money_state().ledger, mines_own: _f[$ "mines_pref"] == false, rank: _f[$ "rank_separate"] == true ? "separate" : "shared", password: _f[$ "host_password"] ?? "" };
+    _f.tag = { v: 1, role: "host", farm_id: mt_farm_id(), farm_name: string(ARI.farm_name), host_name: string(ARI.name), wallet: mt_money_state().mode, farmhands: mt_money_state().ledger, mines_own: _f[$ "mines_pref"] == false, rank: _f[$ "rank_separate"] == true ? "separate" : "shared", password: _f[$ "host_password"] ?? "", access: _f[$ "host_access"] ?? "friends" };
 }
 
 function mt_farm_save_apply(_data) {
@@ -360,7 +360,7 @@ function mt_farm_on_info(_j, _info) {
         // A locked farm asks for its password then and there; the next query
         // brings it, and the host checks it before anything is created.
         __mt_rt().pending_join = { addr: _j.addr, label: mt_addr_name(_j.addr) };
-        mt_text_input("Password for " + mt_ui_fit(mt_addr_name(_j.addr), 20), "", 64, mt_mp_password_entered);
+        mt_text_input("Password for " + mt_ui_fit(mt_addr_name(_j.addr), 20), "", 64, mt_mp_password_entered, [], mt_mp_open, ["join"]);
         return;
     }
     var _ident = real(string_digits(string(_info.farm_id)));
@@ -378,7 +378,7 @@ function mt_farm_on_info(_j, _info) {
         // without it (cloud sync, a copied folder) looks like a solo save of this
         // farm. Let the player say it is their farmhand, after a backup.
         mt_popup("adopt_ask", "Use this save?", "A save with this farm's id is on this computer but is not marked as a farmhand. Only continue if it is your own farmhand: the host's world replaces its world (a backup is kept).", [
-            ["Cancel"], ["Use it", mt_farm_adopt_save, [_j.addr, _info, _path]],
+            ["Cancel", mt_mp_open, ["join"]], ["Use it", mt_farm_adopt_save, [_j.addr, _info, _path]],
         ]);
         return;
     }
@@ -388,7 +388,7 @@ function mt_farm_on_info(_j, _info) {
         var _fname = string(_info.farm_name);
         var _hname = string(_info.host_name);
         mt_popup("farmhand_step", _fname != "" ? _fname : "Private farm", _hname != "" ? _hname + "'s farm." : "A private farm.", [
-            ["Cancel"], ["Continue as " + mt_ui_fit(mt_farm_save_name(_path), 12), mt_farm_enter_continue, [_j.addr, _info, _path]],
+            ["Cancel", mt_mp_open, ["join"]], ["Continue as " + mt_ui_fit(mt_farm_save_name(_path), 12), mt_farm_enter_continue, [_j.addr, _info, _path]],
         ]);
         return;
     }
@@ -396,7 +396,7 @@ function mt_farm_on_info(_j, _info) {
     var _fn = string(_info.farm_name);
     var _hn = string(_info.host_name);
     mt_popup("farmhand_step", _fn != "" ? _fn : "Private farm", (_hn != "" ? _hn + "'s farm. " : "") + "You have no farmhand here yet.", [
-        ["Cancel"], ["Create farmhand", mt_farm_ask_name, [_j.addr, _info]],
+        ["Cancel", mt_mp_open, ["join"]], ["Create farmhand", mt_farm_ask_name, [_j.addr, _info]],
     ]);
 }
 
@@ -415,7 +415,7 @@ function mt_farm_save_name(_path) {
 function mt_farm_ask_name(_addr, _info) {
     var _f = mt_farm_state();
     _f.ask = { addr: _addr, info: _info };
-    mt_text_input("Name your farmhand", "", 16, mt_farm_name_entered);
+    mt_text_input("Name your farmhand", "", 16, mt_farm_name_entered, [], mt_mp_open, ["join"]);
 }
 
 function mt_farm_name_entered(_name) {
@@ -585,6 +585,7 @@ function mt_farm_on_title() {
     _f.rank_separate = false;
     _f.couples = [];
     _f.host_password = "";
+    _f.host_access = undefined;
     struct_remove(__mt_rt(), "money");
     mt_log("title entered, notice pending: " + string(_f.notice != ""));
     if (_f.notice != "") {
@@ -716,7 +717,7 @@ function mt_farm_tick_offline() {
 }
 
 function mt_farm_helper_text() {
-    return "The Mistria Together helper on this computer stopped. Run its installer to start it again. Nothing you do now is saved.";
+    return "The Mistria Together helper on this computer stopped. It starts again by itself; if not, run its installer. Nothing you do now is saved.";
 }
 
 function mt_farm_offline_popup(_text, _can_wait) {
@@ -725,8 +726,9 @@ function mt_farm_offline_popup(_text, _can_wait) {
     mt_log("offline notice: " + _text);
     try {
         var _p = mt_menu_text_popup(mt_menu_text("Multiplayer"), mt_menu_text(_text));
-        _p.create_button(mt_menu_text("Back to title"), mt_farm_back_to_title);
+        // The first button is what Escape does.
         if (_can_wait) { _p.create_button(mt_menu_text("Keep waiting"), mt_farm_keep_waiting); }
+        _p.create_button(mt_menu_text("Back to title"), mt_farm_back_to_title);
         _p.spawn();
         _f.offline_popup = _can_wait ? _p : undefined;
     } catch (_e) {

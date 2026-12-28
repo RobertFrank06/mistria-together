@@ -35,8 +35,8 @@ def run(session):
     expect(guest.cmd(C)["pets"] == 0, "the farmhand's own game still has no pet object")
     # And can pet it: the host's game does it, so it counts for the pet.
     expect(not host.cmd(C)["patted"], "nobody has petted it today")
-    t = guest.cmd({"cmd": "pet_touch"})
-    expect(t["can"] and t["found"], f"the farmhand's button finds the pet ({t})")
+    # (Not while the screen still fades in after waking up: the button is off then.)
+    until(lambda: all(guest.cmd({"cmd": "pet_touch"})[k] for k in ("can", "found")), "the farmhand's button to find the pet", 10)
     until(lambda: host.cmd(C)["patted"], "the pet to be petted in the host's game", 10)
     # The coat is a palette: the host's pose names it (`pl` `pli`) and the farmhand's
     # copy is drawn through a game renderable that applies it.

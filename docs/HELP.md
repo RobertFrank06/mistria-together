@@ -5,11 +5,16 @@ Troubleshooting and the things most players never need.
 ## Troubleshooting
 
 - **"Steam is not connected" under Friends:** Steam has to be running and signed in on the same computer as the game. Join by address meanwhile.
-- **"The Mistria Together helper is not running" in game:** run the installer once, or start `mistria-together`. The background companion writes `companion.log` in its install folder (with `--instance`, `companion_<name>.log`). If it runs but says *waiting for the game*, it is looking in the wrong place: pass `--data-dir`. For the background companion, run `mistria-together install --data-dir <folder>` once; the folder is remembered.
+- **"The Mistria Together helper is not running" in game:** run the installer once and press **Try again**. The helper is the part that talks to Steam and the network, which the game cannot do for mods. It starts with the game and ends with it. It writes `companion.log` in its install folder (with `--instance`, `companion_<name>.log`). If it runs but says *waiting for the game*, it is looking in the wrong place: pass `--data-dir`. For the background companion, run `mistria-together install --data-dir <folder>` once; the folder is remembered.
 - **A farm on the same network is not listed under Local:** a firewall may be dropping the discovery broadcast. Allow incoming UDP 7778 on the joining computer, or add the host by address with **Add server**.
-- **"Cannot reach ..." when joining:** the host must be in the farm and hosting it, and the host's port 7777 must be reachable over TCP and UDP. On Windows, allow Mistria Together in the firewall, for public networks too if that is what your network or VPN is set to. With a VPN, use the host's address in that VPN (**Farm settings** in the `F9` panel lists the ones it can find; ZeroTier and others show it in their own window). Tailscale avoids the question entirely. If only UDP is blocked the session still works, movement just rides on TCP.
+- **"Cannot reach ..." when joining:** the host must be in the farm and hosting it, and the host's port 7777 must be reachable over TCP and UDP. On Windows, allow Mistria Together in the firewall, for public networks too if that is what your network or VPN is set to. With a VPN, use the host's address in that VPN (**Settings** in the Multiplayer panel lists the ones it can find; ZeroTier and others show it in their own window). Tailscale avoids the question entirely. If only UDP is blocked the session still works, movement just rides on TCP.
 - **"The host runs version ... and you run ..."** or **"mod version mismatch":** everyone needs the same release of both parts; see [Install](../README.md#install).
-- Logs: **Logs for a bug report** in the game's Settings > Multiplayer while playing (or `mistria-together logs`) collects everything into one ZIP. By hand: `companion.log` in the companion's install folder, and `mod_data/mistria_together/logs/mistria_together.log`.
+
+## Logs
+
+After every game its logs are kept as a ZIP, the last ten of them, in the `logs` folder of the helper's install folder: `%LOCALAPPDATA%\MistriaTogether\logs` on Windows, `~/.local/share/mistria-together/logs` on Linux, `~/Library/Application Support/MistriaTogether/logs` on macOS. Attach the one of the game that went wrong to your bug report. `mistria-together logs` makes one now, on your desktop.
+
+A ZIP holds the logs of the mod, the helper and the game, the versions, and your settings without passwords and with addresses blanked. It never contains saves. The logs do name the addresses you hosted or joined, so look before attaching one somewhere public.
 
 ## Good to know
 
@@ -26,7 +31,6 @@ Troubleshooting and the things most players never need.
 
 | Key | Default | |
 | --- | --- | --- |
-| `menu_key` | `"F9"` | Key that opens Multiplayer. Settings > Multiplayer steps through F5 to F11; any other key or chord (such as `"SHIFT+F5"`) goes in this file. |
 | `name_tags` | `true` | Names above other players. |
 | `join_passwords` | `{}` | Passwords of locked farms you joined, by address; filled in for you. A host's own password is stored with its farm. |
 | `relay` | `""` | Only for hosting through a [relay server](#relay-server): its address. Empty = host from this computer. |
@@ -42,9 +46,9 @@ mistria-together logs
 mistria-together uninstall
 ```
 
-Hosting and joining happen in the game's Multiplayer menu, with the companion running in the background.
+Hosting and joining happen in the game's Multiplayer menu, with the helper started by the game.
 
-`logs` writes a ZIP for a bug report to your desktop (or downloads folder): the mod's and the companion's logs, the versions and your settings without passwords and with addresses blanked. It never contains saves. The logs do name the addresses you hosted or joined, so look before attaching it somewhere public. The same is in the game: while playing, open the game's **Settings > Multiplayer** and choose **Copy** under **Logs for a bug report**.
+`logs` writes a ZIP for a bug report to your desktop (or downloads folder); see [Logs](#logs).
 
 Other options: `--data-dir <folder>` if the game's data folder is not found automatically, and `--instance <name>` together with the environment variable `MISTRIA_TOGETHER_INSTANCE=<name>` on the game, to run two games on one machine.
 
@@ -62,4 +66,4 @@ A relay started **without** `--password` asks guests for the farm's password fro
 
 ## Uninstall
 
-To undo the companion setup, run `mistria-together uninstall` from a terminal in the extracted package folder (`./mistria-together uninstall` on Linux and macOS). This removes its background startup and installed companion; remove the mod through MOMI separately.
+To undo the companion setup, run `mistria-together uninstall` from a terminal in the extracted package folder (`./mistria-together uninstall` on Linux and macOS). This removes its startup and the installed helper; remove the mod through MOMI separately.
