@@ -17,7 +17,7 @@ function mt_story_state() {
     var _rt = __mt_rt();
     if (_rt[$ "story"] == undefined) {
         _rt.story = { due: [], quests: [], known: undefined, waiting: undefined, ready: false, running: "", idle: 0,
-            schedules: undefined, tried: {}, sent_vs: "", sent_rb: "", sent_fa: "" };
+            schedules: undefined, tried: {}, busy: {}, busy_sent: {}, sent_vs: "", sent_rb: "", sent_fa: "" };
     }
     return _rt.story;
 }
@@ -91,6 +91,7 @@ function mt_story_tick() {
     mt_story_scene_tick(_s);
     if (_rt.frame % 20 == 9 && _s.idle > 20) { mt_story_quest_tick(_s); }
     if (_rt.frame % 60 == 14) { mt_story_town_tick(_s); }
+    if (_rt.frame % 6 == 2) { mt_story_busy_tick(_s); }
 }
 
 // --- scenes ------------------------------------------------------------------
@@ -273,6 +274,7 @@ function mt_story_send_all(_to) {
     mt_send(_to, { t: "qa", q: mt_story_quest_map(), sc: mt_story_seen_list(), f: mt_story_facts(), e: global.__story_enabled ? 1 : 0, r: mt_progress_rank_shared() ? 1 : 0,
         b: REQUEST_BOARD == undefined ? [] : REQUEST_BOARD.to_array() });
     mt_send(_to, { t: "vs", c: CALENDAR.time, l: mt_story_schedules() });
+    mt_send(_to, { t: "va", c: CALENDAR.time, l: _s.busy_sent });
 }
 
 function mt_story_take_over(_d) {
@@ -325,6 +327,7 @@ function mt_story_town_tick(_s) {
     if (!mt_is_host() && !MIST.scenes_played_today.contains("pet_dream")) { MIST.scenes_played_today.insert("pet_dream"); }
     if (MIST.is_running() || !mt_night_active() || ARI.end_of_day_status != undefined) { return; }
     if (mt_is_host()) {
+        if (_s[$ "busy_day"] != CALENDAR.time) { _s.busy_day = CALENDAR.time; _s.busy_sent = {}; }
         var _l = mt_story_schedules();
         var _key = string(CALENDAR.time) + json_stringify(_l);
         if (_key != _s.sent_vs) {
@@ -353,6 +356,112 @@ function mt_story_town_tick(_s) {
     }
 }
 
+// What a villager does where its schedule leaves it (looks at a shelf, sits down, talks
+// at the counter) the game picks at random, for minutes at a time. The host's pick
+// counts (`va`): [routine, activity, place, x, y, pose, until]. x is -1 without a spot of
+// its own. Only the kinds the town uses: not serving at the inn, nor a spouse's day.
+function mt_story_busy_of(_npc) {
+    var _h = _npc.activity_handler;
+    if (_npc.is_roommate() || _h.routine == undefined || _h.activity == undefined || _h.state == ActivityState.Inactive) { return undefined; }
+    if (_h.activity.kind != ActivityKind.TrellisPoint) { return undefined; }
+    var _to = _h.target_location;
+    var _here = _h.state == ActivityState.Active;
+    return [routine_to_string(_h.routine.id), activity_to_string(_h.activity.id), location_id_to_string(_npc.location_position.location_id),
+        _to == undefined ? -1 : _to.pos.x, _to == undefined ? -1 : _to.pos.y, _here ? _npc.animation : "", _here ? _h.end_time : -1];
+}
+
+function mt_story_busy_tick(_s) {
+    if (MIST.is_running() || !mt_night_active() || ARI.end_of_day_status != undefined) { return; }
+    if (mt_is_host()) {
+        var _new = {};
+        var _any = false;
+        for (var _i = 0; _i < NpcId.LEN; _i++) {
+            var _h = NPCS[_i].activity_handler;
+            var _was = _s.busy_sent[$ string(_i)];
+            var _now = mt_story_busy_of(NPCS[_i]);
+            // Its pose changes when somebody talks to it: only a new pick counts.
+            if (_now == undefined || (_was != undefined && _was[1] == _now[1] && _was[3] == _now[3] && _was[4] == _now[4] && _was[6] == _now[6])) { continue; }
+            _s.busy_sent[$ string(_i)] = _now;
+            _new[$ string(_i)] = _now;
+            _any = true;
+        }
+        if (_any) { mt_send(MT_TO_ALL, { t: "va", c: CALENDAR.time, l: _new }); }
+        return;
+    }
+    for (var _j = 0; _j < NpcId.LEN; _j++) {
+        var _npc = NPCS[_j];
+        var _a = _npc.activity_handler;
+        if (_a == undefined) { continue; }
+        if (_a[$ "__mt_pick"] == undefined) {
+            _a.__mt_pick = _a.try_get_activity;
+            _a.__mt_spot = _a.select_activity_destination;
+            _a.__mt_since = undefined;
+            _a.try_get_activity = method(_a, function() {
+                try {
+                    var _w = mt_story_busy_wish(self);
+                    if (_w == -1) { return undefined; }
+                    if (_w != undefined) { return string_to_activity(_w[1]); }
+                } catch (_e) { mmapi_warn_rate_limited("mt_story_pick", MT_MOD, "villager's pick: " + string(_e)); }
+                return self.__mt_pick();
+            });
+            _a.select_activity_destination = method(_a, function(_activity) {
+                try {
+                    var _w = mt_story_busy_wish(self);
+                    if (is_array(_w) && _w[3] >= 0 && string_to_activity(_w[1]) == _activity.id && mt_story_can_reach(self.npc, _w[3], _w[4])) {
+                        self.target_location = new LocationPosition(self.npc.location_position.location_id, Vec2(_w[3], _w[4]));
+                        return true;
+                    }
+                } catch (_e) { mmapi_warn_rate_limited("mt_story_spot", MT_MOD, "villager's spot: " + string(_e)); }
+                return self.__mt_spot(_activity);
+            });
+        }
+        if (game_paused() || _npc.itinerary != undefined || _a.state != ActivityState.Active || _a.activity == undefined) { continue; }
+        var _w = _s.busy[$ string(_j)];
+        var _wish = mt_story_busy_wish(_a, false);
+        if (!is_array(_wish) || _a.activity.kind != ActivityKind.TrellisPoint) { continue; }
+        var _to = _a.target_location;
+        var _same = activity_to_string(_a.activity.id) == _wish[1] && (_wish[3] < 0 || (_to != undefined && _to.pos.x == _wish[3] && _to.pos.y == _wish[4]));
+        if (!_same) {
+            // Once for each word of the host: a spot this game cannot use is left alone.
+            if (_w[$ "tried"] == true) { continue; }
+            _w.tried = true;
+            _a.clear_activity();
+        } else if (_wish[6] >= 0 && _w[$ "posed"] != true) {
+            _w.posed = true;
+            // Until the host's next pick, which comes a moment after its own end.
+            _a.end_time = _wish[6] + minutes(20);
+            if (_wish[5] != "" && _npc.animation != _wish[5]) { _npc.try_set_animation(_wish[5]); }
+        }
+    }
+}
+
+// Farmhand: what the host's villager does, if it still counts here; -1 while its word
+// may be on its way (up to 3 s); undefined when this game picks for itself.
+function mt_story_busy_wish(_a, _wait = true) {
+    if (!mt_is_guest() || !mt_night_active() || MIST.is_running() || IN_NPC_TIME_JUMP || _a.routine == undefined || _a.npc.is_roommate()) { return undefined; }
+    var _s = mt_story_state();
+    var _e = _s.busy[$ string(_a.npc.id)];
+    if (_e != undefined && _e.c == CALENDAR.time) {
+        var _w = _e.w;
+        if (_w[0] == routine_to_string(_a.routine.id) && _w[2] == location_id_to_string(_a.npc.location_position.location_id) && (_w[6] < 0 || CLOCK.time < _w[6] + minutes(20))
+            && array_contains(_a.routine.activities, string_to_activity(_w[1])) && !array_contains(_a.failure_cache, string_to_activity(_w[1]))) {
+            _a.__mt_since = undefined;
+            return _w;
+        }
+    }
+    if (!_wait) { return undefined; }
+    var _now = __mt_rt().frame;
+    if (_a.__mt_since == undefined || _now - _a.__mt_since > 600) { _a.__mt_since = _now; }
+    return _now - _a.__mt_since < 180 ? -1 : undefined;
+}
+
+// The game stops with an error when a villager is sent where no way leads.
+function mt_story_can_reach(_npc, _x, _y) {
+    var _at = _npc.location_position;
+    if (_at.location_id != CURRENT_LOCATION_ID || (floor(_at.pos.x) == floor(_x) && floor(_at.pos.y) == floor(_y))) { return true; }
+    return PATHFINDING.calculate_local_path(_at.pos.x, _at.pos.y, _x, _y, true) != undefined;
+}
+
 // --- messages ------------------------------------------------------------------------
 
 function mt_story_on_message(_peer, _t, _d) {
@@ -366,4 +475,11 @@ function mt_story_on_message(_peer, _t, _d) {
     if (_t == "rb" && _from_host && _s.ready) { mt_story_apply_board(_d[$ "l"]); }
     if (_t == "sf" && _from_host && _s.ready) { mt_story_apply_facts(_d[$ "f"]); }
     if (_t == "vs" && _from_host && is_struct(_d[$ "l"]) && is_numeric(_d[$ "c"])) { _s.schedules = { c: _d.c, l: _d.l }; }
+    if (_t == "va" && _from_host && is_struct(_d[$ "l"]) && is_numeric(_d[$ "c"])) {
+        for (var _i = 0; _i < NpcId.LEN; _i++) {
+            var _w = _d.l[$ string(_i)];
+            if (is_array(_w) && array_length(_w) == 7 && is_string(_w[0]) && is_string(_w[1]) && is_string(_w[2]) && is_string(_w[5])
+                && is_numeric(_w[3]) && is_numeric(_w[4]) && is_numeric(_w[6])) { _s.busy[$ string(_i)] = { c: _d.c, w: _w }; }
+        }
+    }
 }

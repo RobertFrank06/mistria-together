@@ -27,7 +27,6 @@ mines) the rule is restated here in Mistria's terms.
 - Transport encryption. Players are told to use a trusted network or VPN.
 - Discovery across VPNs or the internet.
 - Player-versus-player combat.
-- Synchronizing NPC positions or monsters (see section 9).
 
 ## 2. Roles and ownership
 
@@ -125,8 +124,9 @@ Rules that follow from the table:
   gold and renown count once where they are shared. The board is the host's.
 - A newcomer takes over where the farm is: old scenes count as seen (with the
   spell one teaches), quests stand where they stand, without the old rewards.
-- **Villagers** follow the host's schedules in every game, so they are in the same
-  place, give or take a few steps. A player's own spouse is theirs.
+- **Villagers** follow the host's schedules in every game, and do what they do there (which
+  shelf they look at, where they sit): the same spot, give or take a few steps on the way.
+  A player's own spouse is theirs.
 - Town rank follows the farm like other progress (maintainer's decision,
   2026-12-10). Farms that chose **separate** ranks before 1.7 keep them until the
   host presses the button (it shows only there); separate is each player's own rank,

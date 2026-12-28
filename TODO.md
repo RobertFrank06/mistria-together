@@ -17,9 +17,8 @@ in [AGENTS.md](AGENTS.md). A finished task is deleted from here.
 
 - Playing on by hand: a full in-game week, and the main story with two players. Only single days
   and single scenes were played.
-- Shops, festivals, fishing and animals played by hand with two players.
+- Festivals, fishing and animals played by hand with two players.
 - Offering items at a seal with two players.
-- Debt with a shared wallet.
 - The fixes to how other players are drawn, and two of the fixes to how the world is sent, have
   no test of their own (drawing 2-6, 8, 9 and world 6, 7 of the 2026-12-27 review).
 - The test `night_perk_farmhand` fails now and then: the farmhand ends up 8 pixels beside its spot.

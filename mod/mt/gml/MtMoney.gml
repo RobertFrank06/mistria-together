@@ -26,7 +26,6 @@ function mt_money_state() {
             // wallet mode (host decides): "separate" or "shared"
             mode: "separate",
             pending: "",            // host: mode to apply at the next morning
-            debt: {},                // host: shared-wallet spends that were refused, per peer (X1)
             balance_sent: -1,       // host: last shared balance broadcast
             ledger: {},             // host: { <fhid>: { gold, name } } for every farmhand of the farm
             peer_fhid: {},          // host: player number (this session) -> fhid, from `hi`
@@ -566,21 +565,23 @@ function mt_money_on_message(_peer, _t, _d) {
             _m.balance_sent = undefined;
             // X1: a refused spend left the goods with the buyer. It is a debt,
             // taken from what that player earns next in the shared wallet.
-            // Kept by farmhand, not by player number: a number changes on a
-            // reconnect and belongs to somebody else in the next session.
+            // Kept in the farmhand's ledger entry, so with the farm: neither a new
+            // player number nor a restart of the host forgives it.
             var _who = _m.peer_fhid[$ string(_peer.id)] ?? ("#" + string(_peer.id));
             if (is_numeric(_d[$ "q"])) {
                 if (_m[$ "changes_got"] == undefined) { _m.changes_got = {}; }
                 _m.changes_got[$ _who] = { run: _m.peer_run[$ string(_peer.id)] ?? "", q: _d.q };
             }
-            var _debt = _m.debt[$ _who] ?? 0;
+            if (_m.ledger[$ _who] == undefined) { _m.ledger[$ _who] = { name: string(_peer.name) }; }
+            var _own = _m.ledger[$ _who];
+            var _debt = is_numeric(_own[$ "debt"]) ? _own.debt : 0;
             if (_amt > 0 && _debt > 0) {
                 var _take = min(_amt, _debt);
-                _m.debt[$ _who] = _debt - _take;
+                _own.debt = _debt - _take;
                 _amt -= _take;
             }
             if (ARI.gold + _amt < 0) {
-                _m.debt[$ _who] = (_m.debt[$ _who] ?? 0) + (-_amt);
+                _own.debt = _debt - _amt;
                 mt_send(_peer.id, { t: "gx", q: _d[$ "q"] });
                 _m.balance_sent = -1;     // the guest lowered its mirror: tell it the real balance
             } else if (_amt != 0) {

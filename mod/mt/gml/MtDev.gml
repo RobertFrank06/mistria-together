@@ -1666,6 +1666,14 @@ function mt_dev_run(_cmd) {
             if (_cmd[$ "set"] != undefined) { NPCS[_cmd.npc].swap_schedule_request = { schedule_name: _cmd.set, finish: false }; }
             _val = { sched: mt_story_schedules(), at: {} };
             for (var _vi = 0; _vi < NpcId.LEN; _vi++) { _val.at[$ string(_vi)] = string(location_id_to_string(NPCS[_vi].location_position.location_id)); }
+            // What they do there: activity, spot, pose, walking.
+            _val.busy = {};
+            for (var _vb = 0; _vb < NpcId.LEN; _vb++) {
+                var _vh = NPCS[_vb].activity_handler;
+                if (_vh.activity == undefined || _vh.activity.kind != ActivityKind.TrellisPoint) { continue; }
+                _val.busy[$ string(_vb)] = [activity_to_string(_vh.activity.id), _vh.target_location == undefined ? -1 : _vh.target_location.pos.x,
+                    _vh.target_location == undefined ? -1 : _vh.target_location.pos.y, NPCS[_vb].animation, _vh.state != ActivityState.Active];
+            }
             break;
         case "story_state":
             var _sst = mt_story_state();

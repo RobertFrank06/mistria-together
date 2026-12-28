@@ -1,7 +1,7 @@
 """X1: a spend the shared wallet cannot cover leaves the guest with the true balance."""
 import time
 
-from gametest import expect
+from gametest import expect, expect_equal, until
 from gametest.scenarios._wallet import gold, wait_gold
 
 NAME = "wallet_shared_refused_spend"
@@ -27,3 +27,19 @@ def run(session):
     guest.cmd({"cmd": "gold", "add": 200})
     expect(wait_gold(host, 150, "debt taken"), f"the host got 200 - 150 debt = 50 more ({gold(host)})")
     expect(wait_gold(guest, 150, "mirror"), f"the guest sees the same balance ({gold(guest)})")
+
+    # Still owed when the host has saved and started again.
+    guest.cmd({"cmd": "spend", "amount": 1000})
+    until(lambda: owed(host) == 1000, "the debt to be written down", 10)
+    host.cmd({"cmd": "save"})
+    time.sleep(1)
+    host.cmd({"cmd": "quit_to_title"})
+    host.wait(lambda s: s.get("title"), "the title", 60)
+    time.sleep(1)
+    host.cmd({"cmd": "title_load", "file": "autosave"})
+    host.wait(lambda s: s.get("in_world"), "the farm loaded", 90)
+    expect_equal(owed(host), 1000, "the farm remembers the debt")
+
+
+def owed(host):
+    return sum(f.get("debt", 0) for f in host.cmd({"cmd": "farm_settings"})["ledger"].values())

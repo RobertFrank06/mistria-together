@@ -262,7 +262,7 @@ function mt_world_on_message(_peer, _t, _d) {
         mt_world_on_time(_peer, _d);
         return;
     }
-    if (_t == "st" || _t == "qs" || _t == "qa" || _t == "rb" || _t == "sf" || _t == "vs") {
+    if (_t == "st" || _t == "qs" || _t == "qa" || _t == "rb" || _t == "sf" || _t == "vs" || _t == "va") {
         try { mt_story_on_message(_peer, _t, _d); } catch (_est) { mmapi_warn_rate_limited("mt_story_msg", MT_MOD, "could not apply " + _t + ": " + string(_est)); }
         return;
     }
