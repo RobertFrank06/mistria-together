@@ -142,7 +142,9 @@ function mt_items_on_dropped(_ctx) {
         if (!__mt_rt().online) { return; }
     }
     if (!mt_items_active()) { return; }
-    array_push(mt_items_state().drops, { x: _ctx.x, y: _ctx.y });
+    var _from = undefined;
+    try { _from = mt_items_source(_ctx.x, _ctx.y); } catch (_e) { mmapi_warn_rate_limited("mt_items_source", MT_MOD, "could not tell where an item came from: " + string(_e)); }
+    array_push(mt_items_state().drops, { x: _ctx.x, y: _ctx.y, o: _from });
 }
 
 function mt_items_serialize(_inst) {
@@ -162,15 +164,19 @@ function mt_items_tag_new() {
     for (var _a = 0; _a < array_length(_all); _a++) {
         var _cand = _all[_a];
         if (_it.by_inst[$ string(_cand.id)] != undefined) { continue; }
+        var _near = 48;
+        var _drop = undefined;
         for (var _d = 0; _d < array_length(_drops); _d++) {
-            if (point_distance(_cand.x, _cand.y, _drops[_d].x, _drops[_d].y) < 48) { array_push(_fresh, _cand); break; }
+            var _far = point_distance(_cand.x, _cand.y, _drops[_d].x, _drops[_d].y);
+            if (_far < _near) { _near = _far; _drop = _drops[_d]; }
         }
+        if (_drop != undefined) { array_push(_fresh, [_cand, _drop.o]); }
     }
-    for (var _f = 0; _f < array_length(_fresh); _f++) { mt_items_tag(_fresh[_f]); }
+    for (var _f = 0; _f < array_length(_fresh); _f++) { mt_items_tag(_fresh[_f][0], _fresh[_f][1]); }
 }
 
 // Give one item on the ground an id and tell the others about it.
-function mt_items_tag(_inst) {
+function mt_items_tag(_inst, _source = undefined) {
     var _it = mt_items_state();
     _it.counter += 1;
     var _gid = string(__mt_rt().self_id) + "-" + string(_it.sess) + "-" + string(_it.counter);
@@ -182,7 +188,7 @@ function mt_items_tag(_inst) {
         t: "id", gid: _gid, g: mt_sync_grid_ref(GRID), x: _inst.x, y: _inst.y,
         fx: _inst.final_x, fy: _inst.final_y, items: mt_items_serialize(_inst),
     };
-    if (_inst.thrown_by_ari) { _msg.h = 1; }        // by a player's hand, not out of something broken
+    if (_source != undefined) { _msg.o = _source; }     // the object it fell out of
     if (mt_is_host()) { _it.meta[$ _gid] = _msg; }
     try {
         mt_send(MT_TO_ALL, _msg);
@@ -211,18 +217,53 @@ function mt_items_on_id(_peer, _d) {
     mt_items_spawn(_d);
 }
 
-// Host: `_peer` broke, felled or picked something that somebody else had already
-// changed (mt_sync_host_receive). What fell out of it in that game is a second time
-// the same: gone for everybody. It may be told just before or just after.
-#macro MT_DOUBLE_FRAMES 90
-#macro MT_DOUBLE_DISTANCE 96
+// The object of this room that something just fell out of, at the point the game drops
+// it: [root x, root y], with a third number for a tree that hit the ground. Undefined
+// when it came from elsewhere (a bag, a monster, a letter).
+function mt_items_source(_x, _y) {
+    var _tree = undefined;
+    with (obj_falling_tree) { if (abs(x - _x) < 0.01 && abs(y - _y) < 0.01) { _tree = self; } }
+    // It slid up to a cell to the side while it fell.
+    if (_tree != undefined) { return [round(_x / MT_CELL) - 3, round((_y - 26) / MT_CELL), 1]; }
+    var _s = mt_sync_state();
+    var _same = _s.grid == GRID && _s.oid != undefined;
+    var _w = GRID.dims.x;
+    var _best = undefined;
+    var _near = 1000000;
+    for (var _cy = max(0, _y div MT_CELL - 6); _cy <= min(GRID.dims.y - 1, _y div MT_CELL + 6); _cy++) {
+        for (var _cx = max(0, _x div MT_CELL - 6); _cx <= min(_w - 1, _x div MT_CELL + 6); _cx++) {
+            var _ni = _cy * _w + _cx;
+            if (GRID.node_object_id[_ni] != undefined) {
+                // Still there: some drop first and go then.
+                var _n = GRID.node_parent[_ni];
+                var _r = _n[$ "renderer"];
+                if (_r != undefined && instance_exists(_r) && _r.x == _x && _r.y == _y) { return [_n.top_left_x, _n.top_left_y]; }
+            } else if (_same && _s.oid[_ni] != undefined) {
+                // Gone in this very moment: the change detection has not looked yet.
+                var _d = point_distance(_x, _y, (_cx + 0.5) * MT_CELL, (_cy + 0.5) * MT_CELL);
+                if (_d < _near) { _near = _d; _best = [_s.rx[_ni], _s.ry[_ni]]; }
+            }
+        }
+    }
+    return _best;
+}
+
+// Host: `_who` broke, felled or picked something that somebody else had already
+// changed (mt_sync_host_receive). What fell out of that very object in that game is a
+// second time the same: gone for everybody. It may be told before or after; the wood
+// of a tree comes when it hits the ground.
+#macro MT_DOUBLE_FRAMES 120
 
 function mt_items_take_double(_who, _d) {
+    // Its coins were granted by the host, which marked it used itself.
+    var _grid = mt_sync_find_grid(_d.g);
+    var _ni = _grid == undefined ? undefined : mt_sync_find_by_root(_grid, _d.x, _d.y);
+    if (_ni != undefined && _grid.node_object_id[_ni] == ObjectId.TesseraeTree) { return; }
     var _it = mt_items_state();
     if (_it[$ "doubles"] == undefined) { _it.doubles = []; }
     var _now = __mt_rt().frame;
     for (var _k = array_length(_it.doubles) - 1; _k >= 0; _k--) { if (_it.doubles[_k].until < _now) { array_delete(_it.doubles, _k, 1); } }
-    array_push(_it.doubles, { who: _who, g: json_stringify(_d.g), x: _d.x * MT_CELL, y: _d.y * MT_CELL, until: _now + MT_DOUBLE_FRAMES });
+    array_push(_it.doubles, { who: _who, g: json_stringify(_d.g), x: _d.x, y: _d.y, tree: mt_sync_msg_tree(_d) == true, until: _now + MT_DOUBLE_FRAMES });
     var _names = struct_get_names(_it.meta);
     for (var _i = 0; _i < array_length(_names); _i++) {
         var _m = _it.meta[$ _names[_i]];
@@ -236,13 +277,14 @@ function mt_items_take_double(_who, _d) {
 
 function mt_items_is_double(_m) {
     var _list = mt_items_state()[$ "doubles"] ?? [];
-    if (array_length(_list) == 0 || _m[$ "h"] == 1) { return false; }
+    var _o = _m[$ "o"];
+    if (array_length(_list) == 0 || !is_array(_o) || array_length(_o) < 2) { return false; }
     var _now = __mt_rt().frame;
     var _g = json_stringify(_m.g);
     for (var _i = 0; _i < array_length(_list); _i++) {
         var _l = _list[_i];
-        if (_l.who == _m[$ "from"] && _l.until >= _now && _now - (_m[$ "at"] ?? 0) <= MT_DOUBLE_FRAMES && _l.g == _g
-            && point_distance(_l.x, _l.y, _m.x, _m.y) <= MT_DOUBLE_DISTANCE) { return true; }
+        if (_l.who != _m[$ "from"] || _l.until < _now || _now - (_m[$ "at"] ?? 0) > MT_DOUBLE_FRAMES || _l.g != _g) { continue; }
+        if (array_length(_o) > 2 ? (_l.tree && abs(_l.x - _o[0]) <= 2 && abs(_l.y - _o[1]) <= 1) : (_l.x == _o[0] && _l.y == _o[1])) { return true; }
     }
     return false;
 }
@@ -549,7 +591,6 @@ function mt_items_tree_interact(_node) {
     if ((_it[$ "tree_wait"] ?? "") != "") { return true; }
     _it.tree_wait = _key;
     _it.tree_node = _node;
-    _it.tree_grid = GRID;
     _it.tree_frame = __mt_rt().frame;
     mt_send(MT_TO_HOST, { t: "tq", g: mt_sync_grid_ref(GRID), x: _node.top_left_x, y: _node.top_left_y });
     return true;
@@ -569,6 +610,7 @@ function mt_items_tree_reopen(_id) {
 }
 
 function mt_items_tree_request(_peer, _d) {
+    if (_d[$ "got"] == -1) { mt_items_tree_reopen(_peer.id); return; }
     var _it = mt_items_state();
     var _granted = false;
     var _grid = mt_sync_find_grid(_d.g);
@@ -603,10 +645,12 @@ function mt_items_tree_answer(_d) {
     var _wait = _it[$ "tree_wait"] ?? "";
     _it.tree_wait = "";
     _it.tree_node = undefined;
-    if (_wait == "" || _node == undefined || _d[$ "ok"] != true) { return; }
-    if (GRID != _it[$ "tree_grid"]) { return; }
-    _node = mt_items_node_now(_node);
-    if (_node == undefined) { return; }
+    if (_d[$ "ok"] != true) { return; }
+    // The same place, not the same grid: a world that arrived meanwhile replaces it.
+    // Whoever is somewhere else by now gives the tree back.
+    var _here = _wait != "" && _node != undefined && GRID != undefined && json_stringify(mt_sync_grid_ref(GRID)) == json_stringify(_d.g);
+    _node = _here ? mt_items_node_now(_node) : undefined;
+    if (_node == undefined) { mt_send(MT_TO_HOST, { t: "tq", g: _d.g, x: _d[$ "x"], y: _d[$ "y"], got: -1 }); return; }
     _it.tree_ok = _wait;
     // Told now, and once more after a lost connection.
     __mt_rt().tree_got = { t: "tq", g: _d.g, x: _d.x, y: _d.y, got: 1, day: CALENDAR.time };

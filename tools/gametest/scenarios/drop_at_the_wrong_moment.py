@@ -35,11 +35,22 @@ def run(session):
     until(lambda: not host.cmd(tree)["ready"], "the host to have granted it", 10)
     back(guest)
     until(lambda: host.cmd(tree)["ready"] and guest.cmd(tree)["ready"], "the tree to be ready again", 20)
-    guest.cmd({**tree, "shake": True})
+    guest.cmd({**tree, "lose": False, "shake": True})
     until(lambda: any(i["item"] == "tree_coin" for i in guest.cmd({"cmd": "items_near"})["items"]), "the coins", 10)
     back(guest)
     time.sleep(2)
     expect(not host.cmd(tree)["ready"], "used once, also after another drop")
+
+    # The answer finds the farmhand somewhere else: the tree is ready again.
+    host.cmd({**tree, "grow": True})
+    until(lambda: guest.cmd(tree)["ready"], "the farmhand to see it ready once more", 15)
+    guest.cmd({**tree, "shake": True, "leave": True})
+    settle(guest)
+    time.sleep(1)
+    expect(host.cmd(tree)["ready"], "a tree nobody shook is still ready")
+    guest.cmd({"cmd": "tp", "room": "farm", "x": 800, "y": 800})
+    settle(guest)
+    host.cmd({"cmd": "items_clear"})
 
     # The report of the day's town rank is lost.
     until(lambda: guest.cmd(C)["effective"] == host.cmd(C)["effective"], "one rank", 15)

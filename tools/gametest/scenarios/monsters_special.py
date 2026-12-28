@@ -111,7 +111,6 @@ def run(session):
     until(lambda: play_on(opener) and not monsters(host) and not monsters(guest), "it to be gone in both games", 20)
 
     # A flame spirit throws at one player; the other sees it.
-    only(session, "spirit", 70)
     seen = {g: False for g in session.all}
 
     def thrown():
@@ -119,7 +118,14 @@ def run(session):
             t = g.cmd({"cmd": "thrown"})
             seen[g] = seen[g] or (t["own"] == 0 and t["seen"] > 0)
         return any(seen.values())
-    until(thrown, "a player to see what was thrown at the other", 40, step=0.1)
+    for dx in (70, -70, 45, -45):   # where it does not see a player it only stands about
+        only(session, "spirit", dx)
+        end = time.monotonic() + 15
+        while time.monotonic() < end and not thrown():
+            time.sleep(0.1)
+        if any(seen.values()):
+            break
+    expect(any(seen.values()), "a player saw what was thrown at the other")
     for g in session.all:
         g.cmd({"cmd": "arena", "heal": True})
         g.cmd({"cmd": "monster_only", "kind": "mimic", "x": 0, "y": 0})

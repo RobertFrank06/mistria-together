@@ -1082,13 +1082,16 @@ function mt_sync_baseline(_grid) {
     var _ids = _grid.node_object_id;
     var _parents = _grid.node_parent;
     var _live = {};
+    var _trees = {};    // object id -> is it a tree (asked once for each kind)
     for (var _i = 0; _i < _n; _i++) {
         if (_ids[_i] != undefined) {
+            var _kind = string(_ids[_i]);
+            if (_trees[$ _kind] == undefined) { _trees[$ _kind] = mt_sync_is_tree(_ids[_i]); }
             var _px = _parents[_i].top_left_x;
             var _py = _parents[_i].top_left_y;
             _s.rx[_i] = _px;
             _s.ry[_i] = _py;
-            _live[$ (string(_px) + ":" + string(_py))] = _ids[_i];
+            _live[$ mt_sync_root_key(_px, _py, _trees[$ _kind])] = _ids[_i];
         }
     }
     _s.live = _live;

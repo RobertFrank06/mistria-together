@@ -1243,9 +1243,11 @@ function mt_dev_run(_cmd) {
             var _ttn = GRID.node_parent[_tti];
             if (_cmd[$ "grow"] == true) { _ttn.day_count = 3; }
             // `lose`: the host's next answer is lost with the connection.
-            if (_cmd[$ "lose"] == true) { __mt_rt().dev_lose_tree = true; }
+            if (_cmd[$ "lose"] != undefined) { __mt_rt().dev_lose_tree = _cmd.lose; }
             var _tts = false;
             if (_cmd[$ "shake"] == true) { _tts = interact(_ttn) != false; }
+            // `leave`: the answer comes when this player has just walked out.
+            if (_cmd[$ "leave"] == true) { mt_items_state().tree_node = undefined; }
             _val = { day: _ttn[$ "day_count"] ?? -1, ready: can_interact(_ttn), shook: _tts };
             break;
         case "factory_ready":
@@ -1709,7 +1711,8 @@ function mt_dev_run(_cmd) {
             var _alli = mt_items_all();
             for (var _ia = 0; _ia < array_length(_alli); _ia++) {
                 var _io = _alli[_ia];
-                array_push(_val.items, { gid: _gids[$ string(_io.id)] ?? "", x: _io.x, y: _io.y, item: item_id_to_string(_io.item_id) });
+                var _iom = mt_items_state().meta[$ _gids[$ string(_io.id)] ?? ""];
+                array_push(_val.items, { gid: _gids[$ string(_io.id)] ?? "", o: _iom == undefined ? 0 : (_iom[$ "o"] ?? 0), x: _io.x, y: _io.y, item: item_id_to_string(_io.item_id) });
             }
             break;
         case "pickup_nearest":
@@ -2846,14 +2849,23 @@ function mt_sync_dev_command(_cmd) {
             _node.hitpoints -= 1;
             break;
         case "fell":
-            // Break the object at x, y as this player's last blow does: it goes and
-            // drops something beside it.
-            // Nothing if the other player's blow has already arrived.
+            // This player's last blow at the object rooted at x, y, with the game's own axe
+            // or pick. Nothing if the other player's has already arrived.
             var _fei = mt_sync_find_by_root(GRID, _x, _y);
             _val = { fell: _fei != undefined };
             if (_fei == undefined) { break; }
-            drop_item(string_to_item_id(_cmd[$ "item"] ?? "basic_wood"), _x * MT_CELL + 8, _y * MT_CELL + 8);
-            erase_object_node(GRID, _fei);
+            var _fen = GRID.node_parent[_fei];
+            var _fec = _fen.prototype.category_id;
+            var _fet = _fec == ObjectCategory.Tree;
+            _fen.hitpoints = 1;
+            if (_cmd[$ "young"] == true) { _fen.stage = 1; }     // a sapling: it leaves no stump
+            var _fea = _fet || _fec == ObjectCategory.Stump;
+            var _few = ITEM_PROTOTYPES[string_to_item_id(_fea ? "axe_mistril" : "pick_axe_mistril")];
+            var _fex = _fei % GRID.dims.x;
+            var _fey = _fei div GRID.dims.x;
+            if (_fet) { _fex = _x + 2; _fey = _y + 3; }
+            if (_fea) { chop_node(GRID, _fex, _fey, _few, 0, new TangoDoppel()); }
+            else { pick_node(GRID, _fex, _fey, _few, 0, undefined, new TangoDoppel()); }
             break;
         case "tool_targets":
             // X28: how many cells a tool swing at x, y would hit after the mod's tool.targets filter.
