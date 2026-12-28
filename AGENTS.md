@@ -26,7 +26,7 @@ it (2026-12-27; lost or doubled items are S1 there).
 | `1.6.2` | Y findings after 1.6.1 and the shared town rank (wire change: `MT_PROTO` 30 (also `hi` field `pl` and `gr` field `pd` for an unpaid shipping share, also item field `dpp`, `wo` field `dp`, `ms` field `o`, `hi` fields `gv` `mods`, `ps` fields `mn` `mt` and pose fields `mf` `mox` `moy` for a mount, `bx` `by` `bs` `bi` for a bobber, `fg` for Fire Breath, `pl` `pli` for a pet's coat), new game messages `mk`, `ch`, `ms`, `pk`, `tq`, `tg`, `bn`, `rg`, `rt`, `dc` decided by the host, `wu` field `sc`, `ft`, `an` fields `bt` `bw` `o`; everyone must update); tagged `v1.6.2` |
 | `1.6.3` | Steam stays open while the game is at the title (in `1.6.2` it closed after 15 s: no friends list, no joining) and is let go after the game closes (`supervise` in `main.rs`), a won mine fight stays won for the day, other players drawn 2 frames sooner (setting `draw_delay` replaces `smoothing_frames`), animals moved right after a world loads (no wire change: plays with `1.6.2`); tagged `v1.6.3` |
 | `1.7.0` | money, mines and town rank shared by default, animals traded and the house decorated by anyone, a new farm made in the Host tab is hosted by itself, simpler menus, the story and town quests played together, villagers and monsters in the same place (wire change: `MT_PROTO` 31, new game messages `aa` `ar` `ax` `de` `st` `qs` `qa` `rb` `sf` `vs` `mv` `mo` `mh` `pp` `cq` `cp`; everyone must update); tagged `v1.7.0` |
-| `1.7.1` | fixes after the first evening of real play: the helper works only while the game runs and comes back when it ended, farmhands no longer get stuck in the bed or a corner, the title's buttons fit, Escape everywhere, inviting from the journal, who can join, logs kept by themselves; updates install themselves, before the game starts with a line in Steam's launch options; the menus fit at 720p and 1440p and work with a controller; no F9 (no wire change: plays with `1.7.0`) |
+| `1.7.1` | fixes after the first evening of real play: the helper works only while the game runs and comes back when it ended, farmhands no longer get stuck in the bed or a corner, the title's buttons fit, Escape everywhere, inviting from the journal, who can join, logs kept by themselves; updates install themselves, before the game starts with a line in Steam's launch options; the menus fit at 720p and 1440p and work with a controller; no F9; a farmhand's bag kept with the farm, special monsters and side rooms the same for everyone (wire change: `MT_PROTO` 32, new game message `bg`, new fields in `mv` `an` `tq` `id`; everyone must update) |
 
 ## Release checklist
 
@@ -480,20 +480,18 @@ Found while building the session clock (no separate spike needed):
 What it costs, to compare against (new farm): 0.35-0.5 ms a frame, the signature
 scan 1.3-1.5 ms every 40th frame, 13 ms on entering the farm. The host builds a
 snapshot in 5 ms slices, only the farm in one go (50-110 ms: its terrain code changes
-live map tiles). A farmhand loads one in 330-490 ms, 0.5-0.6 s on a big farm
-(`spike_big_farm`); slicing that would show a half-loaded world. The helper looks for
+live map tiles). A farmhand builds the places beside the old world, 5 ms a frame, and
+swaps them in at once: 0.16 s, nearly all of it the farm (`spike_big_farm`). Without
+that it was 0.4-0.6 s. The helper looks for
 files every 3 ms, the game writes about 20 a second.
 
 Traps for some open tasks:
 - Sending small messages before a world transfer lets a change overtake the snapshot
   that lacks it (animals and museum have no `ws` check).
-- Saving a farmhand during the day does not by itself stop lost or doubled items: the
-  host going back to its morning is far more common than a crash. Both saves must say
-  which morning they belong to.
-- Two rooms on one mine floor: the room's kind and id have to go into `mt_mines_room`,
-  and `mt_mines_monsters_tick` returns below 0. Bump `MT_PROTO`.
-- Animals' outdoor hearts are given in `obj_player_animal.gml:375`, when an animal
-  appears on a player's own farm.
+- Letting chat overtake a world on a slow line: a farm is 80 KB packed (0.6 s at
+  1 Mbit/s), and the system's own send buffer holds all of it.
+- The game holds a paused monster's picture still by setting its speed to 0 and keeping
+  the real one in `image_speed_backup`: read that one first.
 
 ## Message reference
 
@@ -515,9 +513,10 @@ with the code; `tools/lint-gml.py` checks that every type has a handler.
 | `gd` `gx` `gb` | see 4B | yes | 4 | shared wallet: spend/earn (guest -> host), refused, balance (host -> all) |
 | `gm` | host -> guest(s) | yes | 4, changed in 1.4 | wallet `mode` and this farmhand's `gold` from the ledger (on its first `hi`, and on a switch). No `gold`: the host does not know it yet, report with `gr` at once. `cr` `cd` = the shipping share just added to `gold` and its night (1.6.2). `sq` = the last `gd` (its `q`) of this game process that arrived: the farmhand sends the later ones again (shared mode, 1.6.2). `dup` (1.6): this farmhand is already playing, leave |
 | `mu` `md` | any -> all | yes | 5 | museum donation, mine depth |
-| `an` | any -> all | yes | 5 | animal care state; the host also sends it (and `dc`) to a guest that applied a snapshot, for what changed since it was built; `hp` = heart points (1.6.1); `bt` `bw` = a breeding treat was given, and the partner's idx or -1 (1.6.2); `o` = 1 let out, 0 brought in (1.6.2) |
-| `id` `ic` `cg` `cd` `ix` `il` | see 6 | yes | 6, 7 | dropped items (announce, claim, granted, denied, gone, list) |
+| `an` | any -> all | yes | 5 | animal care state; the host also sends it (and `dc`) to a guest that applied a snapshot, for what changed since it was built; `hp` = heart points (1.6.1); `bt` `bw` = a breeding treat was given, and the partner's idx or -1 (1.6.2); `o` = 1 let out, 0 brought in (1.6.2); `go` = 1 it was outside today, `gh` = the hearts it got for that (1.7.1) |
+| `id` `ic` `cg` `cd` `ix` `il` | see 6 | yes | 6, 7 | dropped items (announce, claim, granted, denied, gone, list); `id` has `h` = 1 for one thrown by hand (1.7.1); the host takes the others back (`ix`) when they fell out of something already gone |
 | `kl` `kg` `kd` `kr` | see 6 | yes | 6 | chest lock (request, granted, denied, release) |
+| `bg` | guest -> host, host -> guest | yes | 1.7.1 | a farmhand's bag `b` (`inv` `armor` `lost` `renown` `mail`), into its ledger entry in the host's save; `m` = the calendar day it was sent in the morning of. On its first hello the host answers with the world's id `w`, the `b` it has and `o` = the night of an unpaid share: the farmhand takes that bag |
 | `gr` | guest -> host | yes | 4, changed in 1.4 | own gold `g` and farmhand id `fh`, into the host's ledger (separate mode; in shared mode only a farmhand's first report counts, and joins the pool); `pd` = the night whose shipping share it was last paid (1.6.2): the host then forgets what it noted as `owed` in the ledger |
 | `wu` | host -> all | yes | 5 (+`sc` in 1.6.2) | unlocked world mods; `sc` = the unlock-only story scenes the host has seen (DESIGN section 3) |
 | `wg` | guest -> host | yes | 1.6.1 | world mods this guest unlocked, sent after its first `wu`; the host fulfills them |
@@ -526,12 +525,12 @@ with the code; `tools/lint-gml.py` checks that every type has a handler.
 | `mk` | any -> all | yes | 1.6.2 | a monster of a shared mine floor was killed (`f` floor, `i` its number among the floor's monsters, which each game numbers by kind, then position: not by instance id, which differs between games); the others remove it without its drops, and a player who comes to the floor later is told too |
 | `ft` | any -> all | yes | 1.6.2 | the beach fish trap changed (`ts` bait time or -1, `r` rarity or empty); the host also sends it to a newcomer and every morning |
 | `bq` | guest -> host | yes | 1.6.1 | a guest pressed Build on a construction site with its materials in (`g` grid ref, `b` blueprint id, `x` `y` site top-left); the host re-checks and finishes the building, or answers `bn` |
-| `rg` | guest -> host | yes | 1.6.2 | town rank: `r` = the renown this guest's game gave it today apart from the shipping bin, sent at the summary. The host adds `r`, and ignores it when ranks are separate. A joining farmhand's own rank does not raise the farm (DESIGN section 3; the `top` field was removed in `MT_PROTO` 18) |
+| `rg` | guest -> host | yes | 1.6.2 | town rank: `r` = the renown this guest's game gave it today apart from the shipping bin, sent at the summary. The host adds `r`, and ignores it when ranks are separate. A joining farmhand's own rank does not raise the farm (DESIGN section 3; the `top` field was removed in `MT_PROTO` 18). Sent again after a lost connection until `rt` confirms it; the host counts one per farmhand and day `d` (1.7.1) |
 | `rt` | host -> all | yes | 1.6.2 | the farm's town rank `r` (renown with tonight's pending entries); a guest below it is raised with `ARI.modify_renown`. `k` = 1 confirms this guest's `rg` is in it (before that the guest does not catch up). Not sent when ranks are separate |
 | `ch` | any -> all | yes | 1.6.2 | a chat line `m` (up to 80 characters) typed in the Multiplayer panel; shown as a toast and kept (last five) in the panel; one line a second per player |
 | `ms` | any -> all | yes | 1.6.2 | the townspeople this player is engaged or married to (`n` = npc ids), sent when it changes and to a newcomer; the host adds `o` = those of players who have left; the romance choice in a conversation with one of them is locked for the others (`dialogue.romance_prompt_guard`) |
 | `pk` | guest -> host | yes | 1.6.2 | the ranching perks this guest has (`p` = perk ids); while the overnight summary shows, the host also holds the ones any online player has, so the shared animals' night counts them, and gives its own back at the new day (before any save) |
-| `tq` `tg` | guest -> host, host -> guest | yes | 1.6.2 | a guest wants to shake a Tesserae Tree (`g` grid ref, `x` `y` its top-left); the host answers `tg` with `ok` = true if the tree was ready, and marks it used at once. The guest shakes only on `ok`, so one ready tree gives its coins once |
+| `tq` `tg` | guest -> host, host -> guest | yes | 1.6.2 | a guest wants to shake a Tesserae Tree (`g` grid ref, `x` `y` its top-left); the host answers `tg` with `ok` = true if the tree was ready, and marks it used at once. The guest shakes only on `ok`, so one ready tree gives its coins once. `got` = 1 (with `day`): it shook, sent again after a lost connection; without it the host makes the tree ready again when that guest leaves (1.7.1) |
 | `aa` `ar` | guest -> host -> others, host -> all | yes | 1.7 | an animal was bought (`a` its save data, `w` its building's `dyn_index`, -1 daycare) or sold (`i` its idx) |
 | `ax` | host -> guest | yes | 1.7 | no room for the animal `i` this guest bought: it is taken back and paid back |
 | `de` | guest -> host -> others, host -> all | yes | 1.7 | the wallpaper `w` and flooring `f` of the house room `r` |
@@ -540,7 +539,7 @@ with the code; `tools/lint-gml.py` checks that every type has a handler.
 | `qa` | host -> guest | yes | 1.7 | where the farm is: quests `q`, seen scenes `sc`, story facts `f`, story on `e`, one town rank `r`, the board `b`. Taken once, when joining |
 | `rb` `sf` | host -> all | yes | 1.7 | the request board; the story facts about Caldarus and Seridia |
 | `vs` | host -> all | yes | 1.7 | the villagers' schedules (`l` by npc id) of day `c` |
-| `mv` | any -> players on the floor | no | 1.7 | monsters this game thinks for: `[number, epoch, x, y, z, sprite, frame, direction, receiver status, health]`; `f` floor, `s` the frame |
+| `mv` | any -> players on the floor | no | 1.7 | monsters this game thinks for: `[number, epoch, x, y, z, sprite, frame, direction, receiver status, health]`; `f` floor, `s` the frame; for a rock stack, a mimic and one that came out of another (number 1000 and up) also `[state, kind, stack]`; `p` = what this game's monsters threw: `[number, x, y, sprite, frame, angle, depth, alpha]`, only drawn by the others (1.7.1) |
 | `mo` | any -> all | yes | 1.7 | monster `i` is player `o`'s from now on (`e` = epoch, the higher one counts) |
 | `mh` | any -> all | yes | 1.7 | monster `i` lost `d` health; never to death, that is `mk` |
 | `pp` | any -> pet's owner | yes | 1.7 | the player petted the owner's pet; its hearts count once a day |

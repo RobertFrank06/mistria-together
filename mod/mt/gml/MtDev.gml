@@ -125,9 +125,9 @@ function mt_dev_reset(_cmd) {
 
     // Everything the mod keeps per run. What stays: hook and hotkey
     // registrations, the ipc folder and the title button.
-    var _modules = ["farm", "money", "sync", "items", "night", "mines", "progress", "story", "couple", "lying", "woke_side", "wed_ours", "naming", "mp",
+    var _modules = ["farm", "money", "sync", "items", "bag", "arrive", "arrive_loc", "dev_no_step", "night", "mines", "progress", "story", "couple", "lying", "woke_side", "wed_ours", "naming", "mp",
         "session_password", "host_setup", "host_new", "join_addr", "ui_page", "ui_input", "menu_opening",
-        "host_error_shown", "flush_fail", "dev_fail_writes", "dev_fail_control", "control_wait", "dev_hold_apply", "dev_corrupt_batch", "dev_apply_throws", "dev_tick_throws", "tick_errors", "dev_ghost_draw_fails", "dev_chest_wait", "game_wake", "dev_lan", "dev_steam", "dev_people", "dev_update", "update_told", "steam_join_seen", "join_after", "beat_at", "beat_last", "session_access", "dev_esc", "text_escaped", "pending_join", "pending_friend_addr", "key_hint", "dev_keys", "dev_gv", "dev_mods", "mine_keep", "arena_won", "heard_frame", "batch_tries", "pose_all_frame", "money_seq"];
+        "host_error_shown", "flush_fail", "dev_fail_writes", "dev_fail_control", "control_wait", "dev_hold_apply", "dev_corrupt_batch", "dev_apply_throws", "dev_tick_throws", "tick_errors", "dev_ghost_draw_fails", "dev_chest_wait", "game_wake", "dev_lan", "dev_steam", "dev_people", "dev_update", "update_told", "steam_join_seen", "join_after", "beat_at", "beat_last", "session_access", "dev_esc", "text_escaped", "pending_join", "pending_friend_addr", "key_hint", "dev_keys", "dev_gv", "dev_mods", "mine_keep", "arena_won", "heard_frame", "batch_tries", "pose_all_frame", "money_seq", "tree_got", "rank_owed", "rank_got", "dev_lose_tree", "dev_lose_rank"];
     for (var _m = 0; _m < array_length(_modules); _m++) {
         if (struct_exists(_rt, _modules[_m])) { struct_remove(_rt, _modules[_m]); }
     }
@@ -268,6 +268,8 @@ function mt_dev_run(_cmd) {
             var _trip = TaxiItinerary(location_id_to_gm_room(string_to_location_id(_cmd.room)), _cmd[$ "dyn"]);
             _trip.set_instant(true);
             _trip.set_exact_position(_cmd.x, _cmd.y);
+            // Scenarios count on standing exactly there; `aside`: as through a door.
+            __mt_rt().dev_no_step = _cmd[$ "aside"] != true;
             TAXI.taxi_player(_trip);
             break;
         case "pos":
@@ -736,6 +738,39 @@ function mt_dev_run(_cmd) {
                 if (_ghs.item != undefined && _ghs.item.item_id == string_to_item_id(_cmd.item)) { ARI.held_item_index = _ghi; }
             }
             if (_cmd[$ "hold"] == true) { _val.held = ARI.held_item() != undefined; _val.slot = ARI.held_item_index; }
+            break;
+        case "bag_known":
+            // Host: how many of an item the farmhands carry, as the ledger has it.
+            _val = { n: 0 };
+            var _bkl = mt_money_state().ledger;
+            var _bkf = struct_get_names(_bkl);
+            for (var _bki = 0; _bki < array_length(_bkf); _bki++) {
+                var _bkb = _bkl[$ _bkf[_bki]][$ "bag"];
+                if (_bkb == undefined) { continue; }
+                var _bkv = Inventory(0);
+                _bkv.deserialize(_bkb.inv);
+                _val.n += _bkv.item_id_quantity(string_to_item_id(_cmd.item));
+            }
+            break;
+        case "bag_state":
+            _val = mt_bag_state();
+            break;
+        case "diary":
+            // Use the bedside diary of this home.
+            // It lies on the table beside the bed.
+            for (var _dii = 0; _dii < GRID.node_len; _dii++) {
+                if (GRID.node_object_id[_dii] == undefined) { continue; }
+                var _dig = GRID.node_parent[_dii][$ "child_grid"];
+                for (var _dij = 0; _dig != undefined && _val == undefined && _dij < _dig.node_len; _dij++) {
+                    if (_dig.node_object_id[_dij] == undefined || _dig.node_parent[_dij].prototype[$ "is_journal"] != true) { continue; }
+                    interact(_dig.node_parent[_dij]);
+                    _val = { found: true };
+                }
+            }
+            break;
+        case "xp":
+            if (is_numeric(_cmd[$ "amount"])) { ARI.gain_xp(string_to_skill(_cmd.skill), _cmd.amount); }
+            _val = { xp: ARI.skill_xp[string_to_skill(_cmd.skill)] };
             break;
         case "bag_count":
             _val = { n: 0 };
@@ -1207,6 +1242,8 @@ function mt_dev_run(_cmd) {
             if (_tti == undefined) { throw "no tree here"; }
             var _ttn = GRID.node_parent[_tti];
             if (_cmd[$ "grow"] == true) { _ttn.day_count = 3; }
+            // `lose`: the host's next answer is lost with the connection.
+            if (_cmd[$ "lose"] == true) { __mt_rt().dev_lose_tree = true; }
             var _tts = false;
             if (_cmd[$ "shake"] == true) { _tts = interact(_ttn) != false; }
             _val = { day: _ttn[$ "day_count"] ?? -1, ready: can_interact(_ttn), shook: _tts };
@@ -1417,7 +1454,7 @@ function mt_dev_run(_cmd) {
             // own side-room path, DungeonRunner).
             var _sit = create_dungeon_itinerary(undefined);
             var _srun = new DungeonRunner(_sit, _cmd.floor);
-            var _slv = try_create_side_room(DungeonImpl.Treasure, _cmd.floor, 0);
+            var _slv = try_create_side_room(_cmd[$ "ritual"] == true ? DungeonImpl.Ritual : DungeonImpl.Treasure, _cmd.floor, 0);
             if (_slv == undefined) { throw "no treasure room for floor " + string(_cmd.floor); }
             _srun.mt_shared = mt_world_state().mine_seed;
             _srun.side_levels[_cmd.floor] = _slv;
@@ -1597,16 +1634,30 @@ function mt_dev_run(_cmd) {
             break;
         case "monsters":
             // The numbered monsters of this floor: where they stand and whose they are.
-            // `hit` + `d`: this player's blow takes d health; `near`: stand beside that one.
+            // `hit` + `d`: this player's blow takes d health; `near`: stand beside that one;
+            // `state` + `n`: put it in that state; `use`: open that mimic.
             var _mol = mt_mines_state().mons;
-            if (is_numeric(_cmd[$ "hit"])) { _mol[_cmd.hit].inst.hit_points -= _cmd[$ "d"] ?? 1; }
-            if (is_numeric(_cmd[$ "near"])) { obj_ari.x = _mol[_cmd.near].inst.x + 20; obj_ari.y = _mol[_cmd.near].inst.y; }
+            if (is_numeric(_cmd[$ "hit"])) { mt_mines_monster(_cmd.hit).inst.hit_points -= _cmd[$ "d"] ?? 1; }
+            if (is_numeric(_cmd[$ "near"])) { obj_ari.x = mt_mines_monster(_cmd.near).inst.x + 20; obj_ari.y = mt_mines_monster(_cmd.near).inst.y; }
+            if (is_numeric(_cmd[$ "state"])) { mt_mines_monster(_cmd.state).inst.fsm.change_state(_cmd.n); }
             _val = { me: __mt_rt().self_id, l: [] };
             for (var _moi = 0; _moi < array_length(_mol); _moi++) {
                 var _mo = _mol[_moi];
                 if (_mo.gone || !instance_exists(_mo.inst)) { continue; }
-                array_push(_val.l, { i: _moi, x: _mo.inst.x, y: _mo.inst.y, hp: _mo.inst.hit_points, ow: _mo[$ "ow"] ?? -1, share: _mo[$ "share"] == true, rest: _mo[$ "rest"] == true, state: _mo.inst.fsm.current_state_id() });
+                array_push(_val.l, { i: _mo.i, mid: _mo.mid, alpha: _mo.inst.image_alpha, spr: _mo.inst.sprite_index == undefined ? "" : asset_to_string(_mo.inst.sprite_index), z: _mo.inst.z, x: _mo.inst.x, y: _mo.inst.y, hp: _mo.inst.hit_points, ow: _mo[$ "ow"] ?? -1, share: _mo[$ "share"] == true, rest: _mo[$ "rest"] == true, state: _mo.inst.fsm.current_state_id() });
             }
+            break;
+        case "monster_only":
+            // The floor with one monster of this kind (or none) and no other, numbered anew.
+            with (par_monster) { skip_destroy_logic = true; instance_destroy(); }
+            if (_cmd[$ "kind"] != undefined) { spawn_monster(_cmd.x, _cmd.y, string_to_monster_id(_cmd.kind)); }
+            mt_mines_tag_monsters();
+            mt_mines_state().dead = {};
+            mt_mines_state().dead_due = false;
+            break;
+        case "thrown":
+            // What monsters threw: this game's own, and what it draws of the others'.
+            _val = { own: array_length(mt_monsters_thrown()), seen: instance_number(obj_mt_thrown) };
             break;
         case "villagers":
             // Everyone's schedule and place. `set`: give villager `npc` that schedule.
@@ -1754,7 +1805,9 @@ function mt_dev_run(_cmd) {
             if (is_numeric(_cmd[$ "level"])) { ARI.renown = renown_level_total_cost(_cmd.level); }
             // `museum`: a donation's renown for tonight, as donating gives.
             if (_cmd[$ "museum"] == true) { ARI.pending_renown_entries.push(RenownEntry.MuseumDonation(string_to_item_id("really_round_rock"))); }
-            _val = { renown: ARI.renown, level: renown_to_level(ARI.renown), effective: mt_progress_rank_effective(),
+            // `lose`: the next report to the host is lost with the connection.
+            if (_cmd[$ "lose"] == true) { __mt_rt().dev_lose_rank = true; }
+            _val = { owed: __mt_rt()[$ "rank_owed"] != undefined, renown: ARI.renown, level: renown_to_level(ARI.renown), effective: mt_progress_rank_effective(),
                      raised: mt_progress_state()[$ "rank_raised"] ?? 0, separate: mt_farm_state()[$ "rank_separate"] == true };
             break;
         case "mount":
@@ -1780,6 +1833,10 @@ function mt_dev_run(_cmd) {
                 _val.turnips = _tcv.item_id_quantity(ItemId.Turnip);
                 break;
             }
+            break;
+        case "animal_air":
+            // Whether the first animal had its hearts for being outside today, and its hearts.
+            _val = { out: get_all_animals().get(0).has_been_outside == true, hp: get_all_animals().get(0).heart_points };
             break;
         case "animal_carry":
             // Pick up the first animal, carry it out of its coop or back in,
@@ -2772,6 +2829,16 @@ function mt_sync_dev_command(_cmd) {
         case "hit":
             var _node = GRID.node_parent[mt_dev_object_cell(_x, _y)];
             _node.hitpoints -= 1;
+            break;
+        case "fell":
+            // Break the object at x, y as this player's last blow does: it goes and
+            // drops something beside it.
+            // Nothing if the other player's blow has already arrived.
+            var _fei = mt_sync_find_by_root(GRID, _x, _y);
+            _val = { fell: _fei != undefined };
+            if (_fei == undefined) { break; }
+            drop_item(string_to_item_id(_cmd[$ "item"] ?? "basic_wood"), _x * MT_CELL + 8, _y * MT_CELL + 8);
+            erase_object_node(GRID, _fei);
             break;
         case "tool_targets":
             // X28: how many cells a tool swing at x, y would hit after the mod's tool.targets filter.

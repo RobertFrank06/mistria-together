@@ -98,7 +98,7 @@ pub async fn send(
         let mut out = Vec::with_capacity(raw.len() / 6 + header.len() + 16);
         out.extend_from_slice(&(header.len() as u32).to_be_bytes());
         out.extend_from_slice(&header);
-        DeflateEncoder::new(&raw[..], Compression::fast()).read_to_end(&mut out)?;
+        DeflateEncoder::new(&raw[..], Compression::default()).read_to_end(&mut out)?;
         Ok((out, raw.len()))
     })
     .await??;

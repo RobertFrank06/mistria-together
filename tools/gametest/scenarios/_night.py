@@ -18,8 +18,12 @@ def wait_morning(games, timeout=12):
     """Wait until every farmhand has the host's morning in place of its own.
     Not a failure if it takes longer: a scene that plays on waking holds it."""
     deadline = time.time() + timeout
+    def waits(s):
+        # `want`: asked for, not here yet. The calendar turns a moment before `morning` is set.
+        return (s.get("night") or {}).get("morning") or (s.get("online") and (s.get("sync") or {}).get("want"))
+    time.sleep(0.3)
     while time.time() < deadline:
-        if not any((g.state().get("night") or {}).get("morning") for g in games):
+        if not any(waits(g.state()) for g in games):
             return
         time.sleep(0.1)
 

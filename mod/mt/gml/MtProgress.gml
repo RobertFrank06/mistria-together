@@ -100,11 +100,28 @@ function mt_progress_animals_scan() {
         _p.animals = {};
         _p.hearts = {};
         _p.outs = {};
+        _p.aired = {};
     }
+    if (_p[$ "aired"] == undefined) { _p.aired = {}; }
     var _list = get_all_animals();
     for (var _i = 0; _i < _list.count(); _i++) {
         var _a = _list.get(_i);
         var _key = string(_a.idx);
+        // Its hearts for being outside (fewer in the rain): the game gives them where
+        // a player sees it on the farm, once a day.
+        var _air = _a.has_been_outside == true;
+        var _air_was = _p.aired[$ _key];
+        _p.aired[$ _key] = _air;
+        if (_air && _air_was == false) {
+            // What it got, unless it was also petted or fed within this second.
+            // (A scene can let it out for no points.)
+            var _pts = _a.heart_points - (_p.hearts[$ _key] ?? _a.heart_points);
+            if (_p.animals[$ _key] != (_a.has_been_pat ? 1 : 0) + (_a.has_eaten ? 2 : 0)) {
+                _pts = fiddle_get("ranching/misc/heart_points/go_outside") * (WEATHER.is_inclement() ? -1 : 1);
+            }
+            if (_p.hearts[$ _key] != undefined) { _p.hearts[$ _key] += _pts; }
+            mt_send(MT_TO_ALL, { t: "an", i: _a.idx, go: 1, gh: _pts });
+        }
         var _now = (_a.has_been_pat ? 1 : 0) + (_a.has_eaten ? 2 : 0);
         var _was = _p.animals[$ _key];
         var _hp = _a.heart_points;
@@ -300,12 +317,12 @@ function mt_progress_animals_now() {
     for (var _i = 0; _i < _list.count(); _i++) {
         var _a = _list.get(_i);
         var _key = string(_a.idx);
-        _out[$ _key] = { i: _a.idx, pat: _a.has_been_pat ? 1 : 0, eaten: _a.has_eaten ? 1 : 0, hp: _a.heart_points, w: _places[$ _key],
+        _out[$ _key] = { i: _a.idx, pat: _a.has_been_pat ? 1 : 0, eaten: _a.has_eaten ? 1 : 0, hp: _a.heart_points, w: _places[$ _key], go: _a.has_been_outside == true ? 1 : 0,
             o: _a.is_home() ? 0 : 1, bt: _a[$ "ate_breeding_treat"] == true ? 1 : 0, bw: is_numeric(_a[$ "breeding_with"]) ? _a.breeding_with : -1 };
     }
     var _names = struct_get_names(_places);
     for (var _n = 0; _n < array_length(_names); _n++) {
-        if (_out[$ _names[_n]] == undefined) { _out[$ _names[_n]] = { i: real(_names[_n]), pat: 0, eaten: 0, hp: 0, w: _places[$ _names[_n]], o: 0, bt: 0, bw: -1 }; }
+        if (_out[$ _names[_n]] == undefined) { _out[$ _names[_n]] = { i: real(_names[_n]), pat: 0, eaten: 0, hp: 0, w: _places[$ _names[_n]], go: 0, o: 0, bt: 0, bw: -1 }; }
     }
     return _out;
 }
@@ -320,6 +337,11 @@ function mt_progress_animals_catch_up(_to, _base) {
         var _b = _base[$ _keys[_k]];
         if (_b == undefined) { continue; }
         if (is_numeric(_n.w) && _n.w != _b.w) { mt_send(_to, { t: "dc", i: _n.i, w: _n.w }); }
+        if (_n.go > _b.go) {
+            var _pts = fiddle_get("ranching/misc/heart_points/go_outside") * (WEATHER.is_inclement() ? -1 : 1);
+            mt_send(_to, { t: "an", i: _n.i, go: 1, gh: _pts });
+            _n.hp -= _pts;
+        }
         if (_n.pat > _b.pat || _n.eaten > _b.eaten) {
             var _msg = { t: "an", i: _n.i, pat: _n.pat, eaten: _n.eaten };
             // Added only where the flag is new: not to a world that has it already.
@@ -339,6 +361,17 @@ function mt_progress_apply_animal(_d) {
     if (_d[$ "pat"] == 1) { _a.has_been_pat = true; }
     if (_d[$ "eaten"] == 1) { _a.has_eaten = true; }
     var _p = mt_progress_state();
+    if (_d[$ "go"] == 1 && !_a.has_been_outside) {
+        _a.has_been_outside = true;
+        if (_p[$ "aired"] == undefined) { _p.aired = {}; }
+        _p.aired[$ string(_d.i)] = true;
+        var _gh = _d[$ "gh"];
+        if (is_numeric(_gh) && abs(_gh) <= 1000) {
+            var _hb = _a.heart_points;
+            _a.heart_points = clamp(_a.heart_points + _gh, 0, animal_heart_level_to_points(10));
+            if (_p.hearts[$ string(_d.i)] != undefined) { _p.hearts[$ string(_d.i)] += _a.heart_points - _hb; }
+        }
+    }
     if (_d[$ "bt"] == 1) {
         _a.ate_breeding_treat = true;
         var _bw = _d[$ "bw"];
@@ -811,7 +844,7 @@ function mt_progress_on_message(_peer, _t, _d) {
                 if (_peer.id == __mt_rt().host_id && is_numeric(_d[$ "r"])) {
                     var _pr = mt_progress_state();
                     _pr.rank_total = _d.r;
-                    if (_d[$ "k"] == 1) { _pr.rank_wait = false; }
+                    if (_d[$ "k"] == 1) { _pr.rank_wait = false; __mt_rt().rank_owed = undefined; }
                 }
                 break;
         }
@@ -867,6 +900,13 @@ function mt_progress_rank_from_guest(_peer, _d) {
     if (is_numeric(_d[$ "r"])) {
         if (!is_array(_p[$ "rank_ack"])) { _p.rank_ack = []; }
         array_push(_p.rank_ack, _peer.id);
+        // Sent again after a lost connection: once is enough.
+        var _fh = mt_money_state().peer_fhid[$ string(_peer.id)];
+        if (_fh != undefined && is_numeric(_d[$ "d"])) {
+            if (__mt_rt()[$ "rank_got"] == undefined) { __mt_rt().rank_got = {}; }
+            if (__mt_rt().rank_got[$ _fh] == _d.d) { return; }
+            __mt_rt().rank_got[$ _fh] = _d.d;
+        }
     }
     if (is_numeric(_d[$ "r"]) && _d.r > 0) { _p.rank_in = (_p[$ "rank_in"] ?? 0) + _d.r; }
 }
@@ -884,7 +924,13 @@ function mt_progress_rank_on_menu(_ctx) {
         _p.rank_day = _day;
         var _gain = mt_progress_rank_own_gain();
         // Until the host confirms it added this, its total may not hold it yet.
-        if (_gain > 0) { _p.rank_wait = true; mt_send(MT_TO_HOST, { t: "rg", r: _gain, d: _day }); }
+        if (_gain > 0) {
+            _p.rank_wait = true;
+            // Kept until the host confirms it, also over a lost connection.
+            __mt_rt().rank_owed = { t: "rg", r: _gain, d: _day };
+            if (__mt_rt()[$ "dev_lose_rank"] == true) { __mt_rt().dev_lose_rank = undefined; return; }
+            mt_send(MT_TO_HOST, __mt_rt().rank_owed);
+        }
     } catch (_e) {
         mmapi_warn_rate_limited("mt_rank_report", MT_MOD, "town rank report failed: " + string(_e));
     }
@@ -914,6 +960,10 @@ function mt_progress_rank_tick() {
         return;
     }
     if (_summary) { return; }
+    if (__mt_rt()[$ "rank_owed"] != undefined && !(_p[$ "rank_wait"] ?? false) && mt_sync_state().adopted) {
+        _p.rank_wait = true;
+        mt_send(MT_TO_HOST, __mt_rt().rank_owed);
+    }
     var _total = _p[$ "rank_total"];
     if (!is_numeric(_total) || _total < 0 || (_p[$ "rank_wait"] ?? false) || !mt_sync_state().adopted) { return; }
     var _gap = mt_progress_rank_raise(_total);

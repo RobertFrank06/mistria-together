@@ -112,6 +112,7 @@ function mt_farm_save_collect() {
         if (_f.tag[$ "role"] == "farmhand") {
             mt_farm_fhid();                 // a 1.3 farmhand gets its id on its next save
             mt_money_report_now();          // the host's ledger gets our last change
+            if (mt_sync_state().adopted) { mt_bag_send(ARI.end_of_day_sequence == true); }
         }
         if (_f.tag[$ "role"] == "host") {
             // The host's tag is a snapshot of the current state, not of the loaded file.
@@ -332,7 +333,9 @@ function mt_farm_poll(_nonce) {
     } catch (_e) {
         mmapi_warn_rate_limited("mt_farm_poll", MT_MOD, "join poll failed: " + string(_e));
     }
-    if (_j.polls > 40) {
+    // The helper gives up first and says why: after 14 s, or 25 s through Steam, which
+    // has to find a way between two computers that never talked.
+    if (_j.polls > (string_pos("steam:", _j.addr) == 1 ? 90 : 48)) {
         _f.join = undefined;
         mt_farm_close_join_popup(_j);
         mt_menu_notice("Multiplayer", "No answer from " + mt_addr_name(_j.addr) + ". Is the host in the game and the address right?");
@@ -387,7 +390,7 @@ function mt_farm_on_info(_j, _info) {
         // A locked session does not tell strangers its names before the password is checked.
         var _fname = string(_info.farm_name);
         var _hname = string(_info.host_name);
-        mt_popup("farmhand_step", _fname != "" ? _fname : "Private farm", _hname != "" ? _hname + "'s farm." : "A private farm.", [
+        mt_popup("farmhand_step", _fname != "" ? _fname : "Private farm", _hname != "" ? _hname + " is playing." : "Join this farm?", [
             ["Cancel", mt_mp_open, ["join"]], ["Continue as " + mt_ui_fit(mt_farm_save_name(_path), 12), mt_farm_enter_continue, [_j.addr, _info, _path]],
         ]);
         return;
@@ -395,7 +398,7 @@ function mt_farm_on_info(_j, _info) {
     if (_j.auto) { mt_farm_enter_create(_j.addr, _info, _j.name != "" ? _j.name : "Farmhand"); return; }
     var _fn = string(_info.farm_name);
     var _hn = string(_info.host_name);
-    mt_popup("farmhand_step", _fn != "" ? _fn : "Private farm", (_hn != "" ? _hn + "'s farm. " : "") + "You have no farmhand here yet.", [
+    mt_popup("farmhand_step", _fn != "" ? _fn : "Private farm", (_hn != "" ? _hn + " is playing. " : "") + "You have no farmhand here yet.", [
         ["Cancel", mt_mp_open, ["join"]], ["Create farmhand", mt_farm_ask_name, [_j.addr, _info]],
     ]);
 }
@@ -587,6 +590,10 @@ function mt_farm_on_title() {
     _f.host_password = "";
     _f.host_access = undefined;
     struct_remove(__mt_rt(), "money");
+    __mt_rt().rank_owed = undefined;
+    __mt_rt().rank_got = undefined;
+    __mt_rt().tree_got = undefined;
+    if (struct_exists(__mt_rt(), "bag")) { struct_remove(__mt_rt(), "bag"); }
     mt_log("title entered, notice pending: " + string(_f.notice != ""));
     if (_f.notice != "") {
         new_chain()
@@ -609,23 +616,29 @@ function mt_farm_show_notice() {
 // title, where the notice is shown.
 // A farmhand that goes back to the title keeps its day: the host's world and
 // ledger already have what it took and spent. Only while the host's world is in
-// and no night or scene is half done.
+// and no night or scene is half done. True if it was saved.
 function mt_farm_save_leaving() {
     try {
-        if (!mt_in_world() || !mt_farm_is_farmhand() || !__mt_rt().online || !mt_sync_state().adopted) { return; }
-        if (MIST.is_running() || ANCHOR.get_menu(Menu.Eod) != undefined || ARI.end_of_day_status != undefined) { return; }
+        if (!mt_in_world() || !mt_farm_is_farmhand() || !__mt_rt().online || !mt_sync_state().adopted) { return false; }
+        if (MIST.is_running() || ANCHOR.get_menu(Menu.Eod) != undefined || ARI.end_of_day_status != undefined) { return false; }
         ARI.save_position = player_wake_position();
         save_game(exact_save_path(Game.unique_identifier, false));
         mt_log("saved the farmhand");
+        return true;
     } catch (_e) {
         mt_warn("could not save before leaving: " + string(_e));
     }
+    return false;
+}
+
+// The bedside diary: the game would write a second file, which no join looks for.
+function mt_farm_diary_save() {
+    if (mt_farm_save_leaving()) { create_save_notification(); }
+    else { mt_ui_toast("Not saved: the host's farm is out of reach."); }
 }
 
 // "Exit to desktop" ends the game at once, so a farmhand is saved when the way out
-// in the game's Settings opens. Not at other times of the day: a host that quits
-// without sleeping is back at its morning, and what the farmhand had put into a
-// chest since would then be in neither save.
+// in the game's Settings opens.
 function mt_farm_tick_exit_page() {
     var _f = mt_farm_state();
     var _menu = ANCHOR.get_menu(Menu.Settings);
@@ -646,6 +659,7 @@ function mt_farm_wrap_exit() {
     Game.exit_to_menu = method(Game, function() {
         // Leave has saved already and switched the mode off.
         if (__mt_rt()[$ "menu_mode"] != "off") { mt_farm_save_leaving(); }
+        try { mt_ipc_flush(); } catch (_ef) {}
         __mt_rt().exit_real();
     });
 }

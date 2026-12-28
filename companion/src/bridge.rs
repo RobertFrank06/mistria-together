@@ -417,6 +417,9 @@ impl Bridge {
         self.clean_all();
         while !self.stop.load(Ordering::Relaxed) {
             let now = Instant::now();
+            // Before the game's state and the menu's choice: a player who leaves has
+            // written its last messages first.
+            self.read_outbound();
             if now.duration_since(last_scan) >= SCAN_INTERVAL {
                 last_scan = now;
                 self.rescan_dirs();
@@ -424,7 +427,6 @@ impl Bridge {
                 self.read_control(first);
                 first = false;
             }
-            self.read_outbound();
             if !self.drain_from_net() {
                 break;
             }

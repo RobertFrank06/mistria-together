@@ -11,6 +11,7 @@ TAGS = ("mines",)
 PLAYERS = 2
 SETUP = "farm"
 FLOOR = 3
+DEEP = 43     # has both kinds of side room
 
 
 def run(session):
@@ -81,3 +82,11 @@ def run(session):
     print(f"    erased at {x},{y}: gone for the farmhand {gone_g}, kept on the host's floor {kept_h}")
     expect(gone_g, "the farmhand's object is gone")
     expect(kept_h, "the host's object on the real floor stays")
+    g1_loc = guest.state()["loc"]
+    # A ritual room that the host's perk put on the same floor is another room again.
+    guest.cmd({"cmd": "mine_side", "floor": DEEP})
+    host.cmd({"cmd": "mine_side", "floor": DEEP, "ritual": True})
+    for g in session.all:
+        until(lambda: g.cmd({"cmd": "room_here"})["side"] and g.state()["loc"] != g1_loc, f"{g.name} in its side room", 60, step=0.5)
+        settle(g, 30)
+    expect(host.state()["loc"] != guest.state()["loc"], "the ritual room and the treasure room are two places")

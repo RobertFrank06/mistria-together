@@ -160,7 +160,7 @@ async fn query_hub(addr: &str, password: Option<String>) -> Result<Info> {
         .map_err(|_| anyhow!("no answer from {addr}"))?
         .map_err(|e| anyhow!("cannot reach {addr}: {e}"))?;
     write_frame(&mut stream, &Frame::Query { password }).await?;
-    match tokio::time::timeout(Duration::from_secs(8), read_frame(&mut stream)).await {
+    match tokio::time::timeout(first_answer(steam), read_frame(&mut stream)).await {
         Ok(Ok(Frame::Info(i))) => Ok(i),
         Ok(Ok(Frame::Bye { reason })) => Err(anyhow!("{reason}")),
         Ok(Ok(_)) => Err(anyhow!(
@@ -499,6 +499,12 @@ async fn resolve(addr: &str) -> Result<SocketAddr> {
         .ok_or_else(|| anyhow!("{with_port} has no address"))
 }
 
+/// How long the other side may take to say its first word. Steam first has to find a
+/// way between two computers that never talked; the game's menu waits a little longer.
+fn first_answer(steam: bool) -> Duration {
+    Duration::from_secs(if steam { 25 } else { 8 })
+}
+
 /// Through Steam the local end always answers: silence is the friend's.
 const STEAM_SILENT: &str = "no answer from your friend over Steam";
 
@@ -528,7 +534,7 @@ async fn connect(cfg: &NetConfig, info: &GameInfo) -> Result<(TcpStream, Welcome
         farm_name: Some(info.farm_name.clone()).filter(|s| !s.is_empty()),
     });
     write_frame(&mut stream, &hello).await?;
-    match tokio::time::timeout(Duration::from_secs(8), read_frame(&mut stream)).await {
+    match tokio::time::timeout(first_answer(steam), read_frame(&mut stream)).await {
         Ok(Ok(Frame::Welcome(w))) => Ok((stream, w, addr)),
         Ok(Ok(Frame::Bye { reason })) => Err(anyhow!("{reason}")),
         Ok(Ok(_)) => Err(anyhow!(
@@ -876,9 +882,14 @@ async fn session(
     if let Some(beacon) = beacon {
         beacon.abort();
     }
+    blob_sender.abort();
+    // The player left: what the game said last (its bag, its gold) still goes out.
+    let mut writer = writer;
+    if matches!(ended, Ended::Control(_) | Ended::Game(_) | Ended::Stop) {
+        let _ = tokio::time::timeout(Duration::from_secs(1), &mut writer).await;
+    }
     writer.abort();
     reader.abort();
-    blob_sender.abort();
     drop(unpack_q);
     // Remove received files the game never picked up.
     if let Ok(written) = unpacker.await {

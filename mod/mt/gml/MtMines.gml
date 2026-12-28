@@ -11,14 +11,22 @@ function mt_mines_floor() {
     try { return DUNGEON_RUNNER.current_floor; } catch (_e) { return -1; }
 }
 
-// The room this player is in, as shared mines name it: the floor number, or
-// the number negated for a treasure or ritual room that a player's perk put in
-// place of that floor (`DungeonRunner.side_levels`). Two players on "floor 3"
-// may stand in different rooms; changes only travel between the same one (TODO 1e).
+// The room this player is in, as shared mines name it: the floor number, or a
+// number below zero for a treasure or ritual room that a player's perk put in
+// place of that floor (`DungeonRunner.side_levels`), made of the floor and the
+// room. Two players on "floor 3" may stand in different rooms; changes only
+// travel between the same one.
 function mt_mines_room() {
     var _f = mt_mines_floor();
     try {
-        if (DUNGEON_RUNNER.current_level()[$ "is_side_room"] == true) { return -_f; }
+        var _lv = DUNGEON_RUNNER.current_level();
+        if (_lv[$ "is_side_room"] == true) {
+            // Its id is too long for a number that travels as JSON.
+            var _id = string(_lv.gm_room);
+            var _h = 0;
+            for (var _i = 1; _i <= string_length(_id); _i++) { _h = (_h * 31 + ord(string_char_at(_id, _i))) mod 1000003; }
+            return -(_h * 1000 + _f + 1);
+        }
     } catch (_e) {}
     return _f;
 }
@@ -178,7 +186,7 @@ function mt_mines_opened_list(_k) {
 function mt_mines_tag_monsters() {
     var _m = mt_mines_state();
     _m.mons = [];
-    _m.mons_floor = -1;
+    _m.mons_floor = undefined;
     if (!mt_mines_here()) { return; }
     // Number them by kind, then position: both games build the floor from the
     // same seed, so those agree, while instance ids need not (the order the
@@ -197,7 +205,7 @@ function mt_mines_tag_monsters() {
     });
     _m.mons_floor = mt_mines_room();
     for (var _i = 0; _i < array_length(_list); _i++) {
-        array_push(_m.mons, { inst: _list[_i].inst, mid: _list[_i].mid, gone: false });
+        array_push(_m.mons, { i: _i, inst: _list[_i].inst, mid: _list[_i].mid, gone: false });
     }
     // The dead ones go in the next tick (mt_mines_monsters_tick): the game sets
     // up the floor's ladder score right after this, from all its monsters, and
@@ -209,17 +217,32 @@ function mt_mines_tag_monsters() {
     } catch (_ek) {}
 }
 
+// The monster with this number. One that appeared later has the number of the
+// one it came from in it (MtMonsters.gml) and stands at the end of the list.
+function mt_mines_monster(_i) {
+    var _l = mt_mines_state().mons;
+    if (!is_numeric(_i) || _i < 0) { return undefined; }
+    if (_i < min(MT_MON_LATE, array_length(_l)) && _l[_i].i == _i) { return _l[_i]; }
+    for (var _k = 0; _k < array_length(_l); _k++) { if (_l[_k].i == _i) { return _l[_k]; } }
+    return undefined;
+}
+
+function mt_mines_monster_is_dead(_f, _i) {
+    var _l = mt_mines_state().dead[$ string(_f)] ?? [];
+    for (var _k = 0; _k < array_length(_l); _k++) { if (_l[_k] == _i) { return true; } }
+    return false;
+}
+
 // Take one monster off this game's floor without its kill logic or drops.
 function mt_mines_remove_monster(_i) {
-    var _m = mt_mines_state();
-    if (_i < 0 || _i >= array_length(_m.mons)) { return; }
-    var _e = _m.mons[_i];
-    if (_e.gone) { return; }
+    var _e = mt_mines_monster(_i);
+    if (_e == undefined || _e.gone) { return; }
     _e.gone = true;
     if (!instance_exists(_e.inst)) { return; }
     try {
         // The floor's score (the ladder shows once enough monsters fell) still counts it.
-        DUNGEON_RUNNER.on_monster_destroy(_e.inst.x div 8, _e.inst.y div 8);
+        // One that came out of another counts for nothing, as in the game.
+        if (_i < MT_MON_LATE) { DUNGEON_RUNNER.on_monster_destroy(_e.inst.x div 8, _e.inst.y div 8); }
         _e.inst.skip_destroy_logic = true;
         instance_destroy(_e.inst);
     } catch (_er) { mmapi_warn_rate_limited("mt_mines_monster_remove", MT_MOD, "could not remove a monster: " + string(_er)); }
@@ -239,7 +262,7 @@ function mt_mines_monster_died(_f, _i) {
 // its kind was killed by this player: tell the others.
 function mt_mines_monsters_tick() {
     var _m = mt_mines_state();
-    if (_m.mons_floor < 0 || array_length(_m.mons) == 0) { return; }
+    if (_m.mons_floor == undefined || array_length(_m.mons) == 0) { return; }
     if (GRID == undefined || GRID.location_id != LocationId.Dungeon || mt_mines_room() != _m.mons_floor) {
         // Say so now and then: monsters are numbered for another room than the one this game is in.
         if (__mt_rt().frame - (_m[$ "skip_logged"] ?? -100000) > 600) {
@@ -259,6 +282,13 @@ function mt_mines_monsters_tick() {
         var _e = _m.mons[_i];
         if (_e.gone || instance_exists(_e.inst)) { continue; }
         _e.gone = true;
+        if (_e.i >= MT_MON_LATE) {
+            // The game counts no kill for these: dead if it had no health left.
+            if ((_e[$ "hp"] ?? 1) <= 0) { mt_mines_tell_kill(_e.i); }
+            continue;
+        }
+        // A mimic that was opened or fed goes by itself: no kill, but gone.
+        if (_e[$ "fading"] == true) { mt_mines_tell_kill(_e.i); continue; }
         var _kk = string(_e.mid);
         var _now = 0;
         try { _now = ARI.monsters_killed[_e.mid]; } catch (_en) {}
@@ -271,11 +301,16 @@ function mt_mines_monsters_tick() {
         if (_now > (_m.killed_seen[$ _kk] ?? 0)) {
             // One at a time: a swing or a bomb can kill two of a kind at once.
             _m.killed_seen[$ _kk] = (_m.killed_seen[$ _kk] ?? 0) + 1;
-            mt_mines_monster_died(_m.mons_floor, _i);
-            _m.mk_sent = (_m[$ "mk_sent"] ?? 0) + 1;
-            mt_send(MT_TO_ALL, { t: "mk", f: _m.mons_floor, i: _i });
+            mt_mines_tell_kill(_e.i);
         }
     }
+}
+
+function mt_mines_tell_kill(_i) {
+    var _m = mt_mines_state();
+    mt_mines_monster_died(_m.mons_floor, _i);
+    _m.mk_sent = (_m[$ "mk_sent"] ?? 0) + 1;
+    mt_send(MT_TO_ALL, { t: "mk", f: _m.mons_floor, i: _i });
 }
 
 function mt_mines_on_runner_created(_ctx) {
@@ -408,7 +443,7 @@ function mt_mines_apply_pending() {
 
 function mt_mines_state() {
     var _rt = __mt_rt();
-    if (_rt[$ "mines"] == undefined) { _rt.mines = { seeded: false, removed: {}, pending: [], mons: [], mons_floor: -1, killed_seen: {}, dead: {}, opened: {}, built_shared: false }; }
+    if (_rt[$ "mines"] == undefined) { _rt.mines = { seeded: false, removed: {}, pending: [], mons: [], mons_floor: undefined, killed_seen: {}, dead: {}, opened: {}, built_shared: false }; }
     return _rt.mines;
 }
 

@@ -248,7 +248,8 @@ function mt_money_pay_share() {
     var _bin = _m.local_bin;
     var _day = -2;
     // The host's own summary has emptied the bin: it gets all of it.
-    var _alone = _m.plan == undefined && _m.cancelled && mt_is_host();
+    // Also when it has just lost its own server (nobody is host then).
+    var _alone = _m.plan == undefined && _m.cancelled && !mt_farm_is_farmhand();
     if (_alone) { _share = _bin; }
     if (_m.plan != undefined) { _share = _m.plan.share; _bin = _m.plan.bin; _day = _m.plan.day; }
     // A guest whose wallet became shared this morning already has its share in
@@ -431,6 +432,20 @@ function mt_money_on_mode(_d) {
     }
 }
 
+// Guest: the host is back with another day of its farm (it quit without sleeping).
+// What this game did since belongs to a day that is gone; the ledger is right.
+function mt_money_other_world(_owed_day) {
+    var _m = mt_money_state();
+    _m.known_ledger = undefined;
+    _m.drop_reports = [];
+    _m.drop_shared = false;
+    _m.paid_unsynced = false;
+    _m.sent_changes = [];
+    __mt_rt().tree_got = undefined;
+    __mt_rt().rank_owed = undefined;
+    if (_m.plan != undefined && _m.plan.day != _owed_day) { _m.plan = undefined; }
+}
+
 // The session ended. Leaving never moves gold: nothing is restored.
 function mt_money_reset() {
     var _m = mt_money_state();
@@ -484,6 +499,7 @@ function mt_money_on_hello(_peer, _d) {
     _m.peer_fhid[$ _key] = _fh;
     _m.peer_run[$ _key] = _run;
     var _e = _m.ledger[$ _fh];
+    mt_bag_tell(_peer.id, _e);
     // Back without having been paid its share of a night, and its game is not
     // about to (`pl`): the ledger gets it now. Not while that night still runs
     // here: the player is then held and gets the announcement again (X39).

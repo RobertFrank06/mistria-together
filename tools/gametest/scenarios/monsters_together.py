@@ -50,6 +50,9 @@ def run(session):
     until(lambda: monsters(host)[1][i]["ow"] == me, "the monster to be the farmhand's after its blow", 5)
     until(lambda: monsters(host)[1][i]["hp"] <= before - 1, "the blow to count for the host", 5)
     guest.cmd({"cmd": "monsters", "hit": i, "d": 999})
-    until(lambda: i not in monsters(guest)[1], "it to die in the farmhand's game", 15)
+    try:
+        until(lambda: i not in monsters(guest)[1], "it to die in the farmhand's game", 15)
+    finally:
+        print("    after the last blow:", monsters(host)[1].get(i), monsters(guest)[1].get(i), guest.state()["paused"])
     until(lambda: i not in monsters(host)[1], "and in the host's", 5)
     expect_equal(host.cmd({"cmd": "mine_info"})["mk_recv"], 1, "told once")

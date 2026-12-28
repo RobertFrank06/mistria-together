@@ -46,6 +46,7 @@ function mt_sync_state() {
 
 function mt_sync_reset() {
     var _rt = __mt_rt();
+    if (_rt[$ "sync"] != undefined) { mt_sync_stage_drop(); }
     _rt.sync = {
         // snapshots
         snap_seq: 0,
@@ -429,6 +430,7 @@ function mt_sync_on_blob(_d) {
 
 function mt_sync_drop_pending() {
     var _s = mt_sync_state();
+    mt_sync_stage_drop();
     var _p = _s.pending;
     try {
         if (_p[$ "world"] != undefined && file_exists(_p.world)) { file_delete(_p.world); }
@@ -554,7 +556,64 @@ function mt_sync_forget_replaced(_old) {
     }
 }
 
-function mt_sync_apply_snapshot(_snap, _terrain_buffer) {
+// --- Loading a world without stopping the game --------------------------------------
+//
+// Building all the places anew takes half a second. The ones with nothing special
+// about them are built beside the old world, a few milliseconds a frame, and
+// everything is swapped at once (mt_sync_apply_snapshot).
+#macro MT_STAGE_US 5000
+
+function mt_sync_stage_later(_loc) {
+    // These touch more than their own place while they are built.
+    return _loc == LocationId.Farm || _loc == LocationId.PlayerHome || _loc == LocationId.PriestessQuarters;
+}
+
+function mt_sync_stage_drop() {
+    var _s = mt_sync_state();
+    var _g = _s[$ "stage"];
+    _s.stage = undefined;
+    if (_g != undefined && _g.buffer != undefined) { buffer_delete(_g.buffer); }
+}
+
+// Build the next places for up to `_us`. True when nothing is left to build.
+function mt_sync_stage_step(_g, _us) {
+    var _until = get_timer() + _us;
+    var _list = _g.snap.locations;
+    // What the game notes down in its own lists while it builds a place belongs to
+    // the new world: kept apart until the swap, or crafting would count chests twice.
+    var _forage = FORAGEABLES.candidate_positions;
+    var _digs = ARCHAEOLOGY.dig_sites_per_room;
+    FORAGEABLES.candidate_positions = _g.forage;
+    ARCHAEOLOGY.dig_sites_per_room = _g.digs;
+    var _t0 = get_timer();
+    while (_g.at < array_length(_list) && get_timer() < _until) {
+        var _entry = _list[_g.at];
+        _g.at += 1;
+        var _loc = _entry.loc;
+        if (!is_numeric(_loc) || _loc < 0 || _loc >= LocationId.LEN || _loc == LocationId.Dungeon || mt_sync_stage_later(_loc)) { continue; }
+        var _chests = STORAGE_NODES.count();
+        var _plants = FACTORIES.count();
+        try {
+            var _grid = initialize_grid(_loc);
+            _grid.load(_entry.data, undefined);
+            load_npc_farms(_grid);
+            _grid.is_setup = true;
+            _g.grids[$ string(_loc)] = _grid;
+        } catch (_e) {
+            // Tried again, and told, at the swap.
+            mt_warn("snapshot: " + mt_sync_location_name(_loc) + " not built ahead: " + string(_e));
+        }
+        while (STORAGE_NODES.count() > _chests) { array_push(_g.chests, STORAGE_NODES.get(_chests)); STORAGE_NODES.remove(_chests); }
+        while (FACTORIES.count() > _plants) { array_push(_g.plants, FACTORIES.get(_plants)); FACTORIES.remove(_plants); }
+    }
+    FORAGEABLES.candidate_positions = _forage;
+    ARCHAEOLOGY.dig_sites_per_room = _digs;
+    _g.longest = max(_g.longest, get_timer() - _t0);
+    _g.frames += 1;
+    return _g.at >= array_length(_list);
+}
+
+function mt_sync_apply_snapshot(_snap, _terrain_buffer, _stage = undefined) {
     var _started = get_timer();
     mt_sync_backup_save();
     var _os = mt_sync_state();
@@ -570,8 +629,8 @@ function mt_sync_apply_snapshot(_snap, _terrain_buffer) {
     // global lists that are never reset: start them empty, so they do not grow
     // by one copy of the world every time a snapshot is applied (X58).
     try {
-        FORAGEABLES.candidate_positions = array_create(LocationId.LEN, undefined);
-        ARCHAEOLOGY.dig_sites_per_room = array_create(LocationId.LEN, undefined);
+        FORAGEABLES.candidate_positions = _stage != undefined ? _stage.forage : array_create(LocationId.LEN, undefined);
+        ARCHAEOLOGY.dig_sites_per_room = _stage != undefined ? _stage.digs : array_create(LocationId.LEN, undefined);
     } catch (_e0) {
         mmapi_warn_rate_limited("mt_sync_forage", MT_MOD, "could not reset the forage lists: " + string(_e0));
     }
@@ -608,6 +667,8 @@ function mt_sync_apply_snapshot(_snap, _terrain_buffer) {
         var _loc = _locations[_i].loc;
         var _data = _locations[_i].data;
         if (!is_numeric(_loc) || _loc < 0 || _loc >= LocationId.LEN || _loc == LocationId.Dungeon) { continue; }
+        var _ahead = _stage == undefined ? undefined : _stage.grids[$ string(_loc)];
+        if (_ahead != undefined) { GRIDS[_loc] = _ahead; _applied += 1; continue; }
         try {
             // Mirrors the grid section of the game's own load_game().
             var _grid = initialize_grid(_loc);
@@ -629,6 +690,10 @@ function mt_sync_apply_snapshot(_snap, _terrain_buffer) {
             array_push(_failed, mt_sync_location_name(_loc));
             mt_warn("snapshot: location " + mt_sync_location_name(_loc) + " failed: " + string(_e2));
         }
+    }
+    if (_stage != undefined) {
+        for (var _sc = 0; _sc < array_length(_stage.chests); _sc++) { STORAGE_NODES.push(_stage.chests[_sc]); }
+        for (var _sf = 0; _sf < array_length(_stage.plants); _sf++) { FACTORIES.push(_stage.plants[_sf]); }
     }
     mt_sync_forget_replaced(_old_grids);
     global.__buildings = undefined;
@@ -699,13 +764,16 @@ function mt_sync_apply_snapshot(_snap, _terrain_buffer) {
     }
     _s.apply_failures = 0;
     _s.adopted = true;
+    var _got = __mt_rt()[$ "tree_got"];
+    if (_got != undefined && _got.day == CALENDAR.time) { mt_send(MT_TO_HOST, _got); }
     _s.applied += 1;
     // The first look at its animals now, not up to a second later: what a player does
     // with one before that look would not be told.
     try { mt_progress_animals_scan(); } catch (_ean) { mmapi_warn_rate_limited("mt_sync_animals", MT_MOD, "animals: " + string(_ean)); }
     _s.grid = undefined;    // re-baseline change detection against the new grid
     mt_log("applied world snapshot (" + string(_applied) + "/" + string(array_length(_locations)) + " locations) in "
-        + string(round((get_timer() - _started) / 1000)) + " ms");
+        + string(round((get_timer() - _started) / 1000)) + " ms"
+        + (_stage == undefined ? "" : ", after " + string(_stage.frames) + " frames of up to " + string(round(_stage.longest / 1000)) + " ms"));
     _os.apply_us = get_timer() - _started;
 }
 
@@ -879,11 +947,23 @@ function mt_sync_try_apply_pending() {
     }
     _s.pause_wait = 0;
 
-    var _snap = try_read_json_file(_p.world, undefined, false);
-    var _buffer = undefined;
-    try {
-        if (_p.need_terrain && file_exists(_p.terrain)) { _buffer = buffer_load(_p.terrain); }
-    } catch (_e) { _buffer = undefined; }
+    // First the places are built beside the old world, over some frames.
+    var _stage = _s[$ "stage"];
+    if (_stage != undefined && (_stage.world != _p.world || _stage.cal != CALENDAR.time)) { mt_sync_stage_drop(); _stage = undefined; }
+    if (_stage == undefined) {
+        var _read = try_read_json_file(_p.world, undefined, false);
+        var _terrain = undefined;
+        try {
+            if (_p.need_terrain && file_exists(_p.terrain)) { _terrain = buffer_load(_p.terrain); }
+        } catch (_e) { _terrain = undefined; }
+        _s.stage = { world: _p.world, cal: CALENDAR.time, snap: _read, buffer: _terrain, at: 0, longest: 0, frames: 0, grids: {}, chests: [], plants: [],
+            forage: array_create(LocationId.LEN, undefined), digs: array_create(LocationId.LEN, undefined) };
+        if (is_struct(_read) && is_array(_read[$ "locations"])) { return; }
+        _stage = _s.stage;
+    } else if (!mt_sync_stage_step(_stage, MT_STAGE_US)) { return; }
+    var _snap = _stage.snap;
+    var _buffer = _stage.buffer;
+    _stage.buffer = undefined;      // deleted below
     mt_sync_drop_pending();
     if (!is_struct(_snap) || !is_array(_snap[$ "locations"])) {
         mt_warn("world snapshot was unreadable, asking again");
@@ -909,11 +989,11 @@ function mt_sync_try_apply_pending() {
     var _snapno = _p[$ "snap"];
     var _day_before = CALENDAR.time;
     try {
-        mt_sync_apply_snapshot(_snap, _buffer);
+        mt_sync_apply_snapshot(_snap, _buffer, _stage);
         if (_s.applied != _before) {
             // Only a morning snapshot starts a day; one caught up after a drop
             // does not (X38). The guest's own night has often moved its date already.
-            mt_ui_toast(_first ? "Loaded " + mt_peer_name(__mt_rt().host_id) + "'s world"
+            mt_ui_toast(_first ? "Joined " + mt_peer_name(__mt_rt().host_id) + "'s farm"
                 : (CALENDAR.time != _day_before || mt_night_state().morning != undefined ? "A new day begins" : "The farm was updated"));
             _s.want_snapshot = false;
             if (is_numeric(_snapno)) { _s.last_snap = _snapno; }
@@ -2016,6 +2096,27 @@ function mt_sync_is_stale(_last, _by, _base) {
     return _last != undefined && _last.by != _by && _base < _last.n;
 }
 
+// Host: a guest's change to an object of the room this player is in. What the host's
+// player did to it since the last scan is reported first, or the guest's would win
+// over a tree that is already felled here.
+function mt_sync_tell_own(_s, _d) {
+    if (_s.grid == undefined || _s.grid != GRID || _s.oid == undefined || _d[$ "r"] == 1) { return; }
+    if (!is_numeric(_d[$ "x"]) || !is_numeric(_d[$ "y"]) || mt_sync_find_grid(_d[$ "g"]) != GRID) { return; }
+    var _w = GRID.dims.x;
+    var _tree = mt_sync_msg_tree(_d);
+    var _key = mt_sync_root_key(_d.x, _d.y, _tree);
+    for (var _y = max(0, _d.y); _y <= min(GRID.dims.y - 1, _d.y + 6); _y++) {
+        for (var _x = max(0, _d.x); _x <= min(_w - 1, _d.x + 6); _x++) {
+            var _ni = _y * _w + _x;
+            if (_s.rx[_ni] == _d.x && _s.ry[_ni] == _d.y) { mt_sync_scan_cell(_s, GRID, _ni, _x, _y); }
+        }
+    }
+    var _at = mt_sync_find_by_root(GRID, _d.x, _d.y, _tree);
+    if (_at == undefined || _s.sigs[$ _key] == undefined || !mt_sync_object_synced(GRID.node_object_id[_at])) { return; }
+    if (struct_exists(_s.sig_frame, _key)) { struct_remove(_s.sig_frame, _key); }
+    mt_sync_check_signature(_s, GRID, GRID.node_parent[_at], _key, __mt_rt().frame);
+}
+
 // Host: a guest's change arrives. Apply it and pass it on, or, where someone
 // else got there first, send the guest what the host has.
 function mt_sync_host_receive(_peer, _t, _d) {
@@ -2042,8 +2143,11 @@ function mt_sync_host_receive(_peer, _t, _d) {
         if (array_length(_ok) == 0) { return; }
         _msg = { t: "wt", g: _d[$ "g"], c: _ok };
     } else {
+        // What this player did to it a moment ago came first.
+        try { mt_sync_tell_own(_s, _d); } catch (_eo) { mmapi_warn_rate_limited("mt_sync_own", MT_MOD, "could not send an own change first: " + string(_eo)); }
         var _last = _s.last[$ mt_sync_object_key(_d)];
         if (mt_sync_is_stale(_last, _peer.id, _base)) {
+            mt_items_take_double(_peer.id, _d);
             mt_send(_peer.id, _last.msg);
             return;
         }

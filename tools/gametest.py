@@ -145,6 +145,7 @@ def run_parallel(names, a):
 COVERS = {
     "MtMoney.gml": ("wallet",),
     "MtFarm.gml": ("farmhand",),
+    "MtBag.gml": ("farmhand", "items"),
     "MtNight.gml": ("night",),
     "MtWorld.gml": ("clock", "scene", "progress"),
     "MtSync.gml": ("sync", "scene"),

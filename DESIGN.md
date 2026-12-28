@@ -53,7 +53,8 @@ mines) the rule is restated here in Mistria's terms.
   order wins. The loser keeps what its game took for the change (a seed, an
   item put in a machine) but not the change itself: two players on the same
   object within one round trip are rare, and giving the cost back is not worth
-  the code (X60, accepted).
+  the code (X60, accepted). What fell out of it in the loser's game is taken
+  away again: one tree gives its wood once.
 - **Host identity.** The host's save tag holds a secret key made once. The host
   sends it with its hello; a farmhand keeps the first one it sees in its own
   tag and leaves a host that shows another (a stranger who hosts the farm's id
@@ -218,6 +219,12 @@ all of it is recorded in the host's save.
   every farmhand of the farm; an offline farmhand gets its share when it
   next joins.
 - Leaving a session does not move gold.
+- A farmhand's bag, what it wears, its lost items, letters and town rank points are
+  kept with its gold in the host's save too, and the host's record counts when it
+  joins. The farm and the bags therefore always belong to the same moment: after a
+  crash or a host that quit without sleeping nothing is lost or doubled. Skills,
+  hearts and quests of that day stay in the farmhand's own save and are lost with it,
+  as in the game alone.
 - Gold is never created or destroyed by synchronization: the same item is
   never paid for twice, and money is never moved by joining, leaving,
   switching or copying saves.
@@ -226,7 +233,8 @@ all of it is recorded in the host's save.
 
 - Players see each other's character, appearance, animations, tools, held
   items and name.
-- Players do not block each other's movement.
+- Players do not block each other's movement. Coming through a door onto somebody,
+  the later one steps aside.
 - A player in a story scene is hidden from the others until it ends.
 - An item dropped on the ground is visible to everyone in that location. The
   first player to pick it up gets it; the host decides ties, so an item can
@@ -248,9 +256,11 @@ all of it is recorded in the host's save.
   (`mines_own`), for tests and for trouble.
 - Monsters are the same for everyone, stand in the same place, and a kill counts
   for all. One player's game thinks for each: the nearest player's, or whoever
-  hit it last, so that is who it goes for. The other games move it along. Its
-  drops go to who killed it. What it throws is seen only by whom it is after;
-  the mimic and the rock stack are still run by each game itself.
+  hit it last, so that is who it goes for. A player in a menu hands them on, so
+  they do not stand still for the others. The other games move it along. Its
+  drops go to who killed it. What it throws is seen by everyone and hurts only
+  whom it is after. A mimic belongs to whoever opened it.
+- A treasure room or ritual room is a place of its own, for whoever is in it.
 
 ## 9. Not synchronized
 

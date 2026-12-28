@@ -153,6 +153,8 @@ function mt_world_tick() {
     try { mt_progress_tick(); } catch (_e) { mt_tick_error("progress", _e); }
     try { mt_items_tick(); } catch (_e) { mt_tick_error("items", _e); }
     try { mt_sync_tick(); } catch (_e) { mt_tick_error("sync", _e); }
+    // After the chests: what went into one is told before the bag lacks it.
+    try { mt_bag_tick(); } catch (_e) { mt_tick_error("bag", _e); }
 }
 
 function mt_world_tick_clock() {
@@ -282,6 +284,10 @@ function mt_world_on_message(_peer, _t, _d) {
     }
     if (_t == "mu" || _t == "md" || _t == "an" || _t == "wu" || _t == "wg" || _t == "bq" || _t == "bn" || _t == "dc" || _t == "ft" || _t == "rg" || _t == "rt" || _t == "pk" || _t == "ms" || _t == "ch" || _t == "pp") {
         mt_progress_on_message(_peer, _t, _d);
+        return;
+    }
+    if (_t == "bg") {
+        try { mt_bag_on_message(_peer, _d); } catch (_ebg) { mmapi_warn_rate_limited("mt_bag_msg", MT_MOD, "could not take a bag: " + string(_ebg)); }
         return;
     }
     if (_t == "aa" || _t == "ar" || _t == "ax" || _t == "de") {

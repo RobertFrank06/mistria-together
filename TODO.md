@@ -5,35 +5,14 @@ in [AGENTS.md](AGENTS.md). A finished task is deleted from here.
 
 ## Bugs
 
-- A farmhand whose game crashes loses its day, but the farm keeps it: items can be lost or doubled.
-- When the host quits without sleeping, a farmhand keeps what it took or bought that day:
-  items and gold can double. The same after "Keep waiting".
-- A farmhand can save at the bedside diary and gets "Save Complete!", but that save can never be
-  loaded or joined with.
-- What a monster throws is seen only by the player it is thrown at.
-- The mimic and the rock stack are not the same monster for both players. Neither are monsters
-  that appear later (a split, a summon).
-- A treasure room and a ritual room on the same floor number count as one room: changes in one
-  show up in the other.
-- Monsters killed in those special rooms stay alive for the other player.
-- Two players who fell the same tree or break the same rock at the same moment both get the drops.
-- Animals do not get their hearts for being outside when only a farmhand is on the farm.
-- A Tesserae Tree gives no coins when the connection drops at the wrong moment.
-- A day's town rank points can be lost when the connection drops at the wrong moment.
 - The host once stood paused at the animal festival with no menu open (`animal_festival_entry`,
-  2026-12-10). Cause unknown.
-- If both players lose the connection at the night summary, the shipping bin can pay nothing
-  (only with an own server).
+  2026-12-10). Cause unknown, not seen since.
 
 ## Rough edges
 
-- Joining shows two messages that say the same: "Loaded P1's world" and "Joined P1's farm".
-- The window before joining says the same twice: "P1 Farm", then "P1's farm."
-- After going into a house together both players stand on the same spot, so one hides the other.
-- Loading the farm freezes a farmhand for half a second, each morning and when a building is done.
-- On a slow connection chat, pickups and chests wait while the farm is being sent.
+- Loading the farm still stops a farmhand's game for about 0.15 s, each morning and when a
+  building is done.
 - On a slow computer the other player probably moves late and unevenly.
-- The menu may give up on a friend's farm (13 s) before Steam's first answer comes.
 
 ## Not tested yet
 
@@ -62,7 +41,6 @@ in [AGENTS.md](AGENTS.md). A finished task is deleted from here.
 ## Decide first
 
 - After the host quit on purpose: still offer "Keep waiting", or only "Back to title"?
-- The bedside diary for farmhands: hide it, or make that save count?
 - Town repairs: every player has the quest, but the donation box is shared. Share the quest too?
 - Show the other players on the map?
 - Let the host kick a player?
@@ -70,6 +48,10 @@ in [AGENTS.md](AGENTS.md). A finished task is deleted from here.
 ## Stays as it is
 
 - The pet is the host's.
+- What a farmhand learned on a day it crashed (skills, hearts, quests) is lost, as in the
+  game alone. Its items and gold are not.
+- On a slow connection chat and pickups wait while the farm is being sent: half a second at
+  1 Mbit/s.
 - With separate money the shipping bin is split evenly, whoever put things in.
 - Each player's own: date photos, fish, daily shop items.
 - Everyone in a session is trusted: the mod does not protect against a cheating friend.

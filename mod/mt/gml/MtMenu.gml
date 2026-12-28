@@ -43,6 +43,8 @@ function mt_menu_link() {
 function mt_menu_set(_mode, _addr = "") {
     var _rt = __mt_rt();
     var _cfg = mt_config();
+    // What was said before this goes out before it.
+    try { mt_ipc_flush(); } catch (_ef) { mt_tick_error("flush", _ef); }
     _rt.control_seq += 1;
     mt_ipc_write_control(json_stringify({
         seq: _rt.control_seq,

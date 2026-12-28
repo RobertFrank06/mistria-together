@@ -182,6 +182,7 @@ function mt_items_tag(_inst) {
         t: "id", gid: _gid, g: mt_sync_grid_ref(GRID), x: _inst.x, y: _inst.y,
         fx: _inst.final_x, fy: _inst.final_y, items: mt_items_serialize(_inst),
     };
+    if (_inst.thrown_by_ari) { _msg.h = 1; }        // by a player's hand, not out of something broken
     if (mt_is_host()) { _it.meta[$ _gid] = _msg; }
     try {
         mt_send(MT_TO_ALL, _msg);
@@ -199,9 +200,51 @@ function mt_items_on_id(_peer, _d) {
         mmapi_warn_rate_limited("mt_items_bad_id", MT_MOD, "ignored an item announcement it could not read: " + string(_e));
         return;
     }
-    if (mt_is_host()) { _it.live[$ _d.gid] = true; _it.meta[$ _d.gid] = _d; }
+    if (mt_is_host()) {
+        _d.from = _peer.id;
+        _d.at = __mt_rt().frame;
+        if (mt_items_is_double(_d)) { mt_send(MT_TO_ALL, { t: "ix", gid: _d.gid, by: -1 }); return; }
+        _it.live[$ _d.gid] = true;
+        _it.meta[$ _d.gid] = _d;
+    }
     if (_it.tracked[$ _d.gid] != undefined && mt_items_find(_d.gid) != undefined) { return; }
     mt_items_spawn(_d);
+}
+
+// Host: `_peer` broke, felled or picked something that somebody else had already
+// changed (mt_sync_host_receive). What fell out of it in that game is a second time
+// the same: gone for everybody. It may be told just before or just after.
+#macro MT_DOUBLE_FRAMES 90
+#macro MT_DOUBLE_DISTANCE 96
+
+function mt_items_take_double(_who, _d) {
+    var _it = mt_items_state();
+    if (_it[$ "doubles"] == undefined) { _it.doubles = []; }
+    var _now = __mt_rt().frame;
+    for (var _k = array_length(_it.doubles) - 1; _k >= 0; _k--) { if (_it.doubles[_k].until < _now) { array_delete(_it.doubles, _k, 1); } }
+    array_push(_it.doubles, { who: _who, g: json_stringify(_d.g), x: _d.x * MT_CELL, y: _d.y * MT_CELL, until: _now + MT_DOUBLE_FRAMES });
+    var _names = struct_get_names(_it.meta);
+    for (var _i = 0; _i < array_length(_names); _i++) {
+        var _m = _it.meta[$ _names[_i]];
+        if (_it.live[$ _names[_i]] != true || _m[$ "from"] != _who || !mt_items_is_double(_m)) { continue; }
+        struct_remove(_it.live, _names[_i]);
+        struct_remove(_it.meta, _names[_i]);
+        mt_items_remove(_names[_i]);
+        mt_send(MT_TO_ALL, { t: "ix", gid: _names[_i], by: -1 });
+    }
+}
+
+function mt_items_is_double(_m) {
+    var _list = mt_items_state()[$ "doubles"] ?? [];
+    if (array_length(_list) == 0 || _m[$ "h"] == 1) { return false; }
+    var _now = __mt_rt().frame;
+    var _g = json_stringify(_m.g);
+    for (var _i = 0; _i < array_length(_list); _i++) {
+        var _l = _list[_i];
+        if (_l.who == _m[$ "from"] && _l.until >= _now && _now - (_m[$ "at"] ?? 0) <= MT_DOUBLE_FRAMES && _l.g == _g
+            && point_distance(_l.x, _l.y, _m.x, _m.y) <= MT_DOUBLE_DISTANCE) { return true; }
+    }
+    return false;
 }
 
 function mt_items_spawn(_d) {
@@ -512,24 +555,50 @@ function mt_items_tree_interact(_node) {
     return true;
 }
 
+// Host: a player left before saying it shook the tree it was granted: ready again.
+function mt_items_tree_reopen(_id) {
+    var _it = mt_items_state();
+    var _o = _it[$ "tree_open"] == undefined ? undefined : _it.tree_open[$ string(_id)];
+    if (_o == undefined) { return; }
+    struct_remove(_it.tree_open, string(_id));
+    var _grid = mt_sync_find_grid(_o.g);
+    var _ni = _grid == undefined ? undefined : mt_sync_find_by_root(_grid, _o.x, _o.y);
+    if (_ni == undefined) { return; }
+    var _n = _grid.node_parent[_ni];
+    if (_n.object_id == ObjectId.TesseraeTree && _n[$ "day_count"] == 0) { _n.day_count = _o.was; }
+}
+
 function mt_items_tree_request(_peer, _d) {
+    var _it = mt_items_state();
     var _granted = false;
     var _grid = mt_sync_find_grid(_d.g);
     if (_grid != undefined && is_numeric(_d[$ "x"]) && is_numeric(_d[$ "y"])) {
         var _ni = mt_sync_find_by_root(_grid, _d.x, _d.y);
         if (_ni != undefined) {
             var _n = _grid.node_parent[_ni];
-            if (_n != undefined && _n.object_id == ObjectId.TesseraeTree && (_n[$ "day_count"] ?? 0) >= 3) {
-                _n.day_count = 0;
-                _granted = true;
+            if (_n != undefined && _n.object_id == ObjectId.TesseraeTree) {
+                if (_d[$ "got"] == 1) {
+                    // It had its coins after all; only the word of it was lost.
+                    if (_d[$ "day"] == CALENDAR.time) { _n.day_count = 0; }
+                } else if ((_n[$ "day_count"] ?? 0) >= 3) {
+                    if (_it[$ "tree_open"] == undefined) { _it.tree_open = {}; }
+                    _it.tree_open[$ string(_peer.id)] = { g: _d.g, x: _d.x, y: _d.y, was: _n.day_count };
+                    _n.day_count = 0;
+                    _granted = true;
+                }
             }
         }
+    }
+    if (_d[$ "got"] == 1) {
+        if (_it[$ "tree_open"] != undefined && struct_exists(_it.tree_open, string(_peer.id))) { struct_remove(_it.tree_open, string(_peer.id)); }
+        return;
     }
     mt_send(_peer.id, { t: "tg", g: _d.g, x: _d[$ "x"], y: _d[$ "y"], ok: _granted });
 }
 
 function mt_items_tree_answer(_d) {
     var _it = mt_items_state();
+    if (__mt_rt()[$ "dev_lose_tree"] == true) { __mt_rt().dev_lose_tree = undefined; return; }
     var _node = _it[$ "tree_node"];
     var _wait = _it[$ "tree_wait"] ?? "";
     _it.tree_wait = "";
@@ -539,6 +608,9 @@ function mt_items_tree_answer(_d) {
     _node = mt_items_node_now(_node);
     if (_node == undefined) { return; }
     _it.tree_ok = _wait;
+    // Told now, and once more after a lost connection.
+    __mt_rt().tree_got = { t: "tq", g: _d.g, x: _d.x, y: _d.y, got: 1, day: CALENDAR.time };
+    mt_send(MT_TO_HOST, __mt_rt().tree_got);
     try { interact(_node); } catch (_e) { mmapi_warn_rate_limited("mt_items_tree", MT_MOD, "could not shake the tree: " + string(_e)); }
     _it.tree_ok = "";
 }
@@ -687,6 +759,7 @@ function mt_items_menu_onto(_node, _inv) {
 function mt_items_on_leave(_id) {
     var _it = __mt_rt()[$ "items"];
     if (_it == undefined || !mt_is_host()) { return; }
+    try { mt_items_tree_reopen(_id); } catch (_et) { mmapi_warn_rate_limited("mt_items_tree", MT_MOD, "could not make the tree ready again: " + string(_et)); }
     var _names = struct_get_names(_it.locks);
     for (var _i = 0; _i < array_length(_names); _i++) {
         if (_it.locks[$ _names[_i]] == _id) { struct_remove(_it.locks, _names[_i]); }

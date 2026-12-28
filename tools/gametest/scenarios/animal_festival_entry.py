@@ -3,7 +3,7 @@ same one. The entry is a personal quest artifact; the judging reads the
 animal's hearts in each player's game: both must get the same score."""
 import time
 
-from gametest import expect, expect_equal, settle
+from gametest import expect, expect_equal, settle, until
 from gametest.scenarios._night import cal, finish_night, go_home
 
 NAME = "animal_festival_entry"
@@ -26,6 +26,7 @@ def run(session):
     finish_night(session.all, c0)
     for g in session.all:
         settle(g, 60)
+    until(lambda: not guest.state()["sync"]["want"], "the farmhand's copy of this morning's farm", 30)
     h = host.cmd({"cmd": "festival_enter"})
     f = guest.cmd({"cmd": "festival_enter"})
     print(f"    host {h}, farmhand {f}")

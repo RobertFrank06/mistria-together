@@ -322,10 +322,13 @@ class Game:
                     out[str(f.relative_to(saves))] = sha256(f)
         return out
 
-    def restart_companion(self):
+    def stop_companion(self):
         if self.companion is not None and self.companion.poll() is None:
             os.killpg(self.companion.pid, signal.SIGTERM)
             self.companion.wait(timeout=10)
+
+    def restart_companion(self):
+        self.stop_companion()
         self._start_companion("ab")
 
     # -- observation -----------------------------------------------------

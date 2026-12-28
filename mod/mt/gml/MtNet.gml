@@ -77,6 +77,7 @@ function mt_net_reset(_reason) {
     var _night = _rt[$ "night"];
     if (_was_online && _night != undefined && _night.bed) { mt_ui_toast("The connection was lost. Go to bed again to end the day."); }
     mt_money_reset();
+    mt_bag_reset();
     mt_progress_reset();
     mt_items_reset();
     mt_world_reset();
@@ -153,9 +154,7 @@ function mt_net_dispatch_system(_t, _d) {
                 if (is_array(_hosts)) {
                     for (var _hi = 0; _hi < min(3, array_length(_hosts)); _hi++) { mt_ui_toast("Friends can join at " + string(_hosts[_hi])); }
                 }
-            } else {
-                mt_ui_toast("Joined " + mt_peer_name(_rt.host_id) + "'s farm");
-            }
+            }       // a farmhand is told when the farm is there (MtSync.gml)
             mt_players_send_hello(MT_TO_ALL);
             mt_world_on_online();
             break;

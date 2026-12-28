@@ -79,6 +79,13 @@ function mt_night_on_interact(_node) {
     var _lock = mt_items_on_interact(_node);
     if (_lock != undefined) { return _lock; }
     try {
+        if (_node.prototype[$ "is_journal"] == true && mt_farm_is_farmhand() && is_home_location(CURRENT_LOCATION_ID)) {
+            var _diary = mt_menu_escape(popup_creator("misc_local/save_game", "misc_local/save_your_progress"));
+            _diary.create_button("misc_local/no");
+            _diary.create_button("misc_local/yes", mt_farm_diary_save);
+            _diary.spawn();
+            return true;
+        }
         if (_node.prototype.bed_kind == undefined) { return undefined; }
         if (!is_home_location(CURRENT_LOCATION_ID) || !requirements_pass(Requirement.Sleep)) { return undefined; }
         var _n = mt_night_state();
