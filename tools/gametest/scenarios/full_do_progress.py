@@ -5,7 +5,7 @@ NAME = "full_do_progress"
 PLAYERS = 2
 SETUP = "farm"
 PARTS = [
-    "town_rank_shared", "progress_museum", "progress_mine_depth", "progress_unlock", "quest_box_shared",
+    "town_rank_shared", "progress_museum", "progress_mine_depth", "progress_unlock", "quest_box_shared", "quest_crossed",
     "seal_offered_together", "progress_heart_event_personal", "proposal_ring",
 ]
 

@@ -166,10 +166,13 @@ function mt_story_quest_tick(_s) {
         var _todo = _s.quests;
         _s.quests = [];
         for (var _i = 0; _i < array_length(_todo); _i++) {
+            var _before = mt_story_quest_map()[$ _todo[_i].q];
             try { mt_story_quest_set(_todo[_i].q, _todo[_i].s, true); }
             catch (_e) { mmapi_warn_rate_limited("mt_story_quest", MT_MOD, "quest " + string(_todo[_i].q) + ": " + string(_e)); }
-            // Not this player's doing: not sent on.
-            _s.known[$ _todo[_i].q] = mt_story_quest_map()[$ _todo[_i].q];
+            // Not this player's doing: not sent on. Where this game was further already,
+            // nothing changed, and what the player did meanwhile is still to be sent.
+            var _after = mt_story_quest_map()[$ _todo[_i].q];
+            if (_after != _before) { _s.known[$ _todo[_i].q] = _after; }
         }
     }
     var _now = mt_story_quest_map();

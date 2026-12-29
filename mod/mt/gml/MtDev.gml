@@ -2895,6 +2895,12 @@ function mt_sync_dev_command(_cmd) {
         case "quest_score":
             _val = { score: ARI.ensure_quest_artifact(_cmd.key).last_score };
             break;
+        case "quest_crossed":
+            // The quest is handed in while the other's word of its first stage lies unread.
+            array_push(mt_story_state().quests, { q: _cmd.id, s: 0 });
+            QUEST_LOG.active.get(_cmd.id).current_stage = QUEST_LOG.active.get(_cmd.id).quest.tasks.count();
+            QUEST_LOG.complete(_cmd.id);
+            break;
         case "quest_stage":
             // The quest goes on by one stage, as when its requirements are met.
             QUEST_LOG.active.get(_cmd.id).progress();
