@@ -181,11 +181,16 @@ function mt_story_quest_tick(_s) {
     _s.known = _now;
     if (mt_is_host()) {
         var _board = REQUEST_BOARD == undefined ? [] : REQUEST_BOARD.to_array();
-        var _key = json_stringify(_board);
+        // Each day anew: every game makes a board of its own overnight.
+        var _key = string(CALENDAR.time) + json_stringify(_board);
         if (_key != _s.sent_rb) {
             _s.sent_rb = _key;
-            mt_send(MT_TO_ALL, { t: "rb", l: _board });
+            mt_send(MT_TO_ALL, { t: "rb", c: CALENDAR.time, l: _board });
         }
+    } else if (_s[$ "board"] != undefined && _s.board.c == CALENDAR.time) {
+        // Not before this game has made its own of that day, which would replace it.
+        mt_story_apply_board(_s.board.l);
+        _s.board = undefined;
     }
 }
 
@@ -626,7 +631,7 @@ function mt_story_on_message(_peer, _t, _d) {
     if (_t == "qs" && is_string(_d[$ "q"]) && is_numeric(_d[$ "s"]) && _s.ready) { array_push(_s.quests, { q: _d.q, s: _d.s }); }
     if (_t == "se") { mt_story_seal_heard(_peer, _d); }
     if (_t == "qa" && _from_host && !_s.ready) { _s.waiting = _d; }
-    if (_t == "rb" && _from_host && _s.ready) { mt_story_apply_board(_d[$ "l"]); }
+    if (_t == "rb" && _from_host && _s.ready && is_numeric(_d[$ "c"])) { _s.board = { c: _d.c, l: _d[$ "l"] }; }
     if (_t == "sf" && _from_host && _s.ready) { mt_story_apply_facts(_d[$ "f"]); }
     if (_t == "vs" && _from_host && is_struct(_d[$ "l"]) && is_numeric(_d[$ "c"])) { _s.schedules = { c: _d.c, l: _d.l }; }
     if (_t == "va" && _from_host && is_struct(_d[$ "l"]) && is_numeric(_d[$ "c"])) {

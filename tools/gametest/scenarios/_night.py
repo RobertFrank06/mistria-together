@@ -11,7 +11,10 @@ def go_home(games):
 
 
 def cal(g):
-    return g.cmd({"cmd": "clock"})["cal"]
+    clock = g.cmd({"cmd": "clock"})
+    if "cal" not in clock:
+        raise Failure(f"{g.name}: no calendar in {clock}")
+    return clock["cal"]
 
 
 def wait_morning(games, timeout=12):
@@ -28,13 +31,16 @@ def wait_morning(games, timeout=12):
         time.sleep(0.1)
 
 
-def finish_night(games, cal0, timeout=150):
+def finish_night(games, cal0, timeout=150, also=None):
     """Tap each summary's button as soon as it is usable until every
-    calendar has moved on. Returns when all are in the host's new day."""
+    calendar has moved on. Returns when all are in the host's new day. `also(g)` runs
+    each round for a game still in the night."""
     deadline = time.time() + timeout
     while time.time() < deadline:
         for g in games:
             if cal(g) == cal0:
+                if also:
+                    also(g)
                 g.cmd({"cmd": "summary_next"})
         if all(cal(g) != cal0 for g in games):
             wait_morning(games)

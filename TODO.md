@@ -9,20 +9,20 @@ None known.
 
 ## Rough edges
 
-- Loading the farm still stops a farmhand's game for about 0.15 s, each morning and when a
-  building is done.
+- Loading a very big farm (1400 objects, 60 chests) still stops a farmhand's game for about
+  0.1 s, each morning and when a building is done.
 
 ## Not tested yet
 
-- Playing on by hand: a full in-game week, and the main story with two players. Only single days
-  and single scenes were played.
-- Festivals other than the Spring Festival played by hand with two players.
+- The main story played by hand from start to end with two players. The test skips the scenes.
+- More than one in-game week in a row of ordinary play, and other seasons than spring.
+- Festivals other than the Spring Festival played by hand with two players (tests only pass
+  through their days).
 - The game crashed once in the Spring Festival's first-place scene ("there was no conversation
   going"), in a test under load. Never again since.
 - The fixes to how other players are drawn, and two of the fixes to how the world is sent, have
   no test of their own (drawing 2-6, 8, 9 and world 6, 7 of the 2026-12-27 review).
 - The test `night_perk_farmhand` fails now and then: the farmhand ends up 8 pixels beside its spot.
-- The docs say a monster's drops go to whoever killed it. Can the other player pick them up?
 
 ## Needs real computers or accounts
 

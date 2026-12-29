@@ -260,7 +260,7 @@ all of it is recorded in the host's save.
   for all. One player's game thinks for each: the nearest player's, or whoever
   hit it last, so that is who it goes for. A player in a menu hands them on, so
   they do not stand still for the others. The other games move it along. Its
-  drops go to who killed it. What it throws is seen by everyone and hurts only
+  drops lie there for everyone. What it throws is seen by everyone and hurts only
   whom it is after. A mimic belongs to whoever opened it.
 - A treasure room or ritual room is a place of its own, for whoever is in it.
 

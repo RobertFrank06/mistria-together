@@ -237,6 +237,25 @@ function mt_sync_send_snapshot(_to) {
     };
 }
 
+// The shovel leaves the grass on the cell it digs, but no game can load grass on dug
+// ground: the host would keep what the others lose. It goes here, as after a reload.
+function mt_sync_drop_dug_grass(_grid, _data) {
+    var _keep = [];
+    for (var _i = 0; _i < array_length(_data.object_list); _i++) {
+        var _o = _data.object_list[_i];
+        var _ni = _o.top_left_y * _grid.dims.x + _o.top_left_x;
+        if (_grid.node_terrain_ground_kind[_ni] == GroundKind.Grass || object_id_to_object_category(_grid.node_object_id[_ni]) != ObjectCategory.Grass
+            || string_pos("grass", _o.object_id) == 0) {
+            array_push(_keep, _o);
+            continue;
+        }
+        erase_object_node(_grid, _ni);
+        // The scan tells it where the host stands on the farm.
+        if (_grid != GRID) { mt_sync_publish({ t: "wd", g: mt_sync_grid_ref(_grid), x: _o.top_left_x, y: _o.top_left_y }); }
+    }
+    _data.object_list = _keep;
+}
+
 // How many buildings have an inside now (a removed one leaves an empty place).
 function mt_sync_interiors() {
     var _n = 0;
@@ -287,6 +306,7 @@ function mt_sync_job_step() {
         }
         _job.next += 1;
         var _entry = mt_sync_grid_data(GRIDS[_part.loc]);
+        mt_sync_drop_dug_grass(GRIDS[_part.loc], _entry.data);
         if (_entry.terrain != undefined) {
             if (_part.loc == LocationId.Farm && !_job.has_terrain) {
                 buffer_save(_entry.terrain, _rt.dir + "/blob_out_" + string(_job.n) + "_terrain.bin");
@@ -565,7 +585,7 @@ function mt_sync_forget_replaced(_old) {
 
 function mt_sync_stage_later(_loc) {
     // These touch more than their own place while they are built.
-    return _loc == LocationId.Farm || _loc == LocationId.PlayerHome || _loc == LocationId.PriestessQuarters;
+    return _loc == LocationId.PlayerHome || _loc == LocationId.PriestessQuarters;
 }
 
 function mt_sync_stage_drop() {
@@ -573,6 +593,99 @@ function mt_sync_stage_drop() {
     var _g = _s[$ "stage"];
     _s.stage = undefined;
     if (_g != undefined && _g.buffer != undefined) { buffer_delete(_g.buffer); }
+}
+
+// The chests and machines of the new world, out of the game's own lists again.
+function mt_sync_stage_lists(_g, _chests, _plants) {
+    while (STORAGE_NODES.count() > _chests) { array_push(_g.chests, STORAGE_NODES.get(_chests)); STORAGE_NODES.remove(_chests); }
+    while (FACTORIES.count() > _plants) { array_push(_g.plants, FACTORIES.get(_plants)); FACTORIES.remove(_plants); }
+}
+
+// The ground under the townsfolk's crops is watered soil. The game's load_npc_farms
+// looks for them at every cell of the map (70 ms in the town); the list has them all.
+function mt_sync_npc_crops(_grid, _list) {
+    if (LOCATIONS[_grid.location_id].npc_farm == false) { return; }
+    for (var _i = 0; _i < array_length(_list); _i++) {
+        var _id = try_string_to_object_id(_list[_i].object_id);
+        if (_id == undefined || object_id_to_object_category(_id) != ObjectCategory.Crop) { continue; }
+        for (var _c = 0; _c < 4; _c++) {
+            var _x = _list[_i].top_left_x + _c % 2;
+            var _y = _list[_i].top_left_y + _c div 2;
+            var _ni = _grid.node_index_for_cell(_x, _y);
+            if (!has_flag(_grid.node_flags[_ni], TileFlag.NpcFarm) || _grid.node_object_id[_ni] != _id) { continue; }
+            _grid.write_ground(_x, _y, GroundKind.Soil, function(_g, _n) { _g.node_terrain_is_watered[_n] = true; });
+        }
+    }
+}
+
+// The farm's ground as the game saves it: block after block of 2x2 cells, down each
+// column; a kind, and for ground what it is, whether it is wet and which picture.
+function mt_sync_stage_soil(_f, _buffer, _until) {
+    var _size = buffer_get_size(_buffer);
+    var _high = ceil(_f.grid.dims.y / 2);
+    while (_f.byte < _size) {
+        if (get_timer() >= _until) { return false; }
+        repeat (40) {
+            var _x = (_f.block div _high) * 2;
+            var _y = (_f.block % _high) * 2;
+            if (_f.byte >= _size || _x >= _f.grid.dims.x) { return true; }
+            _f.block += 1;
+            _f.byte += 1;
+            var _kind = serialized_to_terrain_kind(buffer_read(_buffer, buffer_u8));
+            if (_kind == TerrainKind.Water) { _f.grid.write_water(_x, _y); }
+            if (_kind != TerrainKind.Ground) { continue; }
+            _f.byte += 3;
+            var _ground = serialized_to_ground_kind(buffer_read(_buffer, buffer_u8));
+            var _wet = buffer_read(_buffer, buffer_u8) == 1 && _ground == GroundKind.Soil;
+            var _look = serialized_to_main_exterior_tile_indexes(buffer_read(_buffer, buffer_u8));
+            _f.grid.write_ground(_x, _y, _ground, function(_g, _n, _w, _l) {
+                _g.node_terrain_is_watered[_n] = _w;
+                _g.node_terrain_variant[_n] = _l;
+            }, [_wet, _look]);
+        }
+    }
+    return true;
+}
+
+// The new farm, a portion a frame. Its buildings wait for the swap: they need the
+// insides (DYNAMIC_GRIDS) of the new world. True when it is as far as it gets.
+function mt_sync_stage_farm(_g, _data, _until) {
+    var _f = _g[$ "farm"];
+    if (_f == undefined) {
+        _g.farm_chests = array_length(_g.chests);
+        _g.farm_plants = array_length(_g.plants);
+        // Loading replaces the entries of the list it is given: a copy, so that the
+        // swap can still load the farm itself if this fails.
+        var _inv = [];
+        array_copy(_inv, 0, _data.inventories, 0, array_length(_data.inventories));
+        _f = { grid: initialize_grid(LocationId.Farm), step: 0, at: 0, block: 0, byte: 0, buildings: [], inv: _inv };
+        _g.farm = _f;
+        return false;
+    }
+    if (_f.step == 0) {
+        room_data_initialize_post_init_flags(location_id_to_gm_room(LocationId.Farm), _f.grid.node_flags);
+        _f.grid.load({ inventories: _f.inv, object_list: [] }, undefined);
+        if (_g.buffer != undefined) { buffer_seek(_g.buffer, buffer_seek_start, 0); }
+        _f.step = 1;
+        return false;
+    }
+    if (_f.step == 1) {
+        if (_g.buffer != undefined && !mt_sync_stage_soil(_f, _g.buffer, _until)) { return false; }
+        _f.step = 2;
+    }
+    var _list = _data.object_list;
+    while (_f.at < array_length(_list) && get_timer() < _until) {
+        var _some = [];
+        repeat (min(20, array_length(_list) - _f.at)) {
+            var _o = _list[_f.at];
+            _f.at += 1;
+            var _id = try_string_to_object_id(_o.object_id);
+            if (_id != undefined && object_id_to_object_category(_id) == ObjectCategory.Building) { array_push(_f.buildings, _o); }
+            else { array_push(_some, _o); }
+        }
+        _f.grid.load_objects(_some, _f.inv);
+    }
+    return _f.at >= array_length(_list);
 }
 
 // Build the next places for up to `_us`. True when nothing is left to build.
@@ -588,23 +701,37 @@ function mt_sync_stage_step(_g, _us) {
     var _t0 = get_timer();
     while (_g.at < array_length(_list) && get_timer() < _until) {
         var _entry = _list[_g.at];
-        _g.at += 1;
         var _loc = _entry.loc;
+        // The farm alone takes many frames.
+        if (_loc != LocationId.Farm) { _g.at += 1; }
         if (!is_numeric(_loc) || _loc < 0 || _loc >= LocationId.LEN || _loc == LocationId.Dungeon || mt_sync_stage_later(_loc)) { continue; }
         var _chests = STORAGE_NODES.count();
         var _plants = FACTORIES.count();
         try {
+            if (_loc == LocationId.Farm) {
+                if (mt_sync_stage_farm(_g, _entry.data, _until)) { _g.at += 1; }
+                mt_sync_stage_lists(_g, _chests, _plants);
+                continue;
+            }
             var _grid = initialize_grid(_loc);
             _grid.load(_entry.data, undefined);
-            load_npc_farms(_grid);
+            mt_sync_npc_crops(_grid, _entry.data.object_list);
             _grid.is_setup = true;
             _g.grids[$ string(_loc)] = _grid;
         } catch (_e) {
             // Tried again, and told, at the swap.
             mt_warn("snapshot: " + mt_sync_location_name(_loc) + " not built ahead: " + string(_e));
+            if (_loc == LocationId.Farm) {
+                // Without what the half-built farm noted down.
+                _g.at += 1;
+                mt_sync_stage_lists(_g, _chests, _plants);
+                array_resize(_g.chests, _g.farm_chests);
+                array_resize(_g.plants, _g.farm_plants);
+                _g.digs[LocationId.Farm] = undefined;
+                _g.farm = undefined;
+            }
         }
-        while (STORAGE_NODES.count() > _chests) { array_push(_g.chests, STORAGE_NODES.get(_chests)); STORAGE_NODES.remove(_chests); }
-        while (FACTORIES.count() > _plants) { array_push(_g.plants, FACTORIES.get(_plants)); FACTORIES.remove(_plants); }
+        mt_sync_stage_lists(_g, _chests, _plants);
     }
     FORAGEABLES.candidate_positions = _forage;
     ARCHAEOLOGY.dig_sites_per_room = _digs;
@@ -670,6 +797,16 @@ function mt_sync_apply_snapshot(_snap, _terrain_buffer, _stage = undefined) {
         var _ahead = _stage == undefined ? undefined : _stage.grids[$ string(_loc)];
         if (_ahead != undefined) { GRIDS[_loc] = _ahead; _applied += 1; continue; }
         try {
+            var _begun = _loc == LocationId.Farm && _stage != undefined ? _stage[$ "farm"] : undefined;
+            if (_begun != undefined) {
+                _begun.grid.load_objects(_begun.buildings, _begun.inv);
+                if (_begun.grid.ocarina != undefined) { _begun.grid.ocarina.sound_idx = undefined; }
+                mt_sync_npc_crops(_begun.grid, _data.object_list);
+                _begun.grid.is_setup = true;
+                GRIDS[_loc] = _begun.grid;
+                _applied += 1;
+                continue;
+            }
             // Mirrors the grid section of the game's own load_game().
             var _grid = initialize_grid(_loc);
             if (_loc == LocationId.PlayerHome) {
@@ -1386,7 +1523,8 @@ function mt_sync_scan_rug(_s, _grid, _ni) {
     _s.rid[_ni] = _rid;
     _s.rrx[_ni] = _rrx;
     _s.rry[_ni] = _rry;
-    if (_old_key != undefined && _old_key != _new_key && _s.rlive[$ _old_key] != undefined) {
+    if (_old_key != undefined && _old_key != _new_key && _s.rlive[$ _old_key] != undefined
+        && mt_sync_find_rug_by_root(_grid, _old_x, _old_y) == undefined) {
         struct_remove(_s.rlive, _old_key);
         if (mt_sync_object_synced(_old)) {
             mt_sync_publish({ t: "wd", g: mt_sync_grid_ref(_grid), x: _old_x, y: _old_y, r: 1 });
@@ -1460,7 +1598,10 @@ function mt_sync_scan_cell(_s, _grid, _ni, _xx, _yy) {
         _s.ry[_ni] = _ry;
         // Objects never shrink: a cell that stopped belonging to one means
         // the whole object is gone. `live` makes sure it is reported once.
-        if (_old_key != undefined && _old_key != _new_key && _s.live[$ _old_key] != undefined) {
+        // Not when another one stands at the same root now (a smaller one in its place):
+        // that one is told as itself, and this would take it away again.
+        if (_old_key != undefined && _old_key != _new_key && _s.live[$ _old_key] != undefined
+            && mt_sync_find_by_root(_grid, _old_x, _old_y, mt_sync_is_tree(_old)) == undefined) {
             struct_remove(_s.live, _old_key);
             struct_remove(_s.sigs, _old_key);
             if (mt_sync_object_removal_synced(_old) && (mt_is_host() || mt_sync_object_synced(_old))) {
@@ -1632,10 +1773,45 @@ function mt_sync_check_far_signature(_s, _grid, _node) {
     _far[$ _key] = mt_sync_emit_object(_grid, _node) ?? _sig;
 }
 
+// The player left this grid: tell what was not looked at yet (far cells are swept
+// over most of a second), or it would never be told. Not after a night or a new
+// world: what differs then is not this player's doing.
+function mt_sync_scan_left(_s) {
+    var _grid = _s.grid;
+    if (_grid == undefined || _s.oid == undefined || array_length(_s.oid) != _grid.node_len) { return; }
+    // A mine floor is built anew each time, and its reference is the current room's.
+    if (_grid.location_id == LocationId.Dungeon || _s[$ "scan_cal"] != CALENDAR.time || mt_night_state().gate_open) { return; }
+    var _live = false;
+    var _grids = mt_sync_current_grids();
+    for (var _i = 0; _i < array_length(_grids); _i++) { if (_grids[_i] == _grid) { _live = true; break; } }
+    if (!_live) { return; }
+    var _w = _grid.dims.x;
+    for (var _ni = 0; _ni < _grid.node_len; _ni++) { mt_sync_scan_cell(_s, _grid, _ni, _ni % _w, _ni div _w); }
+    mt_sync_flush_terrain(_s, _grid);
+}
+
+function mt_sync_flush_terrain(_s, _grid) {
+    while (array_length(_s.terrain_out) > 0) {
+        var _take = min(MT_SYNC_TERRAIN_BATCH, array_length(_s.terrain_out));
+        var _cells = [];
+        array_copy(_cells, 0, _s.terrain_out, 0, _take);
+        array_delete(_s.terrain_out, 0, _take);
+        mt_sync_publish({ t: "wt", g: mt_sync_grid_ref(_grid), c: _cells });
+        _s.sent += 1;
+    }
+}
+
 function mt_sync_scan() {
     var _rt = __mt_rt();
     var _s = mt_sync_state();
     var _grid = GRID;
+    if (_s.grid != undefined && _s.grid != _grid) {
+        var _tl = get_timer();
+        try { mt_sync_scan_left(_s); }
+        catch (_el) { mmapi_warn_rate_limited("mt_sync_left", MT_MOD, "could not tell the last changes in a room: " + string(_el)); }
+        _s.grid = undefined;
+        _s.left_us = get_timer() - _tl;
+    }
     if (!mt_sync_grid_shared(_grid)) {
         _s.grid = undefined;
         return;
@@ -1644,6 +1820,7 @@ function mt_sync_scan() {
         var _t0 = get_timer();
         mt_sync_baseline(_grid);
         mt_sync_prime_storage(_s, _grid);
+        _s.scan_cal = CALENDAR.time;
         _s.enter_us = get_timer() - _t0;
         return;
     }
@@ -1693,14 +1870,8 @@ function mt_sync_scan() {
         _s.cursor = _ni;
     }
 
-    while (array_length(_s.terrain_out) > 0) {
-        var _take = min(MT_SYNC_TERRAIN_BATCH, array_length(_s.terrain_out));
-        var _cells = [];
-        array_copy(_cells, 0, _s.terrain_out, 0, _take);
-        array_delete(_s.terrain_out, 0, _take);
-        mt_sync_publish({ t: "wt", g: mt_sync_grid_ref(_grid), c: _cells });
-        _s.sent += 1;
-    }
+    mt_sync_flush_terrain(_s, _grid);
+    _s.scan_cal = CALENDAR.time;
     var _scan_us = get_timer() - _started;
     _s.scan_us = _s.scan_us * 0.95 + _scan_us * 0.05;
     _s.scan_worst_us = max(_s[$ "scan_worst_us"] ?? 0, _scan_us);

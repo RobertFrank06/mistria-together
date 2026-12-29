@@ -2699,10 +2699,29 @@ function mt_sync_dev_command(_cmd) {
             // The hoe: the game's own hoe_node. It only works on dirt, so bare
             // grass is first made dirt (a plain ground write the game saves).
             if (GRID.node_terrain_ground_kind[GRID.node_index_for_cell(_x, _y)] == GroundKind.Grass) {
+                // No grass stands on dug ground: the game could not load it again.
+                for (var _tix = 0; _tix < 4; _tix++) {
+                    var _tin = GRID.node_index_for_cell((_x div 2) * 2 + _tix % 2, (_y div 2) * 2 + _tix div 2);
+                    if (object_id_to_object_category(GRID.node_object_id[_tin]) == ObjectCategory.Grass) { erase_object_node(GRID, _tin); }
+                }
                 GRID.write_ground(_x, _y, GroundKind.Dirt);
             }
             // The tool plays a sound through a "doppel"; a silent stand-in does here.
             _val = { tilled: hoe_node(GRID, _x, _y, { play_good: function(_sfx) {} }) };
+            break;
+        case "ground":
+            // All the ground here: how many cells of each kind, wet or dry, and picture.
+            _val = {};
+            for (var _gri = 0; _gri < GRID.node_len; _gri++) {
+                if (GRID.node_terrain_kind[_gri] == undefined) { continue; }
+                var _grk = string(GRID.node_terrain_kind[_gri]) + "/" + string(GRID.node_terrain_ground_kind[_gri]) + "/" + string(GRID.node_terrain_is_watered[_gri]) + "/" + string(GRID.node_terrain_variant[_gri]);
+                var _grv = _val[$ _grk] ?? [0, 0];
+                _val[$ _grk] = [_grv[0] + 1, (_grv[1] * 31 + _gri) % 1000003];
+            }
+            break;
+        case "shovel":
+            // The shovel: the game's own shovel_node.
+            _val = { r: shovel_node(GRID, _x, _y, { play_good: function(_sfx) {}, play_bad: function(_sfx, _px, _py) {} }) };
             break;
         case "chat_log":
             _val = { lines: [] };
@@ -2834,6 +2853,87 @@ function mt_sync_dev_command(_cmd) {
         case "quest_stage":
             // The quest goes on by one stage, as when its requirements are met.
             QUEST_LOG.active.get(_cmd.id).progress();
+            break;
+        case "quest_next":
+            // The stage is handed in: what the villager's conversation does.
+            var _qnx = QUEST_LOG.active.get(_cmd.id);
+            _qnx.handle_progress_output(_qnx.progress());
+            break;
+        case "story_on":
+            // Story mode, which a test farm starts without.
+            global.__story_enabled = true;
+            break;
+        case "story_open":
+            // Which of the shared story scenes this player could start now, in the right place.
+            _val = { open: [] };
+            var _sol = mt_story_scenes();
+            for (var _soi = 0; _soi < array_length(_sol); _soi++) {
+                var _soc = CUTSCENES.get(_sol[_soi]);
+                if (_soc != undefined && !MIST.scene_history.contains(_sol[_soi]) && requirements_pass(_soc.requirements)) { array_push(_val.open, _sol[_soi]); }
+            }
+            break;
+        case "names":
+            // Every object (`of`: "object", with its category) or item the game knows.
+            _val = { names: [] };
+            if (_cmd.of == "object") {
+                for (var _nmo = 0; _nmo < ObjectId.LEN; _nmo++) { array_push(_val.names, [object_id_to_string(_nmo), object_id_to_object_category(_nmo)]); }
+            } else {
+                for (var _nmi = 0; _nmi < ItemId.LEN; _nmi++) { array_push(_val.names, item_id_to_string(_nmi)); }
+            }
+            break;
+        case "clear_field":
+            // Nothing on the cells x..x1, y..y1.
+            _val = { n: 0 };
+            for (var _cfy = _y; _cfy <= _cmd.y1; _cfy++) {
+                for (var _cfx = _x; _cfx <= _cmd.x1; _cfx++) {
+                    var _cfn = GRID.node_index_for_cell(_cfx, _cfy);
+                    if (GRID.node_object_id[_cfn] != undefined) { erase_object_node(GRID, _cfn); _val.n += 1; }
+                    if (GRID.node_rug_id[_cfn] != undefined) { erase_rug_node(GRID, _cfn); }
+                }
+            }
+            break;
+        case "put_many":
+            // `list` of [name, x, y]: which the game placed.
+            _val = { placed: [], refused: [] };
+            for (var _pmi = 0; _pmi < array_length(_cmd.list); _pmi++) {
+                var _pme = _cmd.list[_pmi];
+                var _pmn = undefined;
+                try { _pmn = GRID.write_node(_pme[1], _pme[2], string_to_object_id(_pme[0])); } catch (_epm) { _pmn = undefined; mt_warn("put " + _pme[0] + ": " + string(_epm)); }
+                array_push(_pmn == undefined ? _val.refused : _val.placed, _pme[0]);
+            }
+            break;
+        case "quest_names":
+            // The town's requests and the crown's.
+            _val = { names: [] };
+            var _qnk = QUESTS.keys();
+            for (var _qni = 0; _qni < array_length(_qnk); _qni++) {
+                var _qnc = QUESTS.get(_qnk[_qni]).category;
+                if (_qnc == QuestCategory.Fetch || _qnc == QuestCategory.Crown) { array_push(_val.names, _qnk[_qni]); }
+            }
+            break;
+        case "items_gone":
+            // Host: every shared item on the ground is gone, as if somebody took it.
+            var _ign = struct_get_names(mt_items_state().live);
+            for (var _igi = 0; _igi < array_length(_ign); _igi++) {
+                struct_remove(mt_items_state().live, _ign[_igi]);
+                struct_remove(mt_items_state().meta, _ign[_igi]);
+                mt_items_remove(_ign[_igi]);
+                mt_send(MT_TO_ALL, { t: "ix", gid: _ign[_igi], by: -1 });
+            }
+            break;
+        case "drop_many":
+            // `list` of item names, one of each, in a field to the right.
+            _val = { refused: [] };
+            for (var _dmi = 0; _dmi < array_length(_cmd.list); _dmi++) {
+                var _dmb = mt_items_all();
+                try { drop_item([new LiveItem(string_to_item_id(_cmd.list[_dmi]))], obj_ari.x + 60 + (_dmi % 10) * 24, obj_ari.y - 80 + (_dmi div 10) * 24); }
+                catch (_edm) {
+                    // A template (a scroll of nothing): half made it would stop the game.
+                    array_push(_val.refused, _cmd.list[_dmi]);
+                    var _dma = mt_items_all();
+                    for (var _dmk = 0; _dmk < array_length(_dma); _dmk++) { if (!array_contains(_dmb, _dma[_dmk])) { instance_destroy(_dma[_dmk]); } }
+                }
+            }
             break;
         case "quest_boxes":
             // Every quest box in the world; `open` interacts with the first, `take` removes it.

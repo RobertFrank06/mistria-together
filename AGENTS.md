@@ -157,7 +157,7 @@ actual game folder.
    - Not every GameMaker built-in exists in this runtime, and the compile
      check cannot tell: a missing one only throws when it runs. Known
      missing: `is_callable`, `filename_dir` (`filename_name` exists),
-     `variable_instance_exists`.
+     `variable_instance_exists`, `buffer_tell`.
      `file_copy` returns nothing: check the file instead.
    - Enum names must exist (`GroundKind.Soil`, not `Tilled`); a wrong one
      crashes the game at boot. Grep the game scripts before using any enum.
@@ -225,6 +225,13 @@ files are read-only until you `chmod -R u+rwX` them.
   without running. `--missing` leaves out what has already passed with
   exactly this code, so a stopped or partly failed run can be finished. When the
   full suite is needed: release checklist, step 2.
+- **The whole game in a few minutes:** `run --tag full --jobs 6` (needs about 32 GB): the
+  main story, every town and crown quest, a year with its nights and festivals, every place
+  and every eleventh mine floor, every object and item, in chapters side by side
+  (`_full.py`). Scenes are skipped and nothing is walked, so it finds what goes out of step
+  or crashes, not what looks wrong or feels bad. Run it after a change to the story, the
+  night or the sending of the world. `week_together` (by name) is the other way round: random
+  play with the game's own keys.
 - Games are **kept running between scenarios** and reset by the dev command
   `reset` (back to the title, new companion, saves and `mod_data` deleted, the
   mod's state cleared): about 2 s instead of a 20 s boot. A failed scenario's
@@ -263,7 +270,7 @@ files are read-only until you `chmod -R u+rwX` them.
   breaks the festival scenarios: keep 60.
 - Each scenario file defines `NAME`, `TAGS` (its area: `night`, `wallet`,
   `items`, `mines`, `farmhand`, `clock`, `menu`, `progress`, `scene`, `sync`,
-  `smoke`, `unit`, `spike`, `fuzz`), optional `QUICK = True` (in the quick tier),
+  `smoke`, `unit`, `spike`, `fuzz`, `full`), optional `QUICK = True` (in the quick tier),
   `PLAYERS`, optional `SETUP = "farm"`, optional `MODES`, optional `HOSTING` (settings to host with, for example
   `{"wallet": "separate", "mines": False}`; the default shares both), optional
   `CUSTOMIZE = True` (new farmhands get the character-creation screen; it is
@@ -480,10 +487,10 @@ Found while building the session clock (no separate spike needed):
 What it costs, to compare against (new farm): 0.35-0.5 ms a frame, the signature
 scan 1.3-1.5 ms every 40th frame, 13 ms on entering the farm. The host builds a
 snapshot in 5 ms slices, only the farm in one go (50-110 ms: its terrain code changes
-live map tiles). A farmhand builds the places beside the old world, 5 ms a frame, and
-swaps them in at once: 0.16 s, nearly all of it the farm (`spike_big_farm`). Without
-that it was 0.4-0.6 s. The helper looks for
-files every 3 ms, the game writes about 20 a second.
+live map tiles). A farmhand builds the places beside the old world, 5 ms a frame (single
+frames up to 50 ms: one place other than the farm is built in one go), and swaps them in
+at once: 40 ms, 80-120 ms with a very big farm (`spike_big_farm`). In one go it was
+0.4-0.6 s. The helper looks for files every 3 ms, the game writes about 20 a second.
 
 Traps for some open tasks:
 - Sending small messages before a world transfer lets a change overtake the snapshot
@@ -538,7 +545,7 @@ with the code; `tools/lint-gml.py` checks that every type has a handler.
 | `qs` | any -> all | yes | 1.7 | a shared quest `q` is at stage `s` (-1 = done) |
 | `qa` | host -> guest | yes | 1.7 | where the farm is: quests `q`, seen scenes `sc`, story facts `f`, story on `e`, one town rank `r`, the board `b`, what lies at the seals `se`. Taken once, when joining |
 | `se` | guest -> host, host -> all | yes | 1.7.1 | offerings at the seal `s`: a guest's `d` = what it just gave; the host answers all with `l` = what lies there now, and the giver with `ok` = 1 and `b` = what was too much and comes back |
-| `rb` `sf` | host -> all | yes | 1.7 | the request board; the story facts about Caldarus and Seridia |
+| `rb` `sf` | host -> all | yes | 1.7 | the request board of day `c`, every morning and when it changes; the story facts about Caldarus and Seridia |
 | `vs` | host -> all | yes | 1.7 | the villagers' schedules (`l` by npc id) of day `c` |
 | `va` | host -> all | yes | 1.7.1 | what villagers do where they are, by npc id (`l`), of day `c`: `[routine, activity, place, x, y, pose, until]` (x -1: no spot of its own, until -1: still walking there); sent for each new pick, and all of them to a newcomer |
 | `am` | any -> players in the place, any -> all | no, yes | 1.7.1 | where the animals of place `k` are, from the one player there whose game moves them: `l` = `[idx, x, y, animation, way it looks]`; reliably to all: `h` = the animal in the sender's arms, `d` = put down at `x` `y` of `k` |

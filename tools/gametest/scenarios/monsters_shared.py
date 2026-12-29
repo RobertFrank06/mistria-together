@@ -1,8 +1,8 @@
 """Monsters on a shared mine floor: a kill counts for everyone (MECHANICS.md,
 Mines; decision 5). Both games build the floor from the host's seed, so they
 hold the same monsters in the same order; when one player kills one, the
-other game removes that monster (`mk`) without its drops: the drops belong to
-who killed it."""
+other game removes that monster (`mk`) without dropping things of its own: what
+it leaves is announced by the killer's game (monster_drops)."""
 import time
 
 from gametest import Failure, expect, expect_equal, settle, until

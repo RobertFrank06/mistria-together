@@ -167,7 +167,7 @@ function mt_items_on_created(_inst) {
     var _from = undefined;
     if (!_own) { try { _from = mt_items_source(_inst.x, _inst.y); } catch (_e) { mmapi_warn_rate_limited("mt_items_source", MT_MOD, "could not tell where an item came from: " + string(_e)); } }
     if (_it[$ "born"] == undefined) { _it.born = []; }
-    array_push(_it.born, { inst: _inst, o: _from, at: __mt_rt().frame, own: _own });
+    array_push(_it.born, { inst: _inst, o: _from, at: __mt_rt().frame, own: _own, grid: GRID, x: _inst.x, y: _inst.y });
 }
 
 function mt_items_tag_born() {
@@ -178,12 +178,42 @@ function mt_items_tag_born() {
     var _now = __mt_rt().frame;
     for (var _i = 0; _i < array_length(_list); _i++) {
         var _b = _list[_i];
-        if (!instance_exists(_b.inst) || _it.by_inst[$ string(_b.inst.id)] != undefined) { continue; }
+        if (!instance_exists(_b.inst)) { mt_items_left_behind(_b); continue; }
+        if (_it.by_inst[$ string(_b.inst.id)] != undefined) { continue; }
         // One the game puts back when a room is entered starts at 60.
         if (_b[$ "seen"] != true && _b.inst.v_counter >= 50) { continue; }
         _b.seen = true;
         if (_b.own && (_now - _b.at < MT_OWN_FRAMES || _b.inst.kill_timer != -1)) { array_push(_it.born, _b); continue; }
         mt_items_tag(_b.inst, _b.o);
+    }
+}
+
+// A farmhand walked out before an item at its feet was told to the others: the game
+// parked it in that room's list, in this game only. It lies there for everyone now.
+// (The host does this for its own in mt_items_adopt_lost.)
+function mt_items_left_behind(_b) {
+    if (mt_is_host() || _b.grid == GRID || !mt_sync_grid_shared(_b.grid) || _b.grid.location_id == LocationId.Dungeon) { return; }
+    var _lost = _b.grid[$ "lost_items"];
+    if (_lost == undefined) { return; }
+    var _it = mt_items_state();
+    for (var _i = 0; _i < _lost.count(); _i++) {
+        var _e = _lost.get(_i);
+        if (_e.items.count() == 0 || point_distance(_e.x, _e.y, _b.x, _b.y) > 24) { continue; }
+        // One the others know of already: mt_items_unpark takes that out.
+        var _known = false;
+        var _seen = _it[$ "room_seen"];
+        if (_seen != undefined && _seen.grid == _b.grid) {
+            for (var _j = 0; _j < array_length(_seen.list); _j++) {
+                if (_seen.list[_j].item == _e.items.first().item_id && point_distance(_e.x, _e.y, _seen.list[_j].x, _seen.list[_j].y) <= 8) { _known = true; }
+            }
+        }
+        if (_known) { continue; }
+        var _items = mt_items_serialize(_e);
+        _it.counter += 1;
+        var _gid = string(__mt_rt().self_id) + "-" + string(_it.sess) + "-" + string(_it.counter);
+        mt_send(MT_TO_ALL, { t: "id", gid: _gid, g: mt_sync_grid_ref(_b.grid), x: _e.x, y: _e.y, fx: _e.x, fy: _e.y, items: _items });
+        _lost.remove(_i);
+        return;
     }
 }
 
@@ -347,7 +377,12 @@ function mt_items_spawn(_d) {
     _it.spawning = false;
     _inst.final_x = _d.fx;
     _inst.final_y = _d.fy;
-    _inst.setup(ListFromArray(_items));
+    try { _inst.setup(ListFromArray(_items)); }
+    catch (_e) {
+        // Half made it would stop the whole game in its next step.
+        instance_destroy(_inst);
+        throw _e;
+    }
     _it.by_inst[$ string(_inst.id)] = _d.gid;
     _it.tracked[$ _d.gid] = { claim: "none" };
 }
@@ -876,6 +911,21 @@ function mt_items_tag_loose() {
     }
 }
 
+// A farmhand: what came back with a room and is no copy of something the others have
+// (the copies are gone by now) lies there in this game only. For everyone from now on.
+function mt_items_tag_orphans() {
+    var _it = mt_items_state();
+    if (mt_is_host() || !mt_items_active() || !mt_sync_grid_shared(GRID) || GRID.location_id == LocationId.Dungeon) { return; }
+    var _born = _it[$ "born"] ?? [];
+    var _all = mt_items_all();
+    for (var _i = 0; _i < array_length(_all); _i++) {
+        if (_it.by_inst[$ string(_all[_i].id)] != undefined || _all[_i].kill_timer != -1) { continue; }
+        var _new = false;
+        for (var _j = 0; _j < array_length(_born); _j++) { if (_born[_j].inst == _all[_i]) { _new = true; } }
+        if (!_new) { mt_items_tag(_all[_i]); }
+    }
+}
+
 // Host: a chest opened before anybody joined was never locked, and a newcomer
 // could open it too: the host would then be moving items in a copy that is gone.
 function mt_items_lock_open_chest() {
@@ -1128,6 +1178,10 @@ function mt_items_tick() {
     if (_frame <= (mt_items_state()[$ "twin_until"] ?? -1) && _frame % 20 == 0) {
         try { mt_items_drop_untagged_twins(); }
         catch (_e5) { mmapi_warn_rate_limited("mt_items_twins", MT_MOD, "item twin check failed: " + string(_e5)); }
+    }
+    if (_frame == mt_items_state()[$ "twin_until"]) {
+        try { mt_items_tag_orphans(); }
+        catch (_e8) { mmapi_warn_rate_limited("mt_items_orphans", MT_MOD, "could not share the items of this room: " + string(_e8)); }
     }
     var _cut = has_flag(PAUSE_STATUS, PauseStatus.CUTSCENE);
     var _entered = mt_items_room_edge();

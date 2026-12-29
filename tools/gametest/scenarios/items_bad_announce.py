@@ -29,3 +29,9 @@ def run(session):
     good = [dict({f: None for f in fields}, item_id="turnip")]
     guest.cmd({"cmd": "send_raw", "to": -2, "d": {"t": "id", "gid": "ok-1-1", "g": g, "x": 800, "y": 800, "fx": 800, "fy": 800, "items": good}})
     until(lambda: meta(host) == m0 + 1, "the host stores a good announcement", 10)
+    # An item the other game cannot make: left half made it stopped that game.
+    broken = [dict({f: None for f in fields}, item_id="cosmetic")]
+    guest.cmd({"cmd": "send_raw", "to": -2, "d": {"t": "id", "gid": "bad-1-4", "g": g, "x": 820, "y": 800, "fx": 820, "fy": 800, "items": broken}})
+    time.sleep(2)
+    lying = [i["item"] for i in host.cmd({"cmd": "items_near"})["items"]]
+    expect("cosmetic" not in lying, f"the host plays on without the broken item ({lying})")
