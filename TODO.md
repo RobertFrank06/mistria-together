@@ -23,13 +23,15 @@ None known.
 - The fixes to how other players are drawn, and two of the fixes to how the world is sent, have
   no test of their own (drawing 2-6, 8, 9 and world 6, 7 of the 2026-12-27 review).
 - The test `night_perk_farmhand` fails now and then: the farmhand ends up 8 pixels beside its spot.
+- The tests `host_new_day` and `grass_on_dug_ground` failed once each in a big run, never alone.
 - The test `secret_chest_personal` failed once: the farmhand did not get the statue within 20 s.
 
 ## Needs real computers or accounts
 
-- Joining, inviting and "Join Game" between two real Steam accounts.
+- A Steam friend's farm showing up in the Join list without an invitation (it did not in 1.7.1).
+- "Join Game" in Steam's friends list. Inviting from the game works.
 - Accepting an invitation while the game is closed. Not built for Windows and macOS.
-- 1.7.1 on Windows: does the helper start and stop with the game? Why was it off in 1.7.0?
+- On Windows: does the helper start and stop with the game? Why was it off in 1.7.0?
 - The first automatic update on Windows.
 - The line in Steam's launch options, with real Steam, on Linux and Windows.
 - Whether Steam shows the game as running for up to 40 s after it was closed.

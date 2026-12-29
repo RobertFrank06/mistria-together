@@ -107,6 +107,7 @@ function mt_popup(_id, _title, _text, _buttons) {
         _x += _w + _gap;
     }
     _p.spawn();
+    mt_menu_swap(_p);
     return _p;
 }
 
@@ -119,6 +120,7 @@ function mt_screen(_id, _title, _width = MT_SCREEN_WIDTH) {
     _p.title.set_think_callback(mt_menu_place, [_p]);
     mt_menu_escape(_p);
     _p.spawn();
+    mt_menu_swap(_p);
     mt_ui_page_begin(_id);
     return { popup: _p, y: _p.header.get_y() + _p.header.get_height() + 7, width: _width, id: _id };
 }
@@ -187,6 +189,7 @@ function mt_window(_id, _title) {
     _p.title.set_think_callback(mt_menu_place, [_p]);
     mt_menu_escape(_p);
     _p.spawn();
+    mt_menu_swap(_p);
     mt_ui_page_begin(_id);
     return { popup: _p, y: 14, width: MT_WINDOW_WIDTH, high: _high, id: _id, list: undefined };
 }
@@ -804,7 +807,7 @@ function mt_host_begin(_hs) {
     }
     _rt.session_password = _hs.password;
     if (mt_in_world()) {
-        if (_hs.wallet != mt_money_state().mode) { mt_money_switch(_hs.wallet, mt_host_was_hosted()); }
+        if (_hs.wallet != mt_money_state().mode) { mt_money_switch(_hs.wallet); }
         mt_farm_state().mines_pref = _hs.mines;
         mt_farm_state().rank_separate = _hs.rank == "separate";
         var _f = mt_farm_state();

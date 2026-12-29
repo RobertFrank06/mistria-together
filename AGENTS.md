@@ -27,6 +27,7 @@ it (2026-12-27; lost or doubled items are S1 there).
 | `1.6.3` | Steam stays open while the game is at the title (in `1.6.2` it closed after 15 s: no friends list, no joining) and is let go after the game closes (`supervise` in `main.rs`), a won mine fight stays won for the day, other players drawn 2 frames sooner (setting `draw_delay` replaces `smoothing_frames`), animals moved right after a world loads (no wire change: plays with `1.6.2`); tagged `v1.6.3` |
 | `1.7.0` | money, mines and town rank shared by default, animals traded and the house decorated by anyone, a new farm made in the Host tab is hosted by itself, simpler menus, the story and town quests played together, villagers and monsters in the same place (wire change: `MT_PROTO` 31, new game messages `aa` `ar` `ax` `de` `st` `qs` `qa` `rb` `sf` `vs` `mv` `mo` `mh` `pp` `cq` `cp`; everyone must update); tagged `v1.7.0` |
 | `1.7.1` | fixes after the first evening of real play: the helper works only while the game runs and comes back when it ended, farmhands no longer get stuck in the bed or a corner, the title's buttons fit, Escape everywhere, inviting from the journal, who can join, logs kept by themselves; updates install themselves, before the game starts with a line in Steam's launch options; the menus fit at 720p and 1440p and work with a controller; no F9; a farmhand's bag kept with the farm, special monsters and side rooms the same for everyone, the other players on the map (wire change: `MT_PROTO` 32, new game messages `bg` `va`, new fields in `mv` `an` `tq` `id`; everyone must update); tagged `v1.7.1` |
+| `1.7.2` | fixes after the second evening of real play: the shipping box opens for farmhands, things on a table are drawn for the others, farmhands get the story's tools, a friend's farm is found without an invitation (the companions ask each other), no messages on the left about hosting and sharing, pages swap without fading (no wire change: plays with `1.7.1`) |
 
 ## Release checklist
 
@@ -162,6 +163,10 @@ actual game folder.
      `file_copy` returns nothing: check the file instead.
    - Enum names must exist (`GroundKind.Soil`, not `Tilled`); a wrong one
      crashes the game at boot. Grep the game scripts before using any enum.
+   - `instance_exists` is false for an instance that is switched off because it is far
+     off the screen; `with` still reaches it.
+   - The game's `interact(node)` reads the drawing instance as `self`: call it through
+     `mt_items_use`, or a storage window stays empty.
 5. A grid object's identity is its parent's `top_left_x/y`; that cell is often
    not occupied by the object (trees). Use `mt_sync_find_by_root`.
 6. Never set `GRID` yourself. Change rooms with a `TaxiItinerary`.

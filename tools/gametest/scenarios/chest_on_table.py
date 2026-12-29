@@ -1,5 +1,6 @@
 """A chest that stands on a table (in the table's own small grid) opens for a
-farmhand too, once the host has answered."""
+farmhand too, once the host has answered. It has to be drawn there as well: it was
+invisible until the room was entered again (2026-12-29)."""
 import time
 
 from gametest import expect, expect_equal, until

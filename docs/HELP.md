@@ -5,6 +5,7 @@ Troubleshooting and the things most players never need.
 ## Troubleshooting
 
 - **"Steam is not connected" under Friends:** Steam has to be running and signed in on the same computer as the game. Join by address meanwhile.
+- **A friend's farm is not listed under Friends:** both of you need version 1.7.2 or newer and Steam online (not invisible, game details not private), and the farm has to be open to **Steam friends**, not only to invited ones. An invitation works either way.
 - **"The Mistria Together helper is not running" in game:** run the installer once and press **Try again**. The helper is the part that talks to Steam and the network, which the game cannot do for mods. It starts with the game and ends with it. It writes `companion.log` in its install folder (with `--instance`, `companion_<name>.log`). If it runs but says *waiting for the game*, it is looking in the wrong place: pass `--data-dir`. For the background companion, run `mistria-together install --data-dir <folder>` once; the folder is remembered.
 - **The game does not start from Steam after uninstalling Mistria Together:** delete its line from the game's Launch Options in Steam.
 - **An update did not go in:** `companion_update.log` (or `companion_play.log`, with the line in Launch Options) in the helper's install folder says why. If some mods are switched off in MOMI, updates are left to you (MOMI's automatic way would switch them on): install by hand as the [first time](../README.md#install).

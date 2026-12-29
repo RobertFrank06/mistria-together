@@ -80,9 +80,6 @@ function mt_players_check_versions(_peer, _d) {
         mt_log("player " + string(_peer.id) + " runs another game version: " + _gv + " vs " + _mine);
         if (_peer.id == __mt_rt().host_id) {
             mt_farm_leave("The host runs another version of Fields of Mistria. Update the game on both sides. Disconnected.");
-        } else if (mt_is_host() && !(_peer[$ "gv_warned"] ?? false)) {
-            _peer.gv_warned = true;
-            mt_ui_toast(string(_peer.name) + " runs another game version");
         }
         return;
     }
@@ -97,10 +94,7 @@ function mt_players_check_versions(_peer, _d) {
     }
     if (array_length(_diff) > 0) {
         _peer.mods_warned = true;
-        var _list = "";
-        for (var _j = 0; _j < min(3, array_length(_diff)); _j++) { _list += (_j > 0 ? ", " : "") + _diff[_j]; }
         mt_log("mods differ from player " + string(_peer.id) + ": " + string(_diff));
-        mt_ui_toast("Different mods than " + string(_peer.name) + ": " + _list + (array_length(_diff) > 3 ? ", ..." : ""));
     }
 }
 

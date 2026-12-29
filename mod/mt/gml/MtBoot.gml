@@ -11,7 +11,7 @@
 #macro MT_MOD "mistria_together"
 // Pixels in a grid cell. The game's own name for it (OBJECT_CELL_SIZE) is gone in 1.0.9.
 #macro MT_CELL 8
-#macro MT_VERSION "1.7.1"
+#macro MT_VERSION "1.7.2"
 // Bumped whenever game-to-game messages change shape. Peers with a different
 // value are refused by the companion before they ever reach the game.
 #macro MT_PROTO 32
@@ -211,7 +211,6 @@ function mt_tick() {
         try { mt_bed_tick(); } catch (_e) { mt_tick_error("bed", _e); }
         if (_in_world) {
             try { mt_players_tick(); } catch (_e) { mt_tick_error("players", _e); }
-            try { mt_ui_tick_key_hint(); } catch (_e) { mt_tick_error("key_hint", _e); }
             try { mt_world_tick(); } catch (_e) { mt_tick_error("world", _e); }
         } else if (mt_is_host() && array_length(_rt.peer_ids) > 0) {
             try { mt_world_tick_summary(); } catch (_e) { mt_tick_error("summary", _e); }

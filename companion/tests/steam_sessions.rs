@@ -120,7 +120,11 @@ bool SteamAPI_ISteamFriends_SetRichPresence(void *s, const char *k, const char *
     return true;
 }
 const char *SteamAPI_ISteamFriends_GetFriendRichPresence(void *s, u64 f, const char *k) {
-    static char out[256]; char p[512]; path(p, f, k); memset(out, 0, 256); slurp(p, out, 255); return out;
+    static char out[256]; char p[512]; path(p, f, k); memset(out, 0, 256);
+    /* Between two real accounts it did not arrive (2026-12-29). */
+    char no[512]; snprintf(no, 512, "%s/no_presence", root());
+    if (access(no, F_OK) != 0) slurp(p, out, 255);
+    return out;
 }
 /* The other account of the test: numbers ending in 1 and 2. */
 static u64 friend(void) { return me % 10 == 1 ? me + 1 : me - 1; }
@@ -406,6 +410,31 @@ fn a_friend_finds_the_farm_and_joins_through_steam() {
     host.wait("connection the other way", 15, |l| {
         l["state"] == "connected"
     });
+}
+
+#[test]
+fn a_friend_finds_the_farm_when_steam_passes_no_presence_on() {
+    let steam = FakeSteam::new();
+    std::fs::write(steam.0.path().join("steam/no_presence"), "").unwrap();
+    let (mut host, guest) = (steam.computer(1), steam.computer(2));
+    guest.play(None);
+    host.play(Some("Sunny"));
+    host.choose("host", "", "friends");
+    guest.wait("open farm", 25, |l| friend(l)["farm"] == "Sunny");
+    assert_eq!(friend(&guest.link())["addr"], HOST);
+
+    // For invited friends only: gone, until this one is invited.
+    host.choose("host", "", "invite");
+    guest.wait("a farm that is hidden", 20, |l| friend(l)["farm"].is_null());
+    std::thread::sleep(Duration::from_secs(4));
+    assert!(friend(&guest.link())["farm"].is_null(), "it stays hidden");
+    host.choose("invite", GUEST, "");
+    guest.wait("the farm it was invited to", 10, |l| {
+        friend(l)["farm"] == "Sunny"
+    });
+
+    host.choose("off", "", "");
+    guest.wait("a closed farm", 20, |l| friend(l)["farm"].is_null());
 }
 
 #[test]

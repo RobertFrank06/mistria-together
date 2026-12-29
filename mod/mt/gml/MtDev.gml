@@ -127,7 +127,7 @@ function mt_dev_reset(_cmd) {
     // registrations, the ipc folder and the title button.
     var _modules = ["farm", "money", "sync", "items", "bag", "arrive", "arrive_loc", "dev_no_step", "night", "mines", "progress", "story", "couple", "lying", "woke_side", "wed_ours", "naming", "mp",
         "session_password", "host_setup", "host_new", "join_addr", "ui_page", "ui_input", "menu_opening",
-        "host_error_shown", "flush_fail", "dev_fail_writes", "dev_fail_control", "control_wait", "dev_hold_apply", "dev_corrupt_batch", "dev_apply_throws", "dev_tick_throws", "tick_errors", "dev_ghost_draw_fails", "dev_chest_wait", "game_wake", "dev_lan", "dev_steam", "dev_people", "dev_update", "update_told", "steam_join_seen", "join_after", "beat_at", "beat_last", "session_access", "dev_esc", "text_escaped", "pending_join", "pending_friend_addr", "key_hint", "dev_keys", "dev_gv", "dev_mods", "mine_keep", "arena_won", "heard_frame", "batch_tries", "pose_all_frame", "money_seq", "tree_got", "rank_owed", "rank_got", "dev_lose_tree", "dev_lose_rank", "dev_slow", "dev_menu", "pause_left", "herd", "seal_owed"];
+        "host_error_shown", "flush_fail", "dev_fail_writes", "dev_fail_control", "control_wait", "dev_hold_apply", "dev_corrupt_batch", "dev_apply_throws", "dev_tick_throws", "tick_errors", "dev_ghost_draw_fails", "dev_chest_wait", "game_wake", "dev_lan", "dev_steam", "dev_people", "dev_fade", "dev_update", "update_told", "steam_join_seen", "join_after", "beat_at", "beat_last", "session_access", "dev_esc", "text_escaped", "pending_join", "pending_friend_addr", "dev_keys", "dev_gv", "dev_mods", "mine_keep", "arena_won", "heard_frame", "batch_tries", "pose_all_frame", "money_seq", "tree_got", "rank_owed", "rank_got", "dev_lose_tree", "dev_lose_rank", "dev_slow", "dev_menu", "pause_left", "herd", "seal_owed"];
     for (var _m = 0; _m < array_length(_modules); _m++) {
         if (struct_exists(_rt, _modules[_m])) { struct_remove(_rt, _modules[_m]); }
     }
@@ -1815,7 +1815,7 @@ function mt_dev_run(_cmd) {
                 if (_cnode == undefined) { throw "nothing on this table"; }
             }
             mt_dev_note("chest node: " + string(struct_get_names(_cnode)));
-            try { interact(_cnode); } catch (_ci) { mt_dev_note("interact threw after the call: " + string(_ci)); }
+            mt_items_use(_cnode);
             break;
         case "menu_spawn":
             // Open one of the game's menus the way a shop would.
@@ -2403,6 +2403,12 @@ function mt_dev_run(_cmd) {
             }
             if (_hit == undefined) { throw "no button " + string(_cmd.label) + " on page " + (_tp == undefined ? "none" : _tp.id); }
             ANCHOR.tap_node(_hit);
+            if (_cmd[$ "watch"] == true) { __mt_rt().dev_fade = []; new_chain().append(LinkId.Await, mt_dev_fade_step); }
+            break;
+        case "ui_frames":
+            // What was on screen in each frame since a watched tap: all windows together,
+            // and the darkest background behind them (1 = whole, not fading).
+            _val = { frames: __mt_rt()[$ "dev_fade"] ?? [] };
             break;
         case "journal_button":
             var _jm = ANCHOR.get_menu(Menu.Journal);
@@ -2513,6 +2519,22 @@ function mt_dev_skip_tick() {
     if (_dev[$ "skip"] != true || __mt_rt().frame < _dev.skip_at) { return; }
     _dev.skip = false;
     if (MIST.is_running() && MIST.skip_in_progress != true) { skip_current_cutscene(); }
+}
+
+// Each frame after a watched tap (`ui_frames`), also at the title.
+function mt_dev_fade_step() {
+    var _fade = __mt_rt()[$ "dev_fade"];
+    if (_fade == undefined || array_length(_fade) >= 40) { return true; }
+    var _shown = 0;
+    var _dark = 0;
+    for (var _i = 0; _i < ANCHOR.open_menus.count(); _i++) {
+        var _m = ANCHOR.open_menus.get(_i);
+        if (_m.type != Menu.Popup) { continue; }
+        _shown += _m.canvas.get_alpha();
+        if (_m.background != undefined) { _dark = max(_dark, _m.background.background.get_alpha() / _m.background.target_alpha); }
+    }
+    array_push(_fade, [_shown, _dark]);
+    return false;
 }
 
 function mt_dev_tick() {

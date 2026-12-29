@@ -62,7 +62,7 @@ You see each other under **Friends** if you are friends on Steam, and under **Lo
 
 While you play, open the journal and press **Multiplayer**: who is here, invite friends, chat, pause, leave.
 
-> Joining through Steam is new and has not been tried between two real accounts yet. On Linux it needs the native version of the game.
+> On Linux, joining through Steam needs the native version of the game.
 
 ## What you share
 

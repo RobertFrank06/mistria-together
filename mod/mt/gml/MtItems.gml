@@ -733,7 +733,7 @@ function mt_items_tree_answer(_d) {
     // Told now, and once more after a lost connection.
     __mt_rt().tree_got = { t: "tq", g: _d.g, x: _d.x, y: _d.y, got: 1, day: CALENDAR.time };
     mt_send(MT_TO_HOST, __mt_rt().tree_got);
-    try { interact(_node); } catch (_e) { mmapi_warn_rate_limited("mt_items_tree", MT_MOD, "could not shake the tree: " + string(_e)); }
+    try { mt_items_use(_node); } catch (_e) { mmapi_warn_rate_limited("mt_items_tree", MT_MOD, "could not shake the tree: " + string(_e)); }
     _it.tree_ok = "";
 }
 
@@ -751,6 +751,24 @@ function mt_items_node_now(_node) {
     }
     var _ni = mt_sync_find_by_root(_grid, _node.top_left_x, _node.top_left_y);
     return _ni == undefined ? undefined : _grid.node_parent[_ni];
+}
+
+// Use an object as the player's own press does: the game's code reads the object's
+// drawing instance as `self`, and without it stops halfway, with an empty window.
+function mt_items_use(_node) {
+    // (`instance_exists` says no for one that is off the screen; `with` still works.)
+    var _r = _node[$ "renderer"];
+    var _ran = false;
+    var _done = undefined;
+    if (_r != undefined) { with (_r) { _ran = true; _done = interact(_node); } }
+    if (_ran) { return _done; }
+    return interact(_node);
+}
+
+// Whether a storage window is up with everything in it.
+function mt_items_menu_built() {
+    var _menu = ANCHOR.get_menu(Menu.Storage);
+    return _menu != undefined && _menu[$ "right_menu"] != undefined;
 }
 
 function mt_items_on_lock_answer(_granted, _by, _answered = "") {
@@ -787,12 +805,12 @@ function mt_items_on_lock_answer(_granted, _by, _answered = "") {
     }
     _it.ok_key = _key;
     try {
-        interact(_node);
+        mt_items_use(_node);
     } catch (_e) {
         mmapi_warn_rate_limited("mt_items_open", MT_MOD, "could not open the chest: " + string(_e));
-        // Do not keep the lock for a chest that never opened. The game's
-        // interact can throw after the menu is already up, so only release when
-        // no storage menu exists.
+        // Do not keep the lock for a chest that never opened, nor an empty window.
+        // A whole one gives the lock back when it closes.
+        if (ANCHOR.get_menu(Menu.Storage) != undefined && !mt_items_menu_built()) { ANCHOR.get_menu(Menu.Storage).close(); }
         if (ANCHOR.get_menu(Menu.Storage) == undefined) {
             _it.held = "";
             if (mt_is_host()) { struct_remove(_it.locks, _key); }
@@ -1248,5 +1266,5 @@ function mt_items_on_message(_peer, _t, _d) {
 
 function mt_items_dev_state() {
     var _it = mt_items_state();
-    return { events: _it.dbg_events, tagged: _it.dbg_tagged, adopted: _it[$ "dbg_adopted"] ?? 0, active: mt_items_active(), tracked: array_length(struct_get_names(_it.tracked)), meta: array_length(struct_get_names(_it.meta)), g: GRID == undefined ? undefined : mt_sync_grid_ref(GRID), held: _it.held, locks: struct_get_names(_it.locks), menu: ANCHOR.get_menu(Menu.Storage) != undefined, pause: PAUSE_STATUS };
+    return { events: _it.dbg_events, tagged: _it.dbg_tagged, adopted: _it[$ "dbg_adopted"] ?? 0, active: mt_items_active(), tracked: array_length(struct_get_names(_it.tracked)), meta: array_length(struct_get_names(_it.meta)), g: GRID == undefined ? undefined : mt_sync_grid_ref(GRID), held: _it.held, locks: struct_get_names(_it.locks), menu: mt_items_menu_built(), pause: PAUSE_STATUS };
 }

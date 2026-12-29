@@ -34,7 +34,6 @@ function mt_night_reset() {
         morning: undefined, // guest: waiting for the host's morning { applied, frames, popup }
         ready: {},          // host: id -> { held }
         ready_ids: [],      // everyone: last ns
-        told: {},           // who this player was told is waiting tonight
         total: 0,
         day: -1,
     };
@@ -86,7 +85,7 @@ function mt_night_on_interact(_node) {
             _diary.spawn();
             return true;
         }
-        if (_node.prototype.bed_kind == undefined) { return undefined; }
+        if (_node.prototype[$ "bed_kind"] == undefined) { return undefined; }
         if (!is_home_location(CURRENT_LOCATION_ID) || !requirements_pass(Requirement.Sleep)) { return undefined; }
         var _n = mt_night_state();
         if (_n.bed || _n.held) { return true; }
@@ -241,20 +240,6 @@ function mt_night_host_set(_id, _on, _held) {
     mt_night_host_check();
 }
 
-// Somebody went to bed (or was knocked out) while this player is still up: say
-// so once a night, they cannot go on alone.
-function mt_night_tell_waiting(_n, _ready) {
-    var _me = __mt_rt().self_id;
-    for (var _i = 0; _i < array_length(_ready); _i++) {
-        var _key = string(_ready[_i]);
-        if (_ready[_i] == _me || _n.told[$ _key] != undefined) { continue; }
-        _n.told[$ _key] = true;
-        if (!_n.bed && !_n.held && !_n.gate_open) {
-            mt_ui_toast(mt_peer_name(_ready[_i]) + " is done for today. Go to bed when you are ready.");
-        }
-    }
-}
-
 function mt_night_host_check() {
     var _rt = __mt_rt();
     var _n = mt_night_state();
@@ -267,7 +252,6 @@ function mt_night_host_check() {
     }
     var _all = !_n.gate_open && array_length(_online) > 1 && mt_night_all_ready(_online, _ready);
     if (!_all) {
-        mt_night_tell_waiting(_n, _ready);
         _n.ready_ids = _ready;
         mt_send(MT_TO_ALL, { t: "ns", ready: _ready, total: array_length(_online) });
         if (_n.bed && _n.popup != undefined) { mt_night_show_popup(); }
@@ -302,7 +286,6 @@ function mt_night_on_message(_peer, _t, _d) {
             break;
         case "ns":
             if (_peer.id != _rt.host_id) { break; }
-            mt_night_tell_waiting(_n, is_array(_d[$ "ready"]) ? _d.ready : []);
             _n.ready_ids = is_array(_d[$ "ready"]) ? _d.ready : [];
             if (_n.bed && _n.popup != undefined) { mt_night_show_popup(); }
             break;
@@ -437,7 +420,6 @@ function mt_night_on_new_day(_ctx) {
     _n.locked = false;
     _n.ready = {};
     _n.ready_ids = [];
-    _n.told = {};
     if (mt_is_host()) { mt_send(MT_TO_ALL, { t: "ns", ready: [], total: array_length(_rt.peer_ids) + 1 }); }
 }
 

@@ -92,6 +92,7 @@ function mt_menu_escape(_popup) {
         var _m = ANCHOR.open_menus.get(_i);
         if (_m != _popup && _m.type == Menu.Popup && _m.close_requested) { _m.mutes_input = false; }
     }
+    _popup.mt_ours = true;
     _popup.run_exit_listening = method(_popup, function() {
         GLYPH_GUIDE.set_input(InputId.MenuBack, "misc_local/back");
         if (!self.canvas.is_unlocked() || !INPUT.take_press(InputId.MenuBack)) { return; }
@@ -100,6 +101,26 @@ function mt_menu_escape(_popup) {
         if (_b != undefined && !_b.freed) { ANCHOR.tap_node(_b); } else { self.close(); }
     });
     return _popup;
+}
+
+// A page that takes the place of another one is there at once: with both fading, the
+// screen flashed bright and the window seemed to close and open. After `spawn`.
+function mt_menu_swap(_popup) {
+    var _was = false;
+    for (var _i = 0; _i < ANCHOR.open_menus.count(); _i++) {
+        var _m = ANCHOR.open_menus.get(_i);
+        if (_m == _popup || _m.type != Menu.Popup || !_m.close_requested || _m[$ "mt_ours"] != true || _m.free_requested) { continue; }
+        // Closed by the press that opened this one, not a while ago.
+        if (_m.canvas == undefined || _m.canvas.get_alpha() < 0.99) { continue; }
+        if (_m.internal_chain != undefined) { CHAINS.cancel_chain(_m.internal_chain); _m.internal_chain = undefined; }
+        _m.canvas.set_alpha(0);
+        if (_m.background != undefined) { _m.background.out_now(); }
+        _was = true;
+    }
+    if (!_was) { return; }
+    if (_popup.internal_chain != undefined) { CHAINS.cancel_chain(_popup.internal_chain); _popup.internal_chain = undefined; }
+    _popup.canvas.set_alpha(1);
+    if (_popup.background != undefined) { _popup.background.in_now(); }
 }
 
 // A text popup with buttons (first button = Escape): placed like the lists.

@@ -1,7 +1,9 @@
 // Mistria Together - MtUi.gml: status HUD, toasts and name tags.
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-// A toast in the game's own notification stack. Logged too, so a bug report
+// A toast in the game's own notification stack: only the answer to something the
+// player just did, a friend's words, or what they cannot go on without knowing
+// (DESIGN.md section 10). The rest goes to the log (mt_log). Logged too, so a bug report
 // (and the test rig) shows what the player was told.
 function mt_ui_toast(_text) {
     try {
@@ -10,16 +12,6 @@ function mt_ui_toast(_text) {
             mt_log("toast: " + string(_text));
         }
     } catch (_e) {}
-}
-
-// Nothing on screen says how to reach the Multiplayer panel: the first time
-// this game is online and free to play, a notice says so. Once per game process,
-// not at every reconnect.
-function mt_ui_tick_key_hint() {
-    var _rt = __mt_rt();
-    if (_rt[$ "key_hint"] == true || game_paused()) { return; }
-    _rt.key_hint = true;
-    mt_ui_toast("Invite friends and chat: open the journal, then Multiplayer");
 }
 
 // The game's fonts are palette-indexed: text has to be drawn through a colour

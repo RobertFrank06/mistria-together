@@ -1121,17 +1121,11 @@ function mt_sync_try_apply_pending() {
         return;
     }
     _s.old_worlds = 0;
-    var _first = !_s.adopted;
     var _before = _s.applied;
     var _snapno = _p[$ "snap"];
-    var _day_before = CALENDAR.time;
     try {
         mt_sync_apply_snapshot(_snap, _buffer, _stage);
         if (_s.applied != _before) {
-            // Only a morning snapshot starts a day; one caught up after a drop
-            // does not (X38). The guest's own night has often moved its date already.
-            mt_ui_toast(_first ? "Joined " + mt_peer_name(__mt_rt().host_id) + "'s farm"
-                : (CALENDAR.time != _day_before || mt_night_state().morning != undefined ? "A new day begins" : "The farm was updated"));
             _s.want_snapshot = false;
             if (is_numeric(_snapno)) { _s.last_snap = _snapno; }
             // Ask for what changed while the snapshot was on its way (R2).
@@ -1967,6 +1961,18 @@ function mt_sync_step_back(_list) {
     }
 }
 
+// The game draws a table when it is placed, before the things on it are loaded: they
+// were there but could not be seen or used until the room was entered again.
+function mt_sync_draw_on_table(_x, _y) {
+    var _ni = mt_sync_find_by_root(GRID, _x, _y);
+    var _on = _ni == undefined ? undefined : GRID.node_parent[_ni][$ "child_grid"];
+    if (_on == undefined) { return; }
+    for (var _i = 0; _i < _on.node_len; _i++) {
+        if (_on.node_object_id[_i] == undefined || _on.node_parent[_i][$ "renderer"] != undefined) { continue; }
+        _on.initialize_node_renderer(_on.node_parent[_i]);
+    }
+}
+
 function mt_sync_apply_object(_d) {
     var _grid = mt_sync_find_grid(_d[$ "g"]);
     var _obj = _d[$ "o"];
@@ -2014,6 +2020,7 @@ function mt_sync_apply_object(_d) {
     try { _grid.load_objects([json_parse(json_stringify(_obj))], mt_sync_inventories(_d[$ "iv"])); }
     catch (_el) { mt_sync_step_back(_aside); throw _el; }
     mt_sync_step_back(_aside);
+    if (_grid == GRID) { mt_sync_draw_on_table(_d.x, _d.y); }
     if (_oid == ObjectId.TurnInBox) { mt_items_quest_boxes(); }
     if (_open_inv != undefined) { mt_items_reattach(_grid, _d, _open_inv); }
     if (_open_child != undefined) { mt_items_reattach_on_table(_grid, _d, _open_child); }

@@ -88,7 +88,8 @@ function mt_net_reset(_reason) {
         var _farm = mt_farm_state();
         if (_farm.was_joined && !_farm.host_left && _rt[$ "menu_mode"] != "off" && _reason != "left the game") {
             mt_ui_toast("Connection lost, trying again. The farm is out of reach until then.");
-        } else if (!_farm.was_joined || !_farm.host_left) {     // else a popup says it
+        } else if (_rt[$ "menu_mode"] != "off" && (!_farm.was_joined || !_farm.host_left)) {
+            // Not after stopping it oneself, nor when a popup says it.
             mt_ui_toast(_reason == "companion stopped" ? "The Mistria Together helper stopped: run its installer to play together again." : "Disconnected: " + string(_reason));
         }
     }
@@ -147,14 +148,7 @@ function mt_net_dispatch_system(_t, _d) {
                 + ", " + string(array_length(_rt.peer_ids)) + " other player(s)");
             if (mt_is_host()) {
                 mt_farm_ensure_host_tag();
-                mt_ui_toast("Hosting " + (mt_in_world() ? string(ARI.farm_name) : "your farm"));
-                // For internet play: the address friends type (also in the panel).
-                var _hl = mt_menu_link();
-                var _hosts = _hl == undefined ? undefined : _hl[$ "hosts"];
-                if (is_array(_hosts)) {
-                    for (var _hi = 0; _hi < min(3, array_length(_hosts)); _hi++) { mt_ui_toast("Friends can join at " + string(_hosts[_hi])); }
-                }
-            }       // a farmhand is told when the farm is there (MtSync.gml)
+            }
             mt_players_send_hello(MT_TO_ALL);
             mt_world_on_online();
             break;
@@ -163,14 +157,12 @@ function mt_net_dispatch_system(_t, _d) {
             if (!_rt.online) { break; }
             mt_net_add_peer(_d.id, string(_d.name));
             mt_log("player " + string(_d.id) + " joined: " + string(_d.name));
-            mt_ui_toast(string(_d.name) + " joined");
             mt_players_send_hello(_d.id);
             mt_world_on_peer_joined(_d.id);
             break;
 
         case "leave":
             if (!_rt.online) { break; }
-            mt_ui_toast(mt_peer_name(_d.id) + " left");
             try { mt_progress_on_leave(mt_peer_name(_d.id), mt_peer(_d.id)); } catch (_el) {}
             mt_log("player " + string(_d.id) + " left");
             mt_net_remove_peer(_d.id);

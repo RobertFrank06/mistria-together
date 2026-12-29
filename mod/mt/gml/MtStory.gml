@@ -88,6 +88,7 @@ function mt_story_tick() {
         if (!_s.ready) { return; }
         _s.known = mt_story_quest_map();
     }
+    mt_story_give_gifts(_s);
     mt_story_scene_tick(_s);
     if (_rt.frame % 20 == 9 && _s.idle > 20) { mt_story_quest_tick(_s); }
     if (_rt.frame % 60 == 14) { mt_story_town_tick(_s); }
@@ -118,13 +119,7 @@ function mt_story_scene_tick(_s) {
     // When the player is free. Not out of the mines: the trip would be lost.
     if (_s.idle < 30 || !instance_exists(obj_ari) || TAXI.is_traveling() || game_paused() || ANCHOR.get_menu(Menu.Textbox) != undefined
         || ANCHOR.get_menu(Menu.Popup) != undefined || GRID == undefined) { return; }
-    if (GRID.location_id == LocationId.Dungeon) {
-        if (_s[$ "told"] != _s.due[0]) {
-            _s.told = _s.due[0];
-            mt_ui_toast("A story scene is waiting: it plays when you leave the mines");
-        }
-        return;
-    }
+    if (GRID.location_id == LocationId.Dungeon) { return; }
     var _next = _s.due[0];
     array_delete(_s.due, 0, 1);
     _s.joined = _next;
@@ -230,7 +225,7 @@ function mt_story_quest_set(_q, _stage, _reward) {
         }
         if (_reward) {
             grant_quest_rewards(mt_story_rewards(_quest.reward_list));
-            mt_ui_toast("Quest done together: " + _name);
+            mt_log("quest done together: " + _name);
         }
         return;
     }
@@ -240,7 +235,55 @@ function mt_story_quest_set(_q, _stage, _reward) {
     QUEST_LOG.active.insert(_q, _active);
     mt_items_quest_boxes();         // a box that came with the world gets its quest's name first
     _active.initialize_requirements_on_task(_to);
-    if (_reward) { mt_ui_toast((_fresh ? "New quest: " : "Quest goes on: ") + _name); }
+    if (_reward) { mt_log((_fresh ? "new quest: " : "quest goes on: ") + _name); }
+}
+
+// What a character gets at the start and from the story's first quests, its tools
+// above all. A farmhand that comes later has missed those scenes, so it gets the
+// things here: once each, and no tool of a kind it already has.
+function mt_story_gifts(_scenes, _quests) {
+    var _out = [];
+    for (var _i = 0; _i < array_length(_scenes); _i++) {
+        var _c = CUTSCENES.get(_scenes[_i]);
+        if (_c == undefined) { continue; }
+        for (var _g = 0; _g < array_length(_c.given_items); _g++) {
+            var _it = _c.given_items[_g];
+            // The seeds of the first day too.
+            if (_scenes[_i] == "farm_introduction" || ITEM_PROTOTYPES[_it.item_id][$ "tool_type"] != undefined) { array_push(_out, [_it.item_id, _it.quantity]); }
+        }
+    }
+    var _names = struct_get_names(_quests);
+    for (var _q = 0; _q < array_length(_names); _q++) {
+        var _quest = _quests[$ _names[_q]] == -1 ? QUESTS.get(_names[_q]) : undefined;
+        if (_quest == undefined) { continue; }
+        for (var _r = 0; _r < _quest.reward_list.count(); _r++) {
+            var _w = _quest.reward_list.get(_r);
+            if (_w.type == QuestRewardType.Item && ITEM_PROTOTYPES[_w.item][$ "tool_type"] != undefined) { array_push(_out, [_w.item, _w.amount]); }
+        }
+    }
+    return _out;
+}
+
+function mt_story_has_tool(_type) {
+    for (var _i = 0; _i < ARI.inventory.size(); _i++) {
+        var _item = ARI.inventory.slot(_i).item;
+        if (_item != undefined && _item.prototype[$ "tool_type"] == _type) { return true; }
+    }
+    return false;
+}
+
+// Not before the bag is the one of this farm (MtBag.gml), which would replace them.
+function mt_story_give_gifts(_s) {
+    if (_s[$ "gifts"] == undefined || !mt_bag_state().ok || game_paused()) { return; }
+    var _l = _s.gifts;
+    _s.gifts = undefined;
+    for (var _i = 0; _i < array_length(_l); _i++) {
+        var _id = _l[_i][0];
+        var _type = ITEM_PROTOTYPES[_id][$ "tool_type"];
+        if (ARI.items_acquired[_id] || (_type != undefined && mt_story_has_tool(_type))) { continue; }
+        ARI.give_item(_id, _l[_i][1], false, false, false);
+        mt_log("story: given what it missed, " + item_id_to_string(_id));
+    }
 }
 
 // Whether the farm has one town rank (a guest knows it from the host).
@@ -304,6 +347,7 @@ function mt_story_take_over(_d) {
         try { if (is_numeric(_q[$ _names[_n]])) { mt_story_quest_set(_names[_n], _q[$ _names[_n]], false); } }
         catch (_e) { mmapi_warn_rate_limited("mt_story_join", MT_MOD, "quest " + string(_names[_n]) + ": " + string(_e)); }
     }
+    mt_story_state().gifts = mt_story_gifts(mt_story_seen_list(), _q);
     mt_story_apply_facts(_d[$ "f"]);
     mt_story_apply_board(_d[$ "b"]);
     mt_story_seals_take(_d[$ "se"]);

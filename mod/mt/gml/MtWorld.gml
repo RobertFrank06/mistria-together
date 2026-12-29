@@ -101,7 +101,6 @@ function mt_world_set_pause(_on) {
     var _w = mt_world_state();
     _w.st_paused = _on;
     _w.time_sent_frame = -100000;
-    mt_ui_toast(_on ? "Game paused" : "Game resumed");
 }
 
 // Wrap CLOCK.jump once per Clock (a new one is built every morning).
@@ -205,11 +204,7 @@ function mt_world_on_time(_peer, _d) {
     if (_peer.id != _rt.host_id) { return; }
     if (CLOCK == undefined || CALENDAR == undefined) { return; }
     var _w = mt_world_state();
-    var _was_paused = _w.host_paused;
     _w.host_paused = _d[$ "pz"] == 1;
-    if (_w.host_paused != _was_paused) {
-        mt_ui_toast(_w.host_paused ? "Game paused by the host" : "Game resumed");
-    }
     _w.st_night = _d[$ "night"] == 1;
     _w.mines = _d[$ "mn"] == 1;
     if (is_numeric(_d[$ "ms"])) { _w.mine_seed = _d.ms; }

@@ -126,7 +126,8 @@ Rules that follow from the table:
   taken from who hands them in; every player online gets the reward's items,
   gold and renown count once where they are shared. The board is the host's.
 - A newcomer takes over where the farm is: old scenes count as seen (with the
-  spell one teaches), quests stand where they stand, without the old rewards.
+  spell one teaches), quests stand where they stand, without the old rewards. Only the
+  tools those scenes and quests hand out, and the seeds of the first day, it gets as well.
 - **Villagers** follow the host's schedules in every game, and do what they do there (which
   shelf they look at, where they sit): the same spot, give or take a few steps on the way.
   A player's own spouse is theirs.
@@ -309,9 +310,12 @@ navigable without leaving the screen.
 
 **While playing**
 
-- No permanent status in the corner. Hosting, joining, players joining and
-  leaving are toasts; anything that went wrong is a popup that says what to
+- No permanent status in the corner, and no messages about what goes well: not that
+  a farm is hosted, who came or left, or what was shared. A toast is only a friend's
+  chat line, news of a couple, why something the player just tried does not work, or a
+  lost connection; anything else that went wrong is a popup that says what to
   do (port in use, wrong password, host gone, world could not load).
+- One page takes the place of another at once, without fading.
 - Shown only when it matters: the ready list while someone waits in bed, and
   "Paused by <host>" while the session is paused. Name tags above players.
 - A **Multiplayer** button in the game's journal (the menu that Escape opens) opens
@@ -399,8 +403,11 @@ Two ways for players, in this order, and the relay apart from them.
    Steam library, loaded at run time; nothing is put inside the game or in place
    of that library. It is a tunnel for hub connections, so the session code does
    not know about it. Only Steam friends are let in (or only invited ones, as the
-   host chose), and only while a farm is open. Built and tested with a stand-in; **not yet tried between
-   two real accounts**.
+   host chose), and only while a farm is open. A farm is hosted once: the hub on
+   this computer, which Steam's tunnel and direct addresses both lead to. Whether a
+   farm is open is asked between the friends' companions themselves; Steam's own
+   status texts are only an extra, because they do not reach every friend. A farm
+   for invited friends does not answer the others.
 2. **Direct (the backup).** Farms on the local network and a hostname or address, on a home
    network, a VPN or a forwarded port. It must always work without Steam.
 
@@ -461,6 +468,7 @@ download 60, and every failure ends in starting the game.
 | 2026-12-28 | After the first evening of real play: the helper works only while the game runs, the panel is in the journal instead of on F9, Escape goes back everywhere, the host picks who can join, logs are kept by themselves | The helper was off when it was needed, and nobody could find or leave the menus |
 | 2026-12-28 | An optional line in Steam's launch options updates before the game starts | The files cannot change while the game runs; the player pastes the line, because Steam overwrites its settings while it runs |
 | 2026-12-28 | Updates install themselves | Both players need the same version, and doing it by hand every time kept people from playing |
+| 2026-12-29 | After the second evening of real play: no messages on the left about hosting, joining and sharing; friends' companions ask each other for open farms; a farmhand gets the tools the story hands out | The messages told nobody anything new, the farm did not show up for a Steam friend, and a farmhand had only a sword |
 
 ## 17. References
 

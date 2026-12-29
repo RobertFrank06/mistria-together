@@ -12,12 +12,12 @@ use crate::log;
 use crate::tunnel::{Event, Sent, Tunnel, Wire};
 use anyhow::{anyhow, bail, Context, Result};
 use libloading::Library;
-use std::collections::HashSet;
+use std::collections::{HashMap, HashSet};
 use std::ffi::{c_char, c_int, c_void, CStr, CString};
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex};
-use std::time::Duration;
+use std::time::{Duration, Instant};
 use tokio::sync::mpsc;
 
 /// What an address in the menu, an invitation or "Join Game" starts with.
@@ -30,6 +30,14 @@ const LOCKED_KEY: &CStr = c"mt_locked";
 
 const STREAM_CHANNEL: c_int = 0;
 const DATAGRAM_CHANNEL: c_int = 1;
+/// Is your farm open? Friends' games ask each other, because the rich presence of
+/// a second program beside the game does not reach every friend.
+const ASK_CHANNEL: c_int = 2;
+const QUESTION: &[u8] = b"?";
+/// Followed by `1` (password) or `0`, and the farm's name.
+const ANSWER: u8 = b'!';
+/// Three questions without an answer: closed, or not for this player.
+const ANSWER_LASTS: Duration = Duration::from_secs(8);
 const SEND_UNRELIABLE_NO_DELAY: c_int = 5;
 const SEND_RELIABLE_NO_NAGLE: c_int = 9;
 const RESULT_OK: c_int = 1;
@@ -187,6 +195,12 @@ struct Shared {
     /// Only to friends who were invited.
     invite_only: AtomicBool,
     invited: Mutex<HashSet<u64>>,
+    /// What friends are told who may see the farm: whether it is locked, its name.
+    farm: Mutex<(bool, String)>,
+    /// What friends answered, and when.
+    heard: Mutex<HashMap<u64, (Instant, bool, String)>>,
+    /// Told once in the log.
+    refused: Mutex<HashSet<u64>>,
     /// Steam said that it closes.
     closing: AtomicBool,
 }
@@ -205,18 +219,7 @@ impl Wire for Link {
             (SEND_UNRELIABLE_NO_DELAY, DATAGRAM_CHANNEL)
         };
         s.dialed.lock().unwrap().insert(to);
-        let to = s.identity(to);
-        let result = unsafe {
-            (s.api.send)(
-                s.api.messages,
-                &to,
-                data.as_ptr().cast(),
-                data.len() as u32,
-                flags,
-                channel,
-            )
-        };
-        match result {
+        match s.send(to, data, flags, channel) {
             RESULT_OK => Sent::Ok,
             RESULT_LIMIT_EXCEEDED => Sent::Full,
             _ => Sent::Gone,
@@ -246,9 +249,65 @@ impl Shared {
         id
     }
 
+    fn send(&self, to: u64, data: &[u8], flags: c_int, channel: c_int) -> c_int {
+        let to = self.identity(to);
+        unsafe {
+            (self.api.send)(
+                self.api.messages,
+                &to,
+                data.as_ptr().cast(),
+                data.len() as u32,
+                flags,
+                channel,
+            )
+        }
+    }
+
+    fn is_friend(&self, player: u64) -> bool {
+        unsafe { (self.api.has_friend)(self.api.friends, player, FRIEND_IMMEDIATE) }
+    }
+
+    /// A farm is open here and this friend may see and join it.
+    fn open_to(&self, player: u64) -> bool {
+        self.open.load(Ordering::Relaxed)
+            && (!self.invite_only.load(Ordering::Relaxed)
+                || self.invited.lock().unwrap().contains(&player))
+            && self.is_friend(player)
+    }
+
+    /// May play with this side: a friend its farm is open to, or somebody it joined.
+    fn welcome(&self, player: u64) -> bool {
+        self.dialed.lock().unwrap().contains(&player) || self.open_to(player)
+    }
+
+    /// Whoever may not see the farm gets no answer.
+    fn asked(&self, from: u64, data: &[u8]) {
+        if data == QUESTION {
+            if self.open_to(from) {
+                let (locked, name) = self.farm.lock().unwrap().clone();
+                let mut answer = vec![ANSWER, if locked { b'1' } else { b'0' }];
+                answer.extend(name.as_bytes());
+                self.send(from, &answer, SEND_RELIABLE_NO_NAGLE, ASK_CHANNEL);
+            }
+        } else if let [ANSWER, locked, name @ ..] = data {
+            if self.is_friend(from) {
+                let name = String::from_utf8_lossy(name).chars().take(60).collect();
+                let farm = (Instant::now(), *locked == b'1', name);
+                self.heard.lock().unwrap().insert(from, farm);
+            }
+        }
+    }
+
+    fn refuse(&self, player: u64, identity: &Identity) {
+        unsafe { (self.api.close)(self.api.messages, identity) };
+        if self.refused.lock().unwrap().insert(player) {
+            log!("steam: turned away a player: not a friend, not invited, or no farm is open");
+        }
+    }
+
     /// Everything that arrived since the last call.
     fn poll(&self, pipe: i32, events: &mpsc::UnboundedSender<Event>, joins: &Joins) {
-        for channel in [STREAM_CHANNEL, DATAGRAM_CHANNEL] {
+        for channel in [STREAM_CHANNEL, DATAGRAM_CHANNEL, ASK_CHANNEL] {
             loop {
                 let mut batch = [std::ptr::null_mut::<Incoming>(); 32];
                 let n = unsafe {
@@ -272,6 +331,14 @@ impl Shared {
                         ((self.api.get_identity)(&m.from), data)
                     };
                     unsafe { (self.api.release)(msg) };
+                    if channel == ASK_CHANNEL {
+                        self.asked(from, &data);
+                        continue;
+                    }
+                    if !self.welcome(from) {
+                        self.refuse(from, &self.identity(from));
+                        continue;
+                    }
                     let _ = events.send(Event::Message {
                         from,
                         reliable: channel == STREAM_CHANNEL,
@@ -323,21 +390,11 @@ impl Shared {
                 let Some((identity, from)) = player(data) else {
                     return;
                 };
-                let friend =
-                    unsafe { (self.api.has_friend)(self.api.friends, from, FRIEND_IMMEDIATE) };
-                let asked = !self.invite_only.load(Ordering::Relaxed)
-                    || self.invited.lock().unwrap().contains(&from);
-                let welcome = self.dialed.lock().unwrap().contains(&from)
-                    || (friend && asked && self.open.load(Ordering::Relaxed));
-                unsafe {
-                    if welcome {
-                        (self.api.accept)(self.api.messages, &identity);
-                    } else {
-                        (self.api.close)(self.api.messages, &identity);
-                    }
-                }
-                if !welcome {
-                    log!("steam: turned away a player: not a friend, not invited, or no farm is open");
+                // Any friend may ask; what else they send is looked at in `poll`.
+                if self.welcome(from) || self.is_friend(from) {
+                    unsafe { (self.api.accept)(self.api.messages, &identity) };
+                } else {
+                    self.refuse(from, &identity);
                 }
             }
             SESSION_FAILED => {
@@ -352,7 +409,10 @@ impl Shared {
                     .get(FAILED_TEXT..FAILED_TEXT + 128)
                     .map(text_in)
                     .unwrap_or_default();
-                log!("steam: connection lost ({reason}): {why}");
+                // Not for a friend who was only asked and runs no Mistria Together.
+                if self.dialed.lock().unwrap().contains(&from) {
+                    log!("steam: connection lost ({reason}): {why}");
+                }
                 unsafe { (self.api.close)(self.api.messages, &identity) };
                 let _ = events.send(Event::Lost(from));
             }
@@ -420,6 +480,9 @@ impl Steam {
             open: AtomicBool::new(false),
             invite_only: AtomicBool::new(false),
             invited: Default::default(),
+            farm: Default::default(),
+            heard: Default::default(),
+            refused: Default::default(),
             closing: AtomicBool::new(false),
         }))));
         let (events, receiver) = mpsc::unbounded_channel();
@@ -467,13 +530,16 @@ impl Steam {
             if farm.is_none() {
                 s.invited.lock().unwrap().clear();
             }
-            let farm = farm.filter(|_| !invite_only);
+            s.refused.lock().unwrap().clear();
             let clean: String = farm
                 .unwrap_or_default()
                 .chars()
                 .filter(|c| *c != '\0')
                 .take(60)
                 .collect();
+            *s.farm.lock().unwrap() = (locked, clean.clone());
+            let farm = farm.filter(|_| !invite_only);
+            let clean = if farm.is_some() { clean } else { String::new() };
             let name = CString::new(clean).unwrap_or_default();
             let connect = CString::new(address(self.me)).unwrap_or_default();
             // Only the farmhands' way in: an empty value removes the entry.
@@ -491,8 +557,19 @@ impl Steam {
         });
     }
 
+    /// Ask the friends who are in the game whether their farm is open.
+    pub fn ask(&self, friends: &[Friend]) {
+        self.with(|s| {
+            for friend in friends.iter().filter(|f| f.playing) {
+                s.send(friend.id, QUESTION, SEND_RELIABLE_NO_NAGLE, ASK_CHANNEL);
+            }
+        });
+    }
+
     pub fn friends(&self) -> Vec<Friend> {
         self.with(|s| unsafe {
+            let mut heard = s.heard.lock().unwrap();
+            heard.retain(|_, (at, ..)| at.elapsed() < ANSWER_LASTS);
             let n = (s.api.friend_count)(s.api.friends, FRIEND_IMMEDIATE);
             (0..n)
                 .map(|i| {
@@ -502,14 +579,20 @@ impl Steam {
                         && game[0] & 0xff_ffff == s.app;
                     let get =
                         |key: &CStr| text((s.api.get_presence)(s.api.friends, id, key.as_ptr()));
-                    let open = playing && parse_address(&get(CONNECT_KEY)) == Some(id);
+                    let shown = playing && parse_address(&get(CONNECT_KEY)) == Some(id);
+                    let answer = heard.get(&id);
                     Friend {
                         id,
                         name: text((s.api.friend_name)(s.api.friends, id)),
                         playing,
                         online: (s.api.friend_state)(s.api.friends, id) != 0,
-                        farm: open.then(|| get(FARM_KEY)),
-                        locked: open && !get(LOCKED_KEY).is_empty(),
+                        farm: answer
+                            .map(|(_, _, name)| name.clone())
+                            .or_else(|| shown.then(|| get(FARM_KEY))),
+                        locked: match answer {
+                            Some((_, locked, _)) => *locked,
+                            None => shown && !get(LOCKED_KEY).is_empty(),
+                        },
                     }
                 })
                 .collect()
@@ -701,6 +784,7 @@ pub async fn run(published: crate::bridge::SharedPublished) {
     let mut joins = 0u32;
     let mut turn = 0u32;
     let mut started = false;
+    let mut counted = (0, 0);
     loop {
         tokio::time::sleep(Duration::from_millis(250)).await;
         turn = turn.wrapping_add(1);
@@ -834,6 +918,22 @@ pub async fn run(published: crate::bridge::SharedPublished) {
         if turn.is_multiple_of(4) {
             // The offline ones too: an invitation waits for them in Steam.
             let mut friends = steam.friends();
+            // Not while hosting: nobody looks for a farm then.
+            if shown.is_none() && turn.is_multiple_of(12) {
+                steam.ask(&friends);
+            }
+            let count = (
+                friends.iter().filter(|f| f.playing).count(),
+                friends.iter().filter(|f| f.farm.is_some()).count(),
+            );
+            if count != counted {
+                log!(
+                    "steam: {} friends in the game, {} with an open farm",
+                    count.0,
+                    count.1
+                );
+                counted = count;
+            }
             friends.sort_by_cached_key(|f| {
                 (
                     f.farm.is_none(),

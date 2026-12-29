@@ -72,7 +72,7 @@ function mt_progress_award_set(_item_id) {
             _rewards.for_each(function(reward) {
                 consume_reward(reward).for_each(function(e) { ARI.give_item(e, 1, false, false); });
             });
-            mt_ui_toast("Museum set completed: " + string(_keys[_s]));
+            mt_log("museum set completed: " + string(_keys[_s]));
             return;
         }
     }
@@ -967,7 +967,7 @@ function mt_progress_rank_tick() {
     var _total = _p[$ "rank_total"];
     if (!is_numeric(_total) || _total < 0 || (_p[$ "rank_wait"] ?? false) || !mt_sync_state().adopted) { return; }
     var _gap = mt_progress_rank_raise(_total);
-    if (_gap > 0) { mt_ui_toast("Town rank: +" + string(_gap) + " renown from the farm"); }
+    if (_gap > 0) { mt_log("town rank: +" + string(_gap) + " renown from the farm"); }
 }
 
 function mt_progress_dev_state() {

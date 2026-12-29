@@ -269,9 +269,7 @@ function mt_money_pay_share() {
         mmapi_warn_rate_limited("mt_money_pay", MT_MOD, "could not pay the shipping share: " + string(_e));
     }
     _m.paying = false;
-    mt_ui_toast(_m.mode == "shared"
-        ? "Shipping: " + string(_bin) + "g added to the farm's gold"
-        : "Shipping: " + string(_bin) + "g, your share " + string(_share) + "g");
+    mt_log("shipping: " + string(_bin) + "g, share " + string(_share) + "g");
 }
 
 function mt_money_dev_state() {
@@ -310,7 +308,7 @@ function mt_money_is_online(_fh) {
 
 // The switch itself, also used before hosting starts (Host settings), when no
 // farmhand is online: the ledger still includes every farmhand of the farm.
-function mt_money_switch(_mode, _say = true) {
+function mt_money_switch(_mode) {
     var _rt = __mt_rt();
     var _m = mt_money_state();
     if (_mode == _m.mode || ARI == undefined) { return; }
@@ -359,7 +357,7 @@ function mt_money_switch(_mode, _say = true) {
     }
     _m.paying = false;
     _m.pending = "";
-    if (_say) { mt_ui_toast(_m.mode == "shared" ? "Money is now shared" : "Money is now separate"); }
+    mt_log("money is now " + _m.mode);
 }
 
 // Guest: the host told us the mode and our gold (on joining, or a switch).
