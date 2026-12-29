@@ -1,6 +1,4 @@
 """Back to separate wallets: the balance is split evenly next morning."""
-import time
-
 from gametest import expect
 from gametest.scenarios._night import cal, finish_night, go_home
 from gametest.scenarios._wallet import gold, setup_golds, wait_gold, expect_ledger_matches

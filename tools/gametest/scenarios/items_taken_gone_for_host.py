@@ -4,16 +4,13 @@ second one."""
 import time
 
 from gametest import FARM_ROOM, FARM_X, FARM_Y, expect_equal, settle, teleport, until
+from gametest.scenarios._ground import near
 
 NAME = "items_taken_gone_for_host"
 TAGS = ("items",)
 QUICK = True
 PLAYERS = 2
 SETUP = "farm"
-
-
-def near(g):
-    return g.cmd({"cmd": "items_near"})["items"]
 
 
 def run(session):

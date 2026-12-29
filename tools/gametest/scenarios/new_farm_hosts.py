@@ -3,16 +3,13 @@ over, with no key or menu; one started with the game's own New Game is not."""
 import time
 
 from gametest import expect, until
+from gametest.scenarios._menu import page
 
 NAME = "new_farm_hosts"
 TAGS = ("menu",)
 PLAYERS = 1
 MODES = ["title"]
 FRESH = True
-
-
-def page(g):
-    return g.cmd({"cmd": "ui_page"})
 
 
 def run(session):

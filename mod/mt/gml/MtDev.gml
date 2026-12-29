@@ -538,6 +538,8 @@ function mt_dev_run(_cmd) {
             find_animal(ARI.held_animal_id).instance.put_down();
             break;
         case "animal_add":
+            // One bought like this while connected would be known to this game only.
+            if (__mt_rt().online && get_all_animals().count() > 0) { _val = { count: get_all_animals().count() }; break; }
             _val = mt_dev_animal_add(_cmd[$ "building"] ?? "small_coop");
             break;
         case "animal_rooster":
@@ -809,6 +811,27 @@ function mt_dev_run(_cmd) {
                 var _bts = ARI.inventory.slots.get(_bti);
                 if (_bts.item != undefined && _bts.item.item_id == string_to_item_id(_cmd.item)) { ARI.inventory.slot(_bti).drain(); }
             }
+            break;
+        case "tidy":
+            // Between two scenarios that share a session: nothing open, an empty bag,
+            // well and rested, and none of the faults a scenario can switch on.
+            for (var _tyi = ANCHOR.open_menus.count() - 1; _tyi >= 0; _tyi--) {
+                var _tym = ANCHOR.open_menus.get(_tyi);
+                if (_tym.type == Menu.Popup || _tym.data.pause != PauseStatus.EMPTY) { _tym.close(); }
+            }
+            for (var _tys = 0; _tys < ARI.inventory.slots.count(); _tys++) {
+                if (ARI.inventory.slots.get(_tys).item != undefined) { ARI.inventory.slot(_tys).drain(); }
+            }
+            ARI.held_item_index = 0;
+            ARI.set_health(ARI.get_max_health());
+            ARI.set_stamina(ARI.get_max_stamina());
+            if (instance_exists(obj_ari)) { obj_ari.god_mode = false; }
+            var _tyk = struct_get_names(__mt_rt());
+            for (var _tyn = 0; _tyn < array_length(_tyk); _tyn++) {
+                if ((string_copy(_tyk[_tyn], 1, 4) == "dev_" && _tyk[_tyn] != "dev_no_step") || _tyk[_tyn] == "tick_errors") { struct_remove(__mt_rt(), _tyk[_tyn]); }
+            }
+            mt_sync_state().dev_corrupt = undefined;
+            if (is_array(mt_sync_state()[$ "dev_held"])) { mt_dev_run({ cmd: "hold_world", on: false }); }
             break;
         case "bag_fill":
             // Something in every bag slot but `free` of them.
@@ -1677,7 +1700,7 @@ function mt_dev_run(_cmd) {
             for (var _moi = 0; _moi < array_length(_mol); _moi++) {
                 var _mo = _mol[_moi];
                 if (_mo.gone || !instance_exists(_mo.inst)) { continue; }
-                array_push(_val.l, { i: _mo.i, mid: _mo.mid, alpha: _mo.inst.image_alpha, spr: _mo.inst.sprite_index == undefined ? "" : asset_to_string(_mo.inst.sprite_index), z: _mo.inst.z, x: _mo.inst.x, y: _mo.inst.y, hp: _mo.inst.hit_points, ow: _mo[$ "ow"] ?? -1, share: _mo[$ "share"] == true, rest: _mo[$ "rest"] == true, state: _mo.inst.fsm.current_state_id() });
+                array_push(_val.l, { i: _mo.i, mid: _mo.mid, alpha: _mo.inst.image_alpha, spr: _mo.inst.sprite_index == undefined ? "" : asset_to_string(_mo.inst.sprite_index), z: _mo.inst.z, x: _mo.inst.x, y: _mo.inst.y, hp: _mo.inst.hit_points, ow: _mo[$ "ow"] ?? -1, share: _mo[$ "share"] == true, rest: _mo[$ "rest"] == true, state: _mo.inst.fsm.current_state_id(), speed: _mo.inst.image_speed });
             }
             break;
         case "monster_only":
@@ -1715,8 +1738,10 @@ function mt_dev_run(_cmd) {
             MIST.request_scene(_cmd.id);
             break;
         case "scene_skip":
-            // Skip the running scene as the player's skip does (Mist.gml).
-            if (MIST.skip_in_progress != true) { skip_current_cutscene(); }
+            // Skip the running scene as the player's skip does (Mist.gml). Never in the
+            // moment a place is entered: it would be built twice in one frame, and the
+            // game stops (`instance already dead`).
+            mt_dev_state().skip = true;
             break;
         case "pick":
             // As a scene's `__pick_node` (Std.gml): pick the node at x, y of
@@ -2474,6 +2499,15 @@ function mt_dev_title_loop() {
         .append(LinkId.Function, mt_dev_title_loop);
 }
 
+// The skip asked for with `scene_skip`, once the place has stood for a few frames.
+function mt_dev_skip_tick() {
+    var _dev = mt_dev_state();
+    if (_dev[$ "skip_room"] != CURRENT_LOCATION_ID) { _dev.skip_room = CURRENT_LOCATION_ID; _dev.skip_at = __mt_rt().frame + 8; }
+    if (_dev[$ "skip"] != true || __mt_rt().frame < _dev.skip_at) { return; }
+    _dev.skip = false;
+    if (MIST.is_running() && MIST.skip_in_progress != true) { skip_current_cutscene(); }
+}
+
 function mt_dev_tick() {
     var _dev = mt_dev_state();
     if (!_dev.enabled) { return; }
@@ -2520,6 +2554,7 @@ function mt_dev_tick() {
     // Every 2nd frame still trips it with the fixed textbox_next
     // (child_farmhand, 2026-12-11): keep 6.
     if (!_slow || _rt.frame % 6 == 0) { mt_dev_poll_commands(); }
+    mt_dev_skip_tick();
 
     if (_rt.frame % 6 == 0) {
         var _peers = [];
@@ -2561,6 +2596,9 @@ function mt_dev_tick() {
             tick_errors: _rt[$ "tick_errors"] ?? {},
         };
         if (_rt.in_world) {
+            // What holds the player, so that a scenario need not ask for it.
+            _state.scene = mt_story_state().running;
+            _state.text = ANCHOR.get_menu(Menu.Textbox) != undefined;
             _state.name = string(ARI.name);
             _state.loc = mt_location_key();
             _state.x = obj_ari.x;
@@ -3159,14 +3197,6 @@ function mt_sync_digest(_scope = "near", _radius = 14) {
 
 function mt_sync_dev_state() {
     var _s = mt_sync_state();
-    var _objects = 0;
-    if (GRID != undefined) {
-        var _n = GRID.node_len;
-        var _w = GRID.dims.x;
-        for (var _i = 0; _i < _n; _i++) {
-            if (GRID.node_object_id[_i] != undefined && GRID.node_parent[_i].top_left_x == _i % _w && GRID.node_parent[_i].top_left_y == _i div _w) { _objects += 1; }
-        }
-    }
     return {
         pending: _s.pending[$ "world"] != undefined,
         adopted: _s.adopted,
@@ -3177,7 +3207,6 @@ function mt_sync_dev_state() {
         sent: _s.sent,
         received: _s.received,
         scan_us: round(_s.scan_us),
-        objects: _objects,
         dims: GRID == undefined ? [0, 0] : [GRID.dims.x, GRID.dims.y],
     };
 }

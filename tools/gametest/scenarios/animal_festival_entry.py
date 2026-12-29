@@ -1,9 +1,7 @@
 """Animal Festival: the animals are the host's, so both players can enter the
 same one. The entry is a personal quest artifact; the judging reads the
 animal's hearts in each player's game: both must get the same score."""
-import time
-
-from gametest import expect, expect_equal, settle, until
+from gametest import expect_equal, settle, until
 from gametest.scenarios._night import cal, finish_night, go_home
 
 NAME = "animal_festival_entry"

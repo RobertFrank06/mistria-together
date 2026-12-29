@@ -1,6 +1,4 @@
 """A set completed by one player's donations rewards the other players too."""
-import time
-
 from gametest import expect, until
 
 NAME = "progress_museum_reward"

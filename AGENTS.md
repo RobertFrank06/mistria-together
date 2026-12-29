@@ -30,11 +30,11 @@ it (2026-12-27; lost or doubled items are S1 there).
 
 ## Release checklist
 
-1. `tools/check-versions.sh` (the three version strings agree; bump `MT_PROTO`
+1. `tools/gametest.py run --rush` passes. `tools/check-versions.sh` (the three version strings agree; bump `MT_PROTO`
    if game messages changed, `WIRE_VERSION` if companion frames changed).
 2. `cargo build --release --locked`, then the scenarios for what changed since the
-   last release: `tools/gametest.py run --changed <last tag> --missing --jobs 6`.
-   The full suite (`run --jobs 6`, about 20 minutes) only for a new game or MOMI
+   last release: `tools/gametest.py run --changed <last tag> --missing --jobs 6 --fps 60`.
+   The full suite (`run --jobs 6 --fps 60`, about 25 minutes) only for a new game or MOMI
    version, a change to the messages between games, or a new minor version.
 3. `tools/package-mod.sh /tmp/mt-pkg` (fails if the folder or the ZIP carries
    the developer hooks instead of the stub) and `tools/check-gml.sh /tmp/mt-pkg/mt/gml`.
@@ -211,32 +211,48 @@ files are read-only until you `chmod -R u+rwX` them.
   old companion.
 - `tools/gametest.py list [--tag T] [--quick]` /
   `run [name ...] [--tag T ...] [--quick] [--changed [REV]] [--failed]
-  [--list] [--jobs N] [--cold] [--keep] [--players N] [--timeout S]
-  [--retries N] [--no-install] [--reinstall]`. It needs
+  [--missing] [--rush] [--list] [--jobs N] [--fps N] [--cold] [--keep] [--players N]
+  [--timeout S] [--retries N] [--no-install] [--reinstall]`. It needs
   `target/release/mistria-together`. The rig always uses its own ports (game
   `17777 + 10 * worker`, LAN beacon `27778 + worker`), so it runs beside a
   real companion.
 - **Run only what you need.** While working: name the scenario, or
-  `run --changed` (the quick tier, changed scenario files and the areas the
-  uncommitted sources cover; `--changed main` for a whole branch; the mapping
-  is `COVERS` in `gametest.py`), `--tag <area>` (repeatable), `--quick`
-  (13 core scenarios with one night, about 2.5 min on the 8 GB laptop), or
+  `run --changed` (the quick tier, the scenarios whose own files, helpers or dev
+  commands changed, and the areas the uncommitted sources cover; `--changed main`
+  for a whole branch; the mapping is `COVERS` in `tools/gametest/selection.py`),
+  `--tag <area>` (repeatable), `--quick` (13 core scenarios with one night), or
   `--failed` (what failed in the last run). `--list` shows the selection
-  without running. `--missing` leaves out what has already passed with
-  exactly this code, so a stopped or partly failed run can be finished. When the
+  without running. `--missing` leaves out what has already passed with the
+  code it depends on, so a stopped or partly failed run can be finished: a new dev
+  command or a changed helper calls only for the scenarios that use it. When the
   full suite is needed: release checklist, step 2.
-- **The whole game in a few minutes:** `run --tag full --jobs 6` (needs about 32 GB): the
-  main story, every town and crown quest, a year with its nights and festivals, every place
-  and every eleventh mine floor, every object and item, in chapters side by side
-  (`_full.py`). Scenes are skipped and nothing is walked, so it finds what goes out of step
-  or crashes, not what looks wrong or feels bad. Run it after a change to the story, the
-  night or the sending of the world. `week_together` (by name) is the other way round: random
-  play with the game's own keys.
+- **The games run four times as fast** (`--fps 240`) if the machine has five processor
+  threads for every two jobs: the game counts in frames, so a night takes 6 s instead of 15.
+  The network and the companion keep real time, so a frame-counted wait of the mod is
+  shorter against them than for players. A scenario that fails is therefore tried again at
+  the game's own speed (60); one that needs it says `FPS = 60`. Before a release run
+  with `--fps 60`: `--missing` then does not count what only passed at the fast speed.
+- **The rush: the whole game and its mechanics in 2 to 2.5 minutes:** `run --rush`. Run it
+  after every change to the mod. 18 chapters side by side: the main story, every town and
+  crown quest, a year with its festivals, every place and every eleventh mine floor, every
+  object and item (`full_*.py`), and about 50 of the ordinary scenarios played one after the
+  other on the same farm (`full_do_*.py`: items, chests, farm, animals, mines, players,
+  progress, money). It names the mechanic that broke. It takes 7 pairs of games, about 45 GB
+  of free memory and 20 processor threads; with less it runs fewer at a time and takes longer.
+  Scenes are skipped and nothing is walked, so it finds what goes out of step or crashes,
+  not what looks wrong or feels bad. Not in it: joining, reconnecting, the menus, bad
+  connections, three players: those have their own scenarios (`--changed`).
+  To put a scenario into it, add its name to the `PARTS` of a `full_do_*.py`. It then gets
+  players who are connected already (`SharedSession`) and must work whatever was played
+  before it; the dev command `tidy` empties bags and closes menus in between.
+  `week_together` (by name) is the other way round: random play with the game's own keys.
+- A run leaves 10 GB of memory to the rest of the computer (it lowers `--jobs` for that) and
+  does not start with less than 2 GB of disk free. Rig games write no crash dumps.
 - Games are **kept running between scenarios** and reset by the dev command
   `reset` (back to the title, new companion, saves and `mod_data` deleted, the
   mod's state cleared): about 2 s instead of a 20 s boot. A failed scenario's
   games are always stopped. A game that has grown past `MT_RIG_MAX_MB` (3300)
-  is replaced (a fresh game already holds about 2.4 GB and settles near 2.8 GB, so the limit is 3300). Scenarios run in groups by player count: two players, then
+  is replaced (a fresh game already holds about 2.4 GB and settles near 2.8 GB, so the limit is 3300). The longest go first. Scenarios run in groups by player count: two players, then
   one (the second game waits in the pool), then three, which reuse the same
   games (on 8 GB the third lives in zram swap). Rig games are the first the kernel kills when memory runs out. `--cold` boots every scenario afresh; use it when
   a failure might come from state left behind, and add `FRESH = True` to a
@@ -265,12 +281,11 @@ files are read-only until you `chmod -R u+rwX` them.
   `menus_by_mouse_720p` and `menus_by_controller`, and look at their pictures in
   `<rig>/screenshots/mouse/`.
 - `MT_RIG_PHASES=1` prints each scenario's setup and connect time and each
-  game's memory, and why a pooled game was replaced. The engine's own
-  `--fps` option does not speed runs up much (two games share the CPU) and
-  breaks the festival scenarios: keep 60.
+  game's memory, and why a pooled game was replaced.
 - Each scenario file defines `NAME`, `TAGS` (its area: `night`, `wallet`,
   `items`, `mines`, `farmhand`, `clock`, `menu`, `progress`, `scene`, `sync`,
   `smoke`, `unit`, `spike`, `fuzz`, `full`), optional `QUICK = True` (in the quick tier),
+  optional `FPS = 60` (see above),
   `PLAYERS`, optional `SETUP = "farm"`, optional `MODES`, optional `HOSTING` (settings to host with, for example
   `{"wallet": "separate", "mines": False}`; the default shares both), optional
   `CUSTOMIZE = True` (new farmhands get the character-creation screen; it is

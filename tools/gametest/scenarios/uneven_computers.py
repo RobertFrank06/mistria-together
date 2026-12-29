@@ -8,6 +8,7 @@ from gametest.scenarios.spike_lag import walk
 NAME = "uneven_computers"
 TAGS = ("sync",)
 PLAYERS = 2
+FPS = 60
 SETUP = "farm"
 CASES = [("both quick", 0, 0, 0), ("the farmhand's slow", 0, 25, 0), ("the host's slow", 25, 0, 0), ("the farmhand's up and down", 0, 22, 12),
          ("both very slow", 40, 40, 0)]

@@ -1,7 +1,7 @@
 """Both players enter every place there is, and every tenth mine floor (see _full.py)."""
 import time
 
-from gametest import Failure, expect, expect_same_world, settle, until
+from gametest import Failure, cmd_all, expect, expect_same_world, settle, until
 from gametest.scenarios._full import TAGS, free, go  # noqa: F401
 
 NAME = "full_places"
@@ -21,10 +21,16 @@ haydens_bedroom holt_and_noras_bedroom dells_bedroom narrows_secret beach_secret
 WILD_SOIL = ("deep_woods", "dragonsworn_glade")
 
 
-def things(g, room):
+def things(games, room):
     """What stands here, but for the secret chests, which are each player's own."""
     skip = ("treasure_chest_secret@", "soil@") if room in WILD_SOIL else ("treasure_chest_secret@",)
-    return sorted(line for line in g.cmd({"cmd": "digest", "scope": "grid"})["lines"] if not line.startswith(skip))
+    return [sorted(line for line in d["lines"] if not line.startswith(skip))
+            for d in cmd_all(games, {"cmd": "digest", "scope": "grid"})]
+
+
+def alike(games, room):
+    host, guest = things(games, room)
+    return host == guest
 
 
 def run(session):
@@ -37,8 +43,8 @@ def run(session):
         try:
             for g in session.all:
                 g.wait(lambda s: s.get("room_name") == room, f"{g.name} in {room}", 20)
-            free(session.all, 20)
-            until(lambda: things(session.host, room) == things(session.guests[0], room), f"{room} to be the same", 6)
+            free(session.all, 20, quiet=0.1)
+            until(lambda: alike(session.all, room), f"{room} to be the same", 6)
         except Failure as e:
             if any(g.proc.poll() is not None for g in session.all):
                 raise

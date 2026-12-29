@@ -6,15 +6,12 @@ from gametest import expect, expect_equal, settle, until
 from gametest.scenarios._mines import enter
 from gametest.scenarios._wallet import gold
 from gametest.scenarios.monsters_special import monsters, only, play_on
+from gametest.scenarios._ground import kinds as lying
 
 NAME = "monster_drops"
 TAGS = ("mines", "items", "wallet")
 PLAYERS = 2
 SETUP = "farm"
-
-
-def lying(g):
-    return sorted(i["item"] for i in g.cmd({"cmd": "items_near"})["items"])
 
 
 def run(session):

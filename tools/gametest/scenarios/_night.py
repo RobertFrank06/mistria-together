@@ -3,6 +3,8 @@ import time
 
 from gametest import Failure, teleport
 
+# What else to do for a game in its night, in every scenario (see _full.mechanics).
+NIGHT = {"also": None}
 HOME = {"cmd": "tp", "room": "player_home", "x": 100, "y": 100}
 
 
@@ -35,6 +37,7 @@ def finish_night(games, cal0, timeout=150, also=None):
     """Tap each summary's button as soon as it is usable until every
     calendar has moved on. Returns when all are in the host's new day. `also(g)` runs
     each round for a game still in the night."""
+    also = also or NIGHT["also"]
     deadline = time.time() + timeout
     while time.time() < deadline:
         for g in games:
@@ -45,5 +48,5 @@ def finish_night(games, cal0, timeout=150, also=None):
         if all(cal(g) != cal0 for g in games):
             wait_morning(games)
             return
-        time.sleep(0.3)
+        time.sleep(0.05)
     raise Failure(f"night did not finish: {[ (g.name, cal(g)) for g in games ]}")

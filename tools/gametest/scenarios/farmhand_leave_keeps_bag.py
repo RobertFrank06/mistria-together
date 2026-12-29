@@ -32,9 +32,12 @@ def run(session):
     join_farmhand(session, guest, "")
     expect_equal(count(guest), had + 3, "the items are there after Leave")
 
-    guest.cmd({"cmd": "give", "item": ITEM, "count": 2})
-    guest.cmd({"cmd": "quit_to_title"})
-    guest.wait(lambda s: s.get("title"), "back at the title", 60)
-    join_farmhand(session, guest, "")
-    expect_equal(count(guest), had + 5, "and after the game's own way out")
+    # At once after getting something, three times: the bag goes to the host only four times
+    # a second, and the older one there replaced the farmhand's own.
+    for i in range(1, 4):
+        guest.cmd({"cmd": "give", "item": ITEM, "count": 2})
+        guest.cmd({"cmd": "quit_to_title"})
+        guest.wait(lambda s: s.get("title"), "back at the title", 60)
+        join_farmhand(session, guest, "")
+        expect_equal(count(guest), had + 3 + 2 * i, "and after the game's own way out")
     expect_equal(guest.state()["tick_errors"], {}, "no errors")

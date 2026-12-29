@@ -2,7 +2,7 @@
 invent gold for anybody."""
 import time
 
-from gametest import expect, expect_equal
+from gametest import expect_equal
 from gametest.scenarios._night import cal, finish_night, go_home
 
 from gametest.scenarios._wallet import expect_ledger_matches

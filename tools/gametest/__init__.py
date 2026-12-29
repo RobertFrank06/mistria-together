@@ -9,6 +9,7 @@ import shutil
 import signal
 import subprocess
 import time
+from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
 REPO = Path(__file__).resolve().parent.parent.parent
@@ -36,6 +37,29 @@ os.environ["MISTRIA_TOGETHER_REPORT_DIR"] = str(RIG / f"reports{WORKER}")
 # A reused game grows by some hundred MB; past this (resident plus swapped, in
 # MB) it is replaced instead.
 MAX_GAME_MB = int(os.environ.get("MT_RIG_MAX_MB") or 3300)
+
+
+# The game's own speed, and the one for everyday runs: it counts in frames, so a night
+# takes 6 s instead of 15. The clocks of the companion and the network stay as they are.
+FPS, FAST_FPS, RUSH_FPS = 60, 240, 360
+# How often a waiting scenario looks: for the answer to a command, and at the game's state
+# (which the game writes every sixth frame).
+POLL, LOOK = 0.004, 0.03
+
+
+# Memory (GB) that a run leaves to everything else on the computer, and what two games take.
+SPARE_GB, PAIR_GB = 10, 5.5
+
+
+def disk_gb():
+    """Disk space that is free for the rig: a full disk breaks the games in odd ways."""
+    return shutil.disk_usage(RIG).free / 2**30
+
+
+def free_gb():
+    """Memory that is free or can be freed at once."""
+    with open("/proc/meminfo") as f:
+        return next(int(line.split()[1]) for line in f if line.startswith("MemAvailable:")) / 2**20
 
 
 class Failure(AssertionError):
@@ -72,7 +96,7 @@ def expect_same_world(games, where="near", radius=14, timeout=5.0):
     """All games agree on the world digest within `timeout` seconds."""
     deadline = time.time() + timeout
     while True:
-        digests = [g.cmd({"cmd": "digest", "scope": where, "radius": radius})["lines"] for g in games]
+        digests = [d["lines"] for d in cmd_all(games, {"cmd": "digest", "scope": where, "radius": radius})]
         if all(d == digests[0] for d in digests[1:]):
             expect(True, f"same world ({where}, {len(digests[0])} entries) on {[g.name for g in games]}")
             return
@@ -80,7 +104,7 @@ def expect_same_world(games, where="near", radius=14, timeout=5.0):
             for g, d in zip(games[1:], digests[1:]):
                 print(f"    diff {games[0].name} vs {g.name}: {digest_diff(digests[0], d)}")
             expect(False, f"same world ({where})")
-        time.sleep(0.5)
+        time.sleep(0.15)
 
 
 def screenshot(game, path):
@@ -174,6 +198,7 @@ class Game:
         self.proc = None
         self.companion = None
         self.customize = False
+        self.fps = FPS
         self.log_offset = 0
         self.out = RIG / f"{name}.out"
         self.companion_out = RIG / f"{name}.companion.out"
@@ -190,10 +215,17 @@ class Game:
         tail = self.name.rsplit("p", 1)[-1]
         return int(tail) if tail.isdigit() else 0
 
-    def start(self, mode="new", dev_name=None, customize=False, size=None):
+    def start(self, mode="new", dev_name=None, customize=False, size=None, fps=None):
         # A new farmhand gets the character-creation screen only in scenarios
         # that ask for it (CUSTOMIZE = True); everywhere else it costs time.
         self.customize = customize
+        self.fps = fps or self.fps
+        # Something else may have filled the memory since the run began.
+        deadline = time.time() + 60
+        while free_gb() < SPARE_GB / 2:
+            if time.time() > deadline:
+                raise Failure(f"only {free_gb():.0f} GB of memory free: no other game is started")
+            time.sleep(1)
         self.log_offset = 0
         env = dict(os.environ, MT_RIG=str(RIG), MISTRIA_TOGETHER_DEV=mode,
                    MISTRIA_TOGETHER_DEFAULT_PORT=RIG_PORT,
@@ -202,10 +234,11 @@ class Game:
                    MISTRIA_TOGETHER_DEV_NAME=dev_name or f"P{self.number}")
         if size:
             env["MT_RIG_SIZE"] = size
+        env["MT_RIG_FPS"] = str(self.fps)
         env["MISTRIA_TOGETHER_DEV_LOOK"] = str(self.number)
         self._start_companion("wb")
         self.proc = subprocess.Popen(
-            [str(RIG_SH), "run", self.name], env=env,
+            ["nice", "-n", "10", str(RIG_SH), "run", self.name], env=env,
             stdout=open(self.out, "wb"), stderr=subprocess.STDOUT, start_new_session=True)
 
     def stop(self):
@@ -246,7 +279,7 @@ class Game:
             if st.get("in_world") and time.time() - asked > 4:
                 self.cmd({"cmd": "quit_to_title"})
                 asked = time.time()
-            time.sleep(0.25)
+            time.sleep(LOOK)
         os.killpg(self.companion.pid, signal.SIGTERM)
         self.companion.wait(timeout=10)
         shutil.rmtree(self.data / "saves", ignore_errors=True)
@@ -334,11 +367,11 @@ class Game:
     # -- observation -----------------------------------------------------
     def state(self):
         path = self.ipc / "dev_state.json"
-        for _ in range(5):
+        for _ in range(17):
             try:
                 return json.loads(path.read_text())
             except (OSError, ValueError):
-                time.sleep(0.1)
+                time.sleep(LOOK)
         return {}
 
     def wait(self, predicate, what, timeout=20):
@@ -349,7 +382,7 @@ class Game:
             st = self.state()
             if predicate(st):
                 return st
-            time.sleep(0.1)
+            time.sleep(LOOK)
         raise Failure(f"{self.name}: timed out after {timeout}s waiting for {what}")
 
     def log(self):
@@ -363,12 +396,19 @@ class Game:
 
     def cmd(self, command, timeout=20):
         """Send a dev command, wait for its result, return `value`."""
+        return self.answer(self.send(command), command, timeout)
+
+    def send(self, command):
+        """Send a dev command without waiting; `answer` takes the number returned."""
         n = self.seq
         self.seq += 1
         self.ipc.mkdir(parents=True, exist_ok=True)
         tmp = self.ipc / "dev_cmd.tmp"
         tmp.write_text(json.dumps(command))
         os.replace(tmp, self.ipc / f"dev_cmd_{n}.json")
+        return n
+
+    def answer(self, n, command, timeout=20):
         res_path = self.ipc / f"dev_res_{n}.json"
         deadline = time.time() + timeout
         while time.time() < deadline:
@@ -376,16 +416,22 @@ class Game:
                 try:
                     res = json.loads(res_path.read_text())
                 except ValueError:
-                    time.sleep(0.02)
+                    time.sleep(POLL)
                     continue
                 if not res.get("ok"):
                     raise Failure(f"{self.name}: command {command} failed: {res.get('error')}")
                 return res.get("value")
-            time.sleep(0.02)
+            time.sleep(POLL)
         raise Failure(f"{self.name}: command {command} timed out after {timeout}s")
 
 
-def until(predicate, what, timeout=20, step=0.1):
+def cmd_all(games, command, timeout=20):
+    """The same command for every game, all at the same time: their answers in order."""
+    sent = [(g, g.send(command)) for g in games]
+    return [g.answer(n, command, timeout) for g, n in sent]
+
+
+def until(predicate, what, timeout=20, step=LOOK):
     """Poll `predicate()` until it is true: a wait on the real state instead of
     a fixed sleep. Raises Failure naming `what` after `timeout` seconds."""
     deadline = time.time() + timeout
@@ -483,7 +529,7 @@ def settle(game, timeout=30):
             except Failure:
                 pass
             last_try = time.time() + 1
-        time.sleep(0.1)
+        time.sleep(LOOK)
     raise Failure(f"{game.name}: timed out after {timeout}s waiting for free to play")
 
 
@@ -529,9 +575,9 @@ class Pool:
     def __init__(self):
         self.games = {}
 
-    def take(self, name, customize):
+    def take(self, name, customize, fps):
         game = self.games.pop(name, None)
-        if game is not None and (not game.alive() or game.customize != customize
+        if game is not None and (not game.alive() or game.customize != customize or game.fps != fps
                                  or game.memory_mb() > MAX_GAME_MB):
             if os.environ.get("MT_RIG_PHASES"):
                 print(f"    note: new {name}: alive {game.alive()}, {game.memory_mb():.0f} MB", flush=True)
@@ -570,7 +616,7 @@ def expect_no_tick_errors(games):
             raise AssertionError(f"{g.name}: steps of the mod failed: {errors} (see its log)")
 
 
-def run_scenario(module, players, keep=False, timeout=90, pool=None):
+def run_scenario(module, players, keep=False, timeout=90, pool=None, fps=FPS):
     """Start fresh instances, run one scenario, always clean up. Returns
     True (pass), False (fail) or "skip" (nothing could be tested)."""
     if not COMPANION.exists():
@@ -606,19 +652,24 @@ def run_scenario(module, players, keep=False, timeout=90, pool=None):
         else:
             g.wait(lambda s: s.get("in_world"), "in_world", timeout)
     print(f"== {name}", flush=True)
+    def reuse(game_name, mode):
+        g = pool.take(game_name, customize, fps) if pool else None
+        if g is not None:
+            try:
+                g.reset(mode)
+            except (Failure, OSError, subprocess.TimeoutExpired) as e:
+                print(f"    note: could not reuse {game_name} ({e}); booting a new one")
+                g.stop()
+                g = None
+        return g
     try:
-        for game_name, mode in zip(names, modes):
-            g = pool.take(game_name, customize) if pool else None
+        with ThreadPoolExecutor() as at_once:
+            pooled = list(at_once.map(reuse, names, modes))
+        for g, game_name, mode in zip(pooled, names, modes):
             if g is not None:
                 games.append(g)
-                try:
-                    g.reset(mode)
-                    warm += 1
-                    continue
-                except (Failure, OSError, subprocess.TimeoutExpired) as e:
-                    print(f"    note: could not reuse {game_name} ({e}); booting a new one")
-                    games.pop()
-                    g.stop()
+                warm += 1
+                continue
             # Three games booting at once can run an 8 GB machine out of
             # memory (the kernel kills one): with three or more, the
             # previous new game finishes booting first.
@@ -627,7 +678,7 @@ def run_scenario(module, players, keep=False, timeout=90, pool=None):
             g = Game(game_name)
             games.append(g)
             g.wipe()
-            g.start(mode, customize=customize, size=getattr(module, "SIZE", None))
+            g.start(mode, customize=customize, size=getattr(module, "SIZE", None), fps=fps)
         for g, mode in zip(games, modes):
             ready(g, mode)
         if getattr(module, "SETUP", None) == "farm":
@@ -665,6 +716,13 @@ def run_scenario(module, players, keep=False, timeout=90, pool=None):
     PHASES.clear()
     print(f"== {name}: {word} ({time.time() - started:.0f}s{', warm' if warm else ''})", flush=True)
     return ok
+
+
+class SharedSession(Session):
+    """Players who are together already, for a scenario played after another on the same farm."""
+
+    def connect(self, addr="127.0.0.1", timeout=40):
+        expect(all(g.state().get("online") for g in self.all), f"still connected: {[g.name for g in self.all]}")
 
 
 def save_failure(name, games):

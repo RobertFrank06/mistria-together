@@ -7,7 +7,7 @@ import random
 import re
 import time
 
-from gametest import Failure, expect, expect_same_world, settle, until
+from gametest import Failure, expect, expect_same_world, settle
 from gametest.scenarios._night import cal, finish_night, go_home
 from gametest.scenarios._wallet import gold
 

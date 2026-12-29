@@ -4,15 +4,12 @@ holds back incoming world changes to make the conflict certain."""
 import time
 
 from gametest import expect, expect_same_world
+from gametest.scenarios._live import lines
 
 NAME = "live_conflict"
 TAGS = ("sync",)
 PLAYERS = 3
 SETUP = "farm"
-
-
-def lines(game):
-    return game.cmd({"cmd": "digest", "scope": "near", "radius": 14})["lines"]
 
 
 def at(game, x, y):

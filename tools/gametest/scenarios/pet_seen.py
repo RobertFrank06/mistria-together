@@ -1,7 +1,7 @@
 """The pet is the host's, and the farmhand sees it beside the host: the host's
 pose carries the pet's position and sprite (`px` `py` `ps` `pi`), which the
 farmhand's game draws (it has no pet object of its own; MECHANICS.md, Pet)."""
-from gametest import FARM_ROOM, FARM_X, FARM_Y, expect, settle, teleport, until
+from gametest import expect, settle, until
 from gametest.scenarios._night import cal, finish_night, go_home
 
 NAME = "pet_seen"

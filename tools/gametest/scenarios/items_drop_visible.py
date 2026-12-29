@@ -1,6 +1,4 @@
 """An item a guest drops is on the ground for the host too."""
-import time
-
 from gametest import expect, until
 
 NAME = "items_drop_visible"

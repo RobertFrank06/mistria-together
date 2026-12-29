@@ -1,30 +1,12 @@
 """V16: applying somebody else's change must not swallow a change this player
 made nearby (or on the same soil block) that the scan has not reported yet."""
 from gametest import expect, until
+from gametest.scenarios._live import objects, present
 
 NAME = "live_change_next_to_remote"
 TAGS = ("sync",)
 PLAYERS = 2
 SETUP = "farm"
-
-
-def lines(game):
-    return game.cmd({"cmd": "digest", "scope": "near", "radius": 14})["lines"]
-
-
-def present(game, x, y):
-    return any(l.split("#")[0].endswith(f"@{x},{y}") for l in lines(game))
-
-
-def objects(game):
-    """(x, y) of the objects near the player."""
-    out = []
-    for line in lines(game):
-        head = line.split("#")[0]
-        if not head.startswith("soil@"):
-            x, y = head.split("@")[1].split(",")
-            out.append((int(x), int(y)))
-    return out
 
 
 def take_pair(free):

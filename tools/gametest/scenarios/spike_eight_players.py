@@ -6,15 +6,12 @@ import time
 
 from gametest import FARM_X, FARM_Y, expect, expect_equal, expect_same_world, until
 from gametest.scenarios._night import cal, finish_night, go_home
+from gametest.scenarios._ground import near
 
 NAME = "spike_eight_players"
 TAGS = ("spike",)
 PLAYERS = 8
 SETUP = "farm"
-
-
-def near(g):
-    return g.cmd({"cmd": "items_near"})["items"]
 
 
 def run(session):

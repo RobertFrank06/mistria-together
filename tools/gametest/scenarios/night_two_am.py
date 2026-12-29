@@ -1,6 +1,4 @@
 """At 2:00 everyone passes out and the night runs after each summary."""
-import time
-
 from gametest import expect
 from gametest.scenarios._night import cal, finish_night, go_home
 

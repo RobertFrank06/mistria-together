@@ -623,6 +623,9 @@ function mt_farm_save_leaving() {
         if (MIST.is_running() || ANCHOR.get_menu(Menu.Eod) != undefined || ARI.end_of_day_status != undefined) { return false; }
         ARI.save_position = player_wake_position();
         save_game(exact_save_path(Game.unique_identifier, false));
+        // What was just picked up too: the next join takes the bag the host has.
+        mt_bag_send();
+        mt_ipc_flush();
         mt_log("saved the farmhand");
         return true;
     } catch (_e) {

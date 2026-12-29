@@ -5,7 +5,7 @@ shake a ready tree at the same moment: still only 10 coins should come out
 (docs/MECHANICS.md, "Tesserae Tree")."""
 import time
 
-from gametest import expect, expect_equal, until
+from gametest import expect, until
 
 NAME = "tesserae_shared"
 TAGS = ("sync", "items")

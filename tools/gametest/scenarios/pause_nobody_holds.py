@@ -7,6 +7,7 @@ from gametest import expect
 NAME = "pause_nobody_holds"
 TAGS = ("menu", "clock")
 PLAYERS = 2
+FPS = 60     # it looks before the pause is let go, which is counted in frames
 SETUP = "farm"
 
 

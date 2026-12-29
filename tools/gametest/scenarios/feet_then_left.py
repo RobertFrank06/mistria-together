@@ -2,15 +2,13 @@
 Who leaves before that leaves it for everyone (found by week_together: only the game
 of the one who left it still had it)."""
 from gametest import expect_equal, settle, until
+from gametest.scenarios._ground import kinds
 
 NAME = "feet_then_left"
 TAGS = ("items",)
 PLAYERS = 2
+FPS = 60
 SETUP = "farm"
-
-
-def kinds(g):
-    return sorted(i["item"] for i in g.cmd({"cmd": "items_near"})["items"])
 
 
 def run(session):

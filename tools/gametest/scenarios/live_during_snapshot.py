@@ -4,34 +4,12 @@ import time
 
 from gametest import (FARM_ROOM, FARM_X, FARM_Y, dismiss_customization, expect, expect_same_world,
                       teleport, until)
+from gametest.scenarios._live import objects, present, sync
 
 NAME = "live_during_snapshot"
 TAGS = ("sync",)
 PLAYERS = 2
 SETUP = "farm"
-
-
-def sync(game):
-    return game.state().get("sync") or {}
-
-
-def lines(game):
-    return game.cmd({"cmd": "digest", "scope": "near", "radius": 14})["lines"]
-
-
-def present(game, x, y):
-    return any(l.split("#")[0].endswith(f"@{x},{y}") for l in lines(game))
-
-
-def objects(game):
-    """(x, y) of the objects near the player."""
-    out = []
-    for line in lines(game):
-        head = line.split("#")[0]
-        if not head.startswith("soil@"):
-            x, y = head.split("@")[1].split(",")
-            out.append((int(x), int(y)))
-    return out
 
 
 def run(session):

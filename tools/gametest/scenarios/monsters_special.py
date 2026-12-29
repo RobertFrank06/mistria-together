@@ -9,6 +9,7 @@ from gametest.scenarios._mines import enter
 NAME = "monsters_special"
 TAGS = ("mines",)
 PLAYERS = 2
+FPS = 60     # a spirit's picture keeps real time: at a faster game it winds up too long, and the game crashes
 SETUP = "farm"
 
 

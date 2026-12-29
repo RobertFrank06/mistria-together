@@ -2,8 +2,6 @@
 the pose carries `fg` and the other game gives the caster's copy the glow the
 caster's own game shows (`par.blend`), and picture-only flame puffs leave it. Cast in a room with nothing to burn, so
 no item popups interrupt. The glow ends with the spell."""
-import time
-
 from gametest import expect, until
 
 NAME = "fire_glow_seen"

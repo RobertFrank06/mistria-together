@@ -5,16 +5,13 @@ import json
 import time
 
 from gametest import expect, until
+from gametest.scenarios._menu import page
 
 NAME = "menu_pages_open"
 TAGS = ("menu",)
 QUICK = True
 PLAYERS = 2
 MODES = ["new", "title"]
-
-
-def page(g):
-    return g.cmd({"cmd": "ui_page"})
 
 
 def wait_page(g, pid, timeout=5):

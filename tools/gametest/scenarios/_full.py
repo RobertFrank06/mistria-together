@@ -1,11 +1,13 @@
 """The whole game with two players, in chapters that run side by side:
-`tools/gametest.py run --tag full --jobs 6`. Nothing is walked or waited for: each chapter
+`tools/gametest.py run --rush`. Nothing is walked or waited for: each chapter
 jumps to its part with the game's own functions, the players take turns, and after each
 step both games must agree. Scenes are skipped, so what happens inside one is not looked at."""
+import importlib
 import time
 
-from gametest import FARM_X, FARM_Y, Failure, expect, expect_same_world, settle, until
-from gametest.scenarios._night import cal, finish_night, go_home
+from gametest import (FARM_ROOM, FARM_X, FARM_Y, FPS, LOOK, Failure, SharedSession, Skip, expect, expect_no_tick_errors,
+                      expect_same_world, until, wait_arrived)
+from gametest.scenarios._night import NIGHT, cal, finish_night, go_home
 from gametest.scenarios._wallet import gold
 
 TAGS = ("full",)
@@ -15,27 +17,29 @@ def st(g):
     return g.cmd({"cmd": "story_state"})
 
 
-def free(games, timeout=40):
+def free(games, timeout=40, quiet=0.25):
     """Skip and close whatever waits for the players, until all are free to play."""
     deadline = time.time() + timeout
-    calm = 0
+    calm = time.time()
     while time.time() < deadline:
         busy = False
         for g in games:
             s = g.state()
-            if st(g)["running"]:
+            if s.get("scene"):
                 g.cmd({"cmd": "scene_skip"})
                 busy = True
-            elif g.cmd({"cmd": "textbox_next"})["open"]:
+            elif s.get("text"):
+                g.cmd({"cmd": "textbox_next"})
                 busy = True
             elif s.get("paused") or s.get("traveling") or not s.get("in_world"):
                 if s.get("paused"):
                     g.cmd({"cmd": "popup_close"})
                 busy = True
-        calm = 0 if busy else calm + 1
-        if calm > 1:
+        if busy:
+            calm = time.time()
+        elif time.time() - calm > quiet:     # the other game may only be about to follow
             return
-        time.sleep(0.15)
+        time.sleep(LOOK)
     raise Failure(f"still busy: {[(g.name, st(g)['running'], g.cmd({'cmd': 'ui_page'})) for g in games]}")
 
 
@@ -64,19 +68,22 @@ def same(games, what, timeout=15):
 def play(games, scene):
     """The first of `games` comes to a scene; both see it."""
     games[0].cmd({"cmd": "scene_play", "id": scene})
-    until(lambda: any(st(g)["running"] for g in games) or all(scene in st(g)["seen"] for g in games), f"{scene} to start", 15)
+    until(lambda: any(g.state().get("scene") for g in games) or all(scene in st(g)["seen"] for g in games), f"{scene} to start", 15)
     deadline = time.time() + 40
-    while not all(scene in st(g)["seen"] for g in games):
+    while True:
+        waiting = [g.state() for g in games]
+        if not any(s.get("scene") for s in waiting) and all(scene in st(g)["seen"] for g in games):
+            break
         if time.time() > deadline:
             raise Failure(f"{scene} did not play for both: {[(g.name, st(g)['running'], st(g)['due'], scene in st(g)['seen']) for g in games]}")
-        for g in games:
-            if st(g)["running"]:
+        for g, s in zip(games, waiting):
+            if s.get("scene"):
                 g.cmd({"cmd": "scene_skip"})
-            else:
+            elif s.get("text"):
                 g.cmd({"cmd": "textbox_next"})
-                if g.state().get("paused"):
-                    g.cmd({"cmd": "popup_close"})
-        time.sleep(0.15)
+            elif s.get("paused"):
+                g.cmd({"cmd": "popup_close"})
+        time.sleep(LOOK)
     free(games)
 
 
@@ -123,10 +130,7 @@ def chapter(session, steps):
             play(games, step)
         same(games, str(step))
         print(f"    {time.time() - t:4.1f} s  {games[0].name}: {step}")
-    for g in session.all:
-        g.cmd({"cmd": "tp", "room": "farm", "x": 800, "y": 800})
-        settle(g, 60)
-    free(session.all)
+    go(session.all, "farm", FARM_X, FARM_Y)
     expect_same_world(session.all, "grid", timeout=15)
     print(f"    {len(steps)} steps in {time.time() - began:.0f} s")
 
@@ -138,12 +142,17 @@ def go(games, room, x, y, timeout=60):
         for g in games:
             if g.state().get("room_name") != room:
                 g.cmd({"cmd": "tp", "room": room, "x": x, "y": y, "aside": True})
-        time.sleep(0.3)
+        time.sleep(0.05)
         free(games, timeout)
         if all(g.state().get("room_name") == room for g in games):
             return
         if time.time() > deadline:
             raise Failure(f"not in {room}: {[(g.name, g.state().get('room_name')) for g in games]}")
+
+
+def skip_night_scene(g):
+    if g.state().get("scene") not in (None, "", "sleep", "mt_sleep"):
+        g.cmd({"cmd": "scene_skip"})
 
 
 def night(session, day=None):
@@ -152,17 +161,13 @@ def night(session, day=None):
         for g in session.all:
             g.cmd({"cmd": "calendar", "day": day})
         until(lambda: cal(session.host) == cal(session.guests[0]) == day * 86400, f"day {day} for both", 15)
-        time.sleep(1.2)
+        time.sleep(0.5)
     go_home(session.all)
     free(session.all)
     c0 = cal(session.host)
     for g in session.all:
         g.cmd({"cmd": "bed", "action": "sleep"})
-
-    def skip(g):
-        if g.state().get("in_world") and st(g)["running"] not in ("", "sleep", "mt_sleep"):
-            g.cmd({"cmd": "scene_skip"})
-    finish_night(session.all, c0, 90, also=skip)
+    finish_night(session.all, c0, 90, also=skip_night_scene)
     free(session.all, 90)
     expect(cal(session.host) == cal(session.guests[0]) == c0 + 86400, f"day {c0 // 86400 + 1} for both")
 
@@ -183,10 +188,83 @@ def seasons(session, nights):
                 g.cmd({"cmd": "water", "x": x, "y": y})
             g.cmd({"cmd": "bin_put", "count": 2})
         night(session, day)
-        for room, x, y in (("farm", FARM_X, FARM_Y), ("town", 1000, 1300), ("farm", FARM_X, FARM_Y)):
-            go(session.all, room, x, y)
+        go(session.all, "farm", FARM_X, FARM_Y)
         expect_same_world(session.all, "grid", timeout=15)
+        go(session.all, "town", 1000, 1300)
         same(session.all, f"day {day + 1}")
         host, guest = session.all
         facts = [(g.cmd({"cmd": "weather_now"})["w"], g.cmd({"cmd": "calendar"}), gold(g)) for g in (host, guest)]
         expect(facts[0] == facts[1], f"day {cal(host) // 86400}: weather, date and gold ({facts})")
+
+
+def tidy(games):
+    """Both players free, at the farm's spot with empty bags, in the morning."""
+    for g in games:
+        g.cmd({"cmd": "tidy"})
+    free(games, 15)
+    host = games[0]
+    for g in games:
+        g.log_offset = g.out.stat().st_size
+        g.cmd({"cmd": "tp", "room": FARM_ROOM, "x": FARM_X, "y": FARM_Y}, timeout=45)
+    for g in games:
+        wait_arrived(g, 10)
+
+    def clear():
+        host.cmd({"cmd": "items_gone"})
+        for g in games:
+            g.cmd({"cmd": "items_clear"})
+        return not any(g.cmd({"cmd": "items_near"})["items"] for g in games)
+    until(clear, "the ground to be clear", 10, 0.2)
+    for g in games:
+        g.cmd({"cmd": "tidy"})      # what was picked up on the way
+    if not 7 * 3600 < (host.state().get("clk") or 0) < 15 * 3600:
+        host.cmd({"cmd": "clock", "set": 8 * 3600})
+
+
+class Quicker:
+    """`time` for scenarios whose games run faster than usual: a fixed wait is a third as
+    long, which is still more time in the game than it was written for."""
+
+    def __getattr__(self, name):
+        return getattr(time, name)
+
+    @staticmethod
+    def sleep(seconds):
+        time.sleep(max(seconds / 3, min(seconds, 0.4)))
+
+
+def mechanics(session, names):
+    """The scenarios `names`, one after the other on one farm, always in this order. One that
+    fails does not stop the others, as long as both players can still play."""
+    session.connect()
+    tidy(session.all)
+    failed = []
+    for name in names:
+        t = time.time()
+        module = importlib.import_module(f"gametest.scenarios.{name}")
+        clock = getattr(module, "time", None)
+        try:
+            NIGHT["also"] = skip_night_scene
+            if clock and session.host.fps >= 4 * FPS:
+                module.time = Quicker()
+            module.run(SharedSession(session.all, True, session.hosting))
+            expect_no_tick_errors(session.all)
+            if name == names[-1] and not all(g.state().get("online") for g in session.all):
+                break       # it ended the session on purpose, so nothing can come after it
+            tidy(session.all)
+            expect_same_world(session.all, "grid", timeout=6)
+        except Skip as e:
+            print(f"    SKIP {name}: {e}")
+        except Exception as e:
+            print(f"    FAILED in {name}: {type(e).__name__}: {e}")
+            failed.append(name)
+            try:
+                tidy(session.all)
+            except Exception as gone:
+                raise Failure(f"no way on after {name}: {gone} (failed: {failed})")
+        finally:
+            NIGHT["also"] = None
+            if clock:
+                module.time = clock
+        print(f"    {time.time() - t:4.1f} s  {name}")
+    expect(not failed, f"every mechanic works ({failed})")

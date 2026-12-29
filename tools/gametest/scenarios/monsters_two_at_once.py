@@ -1,7 +1,5 @@
 """Two monsters of one kind killed in the same frame (a bomb, a wide swing)
 are both gone for the other player."""
-import time
-
 from gametest import Skip, expect_equal, settle, until
 from gametest.scenarios._mines import enter
 

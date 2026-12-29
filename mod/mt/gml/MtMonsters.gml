@@ -63,6 +63,12 @@ function mt_monsters_rest_fn() { return false; }
 function mt_monsters_rest(_e) {
     if (_e[$ "rest"] == true) { return; }
     var _in = _e.inst;
+    // While paused the game holds the picture still and keeps its speed here. Give it back
+    // first: a state that ends sets the speed itself (a spirit's teleport, which stops it).
+    if (_in.image_speed_backup != undefined) {
+        _in.image_speed = _in.image_speed_backup;
+        _in.image_speed_backup = undefined;
+    }
     // Back to its first state: leaving an attack takes the attack's own things away.
     _in.fsm.change_state_instant(0);
     _e.fn = { nt: _in.fsm.new_tick, st: _in.fsm.step, es: _in.fsm.end_step, ae: _in.fsm.anim_end };
@@ -70,9 +76,7 @@ function mt_monsters_rest(_e) {
     _in.fsm.step = method(_in.fsm, mt_monsters_rest_fn);
     _in.fsm.end_step = method(_in.fsm, mt_monsters_rest_fn);
     _in.fsm.anim_end = method(_in.fsm, mt_monsters_rest_fn);
-    // While paused the game holds the picture still and keeps its speed here.
-    _e.spd = _in.image_speed_backup ?? _in.image_speed;
-    _in.image_speed_backup = undefined;
+    _e.spd = _in.image_speed;
     _in.image_speed = 0;
     _e.rest = true;
 }

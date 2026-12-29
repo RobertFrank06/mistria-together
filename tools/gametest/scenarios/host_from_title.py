@@ -5,19 +5,11 @@ import json
 import time
 
 from gametest import expect, until
+from gametest.scenarios._menu import wait_page
 
 NAME = "host_from_title"
 TAGS = ("menu",)
 PLAYERS = 1
-
-
-def page(g):
-    return g.cmd({"cmd": "ui_page"})
-
-
-def wait_page(g, pid, timeout=8):
-    until(lambda: page(g)["id"] == pid, f"page {pid}", timeout)
-    return page(g)
 
 
 def run(session):

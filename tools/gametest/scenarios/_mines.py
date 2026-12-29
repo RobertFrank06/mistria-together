@@ -1,10 +1,9 @@
 """Helpers for the mine scenarios."""
-from gametest import Failure
+import time
 
 
 def enter(session, floors, timeout=90):
     session.host.cmd({"cmd": "mines", "on": True})
-    import time
     for g in session.all:
         g.wait(lambda s: (s.get("progress") or {}).get("mines"), "mines setting known", 20)
     time.sleep(1)

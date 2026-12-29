@@ -4,7 +4,7 @@ message carries the picture (`dp`) and the receiver points at its own entry
 (MECHANICS.md, date photos). The farmhand has a photo the host does not. A real
 photo only goes on a wall, so the test points an apiary at the photo: the
 message path is the same."""
-from gametest import FARM_ROOM, expect, expect_equal, until
+from gametest import expect_equal, until
 
 NAME = "date_photo_shared"
 TAGS = ("items", "farmhand")

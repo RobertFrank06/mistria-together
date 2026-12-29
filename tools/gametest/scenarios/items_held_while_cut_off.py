@@ -4,6 +4,7 @@ it is back, and what the farmhand drops while cut off it can take back."""
 import time
 
 from gametest import expect, expect_equal, until
+from gametest.scenarios._ground import near
 
 NAME = "items_held_while_cut_off"
 TAGS = ("items", "farmhand")
@@ -11,8 +12,8 @@ PLAYERS = 2
 SETUP = "farm"
 
 
-def near(g):
-    return g.cmd({"cmd": "items_near"})["items"]
+def turnips(g):
+    return g.cmd({"cmd": "inv_count"})["count"]
 
 
 def run(session):
@@ -41,10 +42,13 @@ def run(session):
     until(lambda: guest.cmd({"cmd": "popup_close"})["closed"], "the first-turnip note", 10)
     until(lambda: not guest.state()["paused"], "the note to close", 10)
 
+    # Back at a distance: next to the item it would be picked up at once.
+    guest.cmd({"cmd": "pos", "x": home["x"], "y": home["y"]})
+    had = turnips(guest)
     guest.cmd({"cmd": "session_join", "addr": "127.0.0.1"})
     guest.wait(lambda s: (s.get("sync") or {}).get("adopted"), "back on the farm", 60)
     until(lambda: near(guest), "the item to lie there again", 20)
     item = near(guest)[0]
     guest.cmd({"cmd": "pos", "x": item["x"], "y": item["y"]})
     until(lambda: not near(guest) and not near(host), "the item to be picked up, for both", 10)
-    expect(True, "picked up once, gone for both")
+    expect_equal(turnips(guest), had + 1, "picked up once, gone for both")

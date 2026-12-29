@@ -8,6 +8,7 @@ from gametest.lagproxy import LagProxy
 NAME = "lag_slow_join"
 TAGS = ("sync",)
 PLAYERS = 2
+FPS = 60
 SETUP = "farm"
 
 

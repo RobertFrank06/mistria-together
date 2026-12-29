@@ -1,6 +1,4 @@
 """The deepest mine floor reached is shared."""
-import time
-
 from gametest import expect_equal
 
 NAME = "progress_mine_depth"

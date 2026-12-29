@@ -21,6 +21,7 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import gametest as gt  # noqa: E402
 import gametest.scenarios as scen_pkg  # noqa: E402
+from gametest import selection  # noqa: E402
 
 
 def load_all():
@@ -44,17 +45,22 @@ def select(scenarios, a):
     return names
 
 
+def speed(module, a):
+    """The frame rate a scenario runs at: `--fps`, unless it asks for the game's own."""
+    return min(a.fps, getattr(module, "FPS", a.fps))
+
+
 def run_one(scenarios, n, a, pool):
     """Run one scenario in this process, with retries. Returns True, False or "skip"."""
-    ok = gt.run_scenario(scenarios[n], a.players, a.keep, a.timeout, pool)
+    ok = gt.run_scenario(scenarios[n], a.players, a.keep, a.timeout, pool, speed(scenarios[n], a))
     for attempt in range(a.retries):
         if ok:
             break
-        # A failed scenario's games were stopped, so a retry boots new ones.
+        # A failed scenario's games were stopped, so a retry boots new ones, at the game's own speed.
         print(f"== {n}: failed, retrying (attempt {attempt + 2} of {a.retries + 1})")
-        ok = gt.run_scenario(scenarios[n], a.players, a.keep, a.timeout, pool)
+        ok = gt.run_scenario(scenarios[n], a.players, a.keep, a.timeout, pool, gt.FPS)
         if ok:
-            print(f"== {n}: PASSED ON RETRY (a flaky scenario, or a slow start)")
+            print(f"== {n}: PASSED ON RETRY (a flaky scenario, a slow start, or one that needs FPS = {gt.FPS})")
     return ok
 
 
@@ -98,7 +104,7 @@ def run_parallel(names, a):
 
     def worker(slot):
         cmd = [sys.executable, "-u", str(Path(__file__).resolve()), "worker",
-               "--retries", str(a.retries), "--timeout", str(a.timeout), "--players", str(a.players)]
+               "--retries", str(a.retries), "--timeout", str(a.timeout), "--players", str(a.players), "--fps", str(a.fps)]
         for flag in ("keep", "cold"):
             if getattr(a, flag):
                 cmd.append(f"--{flag}")
@@ -138,92 +144,6 @@ def run_parallel(names, a):
     for n in queue:
         results[n] = (False, 0.0, 0, 0)
     return results
-
-
-# Which scenario tags cover a source file (run --changed). Files not listed
-# only get the quick tier.
-COVERS = {
-    "MtMoney.gml": ("wallet",),
-    "MtFarm.gml": ("farmhand",),
-    "MtBag.gml": ("farmhand", "items"),
-    "MtNight.gml": ("night",),
-    "MtWorld.gml": ("clock", "scene", "progress"),
-    "MtSync.gml": ("sync", "scene"),
-    "MtItems.gml": ("items",),
-    "MtMines.gml": ("mines",),
-    "MtMonsters.gml": ("mines",),
-    "MtStory.gml": ("progress", "scene"),
-    "MtCouple.gml": ("night", "progress"),
-    "MtProgress.gml": ("progress",),
-    "MtRanch.gml": ("progress",),
-    "MtPlayers.gml": ("scene", "smoke"),
-    "MtMenu.gml": ("menu",),
-    "MtScreen.gml": ("menu",),
-    "MtUi.gml": ("menu",),
-    "MtNet.gml": ("sync", "smoke"),
-    "MtIpc.gml": ("sync", "smoke"),
-    "MtBoot.gml": ("smoke", "menu"),
-    "client.rs": ("sync", "farmhand"),
-    "steam.rs": ("menu",),
-    "hub.rs": ("sync", "farmhand"),
-    "blob.rs": ("sync",),
-    "lan.rs": ("menu",),
-    "bridge.rs": ("sync", "menu"),
-    "report.rs": ("menu",),
-    "main.rs": ("smoke", "menu"),
-    "lib.rs": ("sync", "smoke"),
-    "proto.rs": ("sync", "farmhand"),
-    "install.rs": ("menu",),
-    "paths.rs": ("menu", "farmhand"),
-    "MtDev.gml": ("smoke", "sync"),
-}
-
-
-def changed_files(base):
-    git = ["git", "-C", str(gt.REPO)]
-    out = subprocess.run(git + ["diff", "--name-only", base], capture_output=True, text=True, check=True).stdout
-    out += subprocess.run(git + ["ls-files", "--others", "--exclude-standard"],
-                          capture_output=True, text=True, check=True).stdout
-    return sorted(set(out.split()))
-
-
-def affected(scenarios, base):
-    """Scenarios worth running for the changes since `base`: the quick tier,
-    changed scenario files, and the areas the changed sources cover."""
-    tags, names = set(), set()
-    files = changed_files(base)
-    by_module = {m.__name__.rsplit(".", 1)[-1]: n for n, m in scenarios.items()}
-    for f in files:
-        path = Path(f)
-        tags.update(COVERS.get(path.name, ()))
-        if path.parent.name == "scenarios" and path.stem in by_module:
-            names.add(by_module[path.stem])
-    if not any(f.startswith(("mod/", "companion/", "tools/gametest", "tools/rig")) for f in files):
-        return names
-    for n, m in scenarios.items():
-        if not getattr(m, "MANUAL", False) and (getattr(m, "QUICK", False)
-                                                 or tags.intersection(getattr(m, "TAGS", ()))):
-            names.add(n)
-    return names
-
-
-def code_key():
-    """The code a scenario tests: the mod, the companion, the rig and the game."""
-    h = hashlib.sha256()
-    files = [gt.REPO / "Cargo.lock", gt.REPO / "companion/Cargo.toml", gt.REPO / "tools/rig.sh"]
-    for folder, kind in (("mod", "*"), ("companion/src", "*.rs"), ("tools/gametest", "*.py")):
-        files += [f for f in (gt.REPO / folder).rglob(kind) if f.is_file() and f.parent.name != "scenarios"]
-    # Helpers shared by scenarios.
-    files += (gt.REPO / "tools/gametest/scenarios").glob("_*.py")
-    for f in sorted(files):
-        h.update(str(f.relative_to(gt.REPO)).encode() + b"\0" + f.read_bytes())
-    game = gt.RIG / "home/.local/share/Steam/steamapps/common/Fields of Mistria/assets.bak.zip"
-    h.update(str(game.stat().st_size if game.exists() else 0).encode())
-    return h.hexdigest()
-
-
-def scenario_key(module, code):
-    return hashlib.sha256(code.encode() + Path(module.__file__).read_bytes()).hexdigest()
 
 
 def install_key():
@@ -294,6 +214,9 @@ def main():
         p.add_argument("--retries", type=int, default=1,
                        help="run a failed scenario again this many times (default 1): the rig is "
                             "timing-sensitive and a real failure fails every attempt")
+        p.add_argument("--fps", type=int, default=0,
+                       help=f"how fast the games run: {gt.FPS} is the game's own speed (use it before a release); "
+                            f"default {gt.FAST_FPS} if there are five processor threads for every two jobs")
     r.add_argument("--no-install", action="store_true")
     r.add_argument("--reinstall", action="store_true", help="install even if nothing changed")
     r.add_argument("--jobs", "-j", type=int, default=1,
@@ -309,7 +232,24 @@ def main():
     r.add_argument("--list", action="store_true", help="show what would run, and stop")
     r.add_argument("--shuffle", type=int, metavar="SEED",
                    help="random order within each group of warm games, to find state one scenario leaves for the next")
+    r.add_argument("--rush", action="store_true",
+                   help="the whole game and its mechanics in the shortest time: --tag full, as many at a time "
+                        "as this computer takes, six times the game's speed, nothing tried again")
     a = ap.parse_args()
+    if getattr(a, "rush", False):
+        a.tag, a.retries = ["full"], 0
+        a.jobs = max(1, min(7, (os.cpu_count() or 1) * 7 // 20))
+        a.fps = a.fps or gt.RUSH_FPS
+    if a.what == "run" and gt.disk_gb() < 2:
+        print(f"only {gt.disk_gb():.1f} GB of disk free: the games could not save")
+        return 1
+    if getattr(a, "jobs", 1) > 1:
+        room = max(1, int((gt.free_gb() - gt.SPARE_GB) / gt.PAIR_GB))
+        if room < a.jobs:
+            print(f"{gt.free_gb():.0f} GB of memory free: {room} at a time instead of {a.jobs}")
+            a.jobs = room
+    if a.what != "list" and not a.fps:
+        a.fps = gt.FAST_FPS if (os.cpu_count() or 1) >= 2.5 * getattr(a, "jobs", 1) else gt.FPS
 
     scenarios = load_all()
     if a.what == "list":
@@ -332,13 +272,15 @@ def main():
     if a.failed:
         names = [n for n in json.loads(last_failed.read_text()) if n in scenarios] if last_failed.exists() else []
     if a.changed:
-        wanted = affected(scenarios, a.changed)
+        wanted = selection.affected(scenarios, a.changed)
         names = [n for n in names if n in wanted]
-    code, done_file = code_key(), gt.RIG / "passed.json"
-    keys = {n: scenario_key(scenarios[n], code) for n in names}
+    done_file, times_file = gt.RIG / "passed.json", gt.RIG / "seconds.json"
+    keys = selection.keys(scenarios, names)
     if a.missing:
         done = json.loads(done_file.read_text()) if done_file.exists() else {}
-        left = [n for n in names if done.get(n) != keys[n]]
+        # A pass at a slower, truer speed counts for a faster run too.
+        left = [n for n in names if not (isinstance(done.get(n), list) and done[n][0] == keys[n]
+                                         and done[n][1] <= speed(scenarios[n], a))]
         print(f"{len(names) - len(left)} of {len(names)} have already passed with this code")
         names = left
     order = {}
@@ -350,10 +292,12 @@ def main():
     # Scenarios with the same number of players share warm games. One-player
     # scenarios run after the two-player ones (both games boot together at the
     # start instead of the second after a one-player scenario) and before the
-    # three-player ones; the pool keeps the second game meanwhile.
-    names.sort(key=lambda n: (getattr(scenarios[n], "FRESH", False), getattr(scenarios[n], "CUSTOMIZE", False),
+    # three-player ones; the pool keeps the second game meanwhile. In each group the
+    # longest go first, so that no worker is left alone with one at the end.
+    times = json.loads(times_file.read_text()) if times_file.exists() else {}
+    names.sort(key=lambda n: (getattr(scenarios[n], "FRESH", False), getattr(scenarios[n], "CUSTOMIZE", False), -speed(scenarios[n], a),
                               {1: 2.5}.get(getattr(scenarios[n], "PLAYERS", 2), getattr(scenarios[n], "PLAYERS", 2)),
-                              order.get(n, n) if a.shuffle is not None else n))
+                              order.get(n, n) if a.shuffle is not None else -times.get(n, 20), n))
     if a.list:
         print("\n".join(names))
         return 0
@@ -370,7 +314,7 @@ def main():
         return 2
     suite_started = time.time()
     if a.jobs > 1 and len(names) > 1:
-        print(f"running {len(names)} scenarios, {a.jobs} at a time (logs in {gt.RIG / 'logs'})")
+        print(f"running {len(names)} scenarios, {a.jobs} at a time, {a.fps} frames a second (logs in {gt.RIG / 'logs'})")
         results = run_parallel(names, a)
     else:
         results = {}
@@ -386,14 +330,16 @@ def main():
     failed = [n for n, v in results.items() if not v[0]]
     last_failed.write_text(json.dumps(failed))
     # Only if nothing was edited meanwhile.
-    if code_key() == code:
+    selection.uses.cache_clear()
+    if selection.keys(scenarios, names) == keys:
         done = json.loads(done_file.read_text()) if done_file.exists() else {}
         for n, v in results.items():
             if v[0] is True:
-                done[n] = keys[n]
+                done[n] = [keys[n], speed(scenarios[n], a)]
             elif not v[0]:
                 done.pop(n, None)
         done_file.write_text(json.dumps(done))
+    times_file.write_text(json.dumps({**times, **{n: round(v[1]) for n, v in results.items() if v[0] is True}}))
     skipped = [n for n, v in results.items() if v[0] == "skip"]
     if len(results) > 1:
         print("\nslowest scenarios:")

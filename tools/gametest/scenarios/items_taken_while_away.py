@@ -4,15 +4,12 @@ nobody took does."""
 import time
 
 from gametest import FARM_ROOM, FARM_X, FARM_Y, expect_equal, settle, teleport, until
+from gametest.scenarios._ground import kinds
 
 NAME = "items_taken_while_away"
 TAGS = ("items",)
 PLAYERS = 2
 SETUP = "farm"
-
-
-def kinds(g):
-    return sorted(i["item"] for i in g.cmd({"cmd": "items_near"})["items"])
 
 
 def away_and_back(host, guest, take):

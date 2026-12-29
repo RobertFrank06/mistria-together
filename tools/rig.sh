@@ -82,7 +82,7 @@ run)
     exec env -u SteamAppId -u SteamGameId -u SteamClientLaunch -u STEAM_RUNTIME \
         XDG_DATA_HOME="$RIG/$p" MISTRIA_TOGETHER_DEV="${MISTRIA_TOGETHER_DEV:-new}" "$@" HOME="$FAKE_HOME" \
         gamescope --backend headless -W "$W" -H "$H" -w "$W" -h "$H" -- \
-        bwrap --dev-bind / / "${hide[@]}" --die-with-parent --chdir "$GAME" -- ./FieldsOfMistria
+        bash -c 'ulimit -c 0; exec "$@"' _ bwrap --dev-bind / / "${hide[@]}" --die-with-parent --chdir "$GAME" -- ./FieldsOfMistria ${MT_RIG_FPS:+--fps "$MT_RIG_FPS"}
     ;;
 cmd)
     d="$(ipc "$2")"; mkdir -p "$d"

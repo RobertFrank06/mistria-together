@@ -1,21 +1,13 @@
 """UI: a guest's Join tab lists the host under Local within seconds; picking
 it reaches the farmhand step, and Create farmhand joins."""
 from gametest import expect, until
+from gametest.scenarios._menu import page, wait_page
 
 NAME = "join_tab_lan"
 TAGS = ("menu",)
 QUICK = True
 PLAYERS = 2
 MODES = ["new", "title"]
-
-
-def page(g):
-    return g.cmd({"cmd": "ui_page"})
-
-
-def wait_page(g, pid, timeout=8):
-    until(lambda: page(g)["id"] == pid, f"page {pid}", timeout)
-    return page(g)
 
 
 def run(session):

@@ -6,20 +6,12 @@ import signal
 import time
 
 from gametest import expect, until
+from gametest.scenarios._menu import page, wait_page
 
 NAME = "join_locked_prompt"
 TAGS = ("menu",)
 PLAYERS = 2
 MODES = ["new", "title"]
-
-
-def page(g):
-    return g.cmd({"cmd": "ui_page"})
-
-
-def wait_page(g, pid, timeout=8):
-    until(lambda: page(g)["id"] == pid, f"page {pid}", timeout)
-    return page(g)
 
 
 def choose_host(guest):

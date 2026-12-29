@@ -6,15 +6,12 @@ import signal
 import time
 
 from gametest import expect, until
+from gametest.scenarios._menu import page
 
 NAME = "menu_helper_gone"
 TAGS = ("menu",)
 PLAYERS = 1
 MODES = ["title"]
-
-
-def page(g):
-    return g.cmd({"cmd": "ui_page"})
 
 
 def run(session):

@@ -5,15 +5,12 @@ import time
 
 from gametest import FARM_ROOM, FARM_X, FARM_Y, expect_equal, settle, teleport, until
 from gametest.scenarios._night import cal, finish_night, go_home
+from gametest.scenarios._ground import near
 
 NAME = "items_kept_between_guests"
 TAGS = ("items", "night")
 PLAYERS = 2
 SETUP = "farm"
-
-
-def near(g):
-    return g.cmd({"cmd": "items_near"})["items"]
 
 
 def back_on_farm(host):

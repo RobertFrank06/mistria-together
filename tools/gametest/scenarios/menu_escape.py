@@ -1,19 +1,15 @@
 """Escape goes one page back everywhere in the Multiplayer screens, also out of
 a text input, and closes the last one."""
-import json
-
 from gametest import expect, join_farmhand, settle, until
 from gametest.scenarios._night import go_home
+from gametest.scenarios._menu import page
 
 NAME = "menu_escape"
 TAGS = ("menu",)
 QUICK = True
 PLAYERS = 2
+FPS = 60
 MODES = ["new", "title"]
-
-
-def page(g):
-    return g.cmd({"cmd": "ui_page"})
 
 
 def go(g, label, to):

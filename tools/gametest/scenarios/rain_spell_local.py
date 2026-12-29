@@ -1,7 +1,7 @@
 """X48: the host's Summon Rain cast away from the farm does not water the guest's farm."""
 import time
 
-from gametest import FARM_ROOM, FARM_X, FARM_Y, expect
+from gametest import expect
 
 NAME = "rain_spell_local"
 TAGS = ("sync",)

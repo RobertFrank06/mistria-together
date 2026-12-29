@@ -3,6 +3,7 @@
 import time
 
 from gametest import RIG, game_screenshot, until
+from gametest.scenarios._menu import page
 
 NAME = "ui_screenshots"
 TAGS = ("menu",)
@@ -15,10 +16,6 @@ OUT = RIG / "screenshots"
 def shot(g, name):
     time.sleep(1)
     print(f"    shot {name}: {game_screenshot(g, OUT / f'{name}.png')}")
-
-
-def page(g):
-    return g.cmd({"cmd": "ui_page"})
 
 
 def tap(g, label, then):

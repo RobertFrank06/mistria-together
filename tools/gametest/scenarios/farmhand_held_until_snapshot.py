@@ -13,15 +13,12 @@ import time
 
 from gametest import (FARM_ROOM, FARM_X, FARM_Y, dismiss_customization, expect, expect_same_world,
                       teleport, until)
+from gametest.scenarios._live import sync
 
 NAME = "farmhand_held_until_snapshot"
 TAGS = ("sync", "farmhand")
 PLAYERS = 2
 SETUP = "farm"
-
-
-def sync(game):
-    return game.state().get("sync") or {}
 
 
 def run(session):

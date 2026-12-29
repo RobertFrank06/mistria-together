@@ -3,15 +3,12 @@ that does not fit stays on the ground for everybody."""
 import time
 
 from gametest import expect_equal, until
+from gametest.scenarios._ground import kinds
 
 NAME = "items_bag_full"
 TAGS = ("items",)
 PLAYERS = 2
 SETUP = "farm"
-
-
-def kinds(g):
-    return sorted(i["item"] for i in g.cmd({"cmd": "items_near"})["items"])
 
 
 def run(session):

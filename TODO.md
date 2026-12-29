@@ -23,6 +23,7 @@ None known.
 - The fixes to how other players are drawn, and two of the fixes to how the world is sent, have
   no test of their own (drawing 2-6, 8, 9 and world 6, 7 of the 2026-12-27 review).
 - The test `night_perk_farmhand` fails now and then: the farmhand ends up 8 pixels beside its spot.
+- The test `secret_chest_personal` failed once: the farmhand did not get the statue within 20 s.
 
 ## Needs real computers or accounts
 
