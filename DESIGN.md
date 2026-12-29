@@ -75,7 +75,8 @@ mines) the rule is restated here in Mistria's terms.
 
 "Shared" means there is one truth, held by the host, that every player sees
 and can change. "Personal" means each player has their own and nobody else's
-game touches it.
+game touches it. When in doubt: story progress and everything of the world is
+shared (maintainer, 2026-12-29).
 
 | Shared (host-owned world) | Personal (each character) |
 | --- | --- |

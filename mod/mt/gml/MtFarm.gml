@@ -703,6 +703,8 @@ function mt_farm_tick_offline() {
         _f.offline_since = -1;
         _f.first_since = -1;
         _f.host_left = false;
+        _f.gone_next = 0;
+        _f.host_name = mt_peer_name(_rt.host_id);
         // Back: a notice that nothing is saved is no longer true.
         if (_f[$ "offline_popup"] != undefined) {
             try { if (ANCHOR.get_menu(Menu.Popup) == _f.offline_popup) { _f.offline_popup.close(); } } catch (_ep) {}
@@ -729,7 +731,10 @@ function mt_farm_tick_offline() {
     if (_rt.online) { _f.offline_since = -1; return; }      // back, waiting for the world
     if (_f.offline_since < 0) { _f.offline_since = _rt.frame; }
     if (!_f.host_left && _rt.frame - _f.offline_since < 30 * 60) { return; }
-    mt_farm_offline_popup(_rt.link_alive ? "The host is gone. Nothing you do now is saved." : mt_farm_helper_text(), true);
+    // Closed by the host: nothing to wait for. If they host again meanwhile, the game is
+    // back on the farm and the popup closes by itself.
+    if (_f.host_left && _rt.link_alive) { mt_farm_offline_popup(string(_f[$ "host_name"] ?? "The host") + " closed the farm. You can join again when they are back.", false, true); }
+    else { mt_farm_offline_popup(_rt.link_alive ? "The farm cannot be reached. Nothing you do now is saved." : mt_farm_helper_text(), true); }
     _f.gone_next = _rt.frame + 2 * 60 * 60;     // ask again after two minutes of waiting
 }
 
@@ -737,17 +742,16 @@ function mt_farm_helper_text() {
     return "The Mistria Together helper on this computer stopped. It starts again by itself; if not, run its installer. Nothing you do now is saved.";
 }
 
-function mt_farm_offline_popup(_text, _can_wait) {
+function mt_farm_offline_popup(_text, _can_wait, _can_return = _can_wait) {
     var _f = mt_farm_state();
     _f.gone_shown += 1;
     mt_log("offline notice: " + _text);
     try {
-        var _p = mt_menu_text_popup(mt_menu_text("Multiplayer"), mt_menu_text(_text));
         // The first button is what Escape does.
-        if (_can_wait) { _p.create_button(mt_menu_text("Keep waiting"), mt_farm_keep_waiting); }
-        _p.create_button(mt_menu_text("Back to title"), mt_farm_back_to_title);
-        _p.spawn();
-        _f.offline_popup = _can_wait ? _p : undefined;
+        var _buttons = [["Main menu", mt_farm_back_to_title]];
+        if (_can_wait) { array_insert(_buttons, 0, ["Keep waiting", mt_farm_keep_waiting]); }
+        var _p = mt_popup("connection_lost", _can_return ? "Connection lost" : "Multiplayer", _text, _buttons);
+        _f.offline_popup = _can_return ? _p : undefined;
     } catch (_e) {
         mmapi_warn_rate_limited("mt_farm_offline", MT_MOD, "could not show the offline notice: " + string(_e));
     }

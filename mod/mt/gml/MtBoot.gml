@@ -197,6 +197,7 @@ function mt_tick() {
     if (_in_world) { try { mt_farm_wrap_exit(); } catch (_e) { mt_tick_error("farm_exit", _e); } }
     try { mt_farm_tick_offline(); } catch (_e) { mt_tick_error("farm_offline", _e); }
     if (_in_world) {
+        try { mt_map_tick(); } catch (_e) { mt_tick_error("map", _e); }
         try { mt_journal_tick(); } catch (_e) { mt_tick_error("journal", _e); }
         try { mt_screen_tick_errors(); } catch (_e) { mt_tick_error("screen", _e); }
     }

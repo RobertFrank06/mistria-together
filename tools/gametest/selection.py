@@ -22,6 +22,7 @@ COVERS = {
     "MtFarm.gml": ("farmhand",),
     "MtBag.gml": ("farmhand", "items"),
     "MtNight.gml": ("night",),
+    "MtMap.gml": ("menu",),
     "MtWorld.gml": ("clock", "scene", "progress"),
     "MtSync.gml": ("sync", "scene"),
     "MtItems.gml": ("items",),

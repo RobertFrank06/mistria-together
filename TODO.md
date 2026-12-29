@@ -37,12 +37,9 @@ None known.
 - Steam installed as Flatpak or Snap: probably does not work.
 - How much of the processor the mod uses on Windows.
 
-## Decide first
+## Later
 
-- After the host quit on purpose: still offer "Keep waiting", or only "Back to title"?
-- Town repairs: every player has the quest, but the donation box is shared. Share the quest too?
-- Show the other players on the map?
-- Let the host kick a player?
+- The host can kick a player.
 
 ## Stays as it is
 

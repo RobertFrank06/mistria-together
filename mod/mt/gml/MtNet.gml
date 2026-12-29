@@ -88,7 +88,7 @@ function mt_net_reset(_reason) {
         var _farm = mt_farm_state();
         if (_farm.was_joined && !_farm.host_left && _rt[$ "menu_mode"] != "off" && _reason != "left the game") {
             mt_ui_toast("Connection lost, trying again. The farm is out of reach until then.");
-        } else {
+        } else if (!_farm.was_joined || !_farm.host_left) {     // else a popup says it
             mt_ui_toast(_reason == "companion stopped" ? "The Mistria Together helper stopped: run its installer to play together again." : "Disconnected: " + string(_reason));
         }
     }

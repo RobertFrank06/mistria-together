@@ -82,6 +82,7 @@ The day ends when everyone is in bed, and two of you fit in one. You can also ma
 - A story scene plays for everyone, each with their own character. If you are in the mines, yours plays when you come out.
 - Only the host can upgrade the house, and remove or rename buildings.
 - The pet is the host's, but everyone can pet it.
+- The map in the journal shows where the others are.
 - If the host closes the game without sleeping, that day is lost, as in a solo game.
 
 ## More

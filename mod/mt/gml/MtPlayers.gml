@@ -531,6 +531,7 @@ function mt_players_on_pose(_peer, _d) {
     while (array_length(_buf) > 120) { array_delete(_buf, 0, 1); }
     _peer.last_s = _s;
     _peer.last_pose_frame = __mt_rt().frame;
+    mt_map_note(_peer);
 }
 
 function mt_players_create_ghost(_peer) {

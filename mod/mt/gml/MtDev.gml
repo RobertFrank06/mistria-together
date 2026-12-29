@@ -2278,6 +2278,13 @@ function mt_dev_run(_cmd) {
             // Host: every outgoing snapshot carries one location no guest can load (N7).
             mt_sync_state().dev_corrupt = (_cmd[$ "on"] == false) ? undefined : string_to_location_id(_cmd[$ "room"] ?? "farm");
             break;
+        case "map":
+            // The open map: its page, and the other players on it. `page` turns to another.
+            var _mpm = ANCHOR.get_menu(Menu.Map);
+            if (_mpm != undefined && is_string(_cmd[$ "page"])) { _mpm.select_location(string_to_location_id(_cmd.page)); }
+            _val = { open: _mpm != undefined, page: _mpm == undefined ? "" : location_id_to_string(_mpm.selected_location_id),
+                here: _mpm == undefined ? [] : (_mpm[$ "mt_here"] ?? []) };
+            break;
         case "offline_notice":
             var _of = mt_farm_state();
             _val = { shown: _of.gone_shown, popup: ANCHOR.get_menu(Menu.Popup) != undefined, load_failed: _of.load_failed, host_left: _of.host_left, was_joined: _of.was_joined };
