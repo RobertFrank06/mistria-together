@@ -16,12 +16,38 @@ function mt_ranch_scan(_was, _now) {
     for (var _i = 0; _i < array_length(_names); _i++) {
         if (_was[$ _names[_i]] != undefined) { continue; }
         var _a = find_animal(real(_names[_i]), true);
+        mt_ranch_unsold(_names[_i]);
         if (_a != undefined) { mt_send(_to, { t: "aa", w: _now[$ _names[_i]], a: _a.serialize() }); }
     }
     var _old = struct_get_names(_was);
     for (var _k = 0; _k < array_length(_old); _k++) {
-        if (_now[$ _old[_k]] == undefined) { mt_send(_to, { t: "ar", i: real(_old[_k]) }); }
+        if (_now[$ _old[_k]] != undefined) { continue; }
+        mt_send(_to, { t: "ar", i: real(_old[_k]) });
+        mt_ranch_sold(real(_old[_k]), -1);
     }
+    // What this player would get for each, for one that was sold already (`ax`).
+    var _p = mt_progress_state();
+    if (mt_is_host()) { return; }
+    if (_p[$ "worth"] == undefined) { _p.worth = {}; }
+    for (var _w = 0; _w < array_length(_names); _w++) {
+        var _wa = find_animal(real(_names[_w]), true);
+        if (_wa != undefined) { _p.worth[$ _names[_w]] = _wa.sell_value(); }
+    }
+}
+
+// A new animal can get the number of one that was sold.
+function mt_ranch_unsold(_idx) {
+    var _sold = mt_progress_state()[$ "sold"];
+    if (_sold != undefined) { struct_remove(_sold, string(_idx)); }
+}
+
+// Host: who sold an animal first. True if that was somebody else than `_who`.
+function mt_ranch_sold(_idx, _who) {
+    var _p = mt_progress_state();
+    if (_p[$ "sold"] == undefined) { _p.sold = {}; }
+    var _first = _p.sold[$ string(_idx)];
+    if (_first == undefined) { _p.sold[$ string(_idx)] = _who; return false; }
+    return _first != _who;
 }
 
 function mt_ranch_stable(_dyn) {
@@ -40,6 +66,7 @@ function mt_ranch_add(_w, _data) {
     if (_w != -1 && (_stable == undefined || _stable.availability() <= 0)) { return false; }
     var _a = new PlayerAnimal(string_to_animal_kind(_data.kind), _data.variant, string_to_sex(_data.sex));
     _a.deserialize(_data);
+    mt_ranch_unsold(_a.idx);
     if (_w == -1) { DAYCARE.push(_a); } else { _stable.register(_a); }
     var _p = mt_progress_state();
     if (_p[$ "places"] != undefined) { _p.places[$ string(_a.idx)] = _w; }
@@ -243,9 +270,21 @@ function mt_ranch_decor_scan() {
     for (var _i = 0; _i < array_length(_rooms); _i++) {
         var _r = _rooms[_i];
         if (_p.decor[$ _r] != undefined && json_stringify(_p.decor[$ _r]) == json_stringify(_now[$ _r])) { continue; }
+        mt_ranch_decor_note(_r, -1);
         mt_send(mt_is_host() ? MT_TO_ALL : MT_TO_HOST, { t: "de", r: _r, w: _now[$ _r].w, f: _now[$ _r].f });
     }
     _p.decor = _now;
+}
+
+// Host: who changed this room last. Whether that was somebody else than `_who` a
+// moment ago, whose change is then still on its way to them.
+function mt_ranch_decor_note(_room, _who) {
+    var _p = mt_progress_state();
+    if (_p[$ "decor_by"] == undefined) { _p.decor_by = {}; }
+    var _was = _p.decor_by[$ _room];
+    var _now = __mt_rt().frame;
+    _p.decor_by[$ _room] = { who: _who, at: _now };
+    return _was != undefined && _was.who != _who && _now - _was.at < 300;
 }
 
 function mt_ranch_decor_apply(_d) {
@@ -318,10 +357,25 @@ function mt_ranch_on_message(_peer, _t, _d) {
                 break;
             case "ar":
                 if (!is_numeric(_d[$ "i"])) { return; }
+                var _gone = find_animal(_d.i, true) == undefined;
                 mt_ranch_remove(_d.i);
-                if (_host) { mt_ranch_pass_on(_peer.id, _d); }
+                if (!_host) { break; }
+                // The host sold it itself, not told yet.
+                if (_gone) { mt_ranch_sold(_d.i, -1); }
+                if (mt_ranch_sold(_d.i, _peer.id)) { mt_send(_peer.id, { t: "ax", i: _d.i, s: 1 }); break; }
+                mt_ranch_pass_on(_peer.id, _d);
                 break;
             case "ax":
+                if (_host) { break; }
+                if (_d[$ "s"] == 1) {
+                    // Somebody sold it a moment before: it is paid once.
+                    var _worth = (mt_progress_state()[$ "worth"] ?? {})[$ string(_d[$ "i"])];
+                    if (_worth == undefined) { break; }
+                    struct_remove(mt_progress_state().worth, string(_d.i));
+                    ARI.modify_gold(-min(_worth, ARI.gold));
+                    mt_ui_toast("That animal was sold already: the gold for it counts once");
+                    break;
+                }
                 // Somebody else took the last place: the animal goes back to the shop.
                 var _back = _host ? undefined : mt_ranch_remove(_d[$ "i"]);
                 if (_back != undefined) {
@@ -331,7 +385,12 @@ function mt_ranch_on_message(_peer, _t, _d) {
                 break;
             case "tf": mt_ranch_trough_heard(_peer, _d); break;
             case "de":
-                if (mt_ranch_decor_apply(_d) && _host) { mt_ranch_pass_on(_peer.id, _d); }
+                // Not looked at yet: what the host itself just did goes out first.
+                if (_host) { mt_ranch_decor_scan(); }
+                if (!mt_ranch_decor_apply(_d) || !_host) { break; }
+                // Two at once: the last one the host heard counts for everybody.
+                if (mt_ranch_decor_note(_d.r, _peer.id)) { mt_send(MT_TO_ALL, _d); }
+                else { mt_ranch_pass_on(_peer.id, _d); }
                 break;
         }
     } catch (_e) {

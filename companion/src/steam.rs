@@ -611,7 +611,7 @@ impl Steam {
         .unwrap_or_default()
     }
 
-    /// Who is here already may stay, also when only invited friends may come in.
+    /// These may come in also when only invited friends may.
     pub fn keep(&self, players: Vec<u64>) {
         self.with(|s| s.invited.lock().unwrap().extend(players));
     }
@@ -669,7 +669,59 @@ struct Door {
     farm: Option<Farm>,
     invite_only: bool,
     invites: Vec<u64>,
+    /// Who may come to a farm for invited friends. Kept here and in a file: Steam may
+    /// close and this program start anew while the farm stays open.
+    invited: HashSet<u64>,
+    /// The game's number for the session the invitations belong to.
+    session: f64,
     tunnel: Option<Arc<Tunnel>>,
+}
+
+#[derive(Default, serde::Serialize, serde::Deserialize)]
+struct Invited {
+    session: f64,
+    players: HashSet<u64>,
+}
+
+fn invited_file() -> Option<PathBuf> {
+    crate::install::install_dir()
+        .ok()
+        .map(|d| d.join("invited.json"))
+}
+
+impl Door {
+    fn keep_invited(&self) {
+        if !ENABLED.load(Ordering::Relaxed) {
+            return;
+        }
+        let list = Invited {
+            session: self.session,
+            players: self.invited.clone(),
+        };
+        if let (Some(path), Ok(text)) = (invited_file(), serde_json::to_string(&list)) {
+            if let Err(e) = std::fs::write(path, text) {
+                log!("steam: could not note who is invited: {e}");
+            }
+        }
+    }
+
+    fn hosting(&mut self, session: f64, invite_only: bool) {
+        self.invite_only = invite_only;
+        if self.session == session {
+            return;
+        }
+        self.session = session;
+        if self.farm.is_none() {
+            // Another farm, or this program started anew beside an open one.
+            self.invited = invited_file()
+                .and_then(|p| std::fs::read_to_string(p).ok())
+                .and_then(|t| serde_json::from_str::<Invited>(&t).ok())
+                .filter(|l| l.session == session)
+                .map(|l| l.players)
+                .unwrap_or_default();
+        }
+        self.keep_invited();
+    }
 }
 
 /// Only the player's own background companion uses Steam: never a test, a
@@ -690,9 +742,19 @@ pub fn enable() {
 /// What the session wants from Steam now.
 pub fn want(game: bool, farm: Option<Farm>) {
     door(|d| {
+        // Closed by the player, not by a game that froze for a moment.
+        if game && d.farm.is_some() && farm.is_none() {
+            d.invited.clear();
+            d.keep_invited();
+        }
         d.game = game;
         d.farm = farm;
     });
+}
+
+/// The game hosts: the number of its session, and whether only invited friends may join.
+pub fn hosting(session: f64, invite_only: bool) {
+    door(|d| d.hosting(session, invite_only));
 }
 
 /// Who may join: every friend, or only the invited ones.
@@ -702,7 +764,11 @@ pub fn invite_only(only: bool) {
 
 pub fn invite(addr: &str) {
     if let Some(id) = parse_address(addr) {
-        door(|d| d.invites.push(id));
+        door(|d| {
+            d.invites.push(id);
+            d.invited.insert(id);
+            d.keep_invited();
+        });
     }
 }
 
@@ -904,8 +970,13 @@ pub async fn run(published: crate::bridge::SharedPublished) {
                 }
             );
             if farm.as_ref().is_some_and(|(_, only)| *only) && shown.is_some() {
-                steam.keep(tunnel.guests());
+                // Who is here already may stay.
+                door(|d| {
+                    d.invited.extend(tunnel.guests());
+                    d.keep_invited();
+                });
             }
+            steam.keep(door(|d| d.invited.iter().copied().collect()));
             steam.set_farm(
                 farm.as_ref().map(|(f, _)| f.name.as_str()),
                 farm.as_ref().is_some_and(|(f, _)| f.locked),

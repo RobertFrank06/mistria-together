@@ -125,7 +125,7 @@ function mt_dev_reset(_cmd) {
 
     // Everything the mod keeps per run. What stays: hook and hotkey
     // registrations, the ipc folder and the title button.
-    var _modules = ["farm", "money", "sync", "items", "bag", "arrive", "arrive_loc", "dev_no_step", "night", "mines", "progress", "story", "couple", "lying", "woke_side", "wed_ours", "naming", "mp",
+    var _modules = ["farm", "money", "sync", "items", "bag", "arrive", "arrive_loc", "dev_no_step", "night", "mines", "progress", "story", "couple", "lying", "woke_side", "wed_ours", "wed_name", "naming", "mp",
         "session_password", "host_setup", "host_new", "join_addr", "ui_page", "ui_input", "menu_opening",
         "host_error_shown", "session_asked", "flush_fail", "dev_fail_writes", "dev_fail_control", "control_wait", "dev_hold_apply", "dev_corrupt_batch", "dev_apply_throws", "dev_tick_throws", "tick_errors", "dev_ghost_draw_fails", "dev_chest_wait", "game_wake", "dev_lan", "dev_steam", "dev_people", "dev_fade", "dev_update", "dev_update_by_hand", "update_told", "steam_join_seen", "join_after", "beat_at", "beat_last", "session_access", "dev_esc", "text_escaped", "pending_join", "pending_friend_addr", "dev_keys", "dev_gv", "dev_mods", "mine_keep", "arena_won", "heard_frame", "batch_tries", "pose_all_frame", "money_seq", "tree_got", "rank_owed", "rank_got", "dev_lose_tree", "dev_lose_rank", "dev_slow", "dev_menu", "pause_left", "herd", "seal_owed"];
     for (var _m = 0; _m < array_length(_modules); _m++) {
@@ -791,6 +791,21 @@ function mt_dev_run(_cmd) {
                 _bkv.deserialize(_bkb.inv);
                 _val.n += _bkv.item_id_quantity(string_to_item_id(_cmd.item));
             }
+            break;
+        case "bag_unplaced":
+            // The host's bag came, but was not put in place yet: an empty bag meanwhile.
+            mt_bag_state().wait = mt_bag_pack();
+            mt_bag_state().ok = false;
+            for (var _bui = 0; _bui < ARI.inventory.size(); _bui++) { ARI.inventory.slot(_bui).drain(); }
+            mt_bag_reset();
+            break;
+        case "same_game_again":
+            // The first other player's game comes back under number 77, the old connection
+            // not known to be gone.
+            var _sga = mt_peer(__mt_rt().peer_ids[0]);
+            mt_net_dispatch_system("join", { id: 77, name: _sga.name });
+            mt_net_dispatch(77, { t: "hi", name: _sga.name, fh: _sga.fhkey, run: _cmd[$ "run"] ?? mt_money_state().peer_run[$ string(_sga.id)] });
+            _val = { ids: __mt_rt().peer_ids, ready: struct_get_names(mt_night_state().ready) };
             break;
         case "bag_state":
             _val = mt_bag_state();
@@ -1852,7 +1867,7 @@ function mt_dev_run(_cmd) {
             for (var _ia = 0; _ia < array_length(_alli); _ia++) {
                 var _io = _alli[_ia];
                 var _iom = mt_items_state().meta[$ _gids[$ string(_io.id)] ?? ""];
-                array_push(_val.items, { gid: _gids[$ string(_io.id)] ?? "", o: _iom == undefined ? 0 : (_iom[$ "o"] ?? 0), x: _io.x, y: _io.y, item: item_id_to_string(_io.item_id) });
+                array_push(_val.items, { gid: _gids[$ string(_io.id)] ?? "", o: _iom == undefined ? 0 : (_iom[$ "o"] ?? 0), x: _io.x, y: _io.y, item: item_id_to_string(_io.item_id), n: _io.items.count() });
             }
             break;
         case "pickup_nearest":
@@ -1900,6 +1915,11 @@ function mt_dev_run(_cmd) {
             break;
         case "menu_is_open":
             _val = { open: ANCHOR.get_menu(_cmd[$ "name"] == "daycare" ? Menu.Daycare : Menu.Adoption) != undefined };
+            break;
+        case "chest_take":
+            // Out of the chest at x, y into the bag, as with its menu.
+            GRID.node_parent[mt_dev_object_cell(_cmd.x, _cmd.y)].inventory.remove(string_to_item_id(_cmd.item), _cmd.count);
+            ARI.give_item(string_to_item_id(_cmd.item), _cmd.count, false, false, false);
             break;
         case "chest_close":
             var _sm = ANCHOR.get_menu(Menu.Storage);
@@ -2056,6 +2076,9 @@ function mt_dev_run(_cmd) {
             // `name`: the naming popup's Confirm. `where`: hold the child or lay it in the cradle.
             if (_cmd[$ "name"] == true && ANCHOR.get_menu(Menu.Popup) != undefined) { ANCHOR.tap_node(ANCHOR.get_menu(Menu.Popup).buttons.first()); }
             if (_cmd[$ "where"] != undefined) { ARI.children[0].set_location(_cmd.where == "me" ? ChildLocation.WithAri : ChildLocation.InCradle); }
+            // `ask`: propose to this player, wherever they are. `carry`: the couple's child is with "a" or "b".
+            if (_cmd[$ "ask"] != undefined) { mt_couple_ask(_cmd.ask); }
+            if (_cmd[$ "carry"] != undefined) { mt_couple_list()[0].k = mt_kids_read([{ i: 0, n: "Kim", t: 0, b: CALENDAR.time, w: _cmd.carry }]); mt_couple_tell(); }
             _val.calendar = ANCHOR.get_menu(Menu.Calendar) != undefined;
             if (_cmd[$ "close"] == true && _val.calendar) { ANCHOR.get_menu(Menu.Calendar).close(); }
             _val.naming = __mt_rt()[$ "naming"] != undefined;

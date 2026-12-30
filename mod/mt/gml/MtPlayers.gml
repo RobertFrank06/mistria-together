@@ -418,6 +418,7 @@ function mt_players_on_hello(_peer, _d) {
     if (is_string(_d[$ "name"])) { _peer.name = string_copy(_d.name, 1, 32); }
     if (is_string(_d[$ "farm"])) { _peer.farm = string_copy(_d.farm, 1, 64); }
     if (_peer.id == __mt_rt().host_id && is_string(_d[$ "fid"]) && _d.fid != "") { mt_farm_check_host(_d.fid, _d[$ "hk"]); }
+    mt_net_back_again(_peer, _d[$ "run"]);
     mt_money_on_hello(_peer, _d);
     try { mt_players_check_versions(_peer, _d); } catch (_ev) { mmapi_warn_rate_limited("mt_versions", MT_MOD, "version check failed: " + string(_ev)); }
     if (is_string(_d[$ "fh"])) { _peer.fhkey = string_copy(_d.fh, 1, 40); }

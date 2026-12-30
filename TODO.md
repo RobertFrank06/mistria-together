@@ -13,11 +13,6 @@ None known.
   0.1 s, each morning and when a building is done.
 - Starting the game again while an update is going in, without the line in Steam's launch
   options: the game may start with half of it.
-- On Windows the helper does not find a Steam folder with letters outside English in its name.
-- With "invited only", a friend who was invited needs a new invitation after the host's helper or
-  Steam was restarted.
-- Two players who sell the same animal in the same moment are both paid.
-- Something put into a chest in the moment the other player breaks it is lost.
 
 ## Not tested yet
 

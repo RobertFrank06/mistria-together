@@ -372,6 +372,13 @@ function mt_mines_tick() {
     try { mt_mines_arena_tick(); } catch (_ea) { mmapi_warn_rate_limited("mt_mines_arena", MT_MOD, "mine fight: " + string(_ea)); }
     try { mt_mines_monsters_tick(); } catch (_em) { mmapi_warn_rate_limited("mt_mines_monsters", MT_MOD, "monster kills: " + string(_em)); }
     try { mt_monsters_tick(); } catch (_eo) { mmapi_warn_rate_limited("mt_monsters", MT_MOD, "monsters together: " + string(_eo)); }
+    // Back after a lost connection on the very floor: what the others did there meanwhile
+    // is in no world the host sends.
+    if (!mt_sync_state().adopted) { _m.floor_asked = false; }
+    else if (mt_is_guest() && _m[$ "floor_asked"] == false) {
+        _m.floor_asked = true;
+        if (GRID != undefined && GRID.location_id == LocationId.Dungeon && mt_mines_here()) { mt_send(MT_TO_HOST, { t: "mq", f: mt_mines_room() }); }
+    }
     if (array_length(_m.pending) > 0) { mt_mines_apply_pending(); }
     var _cs = _m[$ "chest_seed_until"];
     if (_cs != undefined) {

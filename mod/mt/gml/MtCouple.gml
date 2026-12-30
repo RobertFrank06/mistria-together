@@ -70,11 +70,12 @@ function mt_couple_id(_key) {
 function mt_couple_engage(_ida, _idb) {
     var _a = mt_couple_key(_ida);
     var _b = mt_couple_key(_idb);
-    if (_a == "" || _b == "" || _a == _b || mt_couple_of(_a) != undefined || mt_couple_of(_b) != undefined) { return; }
+    if (_a == "" || _b == "" || _a == _b || mt_couple_of(_a) != undefined || mt_couple_of(_b) != undefined) { return false; }
     var _me = __mt_rt().self_id;
     array_push(mt_couple_list(), { a: _a, b: _b, an: _ida == _me ? string(ARI.name) : mt_peer_name(_ida), bn: _idb == _me ? string(ARI.name) : mt_peer_name(_idb),
         d: -1, m: 0, due: -1, k: [] });
     mt_couple_tell();
+    return true;
 }
 
 function mt_couple_part(_id) {
@@ -155,9 +156,12 @@ function mt_couple_ask(_id) {
 
 function mt_couple_answer(_id, _yes) {
     if (!_yes) { mt_send(_id, { t: "cq", k: "no" }); return; }
-    if (mt_is_host()) { mt_couple_engage(_id, __mt_rt().self_id); }
+    if (mt_is_host()) { if (!mt_couple_engage(_id, __mt_rt().self_id)) { mt_couple_too_late(); } }
     else { mt_send(MT_TO_HOST, { t: "cq", k: "yes", w: _id }); }
 }
+
+// The one who asked has left, or somebody else said yes first.
+function mt_couple_too_late() { mt_ui_toast("Too late: one of you is engaged already, or has left"); }
 
 function mt_couple_is_mate(_id) {
     var _c = mt_couple_of(mt_couple_key(0));
@@ -204,10 +208,13 @@ function mt_couple_on_message(_peer, _t, _d) {
             if (mt_is_host() && is_numeric(_d[$ "d"])) { mt_couple_set_day(mt_couple_key(_peer.id), _d.d); }
             break;
         case "wed":
-            if (mt_is_host()) { mt_couple_wed(mt_couple_key(_peer.id)); }
+            if (mt_is_host()) { mt_couple_wed(mt_couple_key(_peer.id), is_numeric(_d[$ "d"]) && abs(_d.d - CALENDAR.time) <= days(1) ? _d.d : CALENDAR.time); }
             break;
         case "look":
-            if (is_struct(_d[$ "l"]) && is_array(_d.l[$ "assets"])) { mt_couple_state().dress = _d.l; }
+            if (is_struct(_d[$ "l"]) && is_array(_d.l[$ "assets"])) {
+                mt_couple_state().dress = _d.l;
+                mt_couple_state().dress_from = _peer.id;
+            }
             break;
         case "child":
             if (!mt_couple_is_mate(_peer.id)) { break; }
@@ -228,9 +235,10 @@ function mt_couple_on_message(_peer, _t, _d) {
             break;
         case "yes":
             // Only the host is told; `w` = who asked.
-            if (mt_is_host() && is_numeric(_d[$ "w"])) { mt_couple_engage(_d.w, _peer.id); }
+            if (mt_is_host() && is_numeric(_d[$ "w"]) && !mt_couple_engage(_d.w, _peer.id)) { mt_send(_peer.id, { t: "cq", k: "no", w: 2 }); }
             break;
         case "no":
+            if (_d[$ "w"] == 2) { mt_couple_too_late(); break; }
             if (mt_couple_state().asked == _peer.id || mt_couple_is_mate(_peer.id)) { mt_ui_toast(mt_peer_name(_peer.id) + (_d[$ "w"] == 1 ? " cannot answer right now" : " said no")); }
             mt_couple_state().asked = undefined;
             break;
@@ -280,7 +288,6 @@ function mt_couple_end(_unused = 0) {
 
 function mt_couple_tick() {
     var _rt = __mt_rt();
-    mt_couple_scene_tick();
     if (!_rt.online || !mt_in_world()) { return; }
     var _s = mt_couple_state();
     // The kiss is over (its animation has no end of its own).
@@ -380,11 +387,12 @@ function mt_couple_set_day(_key, _day) {
     mt_couple_tell();
 }
 
-function mt_couple_wed(_key) {
+// `_day`: of the game that plays it. The host may still be at the summary, the day before.
+function mt_couple_wed(_key, _day = CALENDAR.time) {
     var _c = mt_couple_of(_key);
     if (_c == undefined || _c.m == 1) { return; }
     _c.m = 1;
-    _c.d = CALENDAR.time;       // the anniversary
+    _c.d = _day;        // the anniversary
     mt_couple_tell();
 }
 
@@ -392,19 +400,26 @@ function mt_couple_wed(_key) {
 // here) is tomorrow; a child that is due is announced to the one who names it.
 function mt_couple_host_days() {
     var _s = mt_couple_state();
-    if (_s[$ "day"] != CALENDAR.time) { _s.day = CALENDAR.time; _s.day_seconds = 0; }
+    if (_s[$ "day"] != CALENDAR.time) { _s.day = CALENDAR.time; _s.day_seconds = 0; _s.wed_from = 0; }
     if (MIST.is_running() || ANCHOR.get_menu(Menu.Eod) != undefined) { return; }
     _s.day_seconds += 1;
     var _l = mt_couple_list();
     for (var _i = 0; _i < array_length(_l); _i++) {
         var _c = _l[_i];
-        if (_c.m != 1 && _c.d >= 0 && _c.d <= CALENDAR.time && _s.day_seconds > 45) { _c.d = CALENDAR.time + days(1); mt_couple_tell(); }
+        // They may take their time at the summary.
+        if (_c.m != 1 && _c.d >= 0 && _c.d <= CALENDAR.time && (mt_couple_at_summary(_c.a) || mt_couple_at_summary(_c.b))) { _s.wed_from = _s.day_seconds; }
+        if (_c.m != 1 && _c.d >= 0 && _c.d <= CALENDAR.time && _s.day_seconds - _s.wed_from > 45) { _c.d = CALENDAR.time + days(1); mt_couple_tell(); }
         if (_c.due >= 0 && _c.due <= CALENDAR.time && _s.day_seconds % 15 == 5) {
             var _who = mt_couple_id(_c.a);
             if (_who == undefined || mt_couple_id(_c.b) == undefined) { continue; }
             if (_who == __mt_rt().self_id) { mt_kids_name(); } else { mt_send(_who, { t: "cq", k: "born" }); }
         }
     }
+}
+
+function mt_couple_at_summary(_key) {
+    var _p = mt_peer(mt_couple_id(_key) ?? -1);
+    return _p != undefined && _p[$ "loc"] == "";
 }
 
 // The wedding day in the game's calendar, summary and weather. Not in the save:
@@ -436,29 +451,38 @@ function mt_couple_request_scene(_scene) {
         _s.wed_day = CALENDAR.time;
         _s.partner = _id;
         _s.dressed = 0;
-        _s.dress = undefined;
+        // The other one may have been quicker: their clothes are here already.
+        if (_s[$ "dress_from"] != _id) { _s.dress = undefined; }
+        __mt_rt().wed_name = mt_peer_name(_id);
         mt_log("the wedding with player " + string(_id));
         _scene = "mt_wedding";
     }
     return MIST.__mt_request(_scene);
 }
 
+// Also without a connection, and after one that was lost, when nothing is known of the
+// other one any more: the scene waits for `mt_both_dressed` and would never end.
 function mt_couple_scene_tick() {
     var _s = mt_couple_state();
-    if (!MIST.is_running() || MIST.active_cutscene == undefined || MIST.active_cutscene.id != "mt_wedding") { _s.wedding = undefined; return; }
-    if (_s[$ "wedding"] == undefined) {
-        _s.wedding = 1;
-        if (mt_is_host()) { mt_couple_wed(mt_couple_key(0)); } else { mt_send(MT_TO_HOST, { t: "cq", k: "wed" }); }
+    var _online = __mt_rt().online;
+    if (!MIST.is_running() || MIST.active_cutscene == undefined || MIST.active_cutscene.id != "mt_wedding") {
+        if (_s[$ "wedding"] != undefined) { _s.wedding = undefined; _s.dress = undefined; }
+        return;
     }
-    var _peer = mt_peer(_s[$ "partner"] ?? -1);
+    if (_s[$ "dressed"] == undefined) { _s.dressed = 0; }
+    if (_s[$ "wedding"] == undefined && _online) {
+        _s.wedding = 1;
+        if (mt_is_host()) { mt_couple_wed(mt_couple_key(0)); } else { mt_send(MT_TO_HOST, { t: "cq", k: "wed", d: CALENDAR.time }); }
+    }
+    var _peer = _online ? mt_peer(_s[$ "partner"] ?? -1) : undefined;
     if (_s.dressed == 0 && MIST.blackboard.get("mt_dressed") == true) {
         _s.dressed = 1;
         var _outfit = MIST.blackboard.get("wedding_outfit") ?? MIST.runtime.blackboard.get("wedding_outfit");
-        mt_send(_s.partner, { t: "cq", k: "look", l: (_outfit ?? ARI.animation_assets()).serialize() });
+        if (_peer != undefined) { mt_send(_s.partner, { t: "cq", k: "look", l: (_outfit ?? ARI.animation_assets()).serialize() }); }
     } else if (_s.dressed > 0) {
         _s.dressed += 1;
         // Two minutes for the other one to choose; not at all if they left.
-        if (_s.dressed < 1000000 && (_s.dress != undefined || _peer == undefined || _s.dressed > 7200)) {
+        if (_s.dressed < 1000000 && (_s[$ "dress"] != undefined || _peer == undefined || _s.dressed > 7200)) {
             _s.dressed = 1000000;
             MIST.blackboard.set("mt_both_dressed", true);
         }
@@ -482,7 +506,7 @@ function mt_couple_scene_tick() {
 // What Elsie says names the other player.
 function mt_couple_filter_line(_value, _ctx) {
     if (!is_string(_value) || string_pos("PARTNER", _value) == 0 || MIST.active_cutscene == undefined || MIST.active_cutscene.id != "mt_wedding") { return undefined; }
-    return string_replace_all(_value, "PARTNER", mt_menu_text(mt_peer_name(mt_couple_state().partner)));
+    return string_replace_all(_value, "PARTNER", mt_menu_text(__mt_rt()[$ "wed_name"] ?? "your partner"));
 }
 
 object_create(
@@ -580,6 +604,27 @@ function mt_kids_where(_key, _id, _w) {
     mt_couple_tell();
 }
 
+// Once a second, where the farm is: a child whose parent left with it is in the
+// cradle again. Not at once, for a connection that comes back.
+function mt_kids_of_absent() {
+    if (mt_is_guest() || (!mt_is_host() && mt_farm_is_farmhand())) { return; }
+    var _s = mt_couple_state();
+    if (_s[$ "kid_gone"] == undefined) { _s.kid_gone = {}; }
+    var _l = mt_couple_list();
+    for (var _i = 0; _i < array_length(_l); _i++) {
+        for (var _j = 0; _j < array_length(_l[_i].k); _j++) {
+            var _kid = _l[_i].k[_j];
+            if (_kid.w == "cradle") { continue; }
+            var _key = _kid.w == "a" ? _l[_i].a : _l[_i].b;
+            if (mt_couple_id(_key) != undefined) { struct_remove(_s.kid_gone, _key); continue; }
+            _s.kid_gone[$ _key] = (_s.kid_gone[$ _key] ?? 0) + 1;
+            if (_s.kid_gone[$ _key] < 20) { continue; }
+            _kid.w = "cradle";
+            if (mt_is_host()) { mt_couple_tell(); }
+        }
+    }
+}
+
 // In place of Child.set_location, which asks for a spouse from the town.
 function mt_kid_set_location(_where) {
     self.location = _where;
@@ -634,7 +679,7 @@ function mt_kids_tick(_c) {
         for (var _i = 0; _i < array_length(ARI.children); _i++) { if (ARI.children[_i].id == _w.i) { _have = true; } }
         if (_have) { continue; }
         var _nocradle = _w.w == "cradle" && find_cradle() == undefined;
-        if (_nocradle && _mine != "a") { continue; }
+        if (_nocradle && _mine != "a" && mt_couple_id(_c.a) != undefined) { continue; }
         var _child = new Child(_w.i, _w.b, _w.t);
         _child.name = _w.n;
         _child.mt = true;
@@ -686,6 +731,8 @@ function mt_kids_on_back(_peer) {
 function mt_couple_always_tick() {
     if (ARI == undefined || !__mt_rt().ever_in_world) { return; }
     mt_couple_wrap_scenes();
+    mt_couple_scene_tick();
+    if (__mt_rt().frame % 60 == 21) { mt_kids_of_absent(); }
     mt_kids_tick(mt_couple_date_tick());
 }
 

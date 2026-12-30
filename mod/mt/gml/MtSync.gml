@@ -1628,11 +1628,17 @@ function mt_sync_scan_cell(_s, _grid, _ni, _xx, _yy) {
         // that one is told as itself, and this would take it away again.
         if (_old_key != undefined && _old_key != _new_key && _s.live[$ _old_key] != undefined
             && mt_sync_find_by_root(_grid, _old_x, _old_y, mt_sync_is_tree(_old)) == undefined) {
+            var _held = _s.sigs[$ _old_key];
             struct_remove(_s.live, _old_key);
             struct_remove(_s.sigs, _old_key);
             if (mt_sync_object_removal_synced(_old) && (mt_is_host() || mt_sync_object_synced(_old))) {
                 var _gone = { t: "wd", g: mt_sync_grid_ref(_grid), x: _old_x, y: _old_y };
                 if (mt_sync_is_tree(_old)) { _gone.k = 1; }
+                // What fell out of a chest, for a player who has it open (mt_items_rescue).
+                else if (_held != undefined && object_id_to_object_category(_old) == ObjectCategory.Furniture) {
+                    var _iv = json_parse(_held)[$ "iv"];
+                    if (is_array(_iv) && array_length(_iv) == 1) { _gone.iv = _iv; }
+                }
                 mt_sync_publish(_gone);
                 _s.sent += 1;
             }
@@ -2190,7 +2196,10 @@ function mt_sync_apply_delete(_d) {
     // Buildings are the host's: a guest's removal is never applied (X54).
     if (_building && mt_is_host()) { return; }
     var _before = mt_sync_capture_rect(_grid, _d.x - 1, _d.y - 1, _d.x + 12, _d.y + 12);
-    mt_items_close_gone(_grid.node_parent[_ni]);
+    if (mt_items_close_gone(_grid.node_parent[_ni])) {
+        try { mt_items_rescue(_grid.node_parent[_ni], _d[$ "iv"]); }
+        catch (_er) { mmapi_warn_rate_limited("mt_items_rescue", MT_MOD, "could not save what was put into a broken chest: " + string(_er)); }
+    }
     mt_sync_drain_storage(_grid.node_parent[_ni]);
     erase_object_node(_grid, _ni);
     if (_building) { global.__buildings = undefined; }
@@ -2371,6 +2380,7 @@ function mt_sync_host_receive(_peer, _t, _d) {
         _msg = { t: _t, g: _d[$ "g"], x: _d[$ "x"], y: _d[$ "y"] };
         if (_d[$ "r"] == 1) { _msg.r = 1; }
         if (_t == "wd" && _d[$ "k"] == 1) { _msg.k = 1; }
+        if (_t == "wd" && is_array(_d[$ "iv"])) { _msg.iv = _d.iv; }
         if (_t == "wo") { _msg.o = _d[$ "o"]; _msg.iv = _d[$ "iv"]; if (_d[$ "dp"] != undefined) { _msg.dp = _d.dp; } }
     }
     _s.order += 1;

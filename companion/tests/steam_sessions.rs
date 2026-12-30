@@ -634,3 +634,40 @@ fn a_game_by_another_name_is_found_by_its_sign_of_life() {
     pc.quit();
     wait_for("the end of the helper", 45, || pc.worker().is_none());
 }
+
+#[test]
+fn an_invitation_outlives_steam_and_the_helper() {
+    let steam = FakeSteam::new();
+    let (mut host, mut guest) = (steam.computer(1), steam.computer(2));
+    host.play(Some("Sunny"));
+    host.choose("host", "", "invite");
+    let hosting = |l: &serde_json::Value| l["state"] == "hosting" && l["steam"]["on"] == true;
+    host.wait("hosting", 15, hosting);
+    // Invited beside the session, as the game asks for it.
+    let session = serde_json::json!({
+        "seq": 1, "nonce": 1, "mode": "host", "port": host.port, "access": "invite",
+    });
+    put(
+        &host.ipc,
+        "control",
+        &serde_json::json!({
+            "seq": 9, "nonce": 9, "mode": "invite", "addr": GUEST, "session": session,
+        }),
+    );
+    let invited = steam.0.path().join("steam/76561197960287932.invited");
+    wait_for("invitation", 10, || invited.exists());
+
+    steam.run(false);
+    host.wait("Steam's end", 10, |l| l["steam"]["on"] != true);
+    steam.run(true);
+    host.wait("Steam again", 30, hosting);
+    let old = host.worker().unwrap();
+    let _ = Command::new("kill").arg(old.to_string()).status();
+    wait_for("new worker", 10, || host.worker().is_some_and(|w| w != old));
+    host.wait("hosting again", 20, hosting);
+
+    guest.play(Some("Sunny"));
+    guest.wait("Steam", 15, |l| l["steam"]["on"] == true);
+    guest.choose("join", HOST, "");
+    guest.wait("connection", 15, |l| l["state"] == "connected");
+}

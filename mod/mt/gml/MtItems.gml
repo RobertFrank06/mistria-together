@@ -885,12 +885,45 @@ function mt_items_reattach(_grid, _d, _inv) {
 }
 
 // Somebody took the chest away that this player has open (or the table under it).
+// Whether it was that very chest.
 function mt_items_close_gone(_node) {
     var _it = mt_items_state();
-    if (_it.held == "" || _it.held_node == undefined) { return; }
-    if (_it.held_node != _node && mt_sync_room_node(_it.held_node) != _node) { return; }
+    if (_it.held == "" || _it.held_node == undefined) { return false; }
+    var _this = _it.held_node == _node;
+    if (!_this && mt_sync_room_node(_it.held_node) != _node) { return false; }
     var _menu = ANCHOR.get_menu(Menu.Storage);
     if (_menu != undefined) { _menu.close(); }
+    return _this;
+}
+
+// `_iv` fell out of the chest where it was broken. What this player had put in or taken
+// out by then was not known there: the one comes back, the other lies there already.
+function mt_items_rescue(_node, _iv) {
+    if (_node[$ "inventory"] == undefined || !is_array(_iv) || array_length(_iv) != 1 || !is_array(_iv[0])) { return; }
+    var _fell = {};
+    for (var _i = 0; _i < array_length(_iv[0]); _i++) {
+        var _f = _iv[0][_i];
+        if (!is_struct(_f) || !is_struct(_f[$ "item"]) || !is_numeric(_f[$ "count"])) { continue; }
+        var _fk = json_stringify(_f.item);
+        _fell[$ _fk] = (_fell[$ _fk] ?? 0) + _f.count;
+    }
+    var _mine = json_parse(json_stringify(mt_sync_object_data(_node))).iv[0];
+    for (var _j = 0; _j < array_length(_mine); _j++) {
+        if (!is_struct(_mine[_j][$ "item"])) { continue; }
+        var _key = json_stringify(_mine[_j].item);
+        var _there = min(_mine[_j].count, _fell[$ _key] ?? 0);
+        if (_there > 0) { _fell[$ _key] -= _there; }
+        if (_mine[_j].count > _there) { ARI.give_item(_node.inventory.slot(_j).item, _mine[_j].count - _there, false, false, false); }
+    }
+    for (var _b = 0; _b < ARI.inventory.size(); _b++) {
+        var _slot = ARI.inventory.slot(_b);
+        if (_slot.item == undefined) { continue; }
+        var _have = _slot.item.serialize();
+        mt_photo_pack_item(_have);
+        _have = json_stringify(_have);
+        var _twice = min(_slot.count, _fell[$ _have] ?? 0);
+        if (_twice > 0) { _fell[$ _have] -= _twice; _slot.remove(_twice); }
+    }
 }
 
 // The open storage menu goes on with this chest.

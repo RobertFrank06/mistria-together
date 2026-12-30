@@ -101,9 +101,38 @@ fn registered_steam() -> Option<PathBuf> {
                 .stdin(Stdio::null())
                 .output()
                 .ok()?;
-            steam_path_in(&String::from_utf8_lossy(&out.stdout))
+            let path = steam_path_in(&String::from_utf8_lossy(&out.stdout));
+            // `reg` prints letters outside English in the console's own encoding.
+            path.filter(|p| p.is_dir()).or_else(|| {
+                powershell_text("(Get-ItemProperty 'HKCU:\\Software\\Valve\\Steam').SteamPath")
+                    .map(PathBuf::from)
+            })
         })
         .clone()
+}
+
+/// What a PowerShell expression gives, whatever letters are in it: printed as numbers,
+/// since each console has its own encoding.
+fn powershell_text(expression: &str) -> Option<String> {
+    let out = Command::new("powershell")
+        .args(["-NoProfile", "-NonInteractive", "-Command"])
+        .arg(format!(
+            "[BitConverter]::ToString([Text.Encoding]::UTF8.GetBytes({expression}))"
+        ))
+        .stdin(Stdio::null())
+        .output()
+        .ok()?;
+    text_from_numbers(&String::from_utf8_lossy(&out.stdout))
+}
+
+/// `53-74` is "St".
+fn text_from_numbers(list: &str) -> Option<String> {
+    let bytes: Option<Vec<u8>> = list
+        .trim()
+        .split('-')
+        .map(|n| u8::from_str_radix(n, 16).ok())
+        .collect();
+    String::from_utf8(bytes?).ok()
 }
 
 /// The value in what `reg query` prints: `    SteamPath    REG_SZ    d:/games/steam`.
@@ -696,6 +725,25 @@ pub fn uninstall() -> Result<Vec<String>> {
 
 #[cfg(test)]
 mod tests {
+    #[test]
+    fn letters_outside_english_come_as_numbers() {
+        assert_eq!(
+            text_from_numbers("44-3A-2F-4A-C3-B6-72-67\r\n").as_deref(),
+            Some("D:/Jörg")
+        );
+        assert_eq!(text_from_numbers(""), None);
+        assert_eq!(text_from_numbers("no such thing"), None);
+    }
+
+    #[cfg(windows)]
+    #[test]
+    fn powershell_gives_letters_outside_english() {
+        assert_eq!(
+            powershell_text("('J' + [char]0xF6 + 'rg' + [char]0x4E2D)").as_deref(),
+            Some("Jörg中")
+        );
+    }
+
     #[test]
     fn steam_folder_in_the_registry_answer() {
         let answer = "\r\nHKEY_CURRENT_USER\\Software\\Valve\\Steam\r\n    SteamPath    REG_SZ    d:/my games/steam\r\n\r\n";

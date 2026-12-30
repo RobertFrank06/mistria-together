@@ -58,6 +58,29 @@ function mt_net_remove_peer(_id) {
     }
 }
 
+function mt_net_left(_id) {
+    try { mt_progress_on_leave(mt_peer(_id)); } catch (_el) {}
+    mt_log("player " + string(_id) + " left");
+    mt_net_remove_peer(_id);
+    mt_night_on_leave(_id);
+    mt_money_on_leave(_id);
+    mt_items_on_leave(_id);
+    mt_sync_on_leave(_id);
+}
+
+// The same running game under a new number: its old connection is dead, though the hub
+// does not know yet. Until then the old one would hold up the night, keep its chest
+// locked and get a share of the shipping box.
+function mt_net_back_again(_peer, _run) {
+    if (!is_string(_run) || _run == "") { return; }
+    _peer.run = _run;
+    var _ids = json_parse(json_stringify(__mt_rt().peer_ids));
+    for (var _i = 0; _i < array_length(_ids); _i++) {
+        var _old = mt_peer(_ids[_i]);
+        if (_old != undefined && _old.id != _peer.id && _old[$ "run"] == _run) { mt_net_left(_old.id); }
+    }
+}
+
 // Drop the whole session (companion gone, hub connection lost, back to title).
 function mt_net_reset(_reason) {
     var _rt = __mt_rt();
@@ -163,14 +186,8 @@ function mt_net_dispatch_system(_t, _d) {
             break;
 
         case "leave":
-            if (!_rt.online) { break; }
-            try { mt_progress_on_leave(mt_peer(_d.id)); } catch (_el) {}
-            mt_log("player " + string(_d.id) + " left");
-            mt_net_remove_peer(_d.id);
-            mt_night_on_leave(_d.id);
-            mt_money_on_leave(_d.id);
-            mt_items_on_leave(_d.id);
-            mt_sync_on_leave(_d.id);
+            if (!_rt.online || mt_peer(_d.id) == undefined) { break; }
+            mt_net_left(_d.id);
             break;
 
         case "bye":

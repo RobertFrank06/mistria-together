@@ -25,6 +25,8 @@ function mt_bag_state() {
 
 function mt_bag_reset() {
     var _b = mt_bag_state();
+    // It never got into place: the next hello has to bring it again.
+    if (_b.wait != undefined) { _b.world = undefined; }
     _b.ok = false;
     _b.wait = undefined;
     _b.sent = "";
