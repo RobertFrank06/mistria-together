@@ -173,7 +173,7 @@ Each game reads its own settings file. Most are looks, sound and controls
 | Mechanic | Solo | Multiplayer rule | Mod | Status, proof |
 | --- | --- | --- | --- | --- |
 | Clock | 6:00 to 2:00, about 12.5 min a day (longer in settings) | one session clock; menus do not stop it | host's clock, others follow; host's day length | OK `clock_guest_menu`, `clock_host_menu`, `clock_day_length` |
-| Pause | menus pause | only the host pauses everyone (journal > Multiplayer) | yes | OK `clock_host_pause`; also `clock_solo_unchanged` (alone, a menu pauses as in solo) |
+| Pause | menus pause | nothing pauses everyone | yes | OK `clock_solo_unchanged` (alone, a menu pauses as in solo) |
 | Time skips | timed recipes, scene time jumps, oversleeping jump the clock | they do not move the shared clock | yes | OK `clock_no_skip`, `scene_clock_runs` |
 | Going to bed | ends the day | everyone must be in bed | "ready" list, night starts when all are | OK `night_both_sleep`, `night_one_waits`; also `night_guest_acts_early`, `night_guest_cannot_advance` |
 | Which bed (`ARI.last_bed_used`) | the player wakes at the bed they last slept in | Stardew: each farmhand has a bed in their own cabin; Minecraft: each player's own spawn bed | any bed in the shared world counts; each player wakes at the bed they chose (`mt_night_go_bed`); two players may pick the same bed and wake on top of each other. Fine: Mistria has no cabins, and DESIGN section 2 has everyone in the host's house | OK by the night tests, all of which put both players in the same bed (the dev `bed` command lies down in the house's first bed); that they are drawn on top of each other in the morning is cosmetic |
@@ -406,7 +406,7 @@ snippets and guides):
 - **Night.** Stardew: everyone must sleep. Minecraft: a game rule
   (`players_sleeping_percentage`) sets the share. Here: everyone.
 - **Pause.** Minecraft players cannot pause a multiplayer game; Stardew's
-  host can. Here: only the host pauses everyone.
+  host can. Here: nobody does.
 
 Decisions (2026-12-11):
 

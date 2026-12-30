@@ -31,11 +31,9 @@ function mt_world_reset() {
     _rt.world = {
         time_sent_frame: -100000,
         time_sent_key: "",
-        host_paused: false,     // the host paused the session (guest view)
         have_time: false,       // guest: at least one time message arrived
         st: 0,                  // session time, game seconds of the day
         st_active: false,       // host: st is being driven (a guest is online)
-        st_paused: false,       // host: explicit pause
         st_night: false,        // host: a night is running (Phase 2)
         mine_itin: undefined,   // the day's dungeon rooms, chosen by the host
         mines: false,           // shared mine floors (the host's setting)
@@ -71,11 +69,6 @@ function mt_world_clock_driven() {
     return mt_is_host() ? _w.st_active : _w.have_time;
 }
 
-function mt_world_paused_by_host() {
-    var _w = mt_world_state();
-    return mt_is_host() ? _w.st_paused : _w.host_paused;
-}
-
 function mt_world_time_message() {
     var _w = mt_world_state();
     return {
@@ -83,7 +76,6 @@ function mt_world_time_message() {
         cal: CALENDAR.time,
         clk: CLOCK.time,
         st: floor(_w.st),
-        pz: _w.st_paused ? 1 : 0,
         night: _w.st_night ? 1 : 0,
         mpd: MINUTES_PER_DAY,
         mn: _w.mines ? 1 : 0,
@@ -93,14 +85,6 @@ function mt_world_time_message() {
         us: WEATHER.under_spell == true ? 1 : 0,
         fb: SETTINGS.get("can_burn_fruit_trees") == false ? 0 : 1,
     };
-}
-
-// Host: pause or resume the session for everybody.
-function mt_world_set_pause(_on) {
-    if (!mt_is_host()) { return; }
-    var _w = mt_world_state();
-    _w.st_paused = _on;
-    _w.time_sent_frame = -100000;
 }
 
 // Wrap CLOCK.jump once per Clock (a new one is built every morning).
@@ -166,19 +150,18 @@ function mt_world_tick_clock() {
         if (mt_is_host()) {
             if (array_length(_rt.peer_ids) > 0) {
                 if (!_w.st_active) { _w.st = CLOCK.time; _w.st_active = true; }
-                if (!_w.st_paused && !_w.st_night) { _w.st = min(MT_DAY_END, _w.st + GAME_SECONDS_PER_FRAME); }
+                if (!_w.st_night) { _w.st = min(MT_DAY_END, _w.st + GAME_SECONDS_PER_FRAME); }
             } else {
                 _w.st = CLOCK.time;
                 _w.st_active = false;
-                _w.st_paused = false;
             }
-            var _key = string(_w.st_paused) + string(_w.st_night) + string(MINUTES_PER_DAY) + string(_w.mines);
+            var _key = string(_w.st_night) + string(MINUTES_PER_DAY) + string(_w.mines);
             if (_key != _w.time_sent_key) { _w.time_sent_key = _key; _w.time_sent_frame = -100000; }
             if (_rt.frame - _w.time_sent_frame >= MT_TIME_INTERVAL) {
                 _w.time_sent_frame = _rt.frame;
                 if (array_length(_rt.peer_ids) > 0) { mt_send(MT_TO_ALL, mt_world_time_message()); }
             }
-        } else if (_w.have_time && !_w.host_paused && !_w.st_night) {
+        } else if (_w.have_time && !_w.st_night) {
             _w.st = min(MT_DAY_END, _w.st + GAME_SECONDS_PER_FRAME);
         }
         mt_world_follow();
@@ -188,11 +171,11 @@ function mt_world_tick_clock() {
 // The host waits at its overnight summary: the world tick does not run, but the
 // session clock must keep moving, or guests would stay pinned to a frozen time
 // and a player who joins now would get no clock at all. Same rule as the world
-// tick: advance unless paused or in the night.
+// tick: advance unless in the night.
 function mt_world_tick_summary() {
     var _rt = __mt_rt();
     var _w = mt_world_state();
-    if (!_w.st_active || _w.st_paused || _w.st_night) { return; }
+    if (!_w.st_active || _w.st_night) { return; }
     _w.st = min(MT_DAY_END, _w.st + GAME_SECONDS_PER_FRAME);
     if (_rt.frame % MT_TIME_INTERVAL != 0) { return; }
     try { mt_send(MT_TO_ALL, mt_world_time_message()); }
@@ -204,7 +187,6 @@ function mt_world_on_time(_peer, _d) {
     if (_peer.id != _rt.host_id) { return; }
     if (CLOCK == undefined || CALENDAR == undefined) { return; }
     var _w = mt_world_state();
-    _w.host_paused = _d[$ "pz"] == 1;
     _w.st_night = _d[$ "night"] == 1;
     _w.mines = _d[$ "mn"] == 1;
     if (is_numeric(_d[$ "ms"])) { _w.mine_seed = _d.ms; }

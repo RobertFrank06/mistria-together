@@ -210,11 +210,6 @@ function mt_menu_request_wallet(_mode) {
     mt_money_request_mode(_mode);
 }
 
-function mt_menu_toggle_pause(_unused = 0) {
-    mt_world_set_pause(!mt_world_state().st_paused);
-    mt_panel_open();
-}
-
 function mt_menu_on_disconnect() {
     var _rt = __mt_rt();
     var _text = mt_farm_is_farmhand() ? "Leave the farm and go back to the title screen?" : "Stop the session?";
@@ -331,6 +326,14 @@ function mt_menu_title_add_button() {
             _n.set_y(_i * MT_TITLE_STEP);
             _n.mt_set_y = _n.set_y;
             _n.set_y = method(_n, function(_y) { return self.mt_set_y(_y + self.mt_shift); });
+        }
+        if (_continue != undefined) {
+            // It switches itself on every frame, also behind an open window, and then
+            // took the clicks meant for what lies over it (the Password button).
+            _continue.mt_set_unlocked = _continue.set_unlocked;
+            _continue.set_unlocked = method(_continue, function(_on, _personal = true) {
+                return self.mt_set_unlocked(_on && self.parent.safe_unlocked, _personal);
+            });
         }
         _title.button_position = array_length(_rows) * MT_TITLE_STEP;
         _title.total_height = _title.button_position - MT_TITLE_STEP + MT_TITLE_HEIGHT;

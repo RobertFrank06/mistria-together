@@ -46,7 +46,7 @@ mines) the rule is restated here in Mistria's terms.
   the mod and companion.
 - **Host authority.** The host's save is the only record of shared state: the
   world, the calendar, the wallet ledger (section 6), and settings such as the
-  wallet mode and shared mines. The host decides night start, pause, chest
+  wallet mode and shared mines. The host decides night start, chest
   locks and item claims. Changes other players make to shared state are
   applied by the host and passed on; when two changes conflict, the host's
   order wins. The loser keeps what its game took for the change (a seed, an
@@ -161,9 +161,8 @@ Rules that follow from the table:
 - **The session clock never waits for a player.** Opening a menu, an
   inventory, a shop, a dialogue or a story scene freezes only that player's own
   game. When it closes, their game catches up to the session clock.
-- The host can pause the session for everyone from the multiplayer menu, and
-  resume it. Nothing else pauses shared time. While paused, a notice is shown
-  to all players.
+- Nothing pauses shared time, and there is no pause for everyone (maintainer,
+  2026-12-30: nobody needs it).
 - Before the first farmhand joins, the host's game behaves exactly as in
   single player.
 - Actions that skip time in single player (recipes with a duration, scenes
@@ -316,12 +315,11 @@ navigable without leaving the screen.
   lost connection; anything else that went wrong is a popup that says what to
   do (port in use, wrong password, host gone, world could not load).
 - One page takes the place of another at once, without fading.
-- Shown only when it matters: the ready list while someone waits in bed, and
-  "Paused by <host>" while the session is paused. Name tags above players.
+- Shown only when it matters: the ready list while someone waits in bed. Name tags above players.
 - A **Multiplayer** button in the game's journal (the menu that Escape opens) opens
   a small panel: who is online (with ping), the last chat lines, **Say something**,
   **Settings**, and **Leave** / **Stop hosting** with a confirmation. The host also
-  gets **Invite friends** and **Pause game**. No key of its own.
+  gets **Invite friends**. No key of its own.
 - **Invite friends** lists all Steam friends, those in the game first, then online,
   then offline, and stays open for the next one.
 - **Settings** in the panel: who can join, money, names above players, and the
@@ -469,6 +467,7 @@ download 60, and every failure ends in starting the game.
 | 2026-12-28 | An optional line in Steam's launch options updates before the game starts | The files cannot change while the game runs; the player pastes the line, because Steam overwrites its settings while it runs |
 | 2026-12-28 | Updates install themselves | Both players need the same version, and doing it by hand every time kept people from playing |
 | 2026-12-29 | After the second evening of real play: no messages on the left about hosting, joining and sharing; friends' companions ask each other for open farms; a farmhand gets the tools the story hands out | The messages told nobody anything new, the farm did not show up for a Steam friend, and a farmhand had only a sword |
+| 2026-12-30 | No pausing for everyone (replaces the host's pause of 2026-11-14) | Nobody needed it, and it was one more button |
 
 ## 17. References
 

@@ -333,7 +333,7 @@ function mt_dev_run(_cmd) {
             if (_cmd[$ "jump"] != undefined) { CLOCK.jump(_cmd.jump); }
             _val = {
                 clk: CLOCK.time, cal: CALENDAR.time, paused: game_paused(),
-                st: floor(_w.st), st_paused: mt_world_paused_by_host(), driven: mt_world_clock_driven(),
+                st: floor(_w.st), driven: mt_world_clock_driven(),
                 mpd: MINUTES_PER_DAY,
             };
             break;
@@ -2140,9 +2140,6 @@ function mt_dev_run(_cmd) {
             if (_cmd[$ "add"] != undefined) { ARI.modify_gold(_cmd.add); }
             _val = { gold: ARI.gold };
             break;
-        case "host_pause":
-            mt_world_set_pause(_cmd.on == true);
-            break;
         case "menu_open":
             // Freeze only this game, as an open menu does.
             // `stuck`: as one that failed while it opened leaves it.
@@ -2423,6 +2420,9 @@ function mt_dev_run(_cmd) {
             var _eq = __mt_rt()[$ "dev_keys"] ?? [];
             array_push(_eq, { id: InputId.MenuBack, left: 1, first: true });
             __mt_rt().dev_keys = _eq;
+            break;
+        case "host_setup":
+            _val = { password: __mt_rt()[$ "host_setup"] == undefined ? undefined : __mt_rt().host_setup.password };
             break;
         case "ui_type":
             // Answer the open text input, as typing and Confirm would.

@@ -60,7 +60,7 @@ To have them installed when you press Play instead, paste the line that the inst
 
 You see each other under **Friends** if you are friends on Steam, and under **Local** on the same network. Otherwise the host's address works with **Add server** ([help](docs/HELP.md#troubleshooting)).
 
-While you play, open the journal and press **Multiplayer**: who is here, invite friends, chat, pause, leave.
+While you play, open the journal and press **Multiplayer**: who is here, invite friends, chat, leave.
 
 > On Linux, joining through Steam needs the native version of the game.
 
@@ -75,7 +75,7 @@ While you play, open the journal and press **Multiplayer**: who is here, invite 
 | The story, town quests and the request board | Heart quests and mail |
 | Mines and their monsters, museum, town rank | Fish and bugs you catch |
 
-The day ends when everyone is in bed, and two of you fit in one. You can also marry each other: hold a flower or an engagement ring next to the other player and propose, pick the day, and the town comes to your wedding. After that you can have children together. Menus do not stop the clock; the host can pause for everyone.
+The day ends when everyone is in bed, and two of you fit in one. You can also marry each other: hold a flower or an engagement ring next to the other player and propose, pick the day, and the town comes to your wedding. After that you can have children together. Menus do not stop the clock.
 
 ## Good to know
 

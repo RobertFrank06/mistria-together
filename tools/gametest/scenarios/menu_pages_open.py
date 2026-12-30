@@ -27,7 +27,7 @@ def run(session):
     # The panel while hosting.
     host.cmd({"cmd": "ui_open", "page": "panel"})
     p = wait_page(host, "panel")
-    for label in ("Say something", "Pause game", "Settings", "Stop hosting", "Close"):
+    for label in ("Say something", "Settings", "Stop hosting", "Close"):
         expect(label in p["labels"], f"the panel has {label}")
     host.cmd({"cmd": "ui_tap", "label": "Settings"})
     p = wait_page(host, "farm_settings")

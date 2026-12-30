@@ -1,4 +1,4 @@
-"""Hosting, joining, pausing, a night and leaving put no messages on the left of the
+"""Hosting, joining, a night and leaving put no messages on the left of the
 screen: what matters is seen in the game itself (DESIGN.md section 10). What a friend
 says still comes."""
 import time
@@ -20,17 +20,6 @@ def told(g):
 def run(session):
     session.connect()
     host, guest = session.host, session.guests[0]
-    def labels(g):
-        p = g.cmd({"cmd": "ui_page"})
-        return p["labels"] if p["id"] == "panel" and p["open"] else []
-
-    host.cmd({"cmd": "ui_open", "page": "panel"})
-    for button, then in (("Pause game", "Resume game"), ("Resume game", "Pause game")):
-        until(lambda: button in labels(host), "the panel", 10)
-        host.cmd({"cmd": "ui_tap", "label": button})
-        until(lambda: then in labels(host), f"the panel with {then}", 10)
-        time.sleep(1)
-    host.cmd({"cmd": "ui_tap", "label": "Close"})
     go_home(session.all)
     c0 = cal(host)
     host.cmd({"cmd": "bed", "action": "sleep"})

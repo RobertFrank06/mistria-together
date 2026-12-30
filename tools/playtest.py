@@ -210,6 +210,11 @@ def _xlib():
         xt.XTestFakeMotionEvent.argtypes = [ctypes.c_void_p, ctypes.c_int, ctypes.c_int, ctypes.c_int,
                                             ctypes.c_ulong]
         xt.XTestFakeButtonEvent.argtypes = [ctypes.c_void_p, ctypes.c_uint, ctypes.c_int, ctypes.c_ulong]
+        x11.XStringToKeysym.restype = ctypes.c_ulong
+        x11.XStringToKeysym.argtypes = [ctypes.c_char_p]
+        x11.XKeysymToKeycode.restype = ctypes.c_ubyte
+        x11.XKeysymToKeycode.argtypes = [ctypes.c_void_p, ctypes.c_ulong]
+        xt.XTestFakeKeyEvent.argtypes = [ctypes.c_void_p, ctypes.c_uint, ctypes.c_int, ctypes.c_ulong]
         _X.update(x11=x11, xt=xt)
     return _X["x11"], _X["xt"]
 
@@ -241,6 +246,16 @@ class XDisplay:
     def button(self, n, down):
         self.xt.XTestFakeButtonEvent(self.d, n, 1 if down else 0, 0)
         self.x11.XFlush(self.d)
+
+    def key(self, name, hold=0.06):
+        """Press a real key by its X name: a, 1, Return, BackSpace, Escape."""
+        code = self.x11.XKeysymToKeycode(self.d, self.x11.XStringToKeysym(name.encode()))
+        if not code:
+            raise PlayError(f"no key {name}")
+        for down in (1, 0):
+            self.xt.XTestFakeKeyEvent(self.d, code, down, 0)
+            self.x11.XFlush(self.d)
+            time.sleep(hold)
 
     def close(self):
         if self.d:

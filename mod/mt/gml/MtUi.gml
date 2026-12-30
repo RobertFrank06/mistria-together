@@ -47,17 +47,14 @@ function mt_ui_fit(_text, _max = 24) {
 function mt_ui_draw_gui(_scale) {
     var _rt = __mt_rt();
     if (!_rt.ready || !_rt.in_world) { return; }
-    // No permanent status (DESIGN.md section 10): only "Paused by <host>"
-    // while the session is paused, and who is ready while someone waits for
-    // the night. Everything else is a toast or a popup.
-    var _paused_line = (_rt.online && mt_world_paused_by_host());
+    // No permanent status (DESIGN.md section 10): only who is ready
+    // while someone waits for the night. Everything else is a toast or a popup.
     var _nt = mt_night_state();
     var _waiting = _rt.online && (_nt.bed || _nt.held || array_length(_nt.ready_ids) > 0);
-    if (!_paused_line && !_waiting) { return; }
+    if (!_waiting) { return; }
     try {
         var _s = is_numeric(_scale) ? _scale : 1;
         var _lines = [];
-        if (_paused_line) { array_push(_lines, "Paused by " + (mt_is_host() ? string(ARI.name) : mt_peer_name(_rt.host_id))); }
         if (_waiting) {
             var _ids = _rt.peer_ids;
             for (var _i = 0; _i < array_length(_ids); _i++) {

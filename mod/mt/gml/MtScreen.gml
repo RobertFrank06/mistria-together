@@ -879,7 +879,9 @@ function mt_panel_open(_unused = 0) {
         var _people = mt_panel_people();
         var _chat = mt_chat_log();
         var _couple = mt_couple_line();
-        var _rows = 3 + (_couple != undefined ? 1 : 0) - (mt_is_host() ? 0 : 1);
+        // Through a relay the farm is not on this computer.
+        var _invite = mt_is_host() && mt_steam().on && mt_config().relay == "";
+        var _rows = 2 + (_couple != undefined ? 1 : 0) + (_invite ? 1 : 0);
         var _lines = floor((ANCHOR.screen_canvas.height - 8 - _s.y - 12 - _rows * 27) / 15);
         var _said = min(array_length(_chat), 3, max(1, _lines - array_length(_people)));
         var _others = array_length(_people);
@@ -894,17 +896,9 @@ function mt_panel_open(_unused = 0) {
             mt_screen_label(_s, mt_ui_fit(_chat[_c].n, 10) + ": " + _chat[_c].m);
         }
         if (_couple != undefined) { mt_screen_button(_s, _couple, mt_couple_open); }
-        if (mt_is_host()) {
-            // Through a relay the farm is not on this computer.
-            var _invite = mt_steam().on && mt_config().relay == "";
-            if (_invite) { mt_screen_button(_s, "Invite friends", mt_steam_invite_open, [], 0, 2); }
-            mt_screen_button(_s, "Say something", mt_chat_open, [], _invite ? 1 : 0, _invite ? 2 : 1);
-            mt_screen_button(_s, mt_world_state().st_paused ? "Resume game" : "Pause game", mt_menu_toggle_pause, [], 0, 2);
-            mt_screen_button(_s, "Settings", mt_farm_settings_open, [], 1, 2);
-        } else {
-            mt_screen_button(_s, "Say something", mt_chat_open, [], 0, 2);
-            mt_screen_button(_s, "Settings", mt_farm_settings_open, [], 1, 2);
-        }
+        if (_invite) { mt_screen_button(_s, "Invite friends", mt_steam_invite_open); }
+        mt_screen_button(_s, "Say something", mt_chat_open, [], 0, 2);
+        mt_screen_button(_s, "Settings", mt_farm_settings_open, [], 1, 2);
     } else if (_mode == "off") {
         if (mt_farm_is_farmhand()) {
             mt_screen_label(_s, "Not connected to the host.");
