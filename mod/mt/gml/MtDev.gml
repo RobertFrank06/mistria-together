@@ -1713,7 +1713,12 @@ function mt_dev_run(_cmd) {
         case "monster_only":
             // The floor with one monster of this kind (or none) and no other, numbered anew.
             with (par_monster) { skip_destroy_logic = true; instance_destroy(); }
-            if (_cmd[$ "kind"] != undefined) { spawn_monster(_cmd.x, _cmd.y, string_to_monster_id(_cmd.kind)); }
+            // `ground`: it stands on the floor. The game takes one that does not away after half a second.
+            if (_cmd[$ "kind"] != undefined) {
+                var _moc = spawn_monster(_cmd.x, _cmd.y, string_to_monster_id(_cmd.kind));
+                var _mon = GRID.try_node_index_for_room_position(_moc.x, _moc.y);
+                _val = { ground: _mon != undefined && GRID.node_terrain_kind[_mon] == TerrainKind.Ground && !GRID.node_collideable[_mon] };
+            }
             mt_mines_tag_monsters();
             mt_mines_state().dead = {};
             mt_mines_state().dead_due = false;

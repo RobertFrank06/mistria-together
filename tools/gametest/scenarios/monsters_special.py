@@ -3,7 +3,7 @@ one that splits, the rock stack, the mimic; and what a monster throws is seen by
 the player it is not thrown at."""
 import time
 
-from gametest import expect, expect_equal, settle, until
+from gametest import Failure, expect, expect_equal, settle, until
 from gametest.scenarios._mines import enter
 
 NAME = "monsters_special"
@@ -24,9 +24,15 @@ def only(session, kind, dx=48):
         for g in session.all:
             g.cmd({"cmd": "monster_only"})
         time.sleep(0.5)
-    for g in session.all:
-        g.cmd({"cmd": "arena", "heal": True})
-        g.cmd({"cmd": "monster_only", "kind": kind, "x": at["x"] + dx, "y": at["y"]})
+    # On the side of the host where there is floor.
+    for sx, sy in ((dx, 0), (-dx, 0), (0, dx), (0, -dx), (dx // 2, 0), (-dx // 2, 0)):
+        on_ground = []
+        for g in session.all:
+            g.cmd({"cmd": "arena", "heal": True})
+            on_ground.append(g.cmd({"cmd": "monster_only", "kind": kind, "x": at["x"] + sx, "y": at["y"] + sy})["ground"])
+        if all(on_ground):
+            return
+    raise Failure(f"no floor beside the host for a {kind}")
 
 
 def same(session, what, n=None, timeout=10):

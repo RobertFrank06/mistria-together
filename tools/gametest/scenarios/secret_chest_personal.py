@@ -54,10 +54,13 @@ def run(session):
     expect(chest(host) == c, f"the host's game has the same chest ({chest(host)} vs {c})")
     expect(use(host)["ready"] and use(guest)["ready"], "both can open the chest")
 
+    # Loose items are anyone's to take: the host stands out of reach until then.
+    host.cmd({"cmd": "pos", "x": 80, "y": 200})
     expect(use(guest, True)["used"], "the farmhand opens the chest")
     until(lambda: statues(guest) == 1, "the farmhand to get the statue", 20)
     time.sleep(2)
     expect_equal(statues(host), 0, "the host did not get the farmhand's statue")
+    host.cmd({"cmd": "pos", "x": 200, "y": 200})
     same_visit = use(host)
     print(f"    host's chest after the farmhand opened theirs: {same_visit}")
     # The farmhand leaves, so it cannot pick up the host's loot (loose items

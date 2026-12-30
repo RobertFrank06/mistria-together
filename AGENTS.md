@@ -166,6 +166,8 @@ actual game folder.
      crashes the game at boot. Grep the game scripts before using any enum.
    - `instance_exists` is false for an instance that is switched off because it is far
      off the screen; `with` still reaches it.
+   - The game destroys a monster that stands off the floor for 30 frames, and counts it as a kill
+     (`monster_outside_bounds`): place test monsters on open ground.
    - The game's `interact(node)` reads the drawing instance as `self`: call it through
      `mt_items_use`, or a storage window stays empty.
 5. A grid object's identity is its parent's `top_left_x/y`; that cell is often
