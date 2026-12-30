@@ -40,6 +40,9 @@ def run(session):
 
     until(lambda: (ghost() or {}).get("anim") == pose, "the farmhand sees the riding pose", 10)
     until(lambda: (ghost() or {}).get("mount"), "the farmhand sees the mount under the host", 10)
+    # In its own colour, with what it wears.
+    host.cmd({"cmd": "mount", "dress": True})
+    until(lambda: (ghost() or {}).get("coat") and ghost()["saddle"], "the farmhand sees its colour and what it wears", 10)
     f = guest.cmd({"cmd": "mount"})
     print(f"    host mounted, farmhand sees {ghost()}, farmhand's own mount {f}")
     expect(not f["mounted"], "the farmhand does not ride")

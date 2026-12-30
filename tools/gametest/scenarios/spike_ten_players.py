@@ -11,6 +11,7 @@ from gametest.scenarios._ground import near
 NAME = "spike_ten_players"
 TAGS = ("spike",)
 PLAYERS = 10
+FPS = 60     # faster, the day ends before the tenth has joined
 SETUP = "farm"
 
 

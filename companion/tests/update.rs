@@ -125,6 +125,11 @@ impl Pc {
         std::fs::read_to_string(self.game().join("mods/mt/manifest.toml")).unwrap_or_default()
     }
 
+    /// The release that the player is told to install.
+    fn by_hand(&self) -> String {
+        std::fs::read_to_string(self.ours().join("update/by-hand")).unwrap_or_default()
+    }
+
     fn log(&self) -> String {
         std::fs::read_to_string(self.ours().join("companion_update.log")).unwrap_or_default()
     }
@@ -202,7 +207,12 @@ fn an_update_goes_in_when_the_game_is_closed() {
 
 /// What Steam runs with `play %command%` as launch options.
 fn play(pc: &Pc) -> std::process::Output {
+    play_with(pc, &[])
+}
+
+fn play_with(pc: &Pc, more: &[(&str, &str)]) -> std::process::Output {
     Command::new(pc.program())
+        .envs(more.iter().copied())
         .args(["play", "sh", "-c"])
         .arg("cat \"$1\"; echo \"$2\"; exit 7")
         .args(["game", "assets.zip", "-window --help"])
@@ -283,6 +293,32 @@ fn a_failed_update_leaves_the_program_and_stops_trying() {
     wait_for("the end of trying", &pc, 20, || {
         pc.log().contains("use its installer")
     });
+    assert_eq!(pc.by_hand(), "99.0.0", "the game tells the player");
+}
+
+#[test]
+fn an_update_that_would_switch_mods_on_is_left_to_the_player() {
+    let pc = Pc::new("#!/bin/sh\necho modded > assets.zip\n", true);
+    std::fs::create_dir_all(pc.game().join("mods/another")).unwrap();
+    let profiles = serde_json::json!({ "currentProfile": "Default", "profiles": {
+        "Default": { "enabledMods": ["mt"] } } });
+    let file = pc.game().join("mods/momi_profiles.json");
+    std::fs::write(&file, profiles.to_string()).unwrap();
+    assert_eq!(play(&pc).status.code(), Some(7), "the game starts");
+    assert!(!pc.is_new() && pc.by_hand() == "99.0.0");
+    // Switched on again: nothing in the way.
+    std::fs::remove_dir_all(pc.game().join("mods/another")).unwrap();
+    play(&pc);
+    assert!(pc.is_new());
+}
+
+#[test]
+fn a_momi_that_never_ends_does_not_keep_the_game_from_starting() {
+    let pc = Pc::new("#!/bin/sh\nexec sleep 600\n", true);
+    let start = Instant::now();
+    let out = play_with(&pc, &[("MISTRIA_TOGETHER_MOMI_SECONDS", "2")]);
+    assert_eq!(out.status.code(), Some(7));
+    assert!(start.elapsed() < Duration::from_secs(60) && !pc.is_new());
 }
 
 #[test]

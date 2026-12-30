@@ -21,7 +21,7 @@ def run(session):
     host.cmd({"cmd": "ring_in_chest", "x": x, "y": y})
     deadline = time.time() + 15
     while time.time() < deadline and guest.cmd({"cmd": "ring_count", "x": x, "y": y})["count"] != 1:
-        time.sleep(0.5)
+        pass     # at once: the ring is known as soon as it is there
     expect(guest.cmd({"cmd": "ring_count", "x": x, "y": y})["count"] == 1, "the host's ring is in the shared chest on both")
     p = guest.cmd({"cmd": "propose"})
     print(f"    the farmhand proposed: {p}")

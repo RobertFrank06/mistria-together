@@ -78,12 +78,15 @@ function mt_story_tick() {
     var _rt = __mt_rt();
     if (!_rt.online || !mt_in_world() || MIST == undefined || QUEST_LOG == undefined) { return; }
     var _s = mt_story_state();
+    mt_story_guard_start();
     if (!_s.ready) {
         if (mt_is_host()) { _s.ready = true; }
         else if (_s.waiting != undefined && mt_sync_state().adopted && !MIST.is_running()) {
             mt_story_take_over(_s.waiting);
             _s.waiting = undefined;
             _s.ready = true;
+            // Begun while the farm was loading: not those that were part of it.
+            for (var _i = array_length(_s.due) - 1; _i >= 0; _i--) { if (MIST.scene_history.contains(_s.due[_i])) { array_delete(_s.due, _i, 1); } }
         }
         if (!_s.ready) { return; }
         _s.known = mt_story_quest_map();
@@ -93,6 +96,7 @@ function mt_story_tick() {
     if (_rt.frame % 20 == 9 && _s.idle > 20) { mt_story_quest_tick(_s); }
     if (_rt.frame % 60 == 14) { mt_story_town_tick(_s); }
     if (_rt.frame % 15 == 4) { mt_story_seal_tick(_s); }
+    mt_story_seal_close();
     if (_rt.frame % 6 == 2) { mt_story_busy_tick(_s); }
 }
 
@@ -155,9 +159,22 @@ function mt_story_quest_map() {
     return _out;
 }
 
+// A letter read late, or a scene that plays in both games, starts its quest once more:
+// a shared one that is going on or done stays as it is.
+function mt_story_guard_start() {
+    if (QUEST_LOG[$ "__mt_start"] != undefined) { return; }
+    QUEST_LOG.__mt_start = QUEST_LOG.start;
+    QUEST_LOG.start = method(QUEST_LOG, function(_q, _stage = 0) {
+        if (__mt_rt().online && mt_story_quest_shared(_q) && (active.contains_key(_q) || completed.contains(_q))) { return false; }
+        return __mt_start(_q, _stage);
+    });
+}
+
 function mt_story_quest_tick(_s) {
+    // The board's and the journal's window count on what they show.
+    var _reading = ANCHOR.get_menu(Menu.QuestLog) != undefined;
     // What the others did, once no scene that does the same is on its way here.
-    if (array_length(_s.due) == 0 && array_length(_s.quests) > 0) {
+    if (!_reading && array_length(_s.due) == 0 && array_length(_s.quests) > 0) {
         var _todo = _s.quests;
         _s.quests = [];
         for (var _i = 0; _i < array_length(_todo); _i++) {
@@ -185,7 +202,7 @@ function mt_story_quest_tick(_s) {
             _s.sent_rb = _key;
             mt_send(MT_TO_ALL, { t: "rb", c: CALENDAR.time, l: _board });
         }
-    } else if (_s[$ "board"] != undefined && _s.board.c == CALENDAR.time) {
+    } else if (!_reading && _s[$ "board"] != undefined && _s.board.c == CALENDAR.time) {
         // Not before this game has made its own of that day, which would replace it.
         mt_story_apply_board(_s.board.l);
         _s.board = undefined;
@@ -210,8 +227,13 @@ function mt_story_quest_set(_q, _stage, _reward) {
     var _was = _active == undefined ? 0 : _active.current_stage;
     var _fresh = _active == undefined;
     var _to = _stage < 0 ? _quest.tasks.count() : min(_stage, _quest.tasks.count() - 1);
-    if (_fresh) { _active = new ActiveQuest(_quest, _q, _to); }
-    _active.current_stage = _to;
+    var _old = _active;
+    _active = new ActiveQuest(_quest, _q, _to);
+    if (!_fresh) {
+        // An open hand-in window or conversation still has the old one: it does nothing now.
+        _active.blackboard = _old.blackboard;
+        _old.progress = function() { return undefined; };
+    }
     if (_reward) {
         for (var _i = _was; _i < _to; _i++) { grant_quest_rewards(mt_story_rewards(_quest.tasks.get(_i).reward_list)); }
     }
@@ -226,6 +248,11 @@ function mt_story_quest_set(_q, _stage, _reward) {
         if (_reward) {
             grant_quest_rewards(mt_story_rewards(_quest.reward_list));
             mt_log("quest done together: " + _name);
+        }
+        if (_q == "the_dragonsworn_tablet") {
+            // Whoever read the tablet learned these from the talk about it.
+            var _forged = [ItemId.DragonForgedFang, ItemId.DragonForgedHorn, ItemId.DragonForgedCore, ItemId.DragonForgedPowder];
+            for (var _k = 0; _k < 4; _k++) { if (!ARI.recipe_unlocks[_forged[_k]]) { ARI.unlock_recipe(_forged[_k], _reward); } }
         }
         return;
     }
@@ -624,6 +651,19 @@ function mt_story_seal_tick(_s) {
     }
 }
 
+// The other player gave the last thing: an open tablet closes, what is in it comes back.
+function mt_story_seal_close() {
+    var _menu = ANCHOR.get_menu(Menu.Storage);
+    if (_menu == undefined || _menu[$ "left_menu"] == undefined) { return; }
+    with (obj_seal_tablet) {
+        if (_menu.left_menu.inventory != self.inventory || (self.quest_at_donation_stage() && !self.can_be_completed())) { continue; }
+        var _sure = ANCHOR.get_menu(Menu.Popup);
+        if (_sure != undefined) { _sure.close(); }
+        _menu.close();
+        break;
+    }
+}
+
 function mt_story_seal_heard(_peer, _d) {
     if (!is_string(_d[$ "s"]) || !struct_exists(mt_story_seals(), _d.s)) { return; }
     var _seal = string_to_seal(_d.s);
@@ -673,13 +713,16 @@ function mt_story_on_message(_peer, _t, _d) {
     var _s = mt_story_state();
     var _from_host = _peer.id == __mt_rt().host_id;
     if (_t == "st" && is_string(_d[$ "i"]) && array_contains(mt_story_scenes(), _d.i)) {
-        if (_s.ready && MIST != undefined && !MIST.scene_history.contains(_d.i) && _s.running != _d.i && !array_contains(_s.due, _d.i)) { array_push(_s.due, _d.i); }
+        if ((!_s.ready || (MIST != undefined && !MIST.scene_history.contains(_d.i))) && _s.running != _d.i && !array_contains(_s.due, _d.i)) { array_push(_s.due, _d.i); }
     }
-    if (_t == "qs" && is_string(_d[$ "q"]) && is_numeric(_d[$ "s"]) && _s.ready) { array_push(_s.quests, { q: _d.q, s: _d.s }); }
+    if (_t == "qs" && is_string(_d[$ "q"]) && is_numeric(_d[$ "s"])) { array_push(_s.quests, { q: _d.q, s: _d.s }); }
     if (_t == "se") { mt_story_seal_heard(_peer, _d); }
     if (_t == "qa" && _from_host && !_s.ready) { _s.waiting = _d; }
-    if (_t == "rb" && _from_host && _s.ready && is_numeric(_d[$ "c"])) { _s.board = { c: _d.c, l: _d[$ "l"] }; }
-    if (_t == "sf" && _from_host && _s.ready) { mt_story_apply_facts(_d[$ "f"]); }
+    if (_t == "rb" && _from_host && is_numeric(_d[$ "c"])) { _s.board = { c: _d.c, l: _d[$ "l"] }; }
+    if (_t == "sf" && _from_host) {
+        if (_s.ready) { mt_story_apply_facts(_d[$ "f"]); }
+        else if (_s.waiting != undefined) { _s.waiting.f = _d[$ "f"]; }
+    }
     if (_t == "vs" && _from_host && is_struct(_d[$ "l"]) && is_numeric(_d[$ "c"])) { _s.schedules = { c: _d.c, l: _d.l }; }
     if (_t == "va" && _from_host && is_struct(_d[$ "l"]) && is_numeric(_d[$ "c"])) {
         for (var _i = 0; _i < NpcId.LEN; _i++) {

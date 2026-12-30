@@ -272,7 +272,7 @@ function mt_world_on_message(_peer, _t, _d) {
         try { mt_herd_on_message(_peer, _d); } catch (_eam) { mmapi_warn_rate_limited("mt_herd_msg", MT_MOD, "could not move the animals: " + string(_eam)); }
         return;
     }
-    if (_t == "aa" || _t == "ar" || _t == "ax" || _t == "de") {
+    if (_t == "aa" || _t == "ar" || _t == "ax" || _t == "de" || _t == "tf") {
         mt_ranch_on_message(_peer, _t, _d);
         return;
     }

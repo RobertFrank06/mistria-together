@@ -85,8 +85,9 @@ function mt_monsters_rest(_e) {
 function mt_monsters_wake(_e) {
     if (_e[$ "rest"] != true) { return; }
     _e.rest = false;
-    _e.to = undefined;
     var _in = _e.inst;
+    var _stone = mt_monsters_stone(_e);
+    _e.to = undefined;
     _in.fsm.new_tick = method(_in.fsm, _e.fn.nt);
     _in.fsm.step = method(_in.fsm, _e.fn.st);
     _in.fsm.end_step = method(_in.fsm, _e.fn.es);
@@ -94,7 +95,7 @@ function mt_monsters_wake(_e) {
     _in.image_speed = _e.spd;
     _in.image_speed_backup = undefined;
     if (_in.object_index == obj_monster_mimic) { mt_monsters_mimic_reach(_in, true); }
-    var _start = 0;
+    var _start = _stone ? CatState.Petrified : 0;
     if (_in.object_index == obj_monster_rock_stack) {
         // It may have been in the air, out of sight.
         _in.image_alpha = 1;
@@ -109,6 +110,11 @@ function mt_monsters_wake(_e) {
     }
     // Unless a blow is about to change it: start over from rest.
     if (_in.fsm.next_state == undefined) { _in.fsm.change_state_instant(_start); }
+}
+
+// A lava cat that is stone in the game that runs it.
+function mt_monsters_stone(_e) {
+    return _e.inst.object_index == obj_monster_cat && _e[$ "to"] != undefined && _e.to.q == CatState.Petrified;
 }
 
 // A mimic that another player woke cannot be opened or fed here.
@@ -199,16 +205,27 @@ function mt_monsters_newer(_e, _ep, _ow) {
     return _ep > _e.ep || (_ep == _e.ep && (_e.ow == -1 || _ow <= _e.ow));
 }
 
+// The session is over: they are this player's again.
+function mt_monsters_all_mine() {
+    var _m = __mt_rt()[$ "mines"];
+    if (_m == undefined) { return; }
+    for (var _i = 0; _i < array_length(_m[$ "mons"] ?? []); _i++) {
+        var _e = _m.mons[_i];
+        if (_e.gone || !instance_exists(_e.inst) || _e[$ "rest"] != true) { continue; }
+        mt_monsters_wake(_e);
+        mt_monsters_begin(_e);
+    }
+    with (obj_mt_thrown) { instance_destroy(); }
+    _m.thrown = undefined;
+}
+
 function mt_monsters_tick() {
     var _m = mt_mines_state();
     var _rt = __mt_rt();
     if (_m.mons_floor == undefined || !instance_exists(obj_ari)) { return; }
     if (GRID == undefined || GRID.location_id != LocationId.Dungeon || mt_mines_room() != _m.mons_floor) { return; }
     if (!mt_mines_here()) {
-        // The session is over: they are this player's again.
-        for (var _w = 0; _w < array_length(_m.mons); _w++) {
-            if (!_m.mons[_w].gone && instance_exists(_m.mons[_w].inst)) { mt_monsters_wake(_m.mons[_w]); }
-        }
+        mt_monsters_all_mine();
         return;
     }
     mt_monsters_find_late();
@@ -238,6 +255,11 @@ function mt_monsters_tick() {
         }
         // A mimic this player opened or fed.
         if (_e[$ "rest"] == true && _in.object_index == obj_monster_mimic && _in.fsm.next_state != undefined) { mt_monsters_take(_e, true); }
+        // A lava cat this player turned to stone (water, light), unless it is.
+        if (_e[$ "rest"] == true && _in.object_index == obj_monster_cat && _in.fsm.next_state != undefined) {
+            if (mt_monsters_stone(_e)) { _in.fsm.next_state = undefined; }
+            else { mt_monsters_take(_e, true); }
+        }
         _e.hp = _in.hit_points;
         if (_e.ow != _rt.self_id) {
             if (array_length(_others) == 0) { mt_monsters_take(_e, false); }
@@ -266,8 +288,9 @@ function mt_monsters_tick() {
         if (_due) {
             var _now = [_e.i, _e.ep, round(_in.x * 10) / 10, round(_in.y * 10) / 10, round(_in.z), _in.sprite_index == undefined ? "" : asset_to_string(_in.sprite_index), floor(_in.image_index), round(_in.dir), real(_in.receiver.status), _in.hit_points];
             var _stack = _in.object_index == obj_monster_rock_stack;
-            if (_stack || _e.i >= MT_MON_LATE || _in.object_index == obj_monster_mimic) {
+            if (_stack || _e.i >= MT_MON_LATE || _in.object_index == obj_monster_mimic || _in.object_index == obj_monster_cat) {
                 array_push(_now, _in.fsm.current_state_id(), _e.mid);
+                if (_in.object_index == obj_monster_cat) { array_push(_now, _in.column); }     // how much of it is stone
                 if (_stack) { array_push(_now, [_in.image_alpha, _in.y_offset, _in.homie_attached ? 1 : 0, _in.position, _in.shadow_scale]); }
             }
             var _key = json_stringify(_now);
@@ -376,7 +399,13 @@ function mt_monsters_follow(_e) {
     _in.move.x = 0;
     _in.move.y = 0;
     _in.image_speed = 0;
+    // Over a gap: only the game that runs it knows whether it flies or fell.
+    _in.insta_kill_timer = 0;
     if (_t == undefined) { return; }
+    if (_in.object_index == obj_monster_cat) {
+        _in.column = is_numeric(_t.k) ? _t.k : undefined;
+        if (mt_monsters_stone(_e)) { _in.light_damage = 0; }
+    }
     var _far = point_distance(_in.x, _in.y, _t.x, _t.y) > 64;
     _in.x = _far ? _t.x : lerp(_in.x, _t.x, 0.35);
     _in.y = _far ? _t.y : lerp(_in.y, _t.y, 0.35);

@@ -102,6 +102,7 @@ function mt_progress_animals_scan() {
         _p.outs = {};
         _p.aired = {};
         _p.ribbons = {};
+        _p.looks = {};
     }
     if (_p[$ "aired"] == undefined) { _p.aired = {}; }
     var _list = get_all_animals();
@@ -147,6 +148,11 @@ function mt_progress_animals_scan() {
         var _ribbon = _a.festival_tier ?? -1;
         if (_p.ribbons[$ _key] != undefined && _ribbon > _p.ribbons[$ _key]) { mt_send(MT_TO_ALL, { t: "an", i: _a.idx, ft: _ribbon }); }
         _p.ribbons[$ _key] = _ribbon;
+        // A new name, or something else to wear.
+        if (_p[$ "looks"] == undefined) { _p.looks = {}; }
+        var _look = string(_a.name) + "|" + string(_a.cosmetic);
+        if (_p.looks[$ _key] != undefined && _look != _p.looks[$ _key]) { mt_send(MT_TO_ALL, { t: "an", i: _a.idx, nm: _a.name, co: _a.cosmetic ?? "" }); }
+        _p.looks[$ _key] = _look;
         // Let out or brought in (the door, the Big Bell): the host's night
         // punishes an animal left outside, from where it is in the host's
         // game, and every player should see it where it is.
@@ -202,6 +208,18 @@ function mt_progress_guard_decor(_item) {
     return true;
 }
 
+// Whether another player is in this farm building.
+function mt_progress_somebody_in(_node) {
+    if (_node == undefined || _node[$ "dyn_index"] == undefined) { return false; }
+    var _end = ":" + string(_node.dyn_index);
+    var _rt = __mt_rt();
+    for (var _i = 0; _i < array_length(_rt.peer_ids); _i++) {
+        var _loc = string(_rt.peers[$ string(_rt.peer_ids[_i])].loc);
+        if (string_pos("dng:", _loc) == 0 && string_ends_with(_loc, _end)) { return true; }
+    }
+    return false;
+}
+
 // instance.created for the sign in front of a farm building: its popup offers
 // "Remove building", which refunds the materials and the contents on the guest
 // while the host keeps the building (X54). A guest online gets a toast instead.
@@ -213,6 +231,11 @@ function mt_progress_guard_plate(_inst) {
             var _slot = "__mt_orig_plate_" + string(_i);
             _inst[$ _slot] = _it.callback;
             _it.callback = method({ inst: _inst, slot: _slot }, function() {
+                if (mt_night_active() && mt_is_host() && mt_progress_somebody_in(self.inst[$ "node"])) {
+                    mt_ui_toast("Somebody is inside that building");
+                    mt_progress_state().plate_refused = (mt_progress_state()[$ "plate_refused"] ?? 0) + 1;
+                    return;
+                }
                 if (mt_night_active() && !mt_is_host()) {
                     mt_ui_toast("Only the host can rename or remove buildings");
                     mt_progress_state().plate_refused = (mt_progress_state()[$ "plate_refused"] ?? 0) + 1;
@@ -324,11 +347,11 @@ function mt_progress_animals_now() {
         var _a = _list.get(_i);
         var _key = string(_a.idx);
         _out[$ _key] = { i: _a.idx, pat: _a.has_been_pat ? 1 : 0, eaten: _a.has_eaten ? 1 : 0, hp: _a.heart_points, w: _places[$ _key], go: _a.has_been_outside == true ? 1 : 0,
-            o: _a.is_home() ? 0 : 1, bt: _a[$ "ate_breeding_treat"] == true ? 1 : 0, bw: is_numeric(_a[$ "breeding_with"]) ? _a.breeding_with : -1, ft: _a.festival_tier ?? -1 };
+            o: _a.is_home() ? 0 : 1, bt: _a[$ "ate_breeding_treat"] == true ? 1 : 0, bw: is_numeric(_a[$ "breeding_with"]) ? _a.breeding_with : -1, ft: _a.festival_tier ?? -1, nm: _a.name, co: _a.cosmetic ?? "" };
     }
     var _names = struct_get_names(_places);
     for (var _n = 0; _n < array_length(_names); _n++) {
-        if (_out[$ _names[_n]] == undefined) { _out[$ _names[_n]] = { i: real(_names[_n]), pat: 0, eaten: 0, hp: 0, w: _places[$ _names[_n]], go: 0, o: 0, bt: 0, bw: -1, ft: -1 }; }
+        if (_out[$ _names[_n]] == undefined) { _out[$ _names[_n]] = { i: real(_names[_n]), pat: 0, eaten: 0, hp: 0, w: _places[$ _names[_n]], go: 0, o: 0, bt: 0, bw: -1, ft: -1, nm: "", co: "" }; }
     }
     return _out;
 }
@@ -356,6 +379,7 @@ function mt_progress_animals_catch_up(_to, _base) {
         }
         if (_n.o != _b.o && _n.i != ARI.held_animal_id) { mt_send(_to, { t: "an", i: _n.i, o: _n.o }); }
         if (_n.ft > _b.ft) { mt_send(_to, { t: "an", i: _n.i, ft: _n.ft }); }
+        if (_n.nm != _b.nm || _n.co != _b.co) { mt_send(_to, { t: "an", i: _n.i, nm: _n.nm, co: _n.co }); }
         if (_n.bt > _b.bt) { mt_send(_to, { t: "an", i: _n.i, bt: 1, bw: _n.bw }); }
     }
 }
@@ -383,6 +407,15 @@ function mt_progress_apply_animal(_d) {
         _a.festival_tier = max(_a.festival_tier ?? 0, _d.ft);
         if (_p[$ "ribbons"] == undefined) { _p.ribbons = {}; }
         _p.ribbons[$ string(_d.i)] = _a.festival_tier;
+    }
+    if (is_string(_d[$ "nm"]) && _d.nm != "") {
+        _a.name = string_copy(_d.nm, 1, 40);
+        var _co = _d[$ "co"];
+        if (_co == "") { _a.cosmetic = undefined; }
+        else if (is_string(_co) && _a.prototype.cosmetics.contains_key(_co)) { _a.cosmetic = _co; }
+        if (ARI.mount_mirroring_animal == _a.idx) { ARI.mount.cosmetic = _a.cosmetic; }
+        if (_p[$ "looks"] == undefined) { _p.looks = {}; }
+        _p.looks[$ string(_d.i)] = string(_a.name) + "|" + string(_a.cosmetic);
     }
     if (_d[$ "bt"] == 1) {
         _a.ate_breeding_treat = true;
@@ -514,6 +547,7 @@ function mt_progress_move_animal(_a, _w) {
     } else if (_a.is_incubating) {
         return false;
     }
+    mt_ranch_close_menus();
     // The mover's own game drops a breeding treat; this one must not drop another.
     _a.ate_breeding_treat = false;
     if (_from == -1) { DAYCARE.remove(DAYCARE.find_lazy(_a)); } else {
@@ -671,29 +705,51 @@ function mt_progress_ring_mark() {
     return _mark;
 }
 
-// The chests holding such items now. Also called when a remote change replaced a
-// chest: until the next record, the guard would know only the old one.
-function mt_progress_ring_record() {
+// What this chest holds of them now, in place of what was known.
+function mt_progress_ring_note(_node) {
+    var _p = mt_progress_state();
+    if (_p[$ "rings"] == undefined) { _p.rings = []; }
+    for (var _r = array_length(_p.rings) - 1; _r >= 0; _r--) { if (_p.rings[_r].node == _node) { array_delete(_p.rings, _r, 1); } }
     var _items = mt_progress_ring_items();
-    var _out = [];
-    for (var _i = 0; _i < STORAGE_NODES.count(); _i++) {
-        var _node = STORAGE_NODES.get(_i);
-        // One look at each slot; nearly every chest holds none of them.
-        var _any = false;
-        var _slots = _node.inventory.slots;
-        for (var _k = _node.inventory.size() - 1; _k >= 0; _k--) {
-            var _it = _slots.get(_k).item;
-            if (_it == undefined) { continue; }
-            var _id = _it.item_id;
-            if (_id == _items[0] || _id == _items[1] || _id == _items[2]) { _any = true; break; }
-        }
-        if (!_any) { continue; }
-        for (var _j = 0; _j < array_length(_items); _j++) {
-            var _n = _node.inventory.item_id_quantity(_items[_j]);
-            if (_n > 0) { array_push(_out, { node: _node, item: _items[_j], n: _n }); }
-        }
+    // One look at each slot; nearly every chest holds none of them.
+    var _any = false;
+    var _slots = _node.inventory.slots;
+    for (var _k = _node.inventory.size() - 1; _k >= 0; _k--) {
+        var _it = _slots.get(_k).item;
+        if (_it == undefined) { continue; }
+        var _id = _it.item_id;
+        if (_id == _items[0] || _id == _items[1] || _id == _items[2]) { _any = true; break; }
     }
-    mt_progress_state().rings = _out;
+    if (!_any) { return; }
+    for (var _j = 0; _j < array_length(_items); _j++) {
+        var _n = _node.inventory.item_id_quantity(_items[_j]);
+        if (_n > 0) { array_push(_p.rings, { node: _node, item: _items[_j], n: _n }); }
+    }
+}
+
+// Every chest once a second, a few in each frame: all at once took 8 ms on a big farm.
+// One that a remote change replaced is noted at once (mt_progress_ring_new).
+function mt_progress_ring_record() {
+    var _p = mt_progress_state();
+    var _count = STORAGE_NODES.count();
+    var _at = _p[$ "ring_pass"] ?? 0;
+    var _end = min(_count, _at + max(1, ceil(_count / 60)));
+    for (var _i = _at; _i < _end; _i++) { mt_progress_ring_note(STORAGE_NODES.get(_i)); }
+    _p.ring_pass = _end;
+    if (_end < _count) { return; }
+    _p.ring_pass = 0;
+    if (_p[$ "rings"] == undefined) { return; }
+    // Those of chests that are gone.
+    for (var _r = array_length(_p.rings) - 1; _r >= 0; _r--) {
+        if (STORAGE_NODES.find_lazy(_p.rings[_r].node) == undefined) { array_delete(_p.rings, _r, 1); }
+    }
+}
+
+// The chest rooted here has just been made anew, or one on it (the newest come last).
+function mt_progress_ring_new(_grid, _x, _y) {
+    for (var _i = max(0, STORAGE_NODES.count() - 4); _i < STORAGE_NODES.count(); _i++) { mt_progress_ring_note(STORAGE_NODES.get(_i)); }
+    var _c = mt_sync_find_by_root(_grid, _x, _y);
+    if (_c != undefined && STORAGE_NODES.find_lazy(_grid.node_parent[_c]) != undefined) { mt_progress_ring_note(_grid.node_parent[_c]); }
 }
 
 function mt_progress_ring_tick() {
@@ -703,10 +759,11 @@ function mt_progress_ring_tick() {
     _p.ring_mark = _mark;
     var _saved = _p[$ "rings"];
     if (_was == _mark || _saved == undefined) {
-        if (__mt_rt().frame % 30 == 11) { mt_progress_ring_record(); }
+        mt_progress_ring_record();
         return;
     }
     _p.rings = undefined;
+    _p.ring_pass = undefined;
     var _back = 0;
     for (var _k = 0; _k < array_length(_saved); _k++) {
         var _e = _saved[_k];
@@ -731,7 +788,12 @@ function mt_progress_tick() {
         // What lay in the chests is not known any more once somebody plays alone.
         _p.rings = undefined;
         _p.ring_mark = undefined;
+        _p.ring_pass = undefined;
         return;
+    }
+    if (_rt.frame % 15 == 4) {
+        try { mt_ranch_trough_scan(); }
+        catch (_et) { mmapi_warn_rate_limited("mt_trough", MT_MOD, "trough scan failed: " + string(_et)); }
     }
     // Once a second each, not all in the same frame.
     var _turn = _rt.frame % 60;

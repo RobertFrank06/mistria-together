@@ -93,15 +93,17 @@ impl Zip {
     }
 }
 
-/// Fields that hold an address: of a friend, a relay, a heard host or this
-/// machine.
-const ADDRESS_KEYS: [&str; 8] = [
+/// Fields that hold an address (of a friend, a relay, a heard host or this machine) or
+/// Steam friends.
+const ADDRESS_KEYS: [&str; 10] = [
     "addr",
     "address",
     "detail",
+    "friends",
     "hosts",
     "info_addr",
     "info_error",
+    "join",
     "last_address",
     "relay",
 ];
@@ -420,11 +422,11 @@ mod tests {
             "hosts":["100.64.0.7 (Tailscale)","192.168.1.4 (same network)"],
             "lan":[{"name":"Sam","addr":"192.168.1.9"}],"info_addr":"farm.example"}"#;
         let out = sanitize(text);
-        for secret in ["example", "10.", "100.64", "192.168"] {
+        for secret in ["Mia", "example", "10.", "100.64", "192.168"] {
             assert!(!out.contains(secret), "{secret} in {out}");
         }
         let v: serde_json::Value = serde_json::from_str(&out).unwrap();
-        assert_eq!(v["friends"][0]["name"], "Mia");
+        assert_eq!(v["friends"].as_array().unwrap().len(), 1);
         assert_eq!(v["hosts"].as_array().unwrap().len(), 2);
     }
 

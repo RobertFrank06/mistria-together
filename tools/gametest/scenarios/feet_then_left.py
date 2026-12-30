@@ -15,6 +15,9 @@ def run(session):
     session.connect()
     for g, other, item in ((session.guests[0], session.host, "watering_can_gold"), (session.host, session.guests[0], "axe_gold")):
         s = g.state()
+        # Not where it falls: it would be picked up.
+        other.cmd({"cmd": "tp", "room": "farm", "x": s["x"], "y": s["y"] + 64})
+        settle(other)
         before = kinds(other)
         g.cmd({"cmd": "bag_fill", "free": 0})
         g.cmd({"cmd": "give", "item": item})

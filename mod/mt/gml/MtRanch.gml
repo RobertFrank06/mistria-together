@@ -5,7 +5,7 @@
 // Nothing here hooks the game's menus: each game compares what it has once a
 // second and tells what is new. A guest tells the host, the host decides and
 // passes it on. Messages: aa (new animal), ar (animal gone), ax (the host has no
-// room for it), de (a room's wallpaper or flooring), am (where the animals walk).
+// room for it), tf (feed in a trough), de (a room's wallpaper or flooring), am (where the animals walk).
 
 // --- animals ------------------------------------------------------------------------
 
@@ -49,6 +49,7 @@ function mt_ranch_add(_w, _data) {
 function mt_ranch_remove(_idx) {
     var _a = find_animal(_idx, true);
     if (_a == undefined || _a[$ "is_pet"] == true) { return undefined; }
+    mt_ranch_close_menus();
     // The seller's own game drops a breeding treat; this one must not drop another.
     _a.ate_breeding_treat = false;
     if (_a[$ "instance"] != undefined && instance_exists(_a.instance)) { instance_destroy(_a.instance); }
@@ -59,6 +60,147 @@ function mt_ranch_remove(_idx) {
     var _p = mt_progress_state();
     if (_p[$ "places"] != undefined) { struct_remove(_p.places, string(_idx)); }
     return _a;
+}
+
+// An animal went or moved: a menu that still lists it would sell or move it again, and
+// the game stops on one that is in no building.
+function mt_ranch_close_menus() {
+    if (ANCHOR.get_menu(Menu.SellAnimals) == undefined && ANCHOR.get_menu(Menu.Daycare) == undefined && ANCHOR.get_menu(Menu.Animal) == undefined) { return; }
+    for (var _i = ANCHOR.open_menus.count() - 1; _i >= 0; _i--) {
+        var _menu = ANCHOR.open_menus.get(_i);
+        if (_menu.type == Menu.Popup || _menu.data.pause != PauseStatus.EMPTY) { _menu.close(); }
+    }
+}
+
+// --- troughs --------------------------------------------------------------------------
+// The host's troughs count: its night feeds from them. A guest tells what it put in, the
+// host puts it into its own and tells everybody what lies there now.
+
+function mt_ranch_trough_sides(_stable) {
+    return _stable.building.prototype.double_manger ? [_stable.left_inventory, _stable.right_inventory] : [_stable.inventory];
+}
+
+// The names of what lies in one, all sides after each other; "" is a free place.
+function mt_ranch_trough_list(_stable) {
+    var _out = [];
+    var _sides = mt_ranch_trough_sides(_stable);
+    for (var _i = 0; _i < array_length(_sides); _i++) {
+        for (var _k = 0; _k < array_length(_sides[_i]); _k++) {
+            array_push(_out, _sides[_i][_k] == undefined ? "" : item_id_to_string(_sides[_i][_k].item_id));
+        }
+    }
+    return _out;
+}
+
+function mt_ranch_troughs_now() {
+    var _out = {};
+    var _list = get_buildings();
+    for (var _b = 0; _b < _list.count(); _b++) {
+        var _bb = _list.get(_b);
+        if (_bb[$ "stable"] != undefined) { _out[$ string(_bb.dyn_index)] = mt_ranch_trough_list(_bb.stable); }
+    }
+    return _out;
+}
+
+function mt_ranch_trough_set(_stable, _at, _name) {
+    var _sides = mt_ranch_trough_sides(_stable);
+    for (var _i = 0; _i < array_length(_sides); _i++) {
+        var _n = array_length(_sides[_i]);
+        if (_at >= _n) { _at -= _n; continue; }
+        var _side = _sides[_i];
+        var _had = _side[_at] == undefined ? "" : item_id_to_string(_side[_at].item_id);
+        if (_had == _name) { return; }
+        _side[@ _at] = _name == "" ? undefined : new LiveItem(string_to_item_id(_name));
+        return;
+    }
+}
+
+// Whether this is feed for the animals of that building.
+function mt_ranch_is_feed(_stable, _name) {
+    var _id = is_string(_name) ? try_string_to_item_id(_name) : undefined;
+    if (_id == undefined) { return false; }
+    var _feed = ITEM_PROTOTYPES[_id][$ "animal_feed"];
+    return _feed != undefined && _feed.animal_size == _stable.building.prototype.permitted_animal_size;
+}
+
+// Four times a second: what changed in them.
+function mt_ranch_trough_scan() {
+    var _s = mt_sync_state();
+    if (!mt_is_host() && !_s.adopted) { return; }
+    var _p = mt_progress_state();
+    var _now = mt_ranch_troughs_now();
+    // A new day or a new world: as it is, nobody put that in.
+    var _key = string(CALENDAR.time) + ":" + string(_s.applied);
+    if (_p[$ "troughs"] == undefined || _p.trough_key != _key) {
+        _p.troughs = _now;
+        _p.trough_key = _key;
+        return;
+    }
+    var _dyns = struct_get_names(_now);
+    for (var _i = 0; _i < array_length(_dyns); _i++) {
+        var _l = _now[$ _dyns[_i]];
+        var _was = _p.troughs[$ _dyns[_i]];
+        if (_was == undefined || array_length(_was) != array_length(_l) || json_stringify(_l) == json_stringify(_was)) { continue; }
+        if (mt_is_host()) { mt_send(MT_TO_ALL, { t: "tf", c: CALENDAR.time, w: real(_dyns[_i]), l: _l }); continue; }
+        var _put = [];
+        for (var _k = 0; _k < array_length(_l); _k++) {
+            if (_l[_k] != "" && _l[_k] != _was[_k]) { array_push(_put, [_k, _l[_k]]); }
+        }
+        if (array_length(_put) > 0) { mt_send(MT_TO_HOST, { t: "tf", w: real(_dyns[_i]), a: _put }); }
+    }
+    _p.troughs = _now;
+}
+
+function mt_ranch_trough_heard(_peer, _d) {
+    if (!is_numeric(_d[$ "w"])) { return; }
+    var _stable = mt_ranch_stable(_d.w);
+    var _p = mt_progress_state();
+    if (mt_is_host()) {
+        if (!is_array(_d[$ "a"])) { return; }
+        var _back = [];
+        for (var _i = 0; _i < min(64, array_length(_d.a)); _i++) {
+            var _one = _d.a[_i];
+            if (!is_array(_one) || array_length(_one) != 2 || !is_numeric(_one[0])) { continue; }
+            if (_stable == undefined) { array_push(_back, _one[1]); continue; }
+            if (!mt_ranch_is_feed(_stable, _one[1])) { continue; }
+            var _l = mt_ranch_trough_list(_stable);
+            var _at = _one[0] >= 0 && _one[0] < array_length(_l) && _l[_one[0]] == "" ? _one[0] : (array_index(_l, "") ?? -1);
+            if (_at < 0) { array_push(_back, _one[1]); } else { mt_ranch_trough_set(_stable, _at, _one[1]); }
+        }
+        if (array_length(_back) > 0) { mt_send(_peer.id, { t: "tf", w: _d.w, b: _back }); }
+        if (_stable == undefined) { return; }
+        var _new = mt_ranch_trough_list(_stable);
+        if (_p[$ "troughs"] != undefined) { _p.troughs[$ string(_d.w)] = _new; }
+        mt_send(MT_TO_ALL, { t: "tf", c: CALENDAR.time, w: _d.w, l: _new });
+        return;
+    }
+    // No place was left for it at the host's.
+    if (is_array(_d[$ "b"])) {
+        for (var _r = 0; _r < min(64, array_length(_d.b)); _r++) {
+            var _id = is_string(_d.b[_r]) ? try_string_to_item_id(_d.b[_r]) : undefined;
+            if (_id != undefined) { ARI.give_item(_id, 1, false, false, false); }
+        }
+    }
+    if (!is_array(_d[$ "l"]) || _d[$ "c"] != CALENDAR.time || _stable == undefined || !mt_sync_state().adopted) { return; }
+    // What this player has just put in is told first.
+    mt_ranch_trough_scan();
+    if (array_length(_d.l) != array_length(mt_ranch_trough_list(_stable))) { return; }
+    for (var _k = 0; _k < array_length(_d.l); _k++) {
+        if (_d.l[_k] == "" || mt_ranch_is_feed(_stable, _d.l[_k])) { mt_ranch_trough_set(_stable, _k, _d.l[_k]); }
+    }
+    if (_p[$ "troughs"] != undefined) { _p.troughs[$ string(_d.w)] = mt_ranch_trough_list(_stable); }
+}
+
+// Host: to a player who loaded a world that was sent a while ago.
+function mt_ranch_trough_catch_up(_to, _base) {
+    if (!is_struct(_base)) { return; }
+    var _now = mt_ranch_troughs_now();
+    var _dyns = struct_get_names(_now);
+    for (var _i = 0; _i < array_length(_dyns); _i++) {
+        var _was = _base[$ _dyns[_i]];
+        if (_was != undefined && json_stringify(_was) == json_stringify(_now[$ _dyns[_i]])) { continue; }
+        mt_send(_to, { t: "tf", c: CALENDAR.time, w: real(_dyns[_i]), l: _now[$ _dyns[_i]] });
+    }
 }
 
 function mt_ranch_pass_on(_from, _msg) {
@@ -187,6 +329,7 @@ function mt_ranch_on_message(_peer, _t, _d) {
                     mt_ui_toast("There was no room left for " + string(_back.name) + ": you got the gold back");
                 }
                 break;
+            case "tf": mt_ranch_trough_heard(_peer, _d); break;
             case "de":
                 if (mt_ranch_decor_apply(_d) && _host) { mt_ranch_pass_on(_peer.id, _d); }
                 break;

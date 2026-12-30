@@ -831,6 +831,7 @@ impl Bridge {
                 "info_error": p.info_error,
                 "steam": p.steam.json(),
                 "update": crate::update::shown().unwrap_or_default(),
+                "update_by_hand": crate::update::shown_by_hand().unwrap_or_default(),
             })
             .to_string()
         };

@@ -10,6 +10,7 @@ use sha2::{Digest, Sha256};
 use std::path::{Path, PathBuf};
 use std::process::{Command, Stdio};
 use std::sync::atomic::{AtomicBool, Ordering};
+use std::time::{Duration, Instant};
 
 use crate::install;
 
@@ -17,6 +18,7 @@ const LATEST: &str = "https://api.github.com/repos/RobertFrank06/mistria-togethe
 /// Tests: another place for the release's description, and another MOMI.
 const LATEST_ENV: &str = "MISTRIA_TOGETHER_UPDATE_URL";
 const MOMI_ENV: &str = "MISTRIA_TOGETHER_MOMI";
+const MOMI_SECONDS_ENV: &str = "MISTRIA_TOGETHER_MOMI_SECONDS";
 /// Tries for one release before it is left to the player.
 const TRIES: usize = 3;
 
@@ -186,33 +188,40 @@ fn fetch(url: &str, expected: &str, dest: &Path) -> Result<()> {
         return Ok(());
     }
     let part = dest.with_extension("part");
+    let dir = dest.parent().context("no folder")?;
+    // Only plain names: Windows' own curl and tar may not understand every folder.
     let ok = curl(url, hurry().unwrap_or(1800))
+        .current_dir(dir)
         .arg("-o")
-        .arg(&part)
+        .arg(part.file_name().context("no name")?)
         .status();
     let checked = ok.is_ok_and(|s| s.success()) && sha256(&part)? == expected;
     if !checked {
         let _ = std::fs::remove_file(&part);
         bail!("{url} could not be downloaded whole");
     }
-    std::fs::rename(&part, dest)?;
+    install::rename(&part, dest)?;
     Ok(())
 }
 
-/// tar on Windows and macOS reads zip files too.
+/// tar on Windows and macOS reads zip files too. `dir` is the archive's folder or in it.
 fn unpack(archive: &Path, dir: &Path) -> Result<()> {
     std::fs::create_dir_all(dir)?;
+    let here = archive.parent().context("no folder")?;
+    let inner = dir.strip_prefix(here)?;
     // Another tar in the PATH may not know zip.
     let program = std::env::var_os("SystemRoot")
         .map(|r| Path::new(&r).join("System32").join("tar.exe"))
         .filter(|p| cfg!(windows) && p.is_file())
         .unwrap_or_else(|| "tar".into());
-    let tar = command(program)
+    let mut tar = command(program);
+    tar.current_dir(here)
         .arg("-xf")
-        .arg(archive)
-        .arg("-C")
-        .arg(dir)
-        .status()?;
+        .arg(archive.file_name().context("no name")?);
+    if !inner.as_os_str().is_empty() {
+        tar.arg("-C").arg(inner);
+    }
+    let tar = tar.status()?;
     ensure!(tar.success(), "could not unpack {}", archive.display());
     Ok(())
 }
@@ -250,7 +259,9 @@ fn try_prepare() -> Result<Option<String>> {
         let _ = std::fs::remove_dir_all(&dir);
         return Ok(None);
     };
+    let by_hand = dir.join("by-hand");
     if tries(&new.version) >= TRIES {
+        std::fs::write(&by_hand, &new.version)?;
         bail!("{} could not be installed: use its installer", new.version);
     }
     let program = new_program(&new.version)?;
@@ -264,7 +275,7 @@ fn try_prepare() -> Result<Option<String>> {
         unpack(&archive, &stage)?;
         let place = dir.join(&new.version);
         let _ = std::fs::remove_dir_all(&place);
-        std::fs::rename(&stage, &place)?;
+        install::rename(&stage, &place)?;
         let _ = std::fs::remove_file(&archive);
     }
     // The new release knows which MOMI it needs.
@@ -273,6 +284,11 @@ fn try_prepare() -> Result<Option<String>> {
         get_ready.env(HURRY_ENV, seconds.to_string());
     }
     let ok = get_ready.arg("update-prepare").status()?;
+    if ok.code() == Some(BY_HAND) {
+        std::fs::write(&by_hand, &new.version)?;
+    } else {
+        let _ = std::fs::remove_file(&by_hand);
+    }
     ensure!(ok.success(), "{} could not get ready", new.version);
     std::fs::write(dir.join("ready"), &new.version)?;
     Ok(Some(new.version))
@@ -285,7 +301,12 @@ fn tries(version: &str) -> usize {
 
 /// The release that goes in when the game is closed.
 pub fn ready() -> Option<String> {
-    let version = std::fs::read_to_string(folder().ok()?.join("ready")).ok()?;
+    newer_in("ready")
+}
+
+/// The version in this file of the update folder, if it is newer than this program.
+fn newer_in(name: &str) -> Option<String> {
+    let version = std::fs::read_to_string(folder().ok()?.join(name)).ok()?;
     (numbers(&version) > numbers(env!("CARGO_PKG_VERSION"))).then_some(version)
 }
 
@@ -299,6 +320,12 @@ pub fn show() {
 /// `ready`, for the game's menu.
 pub fn shown() -> Option<String> {
     SHOW.load(Ordering::Relaxed).then(ready).flatten()
+}
+
+/// A newer release that cannot go in by itself: the player has to install it.
+pub fn shown_by_hand() -> Option<String> {
+    let show = SHOW.load(Ordering::Relaxed) && ready().is_none();
+    show.then(|| newer_in("by-hand")).flatten()
 }
 
 /// The game is closed: put the release in place that is ready. True: this program
@@ -376,13 +403,16 @@ fn momi() -> Result<PathBuf> {
     Ok(program)
 }
 
+/// What `update-prepare` ends with when only the player can install the release.
+const BY_HAND: i32 = 3;
+
 /// `update-prepare`, run by the release before this one.
 pub fn new_prepare() -> Result<()> {
     let mods = install::our_mods_folder()?;
-    ensure!(
-        !leaves_mods_out(&mods),
-        "some mods are switched off in MOMI, which only its window can keep so: update by hand"
-    );
+    if leaves_mods_out(&mods) {
+        crate::log!("update: some mods are switched off in MOMI, which only its window can keep so: update by hand");
+        std::process::exit(BY_HAND);
+    }
     momi().map(|_| ())
 }
 
@@ -403,18 +433,45 @@ pub fn new_apply() -> Result<()> {
     install::install_mod_beside(&mods)?;
     let written = || std::fs::metadata(&archive).and_then(|m| m.modified()).ok();
     let before = written();
-    let out = command(momi)
-        .current_dir(&game)
-        .env("EXIT_ON_COMPLETE", "true")
-        .output()?;
+    let said = install::install_dir()?.join("momi.log");
+    let mut momi = command(momi);
+    momi.current_dir(&game).env("EXIT_ON_COMPLETE", "true");
+    let ended = run_for(momi, momi_limit(), &said)?;
     // It also ends well when it did not find the game.
     let changed = written() != before;
-    if !out.status.success() || !changed {
-        let text = String::from_utf8_lossy(&out.stdout);
+    if !ended || !changed {
+        let text = std::fs::read(&said).unwrap_or_default();
+        let text = String::from_utf8_lossy(&text);
         let last: Vec<&str> = text.lines().rev().take(4).collect();
         bail!("MOMI: {}", last.join(" / "));
     }
     install::copy_self(&install::install_dir()?).map(|_| ())
+}
+
+/// MOMI needs seconds. One that waits for something would keep the game from starting.
+fn momi_limit() -> Duration {
+    let told = std::env::var(MOMI_SECONDS_ENV).ok();
+    Duration::from_secs(told.and_then(|s| s.parse().ok()).unwrap_or(600))
+}
+
+/// Run a program, for `limit` at most; what it says goes into a file. True: it ended well.
+fn run_for(mut program: Command, limit: Duration, said: &Path) -> Result<bool> {
+    let mut child = program
+        .stdout(std::fs::File::create(said)?)
+        .stderr(Stdio::null())
+        .spawn()?;
+    let start = Instant::now();
+    loop {
+        if let Some(status) = child.try_wait()? {
+            return Ok(status.success());
+        }
+        if start.elapsed() > limit {
+            let _ = child.kill();
+            let _ = child.wait();
+            bail!("MOMI did not come to an end");
+        }
+        std::thread::sleep(Duration::from_millis(100));
+    }
 }
 
 /// MOMI's window remembers which mods are switched on; its command line program

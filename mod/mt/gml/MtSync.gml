@@ -216,8 +216,8 @@ function mt_sync_send_snapshot(_to) {
     // of worlds with the same number: it tells rather too much than too little.
     try {
         var _bases = _s[$ "animal_bases"];
-        if (_bases == undefined || _bases.cal != CALENDAR.time) { _bases = { cal: CALENDAR.time, at: {}, decor: {} }; _s.animal_bases = _bases; }
-        if (_bases.at[$ string(_ws)] == undefined) { _bases.at[$ string(_ws)] = mt_progress_animals_now(); _bases.decor[$ string(_ws)] = mt_ranch_decor_now(); }
+        if (_bases == undefined || _bases.cal != CALENDAR.time) { _bases = { cal: CALENDAR.time, at: {}, decor: {}, troughs: {} }; _s.animal_bases = _bases; }
+        if (_bases.at[$ string(_ws)] == undefined) { _bases.at[$ string(_ws)] = mt_progress_animals_now(); _bases.decor[$ string(_ws)] = mt_ranch_decor_now(); _bases.troughs[$ string(_ws)] = mt_ranch_troughs_now(); }
     } catch (_ea) { mmapi_warn_rate_limited("mt_animal_base", MT_MOD, "could not note the animals: " + string(_ea)); }
     _s.job = {
         to: _to,
@@ -1794,7 +1794,7 @@ function mt_sync_check_far_signature(_s, _grid, _node) {
     if (_known == _sig) { return; }
     var _frame = __mt_rt().frame;
     var _last = _s[$ "far_frame"] ?? -100000;
-    if (_frame - _last < 30) { return; }
+    if (_frame - _last < 30 && _frame - (_s[$ "crafted"] ?? -1000) >= 120) { return; }
     _s.far_frame = _frame;
     _far[$ _key] = mt_sync_emit_object(_grid, _node) ?? _sig;
 }
@@ -1884,7 +1884,10 @@ function mt_sync_scan() {
                 mt_sync_scan_cell(_s, _grid, _ry * _w + _rx, _rx, _ry);
             }
         }
-        if (_rt.frame % 5 == 1) { mt_sync_scan_storage(_s, _grid); }
+        // Crafting spends from every chest at once: told before somebody else opens one.
+        if (ANCHOR.get_menu(Menu.Crafting) != undefined) { _s.crafted = _rt.frame; }
+        if (_rt.frame - (_s[$ "crafted"] ?? -1000) < 120) { repeat (3) { mt_sync_scan_storage(_s, _grid); } }
+        else if (_rt.frame % 5 == 1) { mt_sync_scan_storage(_s, _grid); }
         var _n = _grid.node_len;
         var _count = min(MT_SYNC_SWEEP_CELLS, _n);
         var _ni = _s.cursor;
@@ -2064,7 +2067,7 @@ function mt_sync_apply_object(_d) {
     }
     // A chest just replaced: the proposal guard must know its rings (1h).
     if (is_array(_d[$ "iv"]) && array_length(_d.iv) > 0) {
-        try { mt_progress_ring_record(); } catch (_er) { mmapi_warn_rate_limited("mt_rings", MT_MOD, "ring record failed: " + string(_er)); }
+        try { mt_progress_ring_new(_grid, _d.x, _d.y); } catch (_er) { mmapi_warn_rate_limited("mt_rings", MT_MOD, "ring record failed: " + string(_er)); }
     }
 
     var _s = mt_sync_state();
@@ -2187,6 +2190,7 @@ function mt_sync_apply_delete(_d) {
     // Buildings are the host's: a guest's removal is never applied (X54).
     if (_building && mt_is_host()) { return; }
     var _before = mt_sync_capture_rect(_grid, _d.x - 1, _d.y - 1, _d.x + 12, _d.y + 12);
+    mt_items_close_gone(_grid.node_parent[_ni]);
     mt_sync_drain_storage(_grid.node_parent[_ni]);
     erase_object_node(_grid, _ni);
     if (_building) { global.__buildings = undefined; }
@@ -2434,6 +2438,7 @@ function mt_sync_on_message(_peer, _t, _d) {
                 if (_base != undefined) {
                     mt_ranch_catch_up(_peer.id, _base, _s.animal_bases.decor[$ string(_d.ws)]);
                     mt_progress_animals_catch_up(_peer.id, _base);
+                    mt_ranch_trough_catch_up(_peer.id, _s.animal_bases.troughs[$ string(_d.ws)]);
                 }
             }
             break;

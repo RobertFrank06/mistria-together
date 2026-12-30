@@ -479,7 +479,7 @@ class Session:
         for g in self.all:
             g.wait(lambda s: s.get("online"), "online", timeout)
         for g in self.guests:
-            g.wait(lambda s: (s.get("sync") or {}).get("adopted"), "host world adopted", timeout)
+            g.wait(lambda s: (s.get("sync") or {}).get("adopted") and not s.get("first_save"), "host world adopted", timeout)
         PHASES["connect"] = time.time() - t0
         expect(True, f"connected: {[g.name for g in self.all]}")
 
@@ -563,7 +563,7 @@ def join_farmhand(session, guest, name, addr="127.0.0.1", timeout=90):
     """Host is hosting; `guest` is at the title: Join as a farmhand."""
     guest.cmd({"cmd": "title_join", "addr": addr, "name": name}, timeout=45)
     guest.wait(lambda s: s.get("in_world"), "guest in the world", timeout)
-    guest.wait(lambda s: s.get("online") and (s.get("sync") or {}).get("adopted"),
+    guest.wait(lambda s: s.get("online") and (s.get("sync") or {}).get("adopted") and not s.get("first_save"),
                "guest online with the host's world", timeout)
 
 

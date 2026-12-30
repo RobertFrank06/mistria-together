@@ -190,6 +190,11 @@ function mt_players_local_state() {
             _state.mn = asset_to_string(obj_ari.mount_main.animation);
             var _top = obj_ari.mount_top.animation;
             if (_top != undefined) { _state.mt = asset_to_string(_top); }
+            // Its colour is a palette, as a pet's coat; what it wears lies over it.
+            var _ms = ARI.mount.active_sprites();
+            if (_ms.lut != undefined) { _state.ml = asset_to_string(_ms.lut); _state.mli = real(_ms.lut_index); }
+            if (_ms.base_cosmetic != undefined) { _state.mc = asset_to_string(_ms.base_cosmetic); }
+            if (_ms.top_cosmetic != undefined) { _state.mtc = asset_to_string(_ms.top_cosmetic); }
         }
     } catch (_em) { mmapi_warn_rate_limited("mt_mount_send", MT_MOD, "could not send the mount: " + string(_em)); }
     // In a menu or a "new item" window: its monsters stand still (MtMonsters.gml).
@@ -379,6 +384,15 @@ function mt_players_someone_at(_loc, _x, _y) {
 // Every step goes to the players in the same place, who draw it. The others only
 // need to know where this player is: they get one every half second, and at once
 // when that changes. With many players about, most of the host's upload is poses.
+// At the overnight summary this player is nowhere: the others are told, once.
+function mt_players_away() {
+    var _rt = __mt_rt();
+    var _last = _rt[$ "pose_sent"];
+    if (_last == undefined || _rt.frame - _rt.pose_sent_frame < 60 || array_length(_rt.peer_ids) == 0) { return; }
+    _rt.pose_sent = undefined;
+    mt_send(MT_TO_ALL, { t: "p", s: _rt.frame, l: "", x: _last.x, y: _last.y, z: 0, c: _last.c, a: _last.a, f: 0, m: _last.m, q: 1 });
+}
+
 function mt_players_send_pose(_pose, _moved_on) {
     var _rt = __mt_rt();
     var _near = [];
@@ -611,7 +625,12 @@ function mt_ghost_apply_state(_g, _peer) {
     try {
         _g.mt_mount = is_string(_st[$ "mn"]) ? string_to_asset(_st.mn) : undefined;
         _g.mt_mount_top = is_string(_st[$ "mt"]) ? string_to_asset(_st.mt) : undefined;
-    } catch (_e3) { _g.mt_mount = undefined; _g.mt_mount_top = undefined; }
+        _g.mt_mount_coat = undefined;
+        if (_g.mt_mount != undefined && (is_string(_st[$ "ml"]) || is_string(_st[$ "mc"]) || is_string(_st[$ "mtc"]))) {
+            _g.mt_mount_coat = { lut: is_string(_st[$ "ml"]) ? string_to_asset(_st.ml) : undefined, li: is_numeric(_st[$ "mli"]) ? _st.mli : 0,
+                c: is_string(_st[$ "mc"]) ? string_to_asset(_st.mc) : undefined, tc: is_string(_st[$ "mtc"]) ? string_to_asset(_st.mtc) : undefined };
+        }
+    } catch (_e3) { _g.mt_mount = undefined; _g.mt_mount_top = undefined; _g.mt_mount_coat = undefined; }
     if (is_numeric(_st[$ "te"])) { _par.tool_effect = _st.te; }
     _par.render_tool_effect = _st[$ "rte"] != 0;
 }
@@ -689,6 +708,55 @@ function mt_ghost_pet_update(_g) {
         mmapi_warn_rate_limited("mt_pet_r", MT_MOD, "could not draw a pet with its coat: " + string(_e));
         _g.mt_pet_r = undefined;
         _g.mt_pet_bad = true;   // do not make a renderable every frame
+    }
+}
+
+// The other player's mount as game renderables, for its colour and what it wears: the mount,
+// that part's cosmetic, the front part and its cosmetic, at the depths the game gives its own.
+// Without either, or if they cannot be made, mt_ghost_draw draws the plain sprites.
+function mt_ghost_mount_update(_g, _x, _y) {
+    static _sub = [65, 64, -64, -65];
+    var _r = _g[$ "mt_mount_r"];
+    var _op = mt_peer(_g.mt_peer_id);
+    var _coat = _g[$ "mt_mount_coat"];
+    if (_g.mt_mount == undefined || _coat == undefined || _g[$ "mt_mount_bad"] == true || (_op != undefined && _op.hidden)) {
+        if (_r != undefined) { for (var _k = 0; _k < 4; _k++) { _r[_k].animation = undefined; } }
+        return;
+    }
+    try {
+        if (_r == undefined) {
+            _r = [];
+            for (var _n = 0; _n < 4; _n++) { array_push(_r, _g.create_renderable()); }
+            _g.mt_mount_r = _r;
+        }
+        var _parts = [_g.mt_mount, _coat.c, _g.mt_mount_top, _coat.tc];
+        var _mf = _g.mt_sample != undefined && is_numeric(_g.mt_sample[$ "mf"]) ? _g.mt_sample.mf : 0;
+        for (var _i = 0; _i < 4; _i++) {
+            var _p = _r[_i];
+            var _new = _p.animation == undefined;
+            _p.animation = _parts[_i];
+            if (_parts[_i] == undefined) { continue; }
+            if (_i % 2 == 0 && _coat.lut != undefined) {
+                var _uv = sprite_get_uvs(_coat.lut, 0);
+                _p.set_lut(_coat.lut, 0);
+                _p.set_draw_kind(DrawKind.Animal, _uv[0], _uv[1], _coat.li);
+                _p.alpha = 0.0;
+            } else {
+                _p.draw_kind = DrawKind.Normal;
+                _p.alpha = 1.0;
+            }
+            _p.animation_frame = _mf;
+            _p.x = _x;
+            _p.y = _y + _g.z;
+            _p.x_scale = _g.cardinal == Cardinal.West ? -1 : 1;
+            _p.depth = _g.depth;
+            _p.depth_sub_offset = _sub[_i];
+            if (_new) { _p.teleport(); }
+        }
+    } catch (_e) {
+        mmapi_warn_rate_limited("mt_mount_r", MT_MOD, "could not draw a mount in its colour: " + string(_e));
+        _g.mt_mount_r = undefined;
+        _g.mt_mount_bad = true;
     }
 }
 
@@ -865,6 +933,8 @@ function mt_ghost_step(_g) {
     } catch (_epf) { _g.mt_puffs = []; mmapi_warn_rate_limited("mt_puffs", MT_MOD, "could not move fire puffs: " + string(_epf)); }
     _g.par.animate(_g.mt_sample != undefined && _g.mt_sample[$ "az"] == 1 ? 0 : _g.par_anim_spd);
 
+    mt_ghost_mount_update(_g, _nx, _ny);
+
     if (_g.shadow_caster != undefined) {
         _g.shadow_caster.x = _nx;
         _g.shadow_caster.y = _ny;
@@ -883,7 +953,8 @@ function mt_ghost_draw(_g, _draw_x, _draw_y) {
     var _mxs = _g.cardinal == Cardinal.West ? -1 : 1;
     // The game orders a rider and its mount with the draw's depth sub-offset
     // (mount_per_frame: the mount 65, its front part -64, the rider 0 and up).
-    if (_g.mt_mount != undefined) {
+    var _plain = _g[$ "mt_mount_coat"] == undefined || _g[$ "mt_mount_bad"] == true;
+    if (_g.mt_mount != undefined && _plain) {
         gpu_set_depth_sub_offset(65);
         draw_sprite_ext(_g.mt_mount, _mf, _x, _y + _g.z, _mxs, 1, 0, c_white, 1);
     }
@@ -894,7 +965,7 @@ function mt_ghost_draw(_g, _draw_x, _draw_y) {
         if (is_numeric(_g.mt_sample[$ "moy"])) { _roy = _g.mt_sample.moy; }
     }
     _g.par.draw(_x + _g.par_offset.x + _rox, _y + _g.par_offset.y + _roy + _g.z, _g.depth);
-    if (_g.mt_mount_top != undefined) {
+    if (_g.mt_mount_top != undefined && _plain) {
         gpu_set_depth_sub_offset(-64);
         draw_sprite_ext(_g.mt_mount_top, _mf, _x, _y + _g.z, _mxs, 1, 0, c_white, 1);
     }

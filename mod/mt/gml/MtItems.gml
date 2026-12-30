@@ -884,6 +884,15 @@ function mt_items_reattach(_grid, _d, _inv) {
     mt_items_menu_onto(_node, _inv);
 }
 
+// Somebody took the chest away that this player has open (or the table under it).
+function mt_items_close_gone(_node) {
+    var _it = mt_items_state();
+    if (_it.held == "" || _it.held_node == undefined) { return; }
+    if (_it.held_node != _node && mt_sync_room_node(_it.held_node) != _node) { return; }
+    var _menu = ANCHOR.get_menu(Menu.Storage);
+    if (_menu != undefined) { _menu.close(); }
+}
+
 // The open storage menu goes on with this chest.
 function mt_items_menu_onto(_node, _inv) {
     _node.inventory = _inv;
@@ -891,6 +900,7 @@ function mt_items_menu_onto(_node, _inv) {
     var _menu = ANCHOR.get_menu(Menu.Storage);
     // For the chest's icon and its "use in crafting" switch.
     if (_menu[$ "node"] != undefined) { _menu.node = _node; }
+    if (_menu[$ "factory_node"] != undefined) { _menu.factory_node = _node; }      // an apiary or the like
     var _banner = _menu[$ "left_banner"];
     if (is_struct(_banner) && _banner[$ "node"] != undefined) { _banner.node = _node; }
 }

@@ -53,7 +53,9 @@ fn no_file_in_the_report_names_the_home_folder() {
     );
     std::fs::write(ours.join("logs/mod.log"), &line).unwrap();
     std::fs::write(installed.join("companion.log"), &line).unwrap();
-    let json = serde_json::json!({ "dir": plain }).to_string();
+    let json = serde_json::json!({ "dir": plain, "steam": { "join": "steam:123456",
+        "friends": [{ "name": "annexample", "addr": "steam:123456" }] } })
+    .to_string();
     std::fs::write(ours.join("mistria_together.json"), &json).unwrap();
     std::fs::write(ours.join("ipc/game.json"), &json).unwrap();
 
@@ -75,5 +77,6 @@ fn no_file_in_the_report_names_the_home_folder() {
     assert!(files.len() >= 5, "{files:?}");
     for (name, text) in files {
         assert!(!text.contains("annexample"), "{name}: {text}");
+        assert!(!text.contains("123456"), "{name}: {text}");
     }
 }

@@ -535,12 +535,31 @@ function mt_farm_offer_customization() {
     _f.customized = true;
     // Test rig only: scenarios that are not about character creation skip it.
     if (environment_get_variable("MISTRIA_TOGETHER_DEV_CUSTOMIZE") == "0") { return; }
+    _f.look_due = true;
     new_chain()
         .join(LinkId.Timer, 150)
         .append(LinkId.Function, mt_farm_open_customization);
 }
 
+// A new farmhand is saved once as soon as the farm is in and its look is chosen. The next
+// save is that of the first night: a game that ends before would cost the character.
+// It holds the game for a moment, so it comes right with the loading.
+function mt_farm_first_save_due() {
+    var _f = mt_farm_state();
+    return _f[$ "first_saved"] != true && is_struct(_f.pending) && _f.pending[$ "role"] == "farmhand";
+}
+
+function mt_farm_tick_first_save() {
+    var _f = mt_farm_state();
+    var _now = __mt_rt().frame;
+    if (!mt_farm_first_save_due() || !mt_sync_state().adopted || _now < (_f[$ "first_next"] ?? 0)) { return; }
+    if (_f[$ "look_due"] == true || ANCHOR.get_menu(Menu.Customization) != undefined) { return; }
+    _f.first_next = _now + 30;
+    if (mt_farm_save_leaving()) { _f.first_saved = true; }
+}
+
 function mt_farm_open_customization() {
+    mt_farm_state().look_due = false;
     try {
         if (!mt_in_world() || ANCHOR.get_menu(Menu.Customization) != undefined) { return; }
         var _preset = ARI.presets.first();
@@ -569,6 +588,9 @@ function mt_farm_on_title() {
     _f.tag = undefined;
     _f.pending = undefined;
     _f.customized = false;
+    _f.look_due = false;
+    _f.first_saved = false;
+    _f.first_next = 0;
     if (_f[$ "story_prev"] != undefined) {
         // A solo game started later must not inherit the farmhand's no-prologue setting.
         global.__story_enabled = _f.story_prev;

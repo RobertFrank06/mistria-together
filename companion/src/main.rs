@@ -309,6 +309,7 @@ fn supervise() -> Result<()> {
     let one_game = std::env::var_os(mistria_together::ONE_GAME).is_some();
     let mut game = GameWatch::default();
     let mut played = false;
+    let mut download: Option<std::thread::JoinHandle<()>> = None;
     let updates = mistria_together::update::wanted();
     if updates {
         // The worker has its own log.
@@ -335,7 +336,9 @@ fn supervise() -> Result<()> {
                 drop(only);
                 return start_again();
             }
-            if one_game && seen.elapsed() > GONE {
+            // An update is downloaded to its end, or short games would never get one.
+            let busy = download.as_ref().is_some_and(|d| !d.is_finished());
+            if one_game && seen.elapsed() > GONE && !busy {
                 return Ok(());
             }
             std::thread::sleep(LOOK);
@@ -344,7 +347,7 @@ fn supervise() -> Result<()> {
         let started = Instant::now();
         seen = started;
         if updates && !played {
-            std::thread::spawn(mistria_together::update::prepare);
+            download = Some(std::thread::spawn(mistria_together::update::prepare));
         }
         played = true;
         let child = std::process::Command::new(&exe)

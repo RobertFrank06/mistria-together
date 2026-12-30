@@ -11,6 +11,13 @@ None known.
 
 - Loading a very big farm (1400 objects, 60 chests) still stops a farmhand's game for about
   0.1 s, each morning and when a building is done.
+- Starting the game again while an update is going in, without the line in Steam's launch
+  options: the game may start with half of it.
+- On Windows the helper does not find a Steam folder with letters outside English in its name.
+- With "invited only", a friend who was invited needs a new invitation after the host's helper or
+  Steam was restarted.
+- Two players who sell the same animal in the same moment are both paid.
+- Something put into a chest in the moment the other player breaks it is lost.
 
 ## Not tested yet
 
@@ -24,8 +31,7 @@ None known.
 - The fixes to how other players are drawn, and two of the fixes to how the world is sent, have
   no test of their own (drawing 2-6, 8, 9 and world 6, 7 of the 2026-12-27 review).
 - The test `night_perk_farmhand` fails now and then: the farmhand ends up 8 pixels beside its spot.
-- The tests `host_new_day` and `grass_on_dug_ground` failed once each in a big run, never alone.
-- The test `secret_chest_personal` failed once: the farmhand did not get the statue within 20 s.
+- The test `host_new_day` failed once in a big run, never alone.
 
 ## Needs real computers or accounts
 

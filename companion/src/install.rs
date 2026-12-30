@@ -79,6 +79,18 @@ fn run(cmd: &mut Command) -> bool {
         .unwrap_or(false)
 }
 
+/// On Windows a virus scanner holds a new file for a moment: try for a few seconds.
+pub(crate) fn rename(from: &Path, to: &Path) -> std::io::Result<()> {
+    let mut left = if cfg!(windows) { 50 } else { 0 };
+    loop {
+        match std::fs::rename(from, to) {
+            Err(e) if left > 0 && e.kind() == std::io::ErrorKind::PermissionDenied => left -= 1,
+            done => return done,
+        }
+        std::thread::sleep(std::time::Duration::from_millis(100));
+    }
+}
+
 /// The folder Steam itself noted on Windows, wherever it was installed. Asked once.
 fn registered_steam() -> Option<PathBuf> {
     static FOUND: std::sync::OnceLock<Option<PathBuf>> = std::sync::OnceLock::new();
@@ -191,9 +203,9 @@ fn install_mod_dir(source: &Path, mods: &Path) -> Result<()> {
         std::fs::remove_dir_all(&backup)?;
     }
     if dest.exists() {
-        std::fs::rename(&dest, &backup)?;
+        rename(&dest, &backup)?;
     }
-    if let Err(error) = std::fs::rename(&stage, &dest) {
+    if let Err(error) = rename(&stage, &dest) {
         if backup.exists() {
             let _ = std::fs::rename(&backup, &dest);
         }
@@ -294,10 +306,10 @@ pub(crate) fn copy_self(dir: &Path) -> Result<PathBuf> {
         old = dir.join(format!("{}.{}.old", exe_name(), std::process::id()));
     }
     if dest.exists() {
-        std::fs::rename(&dest, &old)
+        rename(&dest, &old)
             .with_context(|| format!("cannot stage old executable {}", dest.display()))?;
     }
-    if let Err(error) = std::fs::rename(&tmp, &dest) {
+    if let Err(error) = rename(&tmp, &dest) {
         if old.exists() {
             let _ = std::fs::rename(&old, &dest);
         }

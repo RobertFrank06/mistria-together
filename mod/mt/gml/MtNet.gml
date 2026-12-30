@@ -62,6 +62,7 @@ function mt_net_remove_peer(_id) {
 function mt_net_reset(_reason) {
     var _rt = __mt_rt();
     var _was_online = _rt.online;
+    try { mt_monsters_all_mine(); } catch (_em) { mt_tick_error("monsters_back", _em); }
     for (var _i = array_length(_rt.peer_ids) - 1; _i >= 0; _i--) {
         mt_net_remove_peer(_rt.peer_ids[_i]);
     }

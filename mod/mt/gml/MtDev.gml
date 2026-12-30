@@ -127,7 +127,7 @@ function mt_dev_reset(_cmd) {
     // registrations, the ipc folder and the title button.
     var _modules = ["farm", "money", "sync", "items", "bag", "arrive", "arrive_loc", "dev_no_step", "night", "mines", "progress", "story", "couple", "lying", "woke_side", "wed_ours", "naming", "mp",
         "session_password", "host_setup", "host_new", "join_addr", "ui_page", "ui_input", "menu_opening",
-        "host_error_shown", "session_asked", "flush_fail", "dev_fail_writes", "dev_fail_control", "control_wait", "dev_hold_apply", "dev_corrupt_batch", "dev_apply_throws", "dev_tick_throws", "tick_errors", "dev_ghost_draw_fails", "dev_chest_wait", "game_wake", "dev_lan", "dev_steam", "dev_people", "dev_fade", "dev_update", "update_told", "steam_join_seen", "join_after", "beat_at", "beat_last", "session_access", "dev_esc", "text_escaped", "pending_join", "pending_friend_addr", "dev_keys", "dev_gv", "dev_mods", "mine_keep", "arena_won", "heard_frame", "batch_tries", "pose_all_frame", "money_seq", "tree_got", "rank_owed", "rank_got", "dev_lose_tree", "dev_lose_rank", "dev_slow", "dev_menu", "pause_left", "herd", "seal_owed"];
+        "host_error_shown", "session_asked", "flush_fail", "dev_fail_writes", "dev_fail_control", "control_wait", "dev_hold_apply", "dev_corrupt_batch", "dev_apply_throws", "dev_tick_throws", "tick_errors", "dev_ghost_draw_fails", "dev_chest_wait", "game_wake", "dev_lan", "dev_steam", "dev_people", "dev_fade", "dev_update", "dev_update_by_hand", "update_told", "steam_join_seen", "join_after", "beat_at", "beat_last", "session_access", "dev_esc", "text_escaped", "pending_join", "pending_friend_addr", "dev_keys", "dev_gv", "dev_mods", "mine_keep", "arena_won", "heard_frame", "batch_tries", "pose_all_frame", "money_seq", "tree_got", "rank_owed", "rank_got", "dev_lose_tree", "dev_lose_rank", "dev_slow", "dev_menu", "pause_left", "herd", "seal_owed"];
     for (var _m = 0; _m < array_length(_modules); _m++) {
         if (struct_exists(_rt, _modules[_m])) { struct_remove(_rt, _modules[_m]); }
     }
@@ -652,6 +652,13 @@ function mt_dev_run(_cmd) {
                 var _set = instance_find(obj_seal_tablet, 0);
                 for (var _sei = 0; _sei < array_length(_seo); _sei++) { _set.inventory.add(string_to_item_id(_seo[_sei]), _cmd.offer[$ _seo[_sei]]); }
                 _set.complete_donation({ close: function() {} });
+            }
+            // `menu`: this room's tablet is opened, with those items put in and not offered yet.
+            if (_cmd[$ "menu"] != undefined) {
+                var _sem = instance_find(obj_seal_tablet, 0);
+                _sem.interact_callback();
+                var _sek = struct_get_names(_cmd.menu);
+                for (var _sel = 0; _sel < array_length(_sek); _sel++) { _sem.inventory.add(string_to_item_id(_sek[_sel]), _cmd.menu[$ _sek[_sel]]); }
             }
             // `lay` (with `seal`): puts them there without a tablet.
             if (_cmd[$ "lay"] != undefined) { mt_story_seal_fill(string_to_seal(_cmd.seal), _cmd.lay); }
@@ -1180,6 +1187,62 @@ function mt_dev_run(_cmd) {
             if (_fpn == undefined) { throw "the feeder did not go on its platform"; }
             _fpn.inventory.add(string_to_item_id(_cmd[$ "item"] ?? "grass_seed"), _cmd[$ "count"] ?? 1);
             _val = { stock: _fpn.inventory.total_items() };
+            break;
+        case "trough":
+            // What lies in the trough of building `dyn` (item names, "" = free). `put`: this
+            // player puts that item into its first free place; `empty`: nothing in it.
+            var _tst = mt_ranch_stable(_cmd.dyn);
+            if (_tst == undefined) { throw "no such stable"; }
+            var _tiv = _tst.building.prototype.double_manger ? [_tst.left_inventory, _tst.right_inventory] : [_tst.inventory];
+            var _tput = _cmd[$ "put"];
+            _val = { l: [] };
+            for (var _ti = 0; _ti < array_length(_tiv); _ti++) {
+                for (var _tj = 0; _tj < array_length(_tiv[_ti]); _tj++) {
+                    if (_cmd[$ "empty"] == true) { _tiv[_ti][_tj] = undefined; }
+                    if (_tput != undefined && _tiv[_ti][_tj] == undefined) { _tiv[_ti][_tj] = new LiveItem(string_to_item_id(_tput)); _tput = undefined; }
+                    array_push(_val.l, _tiv[_ti][_tj] == undefined ? "" : item_id_to_string(_tiv[_ti][_tj].item_id));
+                }
+            }
+            break;
+        case "animal_dress":
+            // The animal's name and what it wears; `name`, `wear` (a number in its kind's list) set them.
+            var _adr = find_animal(_cmd.idx);
+            var _adk = _adr.prototype.cosmetics.keys();
+            if (_cmd[$ "name"] != undefined) { _adr.name = _cmd.name; }
+            if (_cmd[$ "wear"] != undefined) { _adr.cosmetic = _adk[_cmd.wear]; }
+            _val = { name: _adr.name, wear: _adr.cosmetic ?? "", can: _adk };
+            break;
+        case "shop_menu":
+            // `open`: the game's window to "sell" animals or for the "daycare". Which windows are open.
+            if (_cmd[$ "open"] != undefined) { ANCHOR.spawn_menu(_cmd.open == "sell" ? Menu.SellAnimals : Menu.Daycare); }
+            _val = { sell: ANCHOR.get_menu(Menu.SellAnimals) != undefined, daycare: ANCHOR.get_menu(Menu.Daycare) != undefined, storage: ANCHOR.get_menu(Menu.Storage) != undefined };
+            break;
+        case "quest_letter":
+            // A letter read late starts its quest (InboxMenu), which the farm may have long had.
+            QUEST_LOG.start(_cmd.id);
+            break;
+        case "quest_hand_in":
+            // `open`: the hand-in window opens and keeps the quest. Without: its button is pressed.
+            var _qhs = mt_story_state();
+            if (_cmd[$ "open"] == true) { _qhs.dev_window = QUEST_LOG.active.get(_cmd.id); break; }
+            _val = { failed: "" };
+            try { _qhs.dev_window.handle_progress_output(_qhs.dev_window.progress()); } catch (_eqh) { _val.failed = string(_eqh); }
+            break;
+        case "board_menu":
+            // The request board's window: `open` true or false.
+            if (_cmd.open == true) { spawn_request_board_menu(); }
+            else { for (var _bmi = ANCHOR.open_menus.count() - 1; _bmi >= 0; _bmi--) { if (_bmi < ANCHOR.open_menus.count() && ANCHOR.open_menus.get(_bmi).data.pause != PauseStatus.EMPTY) { ANCHOR.open_menus.get(_bmi).close(); } } }
+            _val = { open: ANCHOR.get_menu(Menu.QuestLog) != undefined };
+            break;
+        case "story_late":
+            // `hold` true: as while the farm is still loading; false: it has loaded.
+            var _slt = mt_story_state();
+            _slt.ready = false;
+            _slt.waiting = _cmd.hold == true ? undefined : { q: {}, sc: [], e: global.__story_enabled ? 1 : 0, r: mt_story_rank_shared() ? 1 : 0 };
+            break;
+        case "recipes":
+            _val = {};
+            for (var _rcn = 0; _rcn < array_length(_cmd.items); _rcn++) { _val[$ _cmd.items[_rcn]] = ARI.recipe_unlocks[string_to_item_id(_cmd.items[_rcn])] == true; }
             break;
         case "feeder_get":
             // Building interior `dyn`: the feeder's stock (-1: none) and how
@@ -1894,6 +1957,12 @@ function mt_dev_run(_cmd) {
             // This player's mount. `give` sets the default one, as loading an
             // old save does (LoadGame.gml); press Ride with the `key` command.
             if (_cmd[$ "give"] == true && ARI.mount == undefined) { ARI.mount = create_default_mount("mistmare"); }
+            // `dress`: another colour, and the first thing it can wear.
+            if (_cmd[$ "dress"] == true) {
+                var _mdv = ARI.mount.prototype.variants.keys();
+                ARI.mount.variant = _mdv[array_length(_mdv) - 1];
+                ARI.mount.cosmetic = ARI.mount.prototype.cosmetics.keys()[0];
+            }
             _val = {
                 has: ARI.mount != undefined,
                 can: instance_exists(obj_ari) && obj_ari.can_mount(),
@@ -2410,6 +2479,7 @@ function mt_dev_run(_cmd) {
             // What the helper program would report ("steam" omitted: the real one).
             __mt_rt().dev_steam = _cmd[$ "steam"];
             if (_cmd[$ "update"] != undefined) { __mt_rt().dev_update = _cmd.update; }
+            if (_cmd[$ "update_by_hand"] != undefined) { __mt_rt().dev_update_by_hand = _cmd.update_by_hand; }
             break;
         case "fake_people":
             // More players in the panel (names), and things they said.
@@ -2645,6 +2715,8 @@ function mt_dev_tick() {
                     held: (_peer.inst.par.held_sprite == undefined) ? "" : asset_to_string(_peer.inst.par.held_sprite.sprite_index),
                     mount: (_peer.inst.mt_mount == undefined) ? "" : asset_to_string(_peer.inst.mt_mount),
                     glow: _peer.inst.par.blend != undefined,
+                    coat: _peer.inst[$ "mt_mount_r"] != undefined && _peer.inst.mt_mount_r[0].animation != undefined,
+                    saddle: _peer.inst[$ "mt_mount_r"] != undefined && (_peer.inst.mt_mount_r[1].animation != undefined || _peer.inst.mt_mount_r[3].animation != undefined),
                     bob: (_peer.inst.mt_sample == undefined) ? "" : string(_peer.inst.mt_sample[$ "bs"] ?? ""),
                     puffs: array_length(_peer.inst[$ "mt_puffs"] ?? []),
                     petr: _peer.inst[$ "mt_pet_r"] != undefined && _peer.inst.mt_pet_r.animation != undefined, petlut: (_peer.inst.mt_sample == undefined) ? "" : (_peer.inst.mt_sample[$ "pl"] ?? ""),
@@ -2673,6 +2745,8 @@ function mt_dev_tick() {
         if (_rt.in_world) {
             // What holds the player, so that a scenario need not ask for it.
             _state.scene = mt_story_state().running;
+            // A new farmhand is about to be saved, which holds its game for a moment.
+            _state.first_save = mt_farm_first_save_due() && mt_farm_state()[$ "look_due"] != true && ANCHOR.get_menu(Menu.Customization) == undefined;
             _state.text = ANCHOR.get_menu(Menu.Textbox) != undefined;
             _state.name = string(ARI.name);
             _state.loc = mt_location_key();

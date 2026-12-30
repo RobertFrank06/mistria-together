@@ -42,3 +42,10 @@ def run(session):
     until(lambda: not g.cmd({"cmd": "ui_page"})["popup"], "or later", 5)
     time.sleep(2.5)
     expect(not g.cmd({"cmd": "ui_page"})["popup"], "and it is not told again")
+
+    # One that cannot go in by itself.
+    g.cmd({"cmd": "fake_steam", "steam": {"on": False}, "update": "", "update_by_hand": "9.9.10"})
+    until(lambda: g.cmd({"cmd": "ui_page"})["id"] == "update_by_hand" and g.cmd({"cmd": "ui_page"})["open"], "that is told too", 10)
+    print(f"    {game_screenshot(g, RIG / 'screenshots' / 'update_by_hand.png')}")
+    g.cmd({"cmd": "ui_escape"})
+    until(lambda: not g.cmd({"cmd": "ui_page"})["popup"], "and closed", 5)

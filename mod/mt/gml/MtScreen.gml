@@ -1086,7 +1086,15 @@ function mt_update_tell() {
     var _rt = __mt_rt();
     var _link = mt_menu_link();
     var _v = _rt[$ "dev_update"] ?? (_link != undefined ? _link[$ "update"] : undefined);
-    if (!is_string(_v) || _v == "" || _rt[$ "update_told"] == _v) { return; }
+    if (!is_string(_v) || _v == "") {
+        // One that cannot go in by itself: some mods are switched off, or it failed three times.
+        var _h = _rt[$ "dev_update_by_hand"] ?? (_link != undefined ? _link[$ "update_by_hand"] : undefined);
+        if (!is_string(_h) || _h == "" || _rt[$ "update_told"] == _h || !mt_title_ready() || ANCHOR.get_menu(Menu.Popup) != undefined) { return; }
+        _rt.update_told = _h;
+        mt_popup("update_by_hand", "Update needed", "Mistria Together " + _h + " is out, but it could not install itself here. Get it from the mod's GitHub page and run its installer.", [["OK"]]);
+        return;
+    }
+    if (_rt[$ "update_told"] == _v) { return; }
     if (!mt_title_ready() || ANCHOR.get_menu(Menu.Popup) != undefined) { return; }
     _rt.update_told = _v;
     mt_popup("update", "Update ready", "Mistria Together " + _v + " goes in when you close the game. Wait about a minute, then start it again.", [

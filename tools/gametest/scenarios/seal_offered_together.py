@@ -76,7 +76,10 @@ def run(session):
     until(lambda: at(host, "water") == {WATER[0]: 1, WATER[1]: 1}, "the host to see the farmhand's offering", 10)
     host.cmd({"cmd": "seal", "offer": {WATER[2]: 1}})
     until(lambda: len(at(guest, "water")) == 3, "the farmhand to see the host's", 10)
+    guest.cmd({"cmd": "seal", "menu": {WATER[3]: 1}})
+    until(lambda: guest.cmd({"cmd": "shop_menu"})["storage"], "the farmhand to have the tablet open", 5)
     host.cmd({"cmd": "seal", "offer": {WATER[3]: 1}})
+    until(lambda: not guest.cmd({"cmd": "shop_menu"})["storage"], "it closes: the seal has everything", 10)
     broken(session, "the_water_tablet", "break_water_seal")
 
     # The two last things at once, and one thing twice.

@@ -14,7 +14,7 @@
 #macro MT_VERSION "1.7.3"
 // Bumped whenever game-to-game messages change shape. Peers with a different
 // value are refused by the companion before they ever reach the game.
-#macro MT_PROTO 32
+#macro MT_PROTO 33
 #macro MT_CONFIG_VERSION 2
 
 #macro MT_TO_ALL -1
@@ -192,6 +192,7 @@ function mt_tick() {
     if (_in_world && _rt.frame % 60 == 0) {
         try { mt_steam_check_join(); } catch (_e) { mt_tick_error("steam_join", _e); }
     }
+    if (_in_world) { try { mt_farm_tick_first_save(); } catch (_e) { mt_tick_error("farm_first_save", _e); } }
     if (_in_world) { try { mt_farm_tick_exit_page(); } catch (_e) { mt_tick_error("farm_exit_page", _e); } }
     if (_in_world) { try { mt_host_tick_new(); } catch (_e) { mt_tick_error("host_new", _e); } }
     if (_in_world) { try { mt_farm_wrap_exit(); } catch (_e) { mt_tick_error("farm_exit", _e); } }
@@ -213,7 +214,10 @@ function mt_tick() {
         if (_in_world) {
             try { mt_players_tick(); } catch (_e) { mt_tick_error("players", _e); }
             try { mt_world_tick(); } catch (_e) { mt_tick_error("world", _e); }
-        } else if (mt_is_host() && array_length(_rt.peer_ids) > 0) {
+        } else {
+            try { mt_players_away(); } catch (_e) { mt_tick_error("players_away", _e); }
+        }
+        if (!_in_world && mt_is_host() && array_length(_rt.peer_ids) > 0) {
             try { mt_world_tick_summary(); } catch (_e) { mt_tick_error("summary", _e); }
             try { mt_sync_send_tick(true); } catch (_e) { mt_tick_error("summary_world", _e); }
         }
