@@ -7,6 +7,7 @@
 //! ```text
 //! game.json                  game heartbeat + identity     (game writes)
 //! link.json                  companion heartbeat + status  (companion writes)
+//! friends.json               every Steam friend, for invitations  (companion writes)
 //! g_<sid>_<epoch>_<n>.json   batch, game -> companion
 //! l_<epoch>_<sid>_<n>.json   batch, companion -> game
 //! ```
@@ -82,6 +83,19 @@ pub struct Control {
     /// the answer to an earlier question.
     #[serde(default)]
     pub nonce: f64,
+    /// With what is asked beside the session: the session chosen before it, which it
+    /// took the place of in the file.
+    #[serde(default)]
+    pub session: Option<Box<Control>>,
+}
+
+/// What a new companion does with a file it finds: not what was asked beside the
+/// session a while ago, but the session.
+fn found(control: Control) -> Control {
+    match control.session {
+        Some(session) => *session,
+        None => control,
+    }
 }
 
 #[derive(Debug)]
@@ -129,10 +143,20 @@ pub struct SteamView {
 }
 
 impl SteamView {
+    /// In link.json, which the game reads all the time: only the friends in the game.
     fn json(&self) -> serde_json::Value {
-        let friends: Vec<_> = self
-            .friends
+        serde_json::json!({
+            "on": self.on,
+            "friends": self.list(false),
+            "join": self.join,
+            "join_n": self.join_n,
+        })
+    }
+
+    fn list(&self, all: bool) -> Vec<serde_json::Value> {
+        self.friends
             .iter()
+            .filter(|f| all || f.playing || f.farm.is_some())
             .map(|f| {
                 serde_json::json!({
                     "addr": crate::steam::address(f.id),
@@ -143,13 +167,7 @@ impl SteamView {
                     "locked": f.locked,
                 })
             })
-            .collect();
-        serde_json::json!({
-            "on": self.on,
-            "friends": friends,
-            "join": self.join,
-            "join_n": self.join_n,
-        })
+            .collect()
     }
 }
 
@@ -290,6 +308,7 @@ pub struct Bridge {
     /// When a game last showed any sign of life in a candidate directory.
     active_until: Option<Instant>,
     link_written: bool,
+    friends_written: String,
     /// Addresses other players can use to join (shown in the game while hosting).
     host_addrs: Vec<String>,
     host_addrs_at: Option<Instant>,
@@ -368,6 +387,7 @@ impl Bridge {
             adopt_control,
             active_until: None,
             link_written: false,
+            friends_written: String::new(),
             host_addrs: Vec::new(),
             host_addrs_at: None,
             rescan: None,
@@ -460,6 +480,7 @@ impl Bridge {
     fn remove_link(&mut self) {
         for c in self.candidates.iter().filter(|c| c.lock.is_some()) {
             let _ = fs::remove_file(c.dir.join("link.json"));
+            let _ = fs::remove_file(c.dir.join("friends.json"));
         }
         self.link_written = false;
     }
@@ -486,12 +507,14 @@ impl Bridge {
                     .get_or_insert_with(|| Instant::now() + ACTIVE_WINDOW);
                 continue;
             }
+            let earlier = self.control_seen[i].is_none() && self.adopt_control;
             self.control_seen[i] = Some(text.clone());
             self.active_until = Some(Instant::now() + ACTIVE_WINDOW);
             if first && !self.adopt_control {
                 continue;
             }
             if let Ok(control) = serde_json::from_str::<Control>(&text) {
+                let control = if earlier { found(control) } else { control };
                 let _ = self.to_net.send(ToNet::Control(control));
             }
         }
@@ -786,6 +809,11 @@ impl Bridge {
             };
             self.host_addrs_at = Some(Instant::now());
         }
+        let friends = {
+            let p = self.published.lock().unwrap();
+            serde_json::Value::from(p.steam.list(true)).to_string()
+        };
+        let news = friends != self.friends_written;
         let body = {
             let p = self.published.lock().unwrap();
             serde_json::json!({
@@ -821,8 +849,13 @@ impl Bridge {
                 && c.claim()
             {
                 let _ = write_atomic(&c.dir, "link.json", body.as_bytes());
+                // Everybody, for the page that invites: only when it changed.
+                if news || !c.dir.join("friends.json").exists() {
+                    let _ = write_atomic(&c.dir, "friends.json", friends.as_bytes());
+                }
             }
         }
+        self.friends_written = friends;
     }
 }
 

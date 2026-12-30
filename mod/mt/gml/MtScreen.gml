@@ -347,7 +347,8 @@ function mt_mp_relabel(_popup) {
     }
 }
 
-function mt_mp_lan_count(_g) { return string(_g[$ "players"] ?? "?") + "/8"; }
+function mt_mp_players(_n) { return string(_n) + (_n == 1 ? " player" : " players"); }
+function mt_mp_lan_count(_g) { return is_numeric(_g[$ "players"]) ? mt_mp_players(_g.players) : ""; }
 
 // Every half second: bring the Join tab up to date with the nearby list.
 function mt_mp_watch(_popup, _key) {
@@ -628,6 +629,7 @@ function mt_host_setup_for(_ident, _farm_name, _host_name, _path = undefined) {
         // A farm hosted for the first time shares its gold; later its own choice counts.
         wallet: (_t[$ "wallet_next"] ?? _t[$ "wallet"] ?? "shared") == "shared" ? "shared" : "separate",
         mines: _t[$ "mines_own"] != true,
+        bedtime: _t[$ "bedtime"] == "most" ? "most" : "all",
         rank: _t[$ "rank"] == "separate" ? "separate" : "shared",
         access: _t[$ "access"] == "invite" ? "invite" : "friends",
         tag: _tag,
@@ -685,6 +687,7 @@ function mt_host_settings_here(_unused = 0) {
     // The running game is the record: its wallet and mines, not the file's.
     if (mt_host_was_hosted()) { _rt.host_setup.wallet = mt_money_state().mode; }
     _rt.host_setup.mines = mt_farm_state()[$ "mines_pref"] != false;
+    _rt.host_setup.bedtime = mt_farm_state()[$ "bed_most"] == true ? "most" : "all";
     _rt.host_setup.rank = mt_farm_state()[$ "rank_separate"] == true ? "separate" : "shared";
     _rt.host_setup.password = mt_host_password_here(_rt.host_setup.password);
     _rt.host_setup.access = mt_host_access_here(_rt.host_setup.access);
@@ -698,6 +701,7 @@ function mt_host_settings() {
     if (_cfg.relay == "") { mt_screen_button(_s, mt_host_access_label(_hs.access), mt_host_toggle, ["access"]); }
     mt_screen_button(_s, "Password: " + (_hs.password == "" ? "None" : "Set"), mt_host_set_password);
     mt_screen_button(_s, "Money: " + _hs.wallet, mt_host_toggle, ["wallet"]);
+    mt_screen_button(_s, "Day ends: " + (_hs.bedtime == "most" ? "most in bed" : "all in bed"), mt_host_toggle, ["bedtime"]);
     // Only for a farm that chose separate ranks in an older version.
     if (_hs.rank == "separate") { mt_screen_button(_s, "Town rank: separate", mt_host_toggle, ["rank"]); }
     // Set in the settings file; shown here so that it can be switched off.
@@ -711,6 +715,7 @@ function mt_host_toggle(_what) {
     var _hs = __mt_rt().host_setup;
     if (_what == "wallet") { _hs.wallet = _hs.wallet == "shared" ? "separate" : "shared"; }
     if (_what == "access") { _hs.access = _hs.access == "invite" ? "friends" : "invite"; }
+    if (_what == "bedtime") { _hs.bedtime = _hs.bedtime == "most" ? "all" : "most"; }
     if (_what == "rank") { _hs.rank = _hs.rank == "shared" ? "separate" : "shared"; }
     mt_host_settings();
 }
@@ -780,6 +785,7 @@ function mt_host_write_tag(_hs) {
         : { v: 1, role: "host", farm_id: string(_hs.ident), farm_name: _hs.farm_name, host_name: _hs.host_name, wallet: "separate" };
     _t.password = _hs.password;
     _t.mines = _hs.mines;
+    _t.bedtime = _hs.bedtime;
     _t.rank = _hs.rank;
     _t.access = _hs.access;
     if (_hs.wallet != (_t[$ "wallet"] ?? "separate")) { _t.wallet_next = _hs.wallet; }
@@ -809,6 +815,7 @@ function mt_host_begin(_hs) {
     if (mt_in_world()) {
         if (_hs.wallet != mt_money_state().mode) { mt_money_switch(_hs.wallet); }
         mt_farm_state().mines_pref = _hs.mines;
+        mt_farm_state().bed_most = _hs.bedtime == "most";
         mt_farm_state().rank_separate = _hs.rank == "separate";
         var _f = mt_farm_state();
         if (is_struct(_f.tag) && _f.tag[$ "role"] == "host") { _f.tag.password = _hs.password; }
@@ -837,6 +844,7 @@ function mt_host_setup_current() {
     _hs.index = -1;
     if (mt_host_was_hosted()) { _hs.wallet = mt_money_state().mode; }
     _hs.mines = mt_farm_state()[$ "mines_pref"] != false;
+    _hs.bedtime = mt_farm_state()[$ "bed_most"] == true ? "most" : "all";
     _hs.rank = mt_farm_state()[$ "rank_separate"] == true ? "separate" : "shared";
     _hs.password = mt_host_password_here(_hs.password);
     _hs.access = mt_host_access_here(_hs.access);
@@ -873,7 +881,7 @@ function mt_panel_open(_unused = 0) {
     var _mode = is_string(_link[$ "mode"]) ? _link.mode : "off";
     if (_mode == "off" && _rt.menu_mode != "off") { _mode = _rt.menu_mode; }
     if (_rt.online) {
-        mt_screen_label(_s, (mt_is_host() ? "Hosting: " : "Playing on " + mt_peer_name(_rt.host_id) + "'s farm: ") + string(array_length(_rt.peer_ids) + 1) + "/8");
+        mt_screen_label(_s, (mt_is_host() ? "Hosting: " : "Playing on " + mt_peer_name(_rt.host_id) + "'s farm: ") + mt_mp_players(array_length(_rt.peer_ids) + 1));
         // As many lines as the screen has room for beside the buttons: the players
         // first (the last line counts the rest), then the newest chat.
         var _people = mt_panel_people();
@@ -933,6 +941,7 @@ function mt_farm_settings_open(_unused = 0) {
         var _wm = mt_money_state();
         var _target = (_wm.pending != "" ? _wm.pending : _wm.mode) == "shared" ? "separate" : "shared";
         mt_screen_button(_s, "Money: " + _wm.mode + (_wm.pending != "" ? " (" + _wm.pending + " tomorrow)" : ""), mt_menu_wallet_confirm, [_target], 0, 1, 36);
+        mt_screen_button(_s, "Day ends: " + (mt_farm_state()[$ "bed_most"] == true ? "most in bed" : "all in bed"), mt_farm_bedtime_switch, [], 0, 1, 36);
         if (mt_farm_state()[$ "rank_separate"] == true) {
             mt_screen_button(_s, "Town rank: separate", mt_menu_toggle_rank, [false], 0, 1, 36);
         }
@@ -947,6 +956,12 @@ function mt_farm_settings_open(_unused = 0) {
     mt_screen_done(_s);
 }
 
+function mt_farm_bedtime_switch(_unused = 0) {
+    mt_farm_state().bed_most = mt_farm_state()[$ "bed_most"] != true;
+    mt_night_host_check();
+    mt_farm_settings_open();
+}
+
 function mt_farm_names_switch(_unused = 0) {
     var _c = mt_config();
     _c.name_tags = !_c.name_tags;
@@ -959,17 +974,15 @@ function mt_farm_access_switch(_unused = 0) {
     var _rt = __mt_rt();
     var _access = mt_host_access_here("friends") == "invite" ? "friends" : "invite";
     mt_host_keep_access(_access);
-    _rt.control_seq += 1;
-    mt_ipc_write_control(json_stringify({
-        seq: _rt.control_seq, nonce: irandom(999999999), mode: "access", access: _access,
-    }));
+    if (_rt[$ "session_asked"] != undefined) { _rt.session_asked.access = _access; }
+    mt_menu_ask({ nonce: irandom(999999999), mode: "access", access: _access });
     mt_farm_settings_open();
 }
 
 // --- Steam ---------------------------------------------------------------------------
 
 // What the helper program knows about Steam (`steam` in link.json):
-// { on, friends: [{ addr, name, playing, farm, locked }], join, join_n }.
+// { on, friends in the game: [{ addr, name, playing, farm, locked }], join, join_n }.
 function mt_steam() {
     var _link = mt_menu_link();
     var _s = mt_dev_steam((_link != undefined && is_struct(_link[$ "steam"])) ? _link.steam : undefined);
@@ -977,6 +990,18 @@ function mt_steam() {
         return { on: false, friends: [], join: "", join_n: 0 };
     }
     return _s;
+}
+
+// All Steam friends (link.json only has those in the game).
+function mt_steam_everybody() {
+    var _rt = __mt_rt();
+    if (_rt[$ "dev_steam"] == undefined && _rt.dir != undefined) {
+        try {
+            var _all = try_read_json_file(_rt.dir + "/friends.json", undefined, false);
+            if (is_array(_all)) { return _all; }
+        } catch (_e) {}
+    }
+    return mt_steam().friends;
 }
 
 // The friends whose farm is open.
@@ -1009,7 +1034,7 @@ function mt_addr_name(_addr) {
 function mt_steam_invite_open(_unused = 0) {
     var _s = mt_window("steam_invite", "Invite friends");
     mt_window_list(_s);
-    var _all = mt_steam().friends;
+    var _all = mt_steam_everybody();
     if (array_length(_all) == 0) { mt_window_note(_s, mt_steam().on ? "No Steam friends found." : "Steam is not connected."); }
     for (var _i = 0; _i < array_length(_all); _i++) {
         var _f = _all[_i];
@@ -1021,11 +1046,7 @@ function mt_steam_invite_open(_unused = 0) {
 }
 
 function mt_steam_invite(_addr, _name, _row) {
-    var _rt = __mt_rt();
-    _rt.control_seq += 1;
-    mt_ipc_write_control(json_stringify({
-        seq: _rt.control_seq, nonce: irandom(999999999), mode: "invite", addr: _addr,
-    }));
+    mt_menu_ask({ nonce: irandom(999999999), mode: "invite", addr: _addr });
     _row.mt_right.set_text("Invited");
     mt_log("invited " + mt_ui_fit(_name, 20));
 }

@@ -19,10 +19,15 @@ function mt_night_state() {
     return _rt.night;
 }
 
+// Most players are in bed: how long the others have left.
+#macro MT_BED_WAIT_US 20000000
+
 function mt_night_reset() {
     var _rt = __mt_rt();
     var _old = _rt[$ "night"];
     if (_old != undefined) { mt_night_close_popup(_old); mt_night_unlock(_old); }
+    // Its day was about to end with the others' (mt_night_tick_due): not any more.
+    if (_old != undefined && _old[$ "due"] == true && ARI != undefined) { ARI.end_of_day_status = undefined; }
     _rt.night = {
         bed: false,         // waiting in bed
         held: false,        // waiting at the overnight summary
@@ -36,6 +41,10 @@ function mt_night_reset() {
         ready_ids: [],      // everyone: last ns
         total: 0,
         day: -1,
+        soon_at: undefined, // host: most are in bed, the night starts then (get_timer)
+        soon: false,        // everyone: that is what is happening
+        soon_since: 0,
+        due: false,         // still up when the night started: the day ends once nothing is open
     };
 }
 
@@ -52,6 +61,11 @@ function mt_night_all_ready(_online_ids, _ready_ids) {
         if (!_found) { return false; }
     }
     return true;
+}
+
+// True when more than half of the players are ready.
+function mt_night_most_ready(_online, _ready) {
+    return _ready * 2 > _online;
 }
 
 function mt_night_active() {
@@ -144,6 +158,7 @@ function mt_night_get_up(_unused = 0) {
 function mt_night_status_text() {
     var _total = array_length(__mt_rt().peer_ids) + 1;
     var _ready = array_length(mt_night_state().ready_ids);
+    if (mt_night_state().soon) { return "Most players are in bed: the day ends in a moment. Who is ready is shown in the top-left corner."; }
     return "Waiting for everyone: " + string(_ready) + " of " + string(_total)
         + " ready. Who is ready is shown in the top-left corner.";
 }
@@ -251,18 +266,28 @@ function mt_night_host_check() {
         if (_n.ready[$ string(_online[_k])] != undefined) { array_push(_ready, _online[_k]); }
     }
     var _all = !_n.gate_open && array_length(_online) > 1 && mt_night_all_ready(_online, _ready);
-    if (!_all) {
+    var _most = !_all && !_n.gate_open && mt_farm_state()[$ "bed_most"] == true && mt_night_most_ready(array_length(_online), array_length(_ready));
+    if (!_most) { _n.soon_at = undefined; }
+    else if (_n.soon_at == undefined) { _n.soon_at = get_timer() + MT_BED_WAIT_US; }
+    if (!_all && !(_most && get_timer() >= _n.soon_at)) {
         _n.ready_ids = _ready;
-        mt_send(MT_TO_ALL, { t: "ns", ready: _ready, total: array_length(_online) });
+        mt_send(MT_TO_ALL, { t: "ns", ready: _ready, total: array_length(_online), soon: _most ? 1 : undefined });
+        mt_night_soon(_most);
         if (_n.bed && _n.popup != undefined) { mt_night_show_popup(); }
         return;
     }
-    // Everyone is ready: the night starts.
+    // Everyone is ready, or most for long enough: the night starts.
+    _n.soon_at = undefined;
+    // The host's own day ended before: what was planted and fed since is still to do.
+    if (_n.held) {
+        try { mt_night_evening_again(); }
+        catch (_ee) { mmapi_warn_rate_limited("mt_night_evening", MT_MOD, "could not water and feed again: " + string(_ee)); }
+    }
     var _w = mt_world_state();
     _w.st_night = true;
     _w.time_sent_frame = -100000;
     _n.day = CALENDAR.time;
-    mt_log("night starts, " + string(array_length(_online)) + " player(s) ready");
+    mt_log("night starts, " + string(array_length(_ready)) + " of " + string(array_length(_online)) + " player(s) ready");
     // A host whose day ended first (it fainted) has sold already: its summary
     // empties the bin, and the payment was held back until now.
     var _held = mt_money_state();
@@ -272,6 +297,64 @@ function mt_night_host_check() {
     mt_send(MT_TO_ALL, { t: "ng", day: _n.day, bin: _bin, shares: _shares });
     mt_money_on_night(_n.day, _bin, _shares);
     mt_night_run();
+}
+
+// Host: what the game's `end_day` does for the farm, for whatever changed since it ran
+// here: animals eat, water sprites water (those with a charge left; the night's is used).
+function mt_night_evening_again() {
+    var _animals = get_all_animals();
+    for (var _i = 0; _i < _animals.count(); _i++) {
+        var _a = _animals.get(_i);
+        if (_a.is_home() && !_a.has_eaten) { animal_try_to_eat_from_stable(_a, _a.stable); }
+    }
+    var _grids = [GRIDS[LocationId.Farm]];
+    var _buildings = get_buildings();
+    for (var _b = 0; _b < _buildings.count(); _b++) {
+        var _house = _buildings.get(_b);
+        if (_house.prototype.player_building_kind == PlayerBuildingKind.Greenhouse) { array_push(_grids, DYNAMIC_GRIDS.get(_house.dyn_index)); }
+    }
+    for (var _g = 0; _g < array_length(_grids); _g++) {
+        var _grid = _grids[_g];
+        if (LOCATIONS[_grid.location_id].outdoor && WEATHER.is_inclement()) { continue; }
+        for (var _s = 0; _s < array_length(_grid.sprinklers); _s++) {
+            var _sprite = _grid.sprinklers[_s];
+            if (_sprite.essence_supply <= 0) { continue; }
+            var _reach = _sprite.prototype.sprinkler * 2;
+            for (var _x = -_reach; _x <= _reach; _x++) {
+                for (var _y = -_reach; _y <= _reach; _y++) {
+                    var _ni = _grid.node_index_for_cell(_sprite.top_left_x + _x, _sprite.top_left_y + _y);
+                    if (_grid.node_terrain_kind[_ni] == TerrainKind.Ground && _grid.node_terrain_ground_kind[_ni] == GroundKind.Soil) { _grid.node_terrain_is_watered[_ni] = true; }
+                }
+            }
+        }
+    }
+}
+
+// A farmhand's own new day runs on its copy of the farm. On a Monday the game puts what
+// lies about there (at a season's end the ripe crops too) into the Lost and Found box:
+// that is the host's to do, or everyone gets it.
+function mt_night_keep_lost(_on) {
+    var _rt = __mt_rt();
+    if (_on == (_rt[$ "lost_places"] != undefined)) { return; }
+    if (_on) {
+        _rt.lost_places = [];
+        for (var _i = 0; _i < LocationId.LEN; _i++) {
+            if (LOCATIONS[_i].lost_and_found) { array_push(_rt.lost_places, _i); LOCATIONS[_i].lost_and_found = false; }
+        }
+        return;
+    }
+    for (var _j = 0; _j < array_length(_rt.lost_places); _j++) { LOCATIONS[_rt.lost_places[_j]].lost_and_found = true; }
+    _rt.lost_places = undefined;
+}
+
+// Most players are in bed (or not any more): whoever is still up is told.
+function mt_night_soon(_soon) {
+    var _n = mt_night_state();
+    if (_soon && !_n.soon && !_n.bed && !_n.held) {
+        mt_ui_toast("Most players are in bed: the day ends in " + string(round(MT_BED_WAIT_US / 1000000)) + " seconds");
+    }
+    if (_soon && !_n.soon) { _n.soon_since = get_timer(); }
+    _n.soon = _soon;
 }
 
 function mt_night_on_message(_peer, _t, _d) {
@@ -287,6 +370,7 @@ function mt_night_on_message(_peer, _t, _d) {
         case "ns":
             if (_peer.id != _rt.host_id) { break; }
             _n.ready_ids = is_array(_d[$ "ready"]) ? _d.ready : [];
+            mt_night_soon(_d[$ "soon"] == 1);
             if (_n.bed && _n.popup != undefined) { mt_night_show_popup(); }
             break;
         case "ng":
@@ -322,11 +406,33 @@ function mt_night_run() {
         }
         catch (_e) { mmapi_warn_rate_limited("mt_night_scene", MT_MOD, "could not start the sleep scene: " + string(_e)); }
     } else if (!_was_held) {
-        // Neither in bed nor held (for example got up just as the night began):
-        // the night still ends for this player.
-        try { mt_night_end_day(EndOfDayStatus.Normal); }
-        catch (_e2) { mmapi_warn_rate_limited("mt_night_pass", MT_MOD, "could not end the day: " + string(_e2)); }
+        // Neither in bed nor held (still up when most were in bed, or got up just as
+        // the night began): the night still ends for this player.
+        // The status first, as in mt_night_end_day; one that is set is a day ending already.
+        _n.due = ARI.end_of_day_status == undefined;
+        mt_night_tick_due();
     }
+}
+
+// The day of a player who is still up ends too, once no scene, room change or menu is
+// in the way. Menus are closed: the others wait for this.
+function mt_night_tick_due() {
+    var _n = mt_night_state();
+    if (!_n.due) { return; }
+    if (ANCHOR.get_menu(Menu.Eod) != undefined) { _n.due = false; return; }
+    if (ARI == undefined || ANCHOR.get_menu(Menu.Customization) != undefined) { return; }      // still making the character
+    ARI.end_of_day_status = EndOfDayStatus.Normal;
+    if (!mt_in_world() || TAXI.is_traveling() || MIST.is_running() || has_flag(PAUSE_STATUS, PauseStatus.CUTSCENE)) { return; }
+    if (has_flag(PAUSE_STATUS, PauseStatus.MENU)) {
+        for (var _i = ANCHOR.open_menus.count() - 1; _i >= 0; _i--) {
+            var _menu = ANCHOR.open_menus.get(_i);
+            if (_menu.type == Menu.Popup || _menu.data.pause != PauseStatus.EMPTY) { _menu.close(); }
+        }
+        return;     // the pause ends with them, a frame later
+    }
+    _n.due = false;
+    try { pass_out(false); }
+    catch (_e) { mmapi_warn_rate_limited("mt_night_pass", MT_MOD, "could not end the day: " + string(_e)); }
 }
 
 // End this player's day where they stand. The status first, as the game's own
@@ -368,11 +474,20 @@ function mt_night_unlock(_n) {
 function mt_night_tick() {
     try { mt_night_keep_status(); } catch (_ek) { mt_tick_error("night_status", _ek); }
     var _n = mt_night_state();
+    // Also when everyone else has left since: the announced night is still to come.
+    try { mt_night_tick_due(); } catch (_ed) { mt_tick_error("night_due", _ed); }
     if (!mt_night_active()) {
         if (_n.locked) { mt_night_unlock(_n); }
         _n.held = false;
         if (_n.bed) { _n.bed = false; mt_night_close_popup(_n); }
         return;
+    }
+    if (_n.soon_at != undefined && get_timer() >= _n.soon_at) { mt_night_host_check(); }
+    // An open chest closes a little earlier: what was moved in it has to reach the host
+    // before the night, from when on the host takes nothing.
+    if (_n.soon && !_n.bed && !_n.held && get_timer() - _n.soon_since > MT_BED_WAIT_US - 2000000) {
+        var _chest = ANCHOR.get_menu(Menu.Storage);
+        if (_chest != undefined) { _chest.close(); }
     }
     // The waiting popup was dismissed some other way: that means "get up".
     if (_n.bed && _n.popup != undefined) {
@@ -385,6 +500,7 @@ function mt_night_tick() {
     try { mt_night_tick_morning(); } catch (_e) { mt_tick_error("morning", _e); }
     var _eod = ANCHOR.get_menu(Menu.Eod);
     if (_eod == undefined) { return; }
+    if (mt_is_guest() && mt_sync_state().adopted) { mt_night_keep_lost(true); }
     if (_n.gate_open) { return; }
     // The day is ending for this player without the group: hold them here.
     if (!_n.held) {
@@ -404,6 +520,7 @@ function mt_night_tick() {
 function mt_night_on_new_day(_ctx) {
     var _rt = __mt_rt();
     mt_bed_on_new_day();
+    mt_night_keep_lost(false);
     if (!_rt.online) { return; }
     mt_items_on_new_day();
     var _n = mt_night_state();
@@ -416,6 +533,9 @@ function mt_night_on_new_day(_ctx) {
     _n.bed = false;
     _n.held = false;
     _n.gate_open = false;
+    _n.due = false;
+    _n.soon = false;
+    _n.soon_at = undefined;
     _n.ng = undefined;
     _n.locked = false;
     _n.ready = {};
@@ -509,11 +629,13 @@ function mt_night_on_leave(_id) {
         // time with an empty bin (X22).
         var _open = _n.gate_open;
         var _day = _n.day;
+        var _due = _n.due;
         var _ng = _n[$ "ng"];
         mt_night_reset();
         if (_open) {
             var _n2 = mt_night_state();
             _n2.gate_open = true;
+            _n2.due = _due;
             _n2.day = _day;
             _n2.ng = _ng;
         }
@@ -525,7 +647,7 @@ function mt_night_dev_state() {
     var _eod = ANCHOR.get_menu(Menu.Eod);
     var _btn = _eod == undefined ? undefined : _eod[$ "next_day_button"];
     return {
-        bed: _n.bed, held: _n.held, gate_open: _n.gate_open, ready: _n.ready_ids,
+        bed: _n.bed, held: _n.held, soon: _n.soon, gate_open: _n.gate_open, ready: _n.ready_ids,
         popup_text: _n.popup != undefined ? _n.popup.body_text.get_text() : "",
         morning: _n.morning != undefined,
         eod: _eod != undefined,

@@ -188,7 +188,8 @@ pub struct Friend {
 struct Shared {
     api: Api,
     app: u64,
-    /// Players this side has written to: their answers are welcome.
+    /// Players whose farm this side went to: their answers are welcome. Not those who
+    /// came to this one: they would get in uninvited another time.
     dialed: Mutex<HashSet<u64>>,
     /// A farm is open.
     open: AtomicBool,
@@ -218,7 +219,9 @@ impl Wire for Link {
         } else {
             (SEND_UNRELIABLE_NO_DELAY, DATAGRAM_CHANNEL)
         };
-        s.dialed.lock().unwrap().insert(to);
+        if crate::tunnel::from_guest(data) {
+            s.dialed.lock().unwrap().insert(to);
+        }
         match s.send(to, data, flags, channel) {
             RESULT_OK => Sent::Ok,
             RESULT_LIMIT_EXCEEDED => Sent::Full,
@@ -298,8 +301,16 @@ impl Shared {
         }
     }
 
-    fn refuse(&self, player: u64, identity: &Identity) {
-        unsafe { (self.api.close)(self.api.messages, identity) };
+    fn refuse(&self, player: u64, identity: &Identity, data: &[u8]) {
+        if !self.is_friend(player) {
+            unsafe { (self.api.close)(self.api.messages, identity) };
+        } else if let Some(no) = crate::tunnel::refusal(data) {
+            // Only told: closing would drop what is still on its way to somebody
+            // who was here until now.
+            self.send(player, &no, SEND_RELIABLE_NO_NAGLE, STREAM_CHANNEL);
+        } else {
+            return;
+        }
         if self.refused.lock().unwrap().insert(player) {
             log!("steam: turned away a player: not a friend, not invited, or no farm is open");
         }
@@ -336,7 +347,7 @@ impl Shared {
                         continue;
                     }
                     if !self.welcome(from) {
-                        self.refuse(from, &self.identity(from));
+                        self.refuse(from, &self.identity(from), &data);
                         continue;
                     }
                     let _ = events.send(Event::Message {
@@ -394,7 +405,7 @@ impl Shared {
                 if self.welcome(from) || self.is_friend(from) {
                     unsafe { (self.api.accept)(self.api.messages, &identity) };
                 } else {
-                    self.refuse(from, &identity);
+                    self.refuse(from, &identity, &[]);
                 }
             }
             SESSION_FAILED => {
@@ -600,6 +611,11 @@ impl Steam {
         .unwrap_or_default()
     }
 
+    /// Who is here already may stay, also when only invited friends may come in.
+    pub fn keep(&self, players: Vec<u64>) {
+        self.with(|s| s.invited.lock().unwrap().extend(players));
+    }
+
     /// Send a friend an invitation to this player's farm.
     pub fn invite(&self, friend: u64) -> bool {
         let connect = CString::new(address(self.me)).unwrap_or_default();
@@ -783,6 +799,8 @@ pub async fn run(published: crate::bridge::SharedPublished) {
     let mut told = String::new();
     let mut joins = 0u32;
     let mut turn = 0u32;
+    // Once for each run of the game (this program ends with it): one that only froze
+    // is not sent to the friend's farm again.
     let mut started = false;
     let mut counted = (0, 0);
     loop {
@@ -818,7 +836,6 @@ pub async fn run(published: crate::bridge::SharedPublished) {
         }
 
         if !game {
-            started = false;
             if open.is_some() {
                 door(|d| d.tunnel = None);
                 published.lock().unwrap().steam = Default::default();
@@ -886,6 +903,9 @@ pub async fn run(published: crate::bridge::SharedPublished) {
                     None => "the farm is no longer shown",
                 }
             );
+            if farm.as_ref().is_some_and(|(_, only)| *only) && shown.is_some() {
+                steam.keep(tunnel.guests());
+            }
             steam.set_farm(
                 farm.as_ref().map(|(f, _)| f.name.as_str()),
                 farm.as_ref().is_some_and(|(f, _)| f.locked),

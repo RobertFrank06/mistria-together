@@ -6,6 +6,7 @@
 //
 //   game.json                    game heartbeat + identity      (game writes)
 //   link.json                    companion heartbeat + status   (companion writes)
+//   friends.json                 every Steam friend, for invitations (companion writes)
 //   g_<sid>_<epoch>_<n>.json     message batch, game -> companion
 //   l_<epoch>_<sid>_<n>.json     message batch, companion -> game
 //

@@ -384,6 +384,10 @@ fn a_friend_finds_the_farm_and_joins_through_steam() {
     guest.wait("friend in the game", 20, |l| friend(l)["playing"] == true);
     assert!(friend(&guest.link())["farm"].is_null(), "nobody hosts yet");
 
+    // Everybody, also who is not in the game, is in a file of its own.
+    wait_for("the friends list", 10, || {
+        std::fs::read_to_string(guest.ipc.join("friends.json")).is_ok_and(|t| t.contains(HOST))
+    });
     host.choose("host", "", "friends");
     host.play(Some("Sunny"));
     guest.wait("open farm", 10, |l| friend(l)["farm"] == "Sunny");
@@ -472,6 +476,71 @@ fn nobody_gets_into_an_invited_farm_uninvited() {
     guest.choose("join", HOST, "");
     wait_for("refusal", 15, || host.log().contains("turned away"));
     assert_ne!(guest.link()["state"], "connected");
+}
+
+#[test]
+fn who_joined_before_needs_an_invitation_too() {
+    let steam = FakeSteam::new();
+    let (mut host, mut guest) = (steam.computer(1), steam.computer(2));
+    host.play(Some("Sunny"));
+    host.choose("host", "", "friends");
+    guest.play(Some("Sunny"));
+    guest.wait("Steam", 15, |l| l["steam"]["on"] == true);
+    guest.choose("join", HOST, "");
+    guest.wait("connection", 15, |l| l["state"] == "connected");
+
+    // Who is here stays when the farm is closed to others.
+    host.choose("access", "", "invite");
+    std::thread::sleep(Duration::from_secs(3));
+    assert_eq!(guest.link()["state"], "connected");
+
+    // The farm is opened again another time, for invited friends.
+    guest.choose("off", "", "");
+    guest.wait("the end", 10, |l| l["mode"] == "off");
+    host.choose("off", "", "");
+    wait_for("end of the farm in Steam", 10, || {
+        host.log().contains("the farm is no longer shown")
+    });
+    host.choose("host", "", "invite");
+    host.wait("hosting", 15, |l| l["state"] == "hosting");
+    std::thread::sleep(Duration::from_secs(1));
+    guest.choose("join", HOST, "");
+    wait_for("refusal", 15, || host.log().contains("turned away"));
+    std::thread::sleep(Duration::from_secs(2));
+    assert_ne!(guest.link()["state"], "connected");
+}
+
+#[test]
+fn a_helper_that_starts_anew_goes_on_hosting_after_an_invitation() {
+    let steam = FakeSteam::new();
+    let mut host = steam.computer(1);
+    host.play(Some("Sunny"));
+    host.choose("host", "", "friends");
+    host.wait("hosting", 15, |l| {
+        l["state"] == "hosting" && l["steam"]["on"] == true
+    });
+    let session = serde_json::json!({
+        "seq": 1, "nonce": 1, "mode": "host", "port": host.port, "access": "friends",
+    });
+    put(
+        &host.ipc,
+        "control",
+        &serde_json::json!({
+            "seq": 9, "nonce": 9, "mode": "invite", "addr": GUEST, "session": session,
+        }),
+    );
+    let invited = steam.0.path().join("steam/76561197960287932.invited");
+    wait_for("invitation", 10, || invited.exists());
+    std::fs::remove_file(&invited).unwrap();
+
+    let old = host.worker().unwrap();
+    let _ = Command::new("kill").arg(old.to_string()).status();
+    wait_for("new worker", 10, || host.worker().is_some_and(|w| w != old));
+    host.wait("hosting again", 20, |l| {
+        l["state"] == "hosting" && l["steam"]["on"] == true
+    });
+    std::thread::sleep(Duration::from_secs(1));
+    assert!(!invited.exists(), "the invitation is not sent twice");
 }
 
 #[test]

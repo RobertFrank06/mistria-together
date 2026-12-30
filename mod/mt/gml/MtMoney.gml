@@ -206,7 +206,7 @@ function mt_money_on_new_day(_ctx) {
     var _m = mt_money_state();
     mt_money_pay_share();
     if (mt_is_host()) { mt_money_settle_late(_m); }
-    if (mt_is_host() && _m.pending != "" && mt_night_active()) {
+    if (mt_is_host() && _m.pending != "") {
         if (_m.pending == "shared") { mt_money_add_planned_shares(_m); }
         mt_money_apply_mode(_m.pending);
     }

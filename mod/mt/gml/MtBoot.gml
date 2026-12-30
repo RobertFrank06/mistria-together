@@ -206,14 +206,16 @@ function mt_tick() {
         try { mt_items_hold_cut_off(); } catch (_e) { mt_tick_error("cut_off_items", _e); }
     }
     try { mt_couple_always_tick(); } catch (_e) { mt_tick_error("couple_day", _e); }
+    // Before the pose is sent, so that nobody sees a sleeper stand for a moment. Also
+    // offline: whoever lay in bed when the connection dropped gets up.
+    try { mt_bed_tick(); } catch (_e) { mt_tick_error("bed", _e); }
     if (_rt.online) {
-        // Before the pose is sent, so that nobody sees a sleeper stand for a moment.
-        try { mt_bed_tick(); } catch (_e) { mt_tick_error("bed", _e); }
         if (_in_world) {
             try { mt_players_tick(); } catch (_e) { mt_tick_error("players", _e); }
             try { mt_world_tick(); } catch (_e) { mt_tick_error("world", _e); }
         } else if (mt_is_host() && array_length(_rt.peer_ids) > 0) {
             try { mt_world_tick_summary(); } catch (_e) { mt_tick_error("summary", _e); }
+            try { mt_sync_send_tick(true); } catch (_e) { mt_tick_error("summary_world", _e); }
         }
         try { mt_night_tick(); } catch (_e) { mt_tick_error("night", _e); }
         try { mt_couple_tick(); } catch (_e) { mt_tick_error("couple", _e); }

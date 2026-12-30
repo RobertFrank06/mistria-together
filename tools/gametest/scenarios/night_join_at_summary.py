@@ -27,4 +27,7 @@ def run(session):
     a = full(p3)["st"]
     time.sleep(4)
     b = full(p3)["st"]
+    # Its farm comes at once too, not only when the host goes on.
+    p3.wait(lambda s: (s.get("sync") or {}).get("adopted"), "the latecomer's farm while the host waits", 30)
+    expect((host.cmd({"cmd": "night_state"}))["eod"], "the host is still at the summary")
     expect(b - a > 100, f"the latecomer's session clock runs ({a} -> {b})")

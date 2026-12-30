@@ -127,7 +127,7 @@ function mt_dev_reset(_cmd) {
     // registrations, the ipc folder and the title button.
     var _modules = ["farm", "money", "sync", "items", "bag", "arrive", "arrive_loc", "dev_no_step", "night", "mines", "progress", "story", "couple", "lying", "woke_side", "wed_ours", "naming", "mp",
         "session_password", "host_setup", "host_new", "join_addr", "ui_page", "ui_input", "menu_opening",
-        "host_error_shown", "flush_fail", "dev_fail_writes", "dev_fail_control", "control_wait", "dev_hold_apply", "dev_corrupt_batch", "dev_apply_throws", "dev_tick_throws", "tick_errors", "dev_ghost_draw_fails", "dev_chest_wait", "game_wake", "dev_lan", "dev_steam", "dev_people", "dev_fade", "dev_update", "update_told", "steam_join_seen", "join_after", "beat_at", "beat_last", "session_access", "dev_esc", "text_escaped", "pending_join", "pending_friend_addr", "dev_keys", "dev_gv", "dev_mods", "mine_keep", "arena_won", "heard_frame", "batch_tries", "pose_all_frame", "money_seq", "tree_got", "rank_owed", "rank_got", "dev_lose_tree", "dev_lose_rank", "dev_slow", "dev_menu", "pause_left", "herd", "seal_owed"];
+        "host_error_shown", "session_asked", "flush_fail", "dev_fail_writes", "dev_fail_control", "control_wait", "dev_hold_apply", "dev_corrupt_batch", "dev_apply_throws", "dev_tick_throws", "tick_errors", "dev_ghost_draw_fails", "dev_chest_wait", "game_wake", "dev_lan", "dev_steam", "dev_people", "dev_fade", "dev_update", "update_told", "steam_join_seen", "join_after", "beat_at", "beat_last", "session_access", "dev_esc", "text_escaped", "pending_join", "pending_friend_addr", "dev_keys", "dev_gv", "dev_mods", "mine_keep", "arena_won", "heard_frame", "batch_tries", "pose_all_frame", "money_seq", "tree_got", "rank_owed", "rank_got", "dev_lose_tree", "dev_lose_rank", "dev_slow", "dev_menu", "pause_left", "herd", "seal_owed"];
     for (var _m = 0; _m < array_length(_modules); _m++) {
         if (struct_exists(_rt, _modules[_m])) { struct_remove(_rt, _modules[_m]); }
     }
@@ -662,7 +662,13 @@ function mt_dev_run(_cmd) {
             break;
         case "ring_in_chest":
             // `count` (1) of `item` (an engagement ring) into the chest rooted at x, y of this room.
-            GRID.node_parent[mt_dev_object_cell(_cmd.x, _cmd.y)].inventory.add(string_to_item_id(_cmd[$ "item"] ?? "engagement_ring"), _cmd[$ "count"] ?? 1);
+            // `take`: all of them out of it.
+            var _ric = GRID.node_parent[mt_dev_object_cell(_cmd.x, _cmd.y)].inventory;
+            var _rit = string_to_item_id(_cmd[$ "item"] ?? "engagement_ring");
+            if (_cmd[$ "take"] != true) { _ric.add(_rit, _cmd[$ "count"] ?? 1); break; }
+            for (var _ris = 0; _ris < _ric.size(); _ris++) {
+                if (_ric.slot(_ris).item != undefined && _ric.slot(_ris).item.item_id == _rit) { _ric.slot(_ris).drain(); }
+            }
             break;
         case "ring_count":
             // `item` (engagement rings) in the chest rooted at x, y of this room.
@@ -1609,6 +1615,7 @@ function mt_dev_run(_cmd) {
             array_push(_r, { name: "all_ready_yes", ok: mt_night_all_ready([1, 2, 3], [3, 1, 2]) });
             array_push(_r, { name: "all_ready_missing", ok: !mt_night_all_ready([1, 2, 3], [1, 2]) });
             array_push(_r, { name: "all_ready_empty", ok: !mt_night_all_ready([], [1]) });
+            array_push(_r, { name: "most_ready_two_of_two", ok: !mt_night_most_ready(2, 1) && mt_night_most_ready(3, 2) && !mt_night_most_ready(4, 2) });
             array_push(_r, { name: "all_ready_extra_ids_ignored", ok: mt_night_all_ready([1, 2], [1, 2, 9]) });
             var _sp = mt_money_split(201, [1, 2], 1);
             array_push(_r, { name: "split_odd_to_host", ok: _sp[$ "1"] == 101 && _sp[$ "2"] == 100 });
@@ -1964,6 +1971,8 @@ function mt_dev_run(_cmd) {
                 mt_couple_engage(__mt_rt().peer_ids[0], __mt_rt().self_id);
                 mt_couple_wed("host");
             }
+            // `engaged`: the same two, engaged.
+            if (_cmd[$ "engaged"] == true) { mt_couple_engage(__mt_rt().peer_ids[0], __mt_rt().self_id); }
             // `day`: the wedding (or, once married, the child) is tomorrow. Host only.
             if (_cmd[$ "day"] == true) {
                 var _cdl = mt_couple_list()[0];
@@ -2067,7 +2076,38 @@ function mt_dev_run(_cmd) {
             for (var _oi = 0; _oi < _og.node_len; _oi++) { if (_og.node_object_id[_oi] == _oid) { _on += 1; } }
             _val = { count: _on };
             break;
+        case "ripen":
+            // The crop at x, y of this room, ready to pick.
+            var _rpn = GRID.node_parent[GRID.node_index_for_cell(_cmd.x, _cmd.y)];
+            _rpn.stage = _rpn.prototype.day_to_stage.last();
+            _val = { ripe: can_interact(_rpn), count: _rpn.prototype.count, item: item_id_to_string(_rpn.prototype.harvest) };
+            break;
+        case "lost_count":
+            // `item` in this player's Lost and Found, on this farm's ground and in the room.
+            _val = { box: LOST_AND_FOUND.item_id_quantity(string_to_item_id(_cmd.item)), ground: 0 };
+            for (var _lci = 0; _lci < GRIDS[LocationId.Farm].lost_items.count(); _lci++) {
+                var _lce = GRIDS[LocationId.Farm].lost_items.get(_lci).items;
+                if (_lce.first().item_id == string_to_item_id(_cmd.item)) { _val.ground += _lce.count(); }
+            }
+            break;
+        case "yearly_ban":
+            // An item that a shop sells once a year (`set`: bought).
+            if (_cmd[$ "set"] == true) { ARI.annual_item_purchase_bans[string_to_item_id(_cmd.item)] = true; }
+            _val = { banned: ARI.annual_item_purchase_bans[string_to_item_id(_cmd.item)] };
+            break;
+        case "festival_partner":
+            // Who this player goes to today's festival with (`set`: Juniper).
+            if (_cmd[$ "set"] == true) { ARI.festival_date_partner = NpcId.Juniper; }
+            _val = { partner: ARI.festival_date_partner != undefined };
+            break;
+        case "animal_ribbon":
+            // The first animal's ribbon of the Animal Festival (`tier`: it won one here).
+            var _arb = get_all_animals().get(0);
+            if (_cmd[$ "tier"] != undefined) { _arb.festival_tier = _cmd.tier; }
+            _val = { tier: _arb.festival_tier ?? -1 };
+            break;
         case "scene_seen":
+            if (_cmd[$ "set"] == true) { MIST.scene_history.insert(_cmd.id); }
             _val = { seen: MIST.scene_history.contains(_cmd.id), mods: array_length(mt_progress_unlocked_list()) };
             break;
         case "wm_probe":
@@ -2313,6 +2353,7 @@ function mt_dev_run(_cmd) {
             if (_cmd[$ "password"] != undefined) { _hs.password = string(_cmd.password); }
             if (_cmd[$ "wallet"] != undefined) { _hs.wallet = string(_cmd.wallet); }
             if (_cmd[$ "mines"] != undefined) { _hs.mines = _cmd.mines == true; }
+            if (_cmd[$ "bedtime"] != undefined) { _hs.bedtime = string(_cmd.bedtime); }
             if (_cmd[$ "rank"] != undefined) { _hs.rank = string(_cmd.rank); }
             mt_host_begin(_hs);
             break;

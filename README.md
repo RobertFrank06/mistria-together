@@ -4,12 +4,12 @@
 
 <h1 align="center">Mistria Together</h1>
 
-<h3 align="center">One farm in Fields of Mistria, up to 8 friends.</h3>
+<h3 align="center">One farm in Fields of Mistria, for you and your friends.</h3>
 
 <p align="center">
   <a href="https://github.com/RobertFrank06/mistria-together/releases/latest"><img alt="Latest release" src="https://img.shields.io/github/v/release/RobertFrank06/mistria-together?label=release&color=d9829b"></a>
   <img alt="Windows, Linux and macOS" src="https://img.shields.io/badge/platform-Windows%20%7C%20Linux%20%7C%20macOS-6f9a8d">
-  <img alt="1 to 8 players" src="https://img.shields.io/badge/players-1%20to%208-9a7fb8">
+  <img alt="No player limit" src="https://img.shields.io/badge/players-no%20limit-9a7fb8">
 </p>
 
 <p align="center">
@@ -75,7 +75,7 @@ While you play, open the journal and press **Multiplayer**: who is here, invite 
 | The story, town quests and the request board | Heart quests and mail |
 | Mines and their monsters, museum, town rank | Fish and bugs you catch |
 
-The day ends when everyone is in bed, and two of you fit in one. You can also marry each other: hold a flower or an engagement ring next to the other player and propose, pick the day, and the town comes to your wedding. After that you can have children together. Menus do not stop the clock.
+The day ends when everyone is in bed (or most players, if the host likes), and two of you fit in one. You can also marry each other: hold a flower or an engagement ring next to the other player and propose, pick the day, and the town comes to your wedding. After that you can have children together. Menus do not stop the clock.
 
 ## Good to know
 

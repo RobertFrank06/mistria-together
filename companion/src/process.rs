@@ -11,14 +11,22 @@ const GAME: &str = "FieldsOfMistria";
 pub fn game_runs() -> Option<bool> {
     // The tests bring a game of their own.
     let game = std::env::var("MISTRIA_TOGETHER_GAME_PROCESS").unwrap_or_else(|_| GAME.into());
-    let dir = std::fs::read_dir("/proc").ok()?;
-    Some(dir.flatten().any(|e| {
-        let stat = std::fs::read_to_string(e.path().join("stat")).unwrap_or_default();
+    let is_it = |process: &std::path::Path| {
+        let stat = std::fs::read_to_string(process.join("stat")).unwrap_or_default();
         // "<pid> (<name>) <state> ...": Z has ended and waits for its parent.
         stat.split_once('(')
             .and_then(|(_, rest)| rest.rsplit_once(") "))
             .is_some_and(|(name, rest)| name == game && !rest.starts_with('Z'))
-    }))
+    };
+    // Asked several times a second: only the first time looks at every process.
+    static LAST: std::sync::Mutex<Option<std::path::PathBuf>> = std::sync::Mutex::new(None);
+    let mut last = LAST.lock().unwrap();
+    if last.as_deref().is_some_and(is_it) {
+        return Some(true);
+    }
+    let dir = std::fs::read_dir("/proc").ok()?;
+    *last = dir.flatten().map(|e| e.path()).find(|p| is_it(p));
+    Some(last.is_some())
 }
 
 #[cfg(windows)]

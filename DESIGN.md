@@ -10,7 +10,7 @@ work is in [TODO.md](TODO.md), the state of each game system in
 ## 1. Purpose
 
 Mistria Together brings Stardew Valley's co-op model to Fields of Mistria: two
-to eight players on one persistent farm, with a host who owns the world,
+or more players on one persistent farm, with a host who owns the world,
 farmhands who own their characters, and a day that only moves forward when the
 group agrees.
 
@@ -42,7 +42,8 @@ mines) the rule is restated here in Mistria's terms.
   outside a session with that farm returns the player to the title screen.
 - A player's solo saves are never modified by the mod. Joining a farm while a
   solo save is loaded is refused.
-- The session has at most eight players. Everyone must run the same version of
+- There is no limit on the number of players: the host's computer and upload speed
+  decide (technically 253, a player's number is one byte). Everyone must run the same version of
   the mod and companion.
 - **Host authority.** The host's save is the only record of shared state: the
   world, the calendar, the wallet ledger (section 6), and settings such as the
@@ -180,6 +181,10 @@ Rules that follow from the table:
   ends the day in single player. Such a player cannot get up again; they wait
   at their overnight summary.
 - The night starts when every online player is ready. The host announces it.
+- The host can choose "most in bed" instead: when more than half of the players are
+  ready, the others are told, and the night starts 20 seconds later for them too,
+  as an ordinary night, without the costs of passing out. Their open menus close; a
+  scene plays to its end first. If somebody gets up in between, it is called off.
   Each player then goes through their own overnight summary.
 - The host's game runs the real day transition and saves. It then sends the
   new morning to every farmhand, whose games adopt it before they can act.
@@ -190,7 +195,8 @@ Rules that follow from the table:
   host takes none.
 - A player who disconnects stops counting toward readiness. A player who joins
   during the night waits for the morning.
-- No player can advance the day alone while others are online, by any path.
+- No player can advance the day alone while others are online, by any path. With two
+  players "most" is both.
 - The penalties and restorations of a night (stamina, health, passing-out
   costs) are personal and follow the single-player rules.
 
@@ -290,7 +296,7 @@ navigable without leaving the screen.
   **Local** (farms on the local network) and, only when some are saved,
   **Servers** (name + address). The first two update live and say what they
   search for while empty; Friends says when Steam is not connected. A row shows
-  who or which farm, players out of 8 (Local), and a lock for a password. Below:
+  who or which farm, how many play (Local), and a lock for a password. Below:
   **Back** and **Add server** (an address, joined once or saved).
 - The relay is not in these menus: it is set in the settings file, and Host
   settings shows it only when set, to switch it off (section 14).
@@ -302,7 +308,8 @@ navigable without leaving the screen.
 - **Host tab:** the player's own farms (never farmhand saves), shown like the
   game's Load menu: farm, character, date. Choosing one opens
   **Host settings**: **Who can join** (Steam friends / invited only),
-  **Password** (none / set) and **Money** (shared / separate), with **Back** and **Play**. Play
+  **Password** (none / set), **Money** (shared / separate) and **Day ends** (all in
+  bed / most in bed), with **Back** and **Play**. Play
   loads the farm and starts hosting. These settings are stored with that
   farm and prefilled next time. **New** starts the game's own New Game; that farm
   is hosted by itself as soon as the opening is over, as in Terraria.
@@ -311,7 +318,7 @@ navigable without leaving the screen.
 
 - No permanent status in the corner, and no messages about what goes well: not that
   a farm is hosted, who came or left, or what was shared. A toast is only a friend's
-  chat line, news of a couple, why something the player just tried does not work, or a
+  chat line, news of a couple, that the day is about to end, why something the player just tried does not work, or a
   lost connection; anything else that went wrong is a popup that says what to
   do (port in use, wrong password, host gone, world could not load).
 - One page takes the place of another at once, without fading.

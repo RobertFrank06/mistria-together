@@ -337,17 +337,18 @@ function mt_players_step_aside(_loc) {
     var _rt = __mt_rt();
     if (_rt[$ "arrive_loc"] != _loc) {
         _rt.arrive_loc = _loc;
-        _rt.arrive = { frame: _rt.frame, x: obj_ari.x, y: obj_ari.y };
+        _rt.arrive = { at: get_timer(), x: obj_ari.x, y: obj_ari.y };
     }
     var _at = _rt[$ "arrive"];
     if (_at == undefined) { return; }
-    if (_rt.frame - _at.frame > 45 || _rt[$ "dev_no_step"] == true || point_distance(_at.x, _at.y, obj_ari.x, obj_ari.y) > 1) { _rt.arrive = undefined; return; }
+    // In real time: on a slow computer a second is few frames.
+    if (get_timer() - _at.at > 750000 || _rt[$ "dev_no_step"] == true || point_distance(_at.x, _at.y, obj_ari.x, obj_ari.y) > 1) { _rt.arrive = undefined; return; }
     if (MIST.is_running() || TAXI.is_traveling() || _rt[$ "lying"] != undefined || obj_ari.is_mounted()) { return; }
     for (var _i = 0; _i < array_length(_rt.peer_ids); _i++) {
         var _peer = mt_peer(_rt.peer_ids[_i]);
         if (_peer == undefined || _peer.loc != _loc || array_length(_peer.buf) == 0 || _peer.moving || _peer.hidden) { continue; }
         // It came after this player, or at the same moment and has the higher number.
-        if ((_peer[$ "loc_frame"] ?? 0) > _at.frame + (_rt.self_id < _peer.id ? -20 : 40)) { continue; }
+        if ((_peer[$ "loc_at"] ?? 0) > _at.at + (_rt.self_id < _peer.id ? -330000 : 660000)) { continue; }
         var _p = _peer.buf[array_length(_peer.buf) - 1];
         if (point_distance(_p.x, _p.y, obj_ari.x, obj_ari.y) > 8) { continue; }
         var _steps = [[14, 0], [-14, 0], [0, 14], [0, -14]];
@@ -377,7 +378,7 @@ function mt_players_someone_at(_loc, _x, _y) {
 
 // Every step goes to the players in the same place, who draw it. The others only
 // need to know where this player is: they get one every half second, and at once
-// when that changes. With eight players about, most of the host's upload is poses.
+// when that changes. With many players about, most of the host's upload is poses.
 function mt_players_send_pose(_pose, _moved_on) {
     var _rt = __mt_rt();
     var _near = [];
@@ -502,7 +503,7 @@ function mt_players_on_pose(_peer, _d) {
     mt_players_note_lateness(_peer, _s, _loc != _peer.loc || _s < _peer.last_s);
     if (_loc != _peer.loc || _s < _peer.last_s) {
         // Changed room (or the sender restarted): start a fresh timeline.
-        if (_loc != _peer.loc) { _peer.loc_frame = __mt_rt().frame; }
+        if (_loc != _peer.loc) { _peer.loc_at = get_timer(); }
         _peer.loc = _loc;
         _buf = [];
         _peer.buf = _buf;

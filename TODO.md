@@ -12,16 +12,9 @@ None known.
 - Loading a very big farm (1400 objects, 60 chests) still stops a farmhand's game for about
   0.1 s, each morning and when a building is done.
 
-- Two players through the same door: now and then (1 in 10) the one who was there first
-  steps aside instead of the newcomer.
-
-## Missing
-
-- No limit on the number of players (now 8), and the lists show "3 players", not "3/8".
-- The host chooses when the night starts: everyone in bed, or most players.
-
 ## Not tested yet
 
+- More than ten players at once in the game.
 - The main story played by hand from start to end with two players. The test skips the scenes.
 - More than one in-game week in a row of ordinary play, and other seasons than spring.
 - Festivals other than the Spring Festival played by hand with two players (tests only pass

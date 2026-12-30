@@ -393,7 +393,8 @@ function mt_sync_job_finish(_job) {
     var _head = json_stringify({
         v: 1,
         cal: CALENDAR.time,
-        clk: CLOCK.time,
+        // The day of the others goes on while the host's has ended.
+        clk: mt_world_state().st_active ? mt_world_state().st : CLOCK.time,
         weather: WEATHER.serialize(),
         farm_expanded: FARM_EXPANDED,
         home_upgrade: DECOR.size_upgrade,
@@ -847,9 +848,9 @@ function mt_sync_apply_snapshot(_snap, _terrain_buffer, _stage = undefined) {
         if (_snap[$ "wallpapers"] != undefined) { DECOR.wallpapers = deserialize_wallpapers(_snap.wallpapers); }
         mt_progress_apply_depth(_snap[$ "max_dungeon"]);
         if (is_numeric(_snap[$ "cal"])) {
-            var _days_before = get_days(CALENDAR.time);
+            var _days_before = mt_sync_day_number(CALENDAR.time);
             CALENDAR.time = _snap.cal;
-            if (get_days(CALENDAR.time) > _days_before) { mt_sync_catch_up_morning(_days_before); }
+            if (mt_sync_day_number(CALENDAR.time) > _days_before) { mt_sync_catch_up_morning(_days_before); }
         }
         if (is_numeric(_snap[$ "clk"])) { CLOCK.time = int64(_snap.clk); }
         if (_snap[$ "weather"] != undefined) {
@@ -914,6 +915,11 @@ function mt_sync_apply_snapshot(_snap, _terrain_buffer, _stage = undefined) {
     _os.apply_us = get_timer() - _started;
 }
 
+// Days since the farm began. The game's `get_days` starts again every season.
+function mt_sync_day_number(_time) {
+    return _time div days(1);
+}
+
 // A snapshot could not be applied (in part, or it threw half way): the world
 // here is not the host's. Ask again, but the same data fails the same way
 // every time (N7), so only three times.
@@ -931,14 +937,19 @@ function mt_sync_catch_up_morning(_days_before = undefined) {
         ARI.has_gossiped_today = false;
         ARI.used_object_today = array_bool(ObjectId.LEN);
     } catch (_e1) { mmapi_warn_rate_limited("mt_catch_up_flags", MT_MOD, "daily flags catch-up failed: " + string(_e1)); }
+    // Gone since the day of a festival, or over New Year: what those days' ends clear.
+    if (is_numeric(_days_before)) {
+        try { mt_sync_catch_up_festivals(_days_before); } catch (_ef) { mmapi_warn_rate_limited("mt_catch_up_quests", MT_MOD, "past festivals: " + string(_ef)); }
+        if (get_years(days(_days_before)) != get_years(CALENDAR.time)) { new_year(); }
+    }
     try { festival_new_day(); } catch (_e2) { mmapi_warn_rate_limited("mt_catch_up_festival", MT_MOD, "festival catch-up failed: " + string(_e2)); }
     // Letters tied to one day (birthdays): look at each skipped day, up to a
     // season back, with the calendar set to it, then put the date back.
     if (is_numeric(_days_before)) {
         var _final = CALENDAR.time;
         try {
-            var _from = max(_days_before + 1, get_days(_final) - 28);
-            for (var _d = _from; _d < get_days(_final); _d++) {
+            var _today = mt_sync_day_number(_final);
+            for (var _d = max(_days_before + 1, _today - 28); _d < _today; _d++) {
                 CALENDAR.time = days(_d);
                 ARI.inbox.on_new_day();
             }
@@ -951,7 +962,7 @@ function mt_sync_catch_up_morning(_days_before = undefined) {
     try {
         if (ARI.fiance() != undefined && ARI.wedding_date != undefined && ARI.wedding_date <= CALENDAR.time) {
             for (var _w = 1; _w <= 28; _w++) {
-                var _wd = days(get_days(CALENDAR.time) + _w);
+                var _wd = days(mt_sync_day_number(CALENDAR.time) + _w);
                 if (date_eligible_for_wedding(_wd)) { ARI.wedding_date = _wd; mt_ui_toast("Your wedding was put off: you were away"); break; }
             }
         }
@@ -960,6 +971,27 @@ function mt_sync_catch_up_morning(_days_before = undefined) {
     try { SATURDAY_MARKET.on_new_day(undefined); INN_STOCK = create_store_stock(Store.Inn); }
     catch (_e5) { mmapi_warn_rate_limited("mt_catch_up_stores", MT_MOD, "market catch-up failed: " + string(_e5)); }
     mt_log("snapshot moved this game to a later day: ran the morning's player steps once");
+}
+
+// As `Festival.end_day` does for the player: the quest is over. Without its rewards, and
+// without taking what it asks for out of the farm's chests.
+function mt_sync_catch_up_festivals(_days_before) {
+    ARI.festival_date_partner = undefined;
+    var _now = CALENDAR.time;
+    var _today = mt_sync_day_number(_now);
+    try {
+        for (var _d = max(_days_before, _today - 112); _d < _today; _d++) {
+            CALENDAR.time = days(_d);
+            for (var _i = 0; _i < FestivalId.LEN; _i++) {
+                var _f = FESTIVALS[_i];
+                if (!_f.prototype.implemented || !_f.is_today() || !QUEST_LOG.active.contains_key(_f.prototype.associated_quest)) { continue; }
+                var _q = QUEST_LOG.active.get(_f.prototype.associated_quest);
+                _q.current_stage = _q.quest.tasks.count();
+                QUEST_LOG.complete(_f.prototype.associated_quest);
+            }
+        }
+    } catch (_e) { mmapi_warn_rate_limited("mt_catch_up_quests", MT_MOD, "past festivals: " + string(_e)); }
+    CALENDAR.time = _now;
 }
 
 function mt_sync_apply_failed(_where) {
@@ -1057,7 +1089,7 @@ function mt_sync_try_apply_pending() {
     // Not over the night summary. A player whose day ended on the farm is still
     // there while it shows: the new morning would come in under it, and its
     // button would lock for a night that is over. Its own new day comes first.
-    if (!mt_is_host() && ANCHOR.get_menu(Menu.Eod) != undefined) { return; }
+    if (!mt_is_host() && (ANCHOR.get_menu(Menu.Eod) != undefined || mt_night_state().due)) { return; }
     // Not in the middle of a room change, cutscene or menu-less pause.
     if (!mt_in_world() || TAXI.itinerary != undefined) { return; }
     // Applying rebuilds the room: wait for a scene or an open chest to end.
@@ -2434,34 +2466,44 @@ function mt_sync_on_message(_peer, _t, _d) {
 // Per-frame work
 // ---------------------------------------------------------------------------
 
+// Host, per frame, also at its overnight summary (a player may join then): send the
+// world to whoever needs it.
+function mt_sync_send_tick(_summary = false) {
+    var _rt = __mt_rt();
+    var _s = mt_sync_state();
+    // The morning's world goes out when the host stands in it.
+    if (_summary && (_s.send_all || mt_night_state().gate_open)) { return; }
+    if (_s.send_all && array_length(_rt.peer_ids) > 0) {
+        _s.send_all = false;
+        _s.send_to = [];
+        mt_sync_note_sent(MT_TO_ALL);
+        mt_sync_send_snapshot(MT_TO_ALL);
+    } else if (_s[$ "job"] == undefined && array_length(_s.send_to) > 0 && !mt_night_state().gate_open) {
+        // (Between the night and the host's morning there is only yesterday's world.)
+        var _to = _s.send_to[0];
+        array_delete(_s.send_to, 0, 1);
+        if (mt_peer(_to) != undefined) { mt_sync_note_sent(_to); mt_sync_send_snapshot(_to); }
+    }
+    _s.send_all = false;
+    try { mt_sync_job_step(); }
+    catch (_ej) {
+        // Not again every frame: whoever still needs a world asks for it.
+        mt_sync_job_drop();
+        _s.sent_at = {};
+        mmapi_warn_rate_limited("mt_sync_job", MT_MOD, "could not build a world snapshot: " + string(_ej));
+    }
+    if (_s[$ "send_all_at"] != undefined && _rt.frame >= _s.send_all_at) {
+        _s.send_all_at = undefined;
+        _s.send_all = true;
+    }
+}
+
 function mt_sync_tick() {
     var _rt = __mt_rt();
     var _s = mt_sync_state();
 
     if (mt_is_host()) {
-        if (_s.send_all && array_length(_rt.peer_ids) > 0) {
-            _s.send_all = false;
-            _s.send_to = [];
-            mt_sync_note_sent(MT_TO_ALL);
-            mt_sync_send_snapshot(MT_TO_ALL);
-        } else if (_s[$ "job"] == undefined && array_length(_s.send_to) > 0 && !mt_night_state().gate_open) {
-            // (Between the night and the host's morning there is only yesterday's world.)
-            var _to = _s.send_to[0];
-            array_delete(_s.send_to, 0, 1);
-            if (mt_peer(_to) != undefined) { mt_sync_note_sent(_to); mt_sync_send_snapshot(_to); }
-        }
-        _s.send_all = false;
-        try { mt_sync_job_step(); }
-        catch (_ej) {
-            // Not again every frame: whoever still needs a world asks for it.
-            mt_sync_job_drop();
-            _s.sent_at = {};
-            mmapi_warn_rate_limited("mt_sync_job", MT_MOD, "could not build a world snapshot: " + string(_ej));
-        }
-        if (_s[$ "send_all_at"] != undefined && _rt.frame >= _s.send_all_at) {
-            _s.send_all_at = undefined;
-            _s.send_all = true;
-        }
+        mt_sync_send_tick();
         // On a shared mine floor also alone: who comes later is told what is gone.
         if (array_length(_rt.peer_ids) > 0 || (GRID != undefined && GRID.location_id == LocationId.Dungeon && mt_mines_here())) {
             mt_sync_scan();

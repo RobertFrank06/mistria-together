@@ -163,7 +163,7 @@ function mt_net_dispatch_system(_t, _d) {
 
         case "leave":
             if (!_rt.online) { break; }
-            try { mt_progress_on_leave(mt_peer_name(_d.id), mt_peer(_d.id)); } catch (_el) {}
+            try { mt_progress_on_leave(mt_peer(_d.id)); } catch (_el) {}
             mt_log("player " + string(_d.id) + " left");
             mt_net_remove_peer(_d.id);
             mt_night_on_leave(_d.id);

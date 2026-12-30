@@ -27,7 +27,9 @@ pub fn default_port() -> u16 {
         .filter(|p| *p != 0)
         .unwrap_or(DEFAULT_PORT)
 }
-pub const MAX_PEERS: usize = 8;
+/// Not a rule about how many may play: a player's number is one byte (1 to 253, see
+/// `TO_HOST`), so there are no more numbers than these.
+pub const MAX_PEERS: usize = 253;
 
 /// Address meaning "every other peer".
 pub const TO_ALL: u8 = 255;

@@ -132,10 +132,22 @@ function mt_bag_apply(_bag) {
 function mt_bag_tick() {
     if (!mt_is_guest()) { return; }
     var _b = mt_bag_state();
-    // An open chest or menu holds items that are in no bag.
-    if (ANCHOR.get_menu(Menu.Storage) != undefined || mt_items_state().held != "") { return; }
+    // With a chest open an item can be on the cursor, in no bag. Otherwise the others are
+    // told what the chest holds as it changes, and the bag must go with it.
+    var _chest = ANCHOR.get_menu(Menu.Storage);
+    if (_chest != undefined) {
+        var _hand = _chest[$ "left_menu"] == undefined ? undefined : _chest.left_menu[$ "hand_node"];
+        if (_hand == undefined || _hand.get_enabled() || _b.wait != undefined || !_b.ok || !mt_sync_state().adopted) { return; }
+        if (__mt_rt().frame % 15 == 0 && mt_bag_mark() != _b.sent) { mt_bag_send(); }
+        return;
+    }
+    if (mt_items_state().held != "") { return; }
     if (_b.wait != undefined) {
-        if (has_flag(PAUSE_STATUS, PauseStatus.MENU)) { return; }
+        // Not under a menu that shows it. A popup does not.
+        for (var _i = 0; _i < ANCHOR.open_menus.count(); _i++) {
+            var _menu = ANCHOR.open_menus.get(_i);
+            if (_menu.type != Menu.Popup && _menu.data.pause != PauseStatus.EMPTY) { return; }
+        }
         var _bag = _b.wait;
         _b.wait = undefined;
         _b.ok = true;

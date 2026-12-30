@@ -68,6 +68,10 @@ function mt_ui_draw_gui(_scale) {
                 array_push(_lines, _line);
             }
         }
+        // As many as fit on the screen.
+        var _most = 18;
+        var _more = array_length(_lines) - _most;
+        if (_more > 0) { array_resize(_lines, _most); array_push(_lines, "  and " + string(_more) + " more"); }
         // Draw in the UI's own pixel scale, like the rest of the HUD.
         var _out = window_get_output_dimensions();
         draw_camera_override_camera(0, 0, _out[0] / _s, _out[1] / _s);

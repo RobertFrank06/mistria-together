@@ -240,7 +240,7 @@ async fn a_relays_own_password_is_named_when_a_host_misses_it() {
     assert!(reason.contains("relay"), "{reason}");
 }
 
-/// X45: the ninth player is turned away, and the eight inside are unharmed.
+/// X45: when no number is left the next player is turned away, those inside are unharmed.
 #[tokio::test]
 async fn a_full_session_refuses_the_next_player() {
     use mistria_together::proto::MAX_PEERS;

@@ -101,6 +101,7 @@ function mt_progress_animals_scan() {
         _p.hearts = {};
         _p.outs = {};
         _p.aired = {};
+        _p.ribbons = {};
     }
     if (_p[$ "aired"] == undefined) { _p.aired = {}; }
     var _list = get_all_animals();
@@ -141,6 +142,11 @@ function mt_progress_animals_scan() {
         if (_br != _br_was && _a[$ "ate_breeding_treat"] == true) {
             mt_send(MT_TO_ALL, { t: "an", i: _a.idx, bt: 1, bw: is_numeric(_bw) ? _bw : -1 });
         }
+        // A ribbon it won at the Animal Festival, in the game of who entered it.
+        if (_p[$ "ribbons"] == undefined) { _p.ribbons = {}; }
+        var _ribbon = _a.festival_tier ?? -1;
+        if (_p.ribbons[$ _key] != undefined && _ribbon > _p.ribbons[$ _key]) { mt_send(MT_TO_ALL, { t: "an", i: _a.idx, ft: _ribbon }); }
+        _p.ribbons[$ _key] = _ribbon;
         // Let out or brought in (the door, the Big Bell): the host's night
         // punishes an animal left outside, from where it is in the host's
         // game, and every player should see it where it is.
@@ -318,11 +324,11 @@ function mt_progress_animals_now() {
         var _a = _list.get(_i);
         var _key = string(_a.idx);
         _out[$ _key] = { i: _a.idx, pat: _a.has_been_pat ? 1 : 0, eaten: _a.has_eaten ? 1 : 0, hp: _a.heart_points, w: _places[$ _key], go: _a.has_been_outside == true ? 1 : 0,
-            o: _a.is_home() ? 0 : 1, bt: _a[$ "ate_breeding_treat"] == true ? 1 : 0, bw: is_numeric(_a[$ "breeding_with"]) ? _a.breeding_with : -1 };
+            o: _a.is_home() ? 0 : 1, bt: _a[$ "ate_breeding_treat"] == true ? 1 : 0, bw: is_numeric(_a[$ "breeding_with"]) ? _a.breeding_with : -1, ft: _a.festival_tier ?? -1 };
     }
     var _names = struct_get_names(_places);
     for (var _n = 0; _n < array_length(_names); _n++) {
-        if (_out[$ _names[_n]] == undefined) { _out[$ _names[_n]] = { i: real(_names[_n]), pat: 0, eaten: 0, hp: 0, w: _places[$ _names[_n]], go: 0, o: 0, bt: 0, bw: -1 }; }
+        if (_out[$ _names[_n]] == undefined) { _out[$ _names[_n]] = { i: real(_names[_n]), pat: 0, eaten: 0, hp: 0, w: _places[$ _names[_n]], go: 0, o: 0, bt: 0, bw: -1, ft: -1 }; }
     }
     return _out;
 }
@@ -349,6 +355,7 @@ function mt_progress_animals_catch_up(_to, _base) {
             mt_send(_to, _msg);
         }
         if (_n.o != _b.o && _n.i != ARI.held_animal_id) { mt_send(_to, { t: "an", i: _n.i, o: _n.o }); }
+        if (_n.ft > _b.ft) { mt_send(_to, { t: "an", i: _n.i, ft: _n.ft }); }
         if (_n.bt > _b.bt) { mt_send(_to, { t: "an", i: _n.i, bt: 1, bw: _n.bw }); }
     }
 }
@@ -371,6 +378,11 @@ function mt_progress_apply_animal(_d) {
             _a.heart_points = clamp(_a.heart_points + _gh, 0, animal_heart_level_to_points(10));
             if (_p.hearts[$ string(_d.i)] != undefined) { _p.hearts[$ string(_d.i)] += _a.heart_points - _hb; }
         }
+    }
+    if (is_numeric(_d[$ "ft"])) {
+        _a.festival_tier = max(_a.festival_tier ?? 0, _d.ft);
+        if (_p[$ "ribbons"] == undefined) { _p.ribbons = {}; }
+        _p.ribbons[$ string(_d.i)] = _a.festival_tier;
     }
     if (_d[$ "bt"] == 1) {
         _a.ate_breeding_treat = true;
@@ -715,7 +727,12 @@ function mt_progress_tick() {
         try { mt_progress_fish_trap_tick(); }
         catch (_ef) { mmapi_warn_rate_limited("mt_fish_trap", MT_MOD, "fish trap scan failed: " + string(_ef)); }
     }
-    if (!mt_night_active()) { return; }
+    if (!mt_night_active()) {
+        // What lay in the chests is not known any more once somebody plays alone.
+        _p.rings = undefined;
+        _p.ring_mark = undefined;
+        return;
+    }
     // Once a second each, not all in the same frame.
     var _turn = _rt.frame % 60;
     if (_turn != 7 && _turn != 22 && _turn != 37 && _turn != 52) { return; }
@@ -832,8 +849,8 @@ function mt_progress_on_message(_peer, _t, _d) {
                 if (mt_is_host()) {
                     // The player is back (or new): their own list counts again.
                     var _lt = mt_progress_state()[$ "left_taken"];
-                    if (_lt != undefined && _lt[$ mt_peer_name(_peer.id)] != undefined) {
-                        struct_remove(_lt, mt_peer_name(_peer.id));
+                    if (_lt != undefined && _lt[$ mt_progress_peer_key(_peer)] != undefined) {
+                        struct_remove(_lt, mt_progress_peer_key(_peer));
                         mt_progress_state().taken_sent = "";
                     }
                 }
@@ -1098,13 +1115,18 @@ function mt_progress_left_taken() {
     return _all;
 }
 
-function mt_progress_on_leave(_name, _peer) {
+// Not by name: two players may have the same.
+function mt_progress_peer_key(_peer) {
+    return _peer[$ "fhkey"] ?? string(_peer.name);
+}
+
+function mt_progress_on_leave(_peer) {
     if (!mt_is_host() || _peer == undefined) { return; }
     var _t = _peer[$ "taken"];
     if (!is_array(_t) || array_length(_t) == 0) { return; }
     var _p = mt_progress_state();
     if (_p[$ "left_taken"] == undefined) { _p.left_taken = {}; }
-    _p.left_taken[$ _name] = _t;
+    _p.left_taken[$ mt_progress_peer_key(_peer)] = _t;
 }
 
 function mt_progress_guard_romance(_ctx) {

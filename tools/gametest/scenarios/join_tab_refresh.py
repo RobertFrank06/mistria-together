@@ -27,10 +27,10 @@ def run(session):
 
     game.cmd({"cmd": "fake_lan", "games": [farm(1)]})
     game.cmd({"cmd": "ui_open", "page": "join"})
-    until(lambda: row("1/8"), "the nearby farm is listed", 10)
+    until(lambda: row("1 player"), "the nearby farm is listed", 10)
     built = page()["seq"]
     game.cmd({"cmd": "fake_lan", "games": [farm(3)]})
-    until(lambda: row("3/8"), "the player count follows", 10)
+    until(lambda: row("3 players"), "the player count follows", 10)
     expect_equal(page()["seq"], built, "without rebuilding the screen")
     game.cmd({"cmd": "fake_lan", "games": [farm(3, locked=True)]})
     until(lambda: row("(locked)"), "a farm that got locked is shown so", 10)

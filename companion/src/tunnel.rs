@@ -108,6 +108,17 @@ fn parse(from: u64, data: &[u8]) -> Option<(u8, Key, &[u8])> {
     Some((head[0], key, payload))
 }
 
+/// Sent by the side that opened the connection, so its sender is the guest.
+pub fn from_guest(data: &[u8]) -> bool {
+    data.get(1) == Some(&1)
+}
+
+/// The answer to a guest who may not come in, if `data` asks for that.
+pub fn refusal(data: &[u8]) -> Option<Vec<u8>> {
+    let (kind, key, _) = parse(0, data)?;
+    (kind == OPEN && !key.ours).then(|| message(CLOSE, key, &[]))
+}
+
 impl Tunnel {
     pub fn start(wire: Arc<dyn Wire>, mut events: mpsc::UnboundedReceiver<Event>) -> Arc<Tunnel> {
         let seed = crate::bridge::new_epoch()
@@ -146,6 +157,12 @@ impl Tunnel {
         if port.is_none() {
             self.links.lock().unwrap().retain(|key, _| key.ours);
         }
+    }
+
+    /// The players who are connected to the hub on this computer.
+    pub fn guests(&self) -> Vec<u64> {
+        let links = self.links.lock().unwrap();
+        links.keys().filter(|k| !k.ours).map(|k| k.player).collect()
     }
 
     pub fn is_hosting(&self) -> bool {

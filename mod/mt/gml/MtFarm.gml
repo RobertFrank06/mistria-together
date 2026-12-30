@@ -120,6 +120,7 @@ function mt_farm_save_collect() {
             _f.tag.farmhands = mt_money_state().ledger;
             _f.tag.couples = _f[$ "couples"] ?? [];     // also when saved while playing alone
             _f.tag.mines_own = _f[$ "mines_pref"] == false;
+            _f.tag.bedtime = _f[$ "bed_most"] == true ? "most" : "all";
             _f.tag.rank = _f[$ "rank_separate"] == true ? "separate" : "shared";
             _f.tag.farm_name = string(ARI.farm_name);
             _f.tag.host_name = string(ARI.name);
@@ -166,7 +167,7 @@ function mt_farm_use_file(_tag, _path) {
 function mt_farm_ensure_host_tag() {
     var _f = mt_farm_state();
     if (is_struct(_f.tag) || is_struct(_f.pending) || ARI == undefined) { return; }
-    _f.tag = { v: 1, role: "host", farm_id: mt_farm_id(), farm_name: string(ARI.farm_name), host_name: string(ARI.name), wallet: mt_money_state().mode, farmhands: mt_money_state().ledger, mines_own: _f[$ "mines_pref"] == false, rank: _f[$ "rank_separate"] == true ? "separate" : "shared", password: _f[$ "host_password"] ?? "", access: _f[$ "host_access"] ?? "friends" };
+    _f.tag = { v: 1, role: "host", farm_id: mt_farm_id(), farm_name: string(ARI.farm_name), host_name: string(ARI.name), wallet: mt_money_state().mode, farmhands: mt_money_state().ledger, mines_own: _f[$ "mines_pref"] == false, bedtime: _f[$ "bed_most"] == true ? "most" : "all", rank: _f[$ "rank_separate"] == true ? "separate" : "shared", password: _f[$ "host_password"] ?? "", access: _f[$ "host_access"] ?? "friends" };
 }
 
 function mt_farm_save_apply(_data) {
@@ -198,6 +199,7 @@ function mt_farm_save_apply(_data) {
     // (`mines_own`: the older `mines` was off unless switched on, nobody's choice.)
     _f.mines_pref = !(_host_tag && _t[$ "mines_own"] == true);
     // The town rank is shared unless the host chose separate ranks.
+    _f.bed_most = _host_tag && _t[$ "bedtime"] == "most";
     _f.rank_separate = _host_tag && _t[$ "rank"] == "separate";
 }
 
@@ -353,10 +355,6 @@ function mt_farm_on_info(_j, _info) {
     var _hp = _info[$ "game_proto"];
     if (is_numeric(_hp) && _hp != MT_PROTO) {
         mt_menu_notice("Multiplayer", "The host runs version " + string(_info[$ "mod_version"] ?? "?") + " of Mistria Together and you run " + MT_VERSION + ". Everyone needs the same version. To update: run the new package's installer, press Install in MOMI, then start the game again.");
-        return;
-    }
-    if (is_numeric(_info[$ "players"]) && _info.players >= 8) {
-        mt_menu_notice("Multiplayer", "That farm is full (8 players). Try again later, when someone has left.");
         return;
     }
     if (_info[$ "locked"] == true && mt_join_password(_j.addr) == "") {
@@ -566,6 +564,7 @@ function mt_farm_on_world_entered() {
 
 // Back at the title: forget the loaded save's tag, show any pending notice.
 function mt_farm_on_title() {
+    mt_night_keep_lost(false);
     var _f = mt_farm_state();
     _f.tag = undefined;
     _f.pending = undefined;
@@ -586,6 +585,7 @@ function mt_farm_on_title() {
     // a New Game loads no sidecar that would overwrite it (S1).
     _f.mines_pref = true;
     _f.rank_separate = false;
+    _f.bed_most = false;
     _f.couples = [];
     _f.host_password = "";
     _f.host_access = undefined;
@@ -593,7 +593,10 @@ function mt_farm_on_title() {
     __mt_rt().rank_owed = undefined;
     __mt_rt().rank_got = undefined;
     __mt_rt().tree_got = undefined;
-    if (struct_exists(__mt_rt(), "bag")) { struct_remove(__mt_rt(), "bag"); }
+    var _of_farm = ["bag", "wed_ours", "naming", "lying", "woke_side", "seal_owed"];
+    for (var _i = 0; _i < array_length(_of_farm); _i++) {
+        if (struct_exists(__mt_rt(), _of_farm[_i])) { struct_remove(__mt_rt(), _of_farm[_i]); }
+    }
     mt_log("title entered, notice pending: " + string(_f.notice != ""));
     if (_f.notice != "") {
         new_chain()
@@ -606,6 +609,8 @@ function mt_farm_show_notice() {
     var _f = mt_farm_state();
     mt_log("showing notice: " + string(_f.notice));
     if (_f.notice == "") { return; }
+    // Already in the next farm: it is about the last one.
+    if (mt_in_world()) { _f.notice = ""; return; }
     mt_menu_notice("Multiplayer", _f.notice);
     _f.notice_last = _f.notice;
     _f.notice = "";

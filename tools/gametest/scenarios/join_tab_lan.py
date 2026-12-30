@@ -19,7 +19,7 @@ def run(session):
     wait_page(guest, "mp_join")
     until(lambda: any(l.startswith(farm[:14]) for l in page(guest)["labels"]), "the host listed under Local", 8)
     label = next(l for l in page(guest)["labels"] if l.startswith(farm[:14]))
-    expect("1/8" in label, f"the row shows the players ({label})")
+    expect("1 player" in label, f"the row shows the players ({label})")
     guest.cmd({"cmd": "ui_tap", "label": label})
     p = wait_page(guest, "farmhand_step", 20)
     expect("Create farmhand" in p["labels"], f"the farmhand step ({p['labels']})")

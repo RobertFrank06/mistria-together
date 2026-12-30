@@ -46,7 +46,7 @@ function mt_menu_set(_mode, _addr = "") {
     // What was said before this goes out before it.
     try { mt_ipc_flush(); } catch (_ef) { mt_tick_error("flush", _ef); }
     _rt.control_seq += 1;
-    mt_ipc_write_control(json_stringify({
+    _rt.session_asked = {
         seq: _rt.control_seq,
         nonce: irandom(999999999),
         mode: _mode,
@@ -57,10 +57,21 @@ function mt_menu_set(_mode, _addr = "") {
         password: _mode == "host" ? (_rt[$ "session_password"] ?? "") : mt_join_password(_addr),
         relay: _mode == "host" ? _cfg.relay : "",
         access: _mode == "host" ? (_rt[$ "session_access"] ?? "friends") : "",
-    }));
+    };
+    mt_ipc_write_control(json_stringify(_rt.session_asked));
     _rt.menu_mode = _mode;
     if (_mode == "join") { _rt.join_addr = _addr; }
     mt_log("multiplayer menu: " + _mode + (_addr != "" ? " " + _addr : ""));
+}
+
+// Ask the companion for something beside the session. The file holds one thing: it
+// takes the session along for a companion that has to start anew.
+function mt_menu_ask(_what) {
+    var _rt = __mt_rt();
+    _rt.control_seq += 1;
+    _what.seq = _rt.control_seq;
+    if (_rt[$ "session_asked"] != undefined) { _what.session = _rt.session_asked; }
+    mt_ipc_write_control(json_stringify(_what));
 }
 
 // Every menu of this mod sits with its top edge at the same height, high
@@ -226,7 +237,7 @@ function mt_menu_do_disconnect() {
     // A farmhand has no world of its own to stay in: leave to the title.
     if (mt_farm_is_farmhand() && mt_in_world()) {
         mt_farm_save_leaving();
-        mt_farm_leave("You left the farm.");
+        mt_farm_leave("");
         return;
     }
     mt_menu_set("off");

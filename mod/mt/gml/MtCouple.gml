@@ -182,7 +182,7 @@ function mt_couple_on_message(_peer, _t, _d) {
     if (_t == "cp") {
         if (_peer.id != __mt_rt().host_id || !is_array(_d[$ "l"])) { return; }
         var _l = [];
-        for (var _i = 0; _i < min(8, array_length(_d.l)); _i++) {
+        for (var _i = 0; _i < min(200, array_length(_d.l)); _i++) {
             var _c = _d.l[_i];
             if (is_struct(_c) && is_string(_c[$ "a"]) && is_string(_c[$ "b"]) && is_numeric(_c[$ "d"])) {
                 array_push(_l, { a: _c.a, b: _c.b, an: string_copy(string(_c[$ "an"]), 1, 32), bn: string_copy(string(_c[$ "bn"]), 1, 32), d: _c.d, m: _c[$ "m"] == 1 ? 1 : 0,
