@@ -619,7 +619,7 @@ function mt_farm_on_title() {
     __mt_rt().rank_owed = undefined;
     __mt_rt().rank_got = undefined;
     __mt_rt().tree_got = undefined;
-    var _of_farm = ["bag", "wed_ours", "naming", "lying", "woke_side", "seal_owed", "house_owed", "house_done", "room_again"];
+    var _of_farm = ["bag", "wed_ours", "naming", "lying", "woke_side", "seal_owed", "house_owed", "house_done", "room_again", "stamina_left", "scroll_away"];
     for (var _i = 0; _i < array_length(_of_farm); _i++) {
         if (struct_exists(__mt_rt(), _of_farm[_i])) { struct_remove(__mt_rt(), _of_farm[_i]); }
     }

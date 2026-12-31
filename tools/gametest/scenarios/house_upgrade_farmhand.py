@@ -52,7 +52,7 @@ def run(session):
     close_all(guest)
 
     # Bought a second time under the same step, as if both had pressed Buy at once.
-    guest.cmd({"cmd": "send_raw", "to": 0, "d": {"t": "hu", "b": "size", "l": first["s"] + 1, "n": "again-1"}})
+    guest.cmd({"cmd": "send_raw", "to": -2, "d": {"t": "hu", "b": "size", "l": first["s"] + 1, "n": "again-1"}})
     time.sleep(1.5)
     expect_equal(house(host)["s"], first["s"] + 1, "a step that is there already is not taken again")
 

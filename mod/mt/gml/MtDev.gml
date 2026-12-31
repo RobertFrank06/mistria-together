@@ -127,7 +127,7 @@ function mt_dev_reset(_cmd) {
     // registrations, the ipc folder and the title button.
     var _modules = ["farm", "money", "sync", "items", "bag", "arrive", "arrive_loc", "dev_no_step", "night", "mines", "progress", "story", "couple", "lying", "woke_side", "wed_ours", "wed_name", "naming", "mp",
         "session_password", "host_setup", "host_new", "join_addr", "ui_page", "ui_input", "menu_opening",
-        "host_error_shown", "session_asked", "flush_fail", "dev_fail_writes", "dev_fail_control", "control_wait", "dev_hold_apply", "dev_corrupt_batch", "dev_apply_throws", "dev_tick_throws", "tick_errors", "dev_ghost_draw_fails", "dev_chest_wait", "game_wake", "dev_lan", "dev_steam", "dev_people", "dev_fade", "dev_update", "dev_update_by_hand", "update_told", "steam_join_seen", "join_after", "beat_at", "beat_last", "session_access", "dev_esc", "text_escaped", "pending_join", "pending_friend_addr", "dev_keys", "dev_gv", "dev_mods", "mine_keep", "arena_won", "heard_frame", "batch_tries", "pose_all_frame", "money_seq", "tree_got", "rank_owed", "rank_got", "dev_lose_tree", "dev_lose_rank", "dev_slow", "dev_menu", "pause_left", "herd", "seal_owed", "house_owed", "house_done", "room_again"];
+        "host_error_shown", "session_asked", "flush_fail", "dev_fail_writes", "dev_fail_control", "control_wait", "dev_hold_apply", "dev_corrupt_batch", "dev_apply_throws", "dev_tick_throws", "tick_errors", "dev_ghost_draw_fails", "dev_chest_wait", "game_wake", "dev_lan", "dev_steam", "dev_people", "dev_fade", "dev_update", "dev_update_by_hand", "update_told", "steam_join_seen", "join_after", "beat_at", "beat_last", "session_access", "dev_esc", "text_escaped", "pending_join", "pending_friend_addr", "dev_keys", "dev_gv", "dev_mods", "mine_keep", "arena_won", "heard_frame", "batch_tries", "pose_all_frame", "money_seq", "tree_got", "rank_owed", "rank_got", "dev_lose_tree", "dev_lose_rank", "dev_slow", "dev_menu", "pause_left", "herd", "seal_owed", "house_owed", "house_done", "room_again", "stamina_left", "scroll_away"];
     for (var _m = 0; _m < array_length(_modules); _m++) {
         if (struct_exists(_rt, _modules[_m])) { struct_remove(_rt, _modules[_m]); }
     }
@@ -323,14 +323,20 @@ function mt_dev_run(_cmd) {
             break;
         case "clock":
             // set: move session time (host) or the local clock (forward only);
-            // jump: call CLOCK.jump as the game would (wrapped while online);
+            // jump: call CLOCK.jump as a recipe does (wrapped while online), `late`: as
+            // waking up late does;
             // st: set session time directly on the host.
             var _w = mt_world_state();
             if (_cmd[$ "set"] != undefined) {
                 if (mt_is_host() && _w.st_active) { _w.st = _cmd.set; _w.time_sent_frame = -100000; }
                 else { mt_clock_jump_real(_cmd.set); }
             }
-            if (_cmd[$ "jump"] != undefined) { CLOCK.jump(_cmd.jump); }
+            if (_cmd[$ "jump"] != undefined) {
+                var _was_eod = ARI.end_of_day_status;
+                if (_cmd[$ "late"] == true) { ARI.end_of_day_status = EndOfDayStatus.Fainted; }
+                CLOCK.jump(_cmd.jump);
+                ARI.end_of_day_status = _was_eod;
+            }
             _val = {
                 clk: CLOCK.time, cal: CALENDAR.time, paused: game_paused(),
                 st: floor(_w.st), driven: mt_world_clock_driven(),
@@ -875,6 +881,17 @@ function mt_dev_run(_cmd) {
             // The hurt state, as the game's scenes enter it (Std.gml).
             obj_ari.fsm.change_state(PlayerState.Hurt);
             _val = { ok: true };
+            break;
+        case "die":
+            // Out of health, as the last hit does it.
+            ARI.set_health(0);
+            _val = { died: obj_ari.should_die() };
+            break;
+        case "health":
+            if (_cmd[$ "stamina"] != undefined) { ARI.set_stamina(_cmd.stamina, true, true); }
+            if (_cmd[$ "scroll"] != undefined) { ARI.has_protection_scroll = _cmd.scroll == true; }
+            _val = { health: ARI.get_health(), max: ARI.get_max_health(), stamina: ARI.get_stamina(), scroll: ARI.has_protection_scroll == true,
+                ending: ARI.end_of_day_status != undefined, loc: string(mt_location_key()), scene: MIST.is_running() && MIST.active_cutscene != undefined ? MIST.active_cutscene.id : "" };
             break;
         case "swim":
             // Into the nearest water cell (within 40 cells) and the swim state,
