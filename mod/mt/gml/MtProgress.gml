@@ -907,6 +907,12 @@ function mt_progress_on_message(_peer, _t, _d) {
                 break;
             case "pk": if (mt_is_host() && is_array(_d[$ "p"])) { mt_progress_peer_perks()[$ string(_peer.id)] = _d.p; } break;
             case "rg": if (mt_is_host()) { mt_progress_rank_from_guest(_peer, _d); } break;
+            case "ra":
+                if (_peer.id == __mt_rt().host_id && is_numeric(_d[$ "x"]) && is_numeric(_d[$ "d"]) && is_array(_d[$ "v"]) && is_array(_d[$ "c"])) {
+                    mt_progress_state().ranch_host = { d: _d.d, x: clamp(_d.x, 0, 100000), v: _d.v, c: _d.c };
+                    mt_progress_ranch_exchange();
+                }
+                break;
             case "rt":
                 if (_peer.id == __mt_rt().host_id && is_numeric(_d[$ "r"])) {
                     var _pr = mt_progress_state();
@@ -1114,8 +1120,79 @@ function mt_progress_perks_release() {
     _p.perks_held = undefined;
 }
 
+// --- what the animals' night brings a player ----------------------------------------------
+// Hearts gained overnight, pairs and newborns give Ranching experience and their coats
+// (Animal.gml, Stable.gml). Every game works that night out for itself, and the farmhand's
+// goes another way than the host's, whose animals count. So everyone online gets what the
+// host's night gave (`ra`) in place of its own.
+
+function mt_progress_ranch_now() {
+    var _out = { x: ARI.skill_xp[Skill.Ranching], v: [], c: [] };
+    for (var _i = 0; _i < AnimalKind.LEN; _i++) {
+        array_push(_out.v, ARI.animal_variant_unlocks[_i].keys());
+        array_push(_out.c, ARI.animal_cosmetic_unlocks[_i].keys());
+    }
+    return _out;
+}
+
+// What came to `_now` since `_was`: { x: experience, v: [[kind, coat]], c: [[kind, dress]] }.
+function mt_progress_ranch_gain(_was, _now) {
+    var _out = { x: _now.x - _was.x, v: [], c: [] };
+    for (var _i = 0; _i < array_length(_now.v); _i++) {
+        for (var _k = 0; _k < array_length(_now.v[_i]); _k++) { if (!array_contains(_was.v[_i], _now.v[_i][_k])) { array_push(_out.v, [_i, _now.v[_i][_k]]); } }
+        for (var _j = 0; _j < array_length(_now.c[_i]); _j++) { if (!array_contains(_was.c[_i], _now.c[_i][_j])) { array_push(_out.c, [_i, _now.c[_i][_j]]); } }
+    }
+    return _out;
+}
+
+// The new day is made: the host tells what its night gave, a guest keeps its own for the exchange.
+function mt_progress_ranch_morning() {
+    var _p = mt_progress_state();
+    var _was = _p[$ "ranch_before"];
+    _p.ranch_before = undefined;
+    if (_was == undefined || ARI == undefined) { return; }
+    var _gain = mt_progress_ranch_gain(_was, mt_progress_ranch_now());
+    if (mt_is_host()) {
+        mt_send(MT_TO_ALL, { t: "ra", d: CALENDAR.time, x: _gain.x, v: _gain.v, c: _gain.c });
+        return;
+    }
+    _gain.d = CALENDAR.time;
+    _p.ranch_own = _gain;
+    mt_progress_ranch_exchange();
+}
+
+function mt_progress_ranch_exchange() {
+    var _p = mt_progress_state();
+    var _own = _p[$ "ranch_own"];
+    var _host = _p[$ "ranch_host"];
+    if (_own == undefined || _host == undefined || _own.d != _host.d || ARI == undefined) { return; }
+    _p.ranch_own = undefined;
+    _p.ranch_host = undefined;
+    for (var _i = 0; _i < array_length(_own.v); _i++) { ARI.animal_variant_unlocks[_own.v[_i][0]].remove(_own.v[_i][1]); }
+    for (var _j = 0; _j < array_length(_own.c); _j++) { ARI.animal_cosmetic_unlocks[_own.c[_j][0]].remove(_own.c[_j][1]); }
+    mt_progress_ranch_unlock(_host.v, "variants", ARI.animal_variant_unlocks);
+    mt_progress_ranch_unlock(_host.c, "cosmetics", ARI.animal_cosmetic_unlocks);
+    var _more = _host.x - _own.x;
+    if (_more > 0) { ARI.gain_xp(Skill.Ranching, _more, true); }
+    else { ARI.skill_xp[Skill.Ranching] = max(0, ARI.skill_xp[Skill.Ranching] + _more); }
+}
+
+// Only what this game knows, too: an unknown coat would stop the shop.
+function mt_progress_ranch_unlock(_list, _of, _into) {
+    for (var _i = 0; _i < array_length(_list); _i++) {
+        var _e = _list[_i];
+        if (!is_array(_e) || array_length(_e) != 2 || !is_numeric(_e[0]) || !is_string(_e[1]) || _e[0] < 0 || _e[0] >= AnimalKind.LEN) { continue; }
+        if (ANIMAL_PROTOTYPES[_e[0]][$ _of].contains_key(_e[1])) { _into[_e[0]].insert(_e[1]); }
+    }
+}
+
 function mt_progress_perks_on_menu(_ctx) {
-    if (!mt_night_active() || !mt_is_host() || ARI == undefined) { return; }
+    if (!mt_night_active() || ARI == undefined) { return; }
+    try {
+        var _pr = mt_progress_state();
+        if (_pr[$ "ranch_before"] == undefined && ANCHOR.get_menu(Menu.Eod) != undefined) { _pr.ranch_before = mt_progress_ranch_now(); }
+    } catch (_er) { mmapi_warn_rate_limited("mt_ranch_before", MT_MOD, "ranching before the night: " + string(_er)); }
+    if (!mt_is_host()) { return; }
     try {
         if (ANCHOR.get_menu(Menu.Eod) != undefined) { mt_progress_perks_hold(); }
     } catch (_e) {

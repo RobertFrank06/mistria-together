@@ -833,6 +833,22 @@ function mt_dev_run(_cmd) {
             if (is_numeric(_cmd[$ "amount"])) { ARI.gain_xp(string_to_skill(_cmd.skill), _cmd.amount); }
             _val = { xp: ARI.skill_xp[string_to_skill(_cmd.skill)] };
             break;
+        case "ranch_unlocks":
+            // `forget`: this player has never had the coat `forget` of a chicken.
+            if (is_string(_cmd[$ "forget"])) { ARI.animal_variant_unlocks[AnimalKind.Chicken].remove(_cmd.forget); }
+            _val = { chicken: ARI.animal_variant_unlocks[AnimalKind.Chicken].keys(), coats: [] };
+            var _rua = get_all_animals();
+            for (var _rui = 0; _rui < _rua.count(); _rui++) { array_push(_val.coats, _rua.get(_rui).variant); }
+            break;
+        case "eggs_ready":
+            // What is being hatched comes out tonight.
+            var _erb = get_buildings();
+            for (var _eri = 0; _eri < _erb.count(); _eri++) {
+                if (_erb.get(_eri)[$ "stable"] == undefined) { continue; }
+                var _erf = _erb.get(_eri).stable.incubating_fetuses;
+                for (var _erk = 0; _erk < _erf.count(); _erk++) { _erf.get(_erk).days = 99; }
+            }
+            break;
         case "bag_count":
             _val = { n: 0 };
             for (var _bci = 0; _bci < ARI.inventory.slots.count(); _bci++) {

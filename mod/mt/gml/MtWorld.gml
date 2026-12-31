@@ -304,7 +304,7 @@ function mt_world_on_message(_peer, _t, _d) {
         mt_items_on_message(_peer, _t, _d);
         return;
     }
-    if (_t == "mu" || _t == "md" || _t == "an" || _t == "wu" || _t == "wg" || _t == "bq" || _t == "bn" || _t == "dc" || _t == "ft" || _t == "rg" || _t == "rt" || _t == "pk" || _t == "ms" || _t == "ch" || _t == "pp") {
+    if (_t == "mu" || _t == "md" || _t == "an" || _t == "wu" || _t == "wg" || _t == "bq" || _t == "bn" || _t == "dc" || _t == "ft" || _t == "rg" || _t == "rt" || _t == "ra" || _t == "pk" || _t == "ms" || _t == "ch" || _t == "pp") {
         mt_progress_on_message(_peer, _t, _d);
         return;
     }
@@ -344,6 +344,8 @@ function mt_world_filter_time_advance(_value, _ctx) {
 
 function mt_world_on_new_day(_ctx) {
     mt_progress_perks_release();
+    try { mt_progress_ranch_morning(); }
+    catch (_er) { mmapi_warn_rate_limited("mt_ranch_morning", MT_MOD, "ranching overnight: " + string(_er)); }
     mt_night_on_new_day(_ctx);
     mt_money_on_new_day(_ctx);
     if (mt_is_host()) { mt_progress_send_all(MT_TO_ALL); }
