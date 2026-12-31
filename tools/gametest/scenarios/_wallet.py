@@ -68,6 +68,16 @@ def bin_baselined(games, timeout=15):
           "the storage scan to know the bin", timeout)
 
 
+def both_ship(session, each):
+    """Host and farmhand each put `each` turnips into the bin: half of it is each one's."""
+    from gametest import until
+    session.host.cmd({"cmd": "bin_put", "count": each})
+    one = bin_same(session.all)
+    session.guests[0].cmd({"cmd": "bin_put", "count": each})
+    until(lambda: all(g.cmd({"cmd": "bin_value"})["value"] == 2 * one for g in session.all), "both halves in the bin", 15)
+    return 2 * one
+
+
 def bin_same(games, timeout=15):
     """Wait until every game sees the same, non-empty bin; returns its value."""
     from gametest import until

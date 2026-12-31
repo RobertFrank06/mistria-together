@@ -263,6 +263,7 @@ function mt_register() {
     mmapi_on("ui.menu_opened", mt_progress_guard_menus);
     mmapi_on("ui.menu_opened", mt_progress_rank_on_menu);
     mmapi_on("ui.menu_opened", mt_progress_perks_on_menu);
+    mmapi_on("ui.menu_opened", mt_money_on_menu);
     mmapi_guard("items.use_guard", mt_progress_guard_decor);
     mmapi_guard("dialogue.romance_prompt_guard", mt_progress_guard_romance);
     mmapi_on("instance.created", mt_progress_guard_plate, { object: obj_farm_plate });

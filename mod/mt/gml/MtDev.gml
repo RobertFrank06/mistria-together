@@ -891,7 +891,7 @@ function mt_dev_run(_cmd) {
             if (_cmd[$ "stamina"] != undefined) { ARI.set_stamina(_cmd.stamina, true, true); }
             if (_cmd[$ "scroll"] != undefined) { ARI.has_protection_scroll = _cmd.scroll == true; }
             _val = { health: ARI.get_health(), max: ARI.get_max_health(), stamina: ARI.get_stamina(), scroll: ARI.has_protection_scroll == true,
-                ending: ARI.end_of_day_status != undefined, loc: string(mt_location_key()), scene: MIST.is_running() && MIST.active_cutscene != undefined ? MIST.active_cutscene.id : "" };
+                ending: ARI.end_of_day_status != undefined, home: is_home_location(CURRENT_LOCATION_ID), scene: MIST.is_running() && MIST.active_cutscene != undefined ? MIST.active_cutscene.id : "" };
             break;
         case "swim":
             // Into the nearest water cell (within 40 cells) and the swim state,
@@ -1716,6 +1716,18 @@ function mt_dev_run(_cmd) {
             array_push(_r, { name: "split_odd_to_host", ok: _sp[$ "1"] == 101 && _sp[$ "2"] == 100 });
             var _sp3 = mt_money_split(10, [1, 2, 3], 2);
             array_push(_r, { name: "split_three_total", ok: _sp3[$ "1"] + _sp3[$ "2"] + _sp3[$ "3"] == 10 && _sp3[$ "2"] == 4 });
+            // Two put turnips in, one takes some of its own out again, then the other all it finds.
+            var _bs1 = { now: {}, own: {} };
+            var _bw = [["host", 5], ["a", 8], ["host", 6], ["a", 2]];
+            for (var _bi = 0; _bi < array_length(_bw); _bi++) {
+                var _bnow = { t: { n: _bw[_bi][1], v: 10 } };
+                mt_money_bin_note(_bs1, _bnow, _bw[_bi][0]);
+                _bs1.now = _bnow;
+                if (_bi == 1) { var _bo = mt_money_bin_owners(_bs1); array_push(_r, { name: "bin_two", ok: _bo.host == 50 && _bo.a == 30 }); }
+                if (_bi == 2) { var _bo2 = mt_money_bin_owners(_bs1); array_push(_r, { name: "bin_own_first", ok: _bo2.host == 30 && _bo2.a == 30 }); }
+            }
+            var _bo3 = mt_money_bin_owners(_bs1);
+            array_push(_r, { name: "bin_rest", ok: _bo3.host == 20 && (_bo3[$ "a"] ?? 0) == 0 });
             array_push(_r, { name: "split_none", ok: array_length(struct_get_names(mt_money_split(5, [], 1))) == 0 });
             array_push(_r, { name: "advice_port", ok: string_pos("port", mt_host_error_advice("cannot host: cannot listen on 0.0.0.0:7777")) > 0 });
             array_push(_r, { name: "advice_password", ok: string_pos("password", mt_host_error_advice("wrong password: this relay has a password of its own")) > 0 });

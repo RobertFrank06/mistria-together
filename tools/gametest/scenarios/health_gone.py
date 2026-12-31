@@ -27,7 +27,7 @@ def fall(session, game, scroll):
     expect_equal(now["stamina"], round(40 * part), f"what is left of the stamina (scroll {scroll})")
     expect(abs(now["health"] - now["max"] * part) <= 1, f"and the health ({now})")
     expect_equal(now["scroll"], scroll, "the scroll is still there")
-    until(lambda: "home" in health(game)["loc"], "at home", 20)
+    until(lambda: health(game)["home"], "at home", 20)
     expect_equal(cal(session.host), day, "the same day")
     for g in session.all:
         expect(not (g.state().get("night") or {}).get("held"), f"{g.name} does not wait for a night")

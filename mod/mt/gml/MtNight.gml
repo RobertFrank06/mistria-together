@@ -293,7 +293,12 @@ function mt_night_host_check() {
     // empties the bin, and the payment was held back until now.
     var _held = mt_money_state();
     var _bin = _held.cancelled ? _held.local_bin : mt_money_bin_total();
-    var _shares = mt_money_state().mode == "shared" ? mt_money_split(_bin, [_rt.self_id], _rt.self_id) : mt_money_split(_bin, _online, _rt.self_id);
+    var _shares = mt_money_split(_bin, [_rt.self_id], _rt.self_id);
+    if (_held.mode == "separate") {
+        if (!_held.cancelled) { mt_money_bin_changed("host"); }
+        var _owners = _held.cancelled ? _held[$ "bin_sold"] : mt_money_bin_owners(mt_money_bin_state());
+        if (is_struct(_owners)) { _shares = mt_money_bin_shares(_owners, _n.day); }
+    }
     _n.ng = { day: _n.day, bin: _bin, shares: _shares };
     mt_send(MT_TO_ALL, { t: "ng", day: _n.day, bin: _bin, shares: _shares });
     mt_money_on_night(_n.day, _bin, _shares);

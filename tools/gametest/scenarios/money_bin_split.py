@@ -1,4 +1,4 @@
-"""The shipping bin's value is split between the players; nobody is paid twice."""
+"""With separate money the shipping bin pays each player for what they put in, once."""
 import time
 
 from gametest import expect, expect_equal, until
@@ -19,7 +19,10 @@ def run(session):
     host, guest = session.host, session.guests[0]
     bin_baselined(session.all)
     host.cmd({"cmd": "bin_put", "count": 5})
-    total = bin_same(session.all)
+    of_host = bin_same(session.all)
+    guest.cmd({"cmd": "bin_put", "count": 3})
+    total = of_host // 5 * 8
+    until(lambda: all(g.cmd({"cmd": "bin_value"})["value"] == total for g in session.all), "both players' things in the bin", 15)
     expect(total > 0, f"the bin is worth something ({total})")
     expect_equal(guest.cmd({"cmd": "bin_value"})["value"], total, "the guest sees the same bin")
     g0 = {g.name: g.cmd({"cmd": "gold_get"})["gold"] for g in session.all}
@@ -33,7 +36,7 @@ def run(session):
     time.sleep(1.5)   # a second payment would come right after the first
     g1 = {g.name: g.cmd({"cmd": "gold_get"})["gold"] for g in session.all}
     gain_h, gain_g = g1[host.name] - g0[host.name], g1[guest.name] - g0[guest.name]
-    expect_equal(gain_g, total // 2, "guest got half")
-    expect_equal(gain_h, total - total // 2, "host got the other half (odd coin to the host)")
+    expect_equal(gain_g, total - of_host, "the farmhand is paid for its three")
+    expect_equal(gain_h, of_host, "and the host for its five")
     expect_equal(gain_h + gain_g, total, "no double payment")
     expect_ledger_matches(session)

@@ -1,11 +1,12 @@
 // Mistria Together - MtMoney.gml: wallets and the shipping bin.
 // SPDX-License-Identifier: GPL-3.0-or-later
 //
-// Separate wallets (default): every game would pay out the whole shipping bin
-// at its own overnight summary. Instead the host totals the bin when the night
-// starts and splits it evenly between the players online; each game cancels
-// its local payout (player.gold_delta filter) and pays its share once the new
-// morning is in place. Everything else a player earns or spends is their own.
+// Every game would pay out the whole shipping bin at its own overnight summary.
+// Instead the host totals the bin when the night starts, each game cancels its
+// local payout (player.gold_delta filter) and pays its share once the new morning
+// is in place. Shared wallet (default): all of it goes into the one pot. Separate
+// wallets: whoever put an item in is paid for it, also who is not there that night
+// (mt_money_bin_changed); everything else a player earns or spends is their own.
 //
 // The ledger (DESIGN.md section 6, as in Stardew Valley): the host's save is
 // the only record of gold. Its tag holds the wallet mode and one balance per
@@ -68,6 +69,156 @@ function mt_money_bin_total() {
         }
     }
     return _total;
+}
+
+// Host: who put what into the bin: `now` = { <item>: { n, v } } as last looked at,
+// `own` = { <item>: { <owner>: n } }, the owner "host" or a farmhand's id.
+function mt_money_bin_state() {
+    var _m = mt_money_state();
+    if (!is_struct(_m[$ "bin"]) || !is_struct(_m.bin[$ "now"]) || !is_struct(_m.bin[$ "own"])) { _m.bin = { now: {}, own: {} }; }
+    return _m.bin;
+}
+
+function mt_money_bin_contents() {
+    var _out = {};
+    var _bins = shipping_bins();
+    for (var _b = 0; _b < _bins.count(); _b++) {
+        var _slots = _bins.get(_b).inventory.slots;
+        for (var _s = 0; _s < _slots.count(); _s++) {
+            var _slot = _slots.get(_s);
+            if (_slot.item == undefined || _slot.count <= 0) { continue; }
+            var _v = _slot.item.bin_value();
+            var _key = _slot.item.pretty_print();      // as the game's own summary counts them
+            if (_out[$ _key] == undefined) { _out[$ _key] = { n: 0, v: _v }; }
+            _out[$ _key].n += _slot.count;
+        }
+    }
+    return _out;
+}
+
+// Host: whatever changed in the bin since the last look was `_who`. Called for the host
+// itself before anything else changes it, and for a farmhand after its change went in.
+function mt_money_bin_changed(_who) {
+    if (!mt_is_host() && mt_farm_is_farmhand()) { return; }
+    var _s = mt_money_bin_state();
+    var _now = mt_money_bin_contents();
+    mt_money_bin_note(_s, _now, _who);
+    _s.now = _now;
+}
+
+// The counting on its own (tested in unit_pure_logic).
+function mt_money_bin_note(_s, _now, _who) {
+    var _keys = struct_get_names(_now);
+    for (var _i = 0; _i < array_length(_keys); _i++) {
+        var _k = _keys[_i];
+        var _more = _now[$ _k].n - (_s.now[$ _k] == undefined ? 0 : _s.now[$ _k].n);
+        if (_more > 0) {
+            if (_s.own[$ _k] == undefined) { _s.own[$ _k] = {}; }
+            _s.own[$ _k][$ _who] = (_s.own[$ _k][$ _who] ?? 0) + _more;
+        } else if (_more < 0) { mt_money_bin_taken(_s, _k, -_more, _who); }
+    }
+    var _old = struct_get_names(_s.now);
+    for (var _j = 0; _j < array_length(_old); _j++) {
+        if (_now[$ _old[_j]] == undefined && _s.own[$ _old[_j]] != undefined) { struct_remove(_s.own, _old[_j]); }
+    }
+}
+
+// Taken out again: one's own first, then somebody else's.
+function mt_money_bin_taken(_s, _key, _count, _who) {
+    var _of = _s.own[$ _key];
+    if (_of == undefined) { return; }
+    var _owners = struct_get_names(_of);
+    for (var _pass = 0; _pass < 2; _pass++) {
+        for (var _i = 0; _i < array_length(_owners); _i++) {
+            var _o = _owners[_i];
+            if ((_o == _who) != (_pass == 0) || _count <= 0) { continue; }
+            var _n = min(_count, _of[$ _o]);
+            _of[$ _o] -= _n;
+            _count -= _n;
+        }
+    }
+}
+
+// { <owner>: gold } of what lies in the bin; what nobody is known for is the host's.
+function mt_money_bin_owners(_s) {
+    var _out = { host: 0 };
+    var _keys = struct_get_names(_s.now);
+    for (var _i = 0; _i < array_length(_keys); _i++) {
+        var _e = _s.now[$ _keys[_i]];
+        var _left = _e.n;
+        var _of = _s.own[$ _keys[_i]] ?? {};
+        var _owners = struct_get_names(_of);
+        for (var _j = 0; _j < array_length(_owners); _j++) {
+            var _o = _owners[_j];
+            if (_o == "host") { continue; }
+            var _n = min(_left, _of[$ _o]);
+            _left -= _n;
+            if (_n > 0) { _out[$ _o] = (_out[$ _o] ?? 0) + _n * _e.v; }
+        }
+        _out.host += _left * _e.v;
+    }
+    return _out;
+}
+
+// Whether a changed object that came in is a shipping bin.
+function mt_money_is_bin(_t, _d) {
+    if (_t != "wo" || !is_struct(_d[$ "o"])) { return false; }
+    var _oid = try_string_to_object_id(_d.o[$ "object_id"]);
+    if (_oid == undefined) { return false; }
+    var _chest = NODE_PROTOTYPES[_oid][$ "interaction_chest"];
+    return _chest != undefined && _chest.shipping_bin == true;
+}
+
+// ui.menu_opened: the summary of the host (or of its owner alone) is about to sell the bin.
+function mt_money_on_menu(_ctx) {
+    try { if (ARI != undefined && ANCHOR.get_menu(Menu.Eod) != undefined && !mt_farm_is_farmhand()) { mt_money_bin_changed("host"); } }
+    catch (_e) { mmapi_warn_rate_limited("mt_bin_owners", MT_MOD, "could not look who shipped what: " + string(_e)); }
+}
+
+// The game has just sold the bin here: who is to be paid what, and an empty bin.
+function mt_money_bin_sold() {
+    var _m = mt_money_state();
+    var _owners = mt_money_bin_owners(mt_money_bin_state());
+    _m.bin = { now: {}, own: {} };
+    return _owners;
+}
+
+// Host: the share of every player online, by player number. The farmhands who are not
+// here find theirs in the ledger.
+function mt_money_bin_shares(_owners, _day) {
+    var _rt = __mt_rt();
+    var _m = mt_money_state();
+    var _shares = {};
+    for (var _i = 0; _i < array_length(_rt.peer_ids); _i++) {
+        var _pid = string(_rt.peer_ids[_i]);
+        var _fh = _m.peer_fhid[$ _pid];
+        _shares[$ _pid] = 0;
+        if (_fh == undefined || _fh == "host" || _owners[$ _fh] == undefined) { continue; }
+        _shares[$ _pid] = _owners[$ _fh];
+        struct_remove(_owners, _fh);
+    }
+    _shares[$ string(_rt.self_id)] = mt_money_pay_absent(_owners, _day);
+    return _shares;
+}
+
+// Host: note what farmhands who are away have earned. Returns what is left for the host.
+function mt_money_pay_absent(_owners, _day) {
+    var _m = mt_money_state();
+    var _host = _owners[$ "host"] ?? 0;
+    var _names = struct_get_names(_owners);
+    for (var _i = 0; _i < array_length(_names); _i++) {
+        var _fh = _names[_i];
+        var _gold = _owners[$ _fh];
+        if (_fh == "host" || _gold <= 0) { continue; }
+        var _e = _m.ledger[$ _fh];
+        // Banned, or unknown to the farm: nobody would ever fetch it.
+        if (_e == undefined || mt_farm_is_banned(_fh, "")) { _host += _gold; continue; }
+        if (is_struct(_e[$ "owed"]) && _e.owed.day != _day) { mt_money_settle_owed(_e); }
+        // Settling needs the gold known; without it the older share waits with this one.
+        _e.owed = { day: _day, share: _gold + (is_struct(_e[$ "owed"]) ? _e.owed.share : 0) };
+        mt_log("shipping: " + string(_gold) + "g kept for " + string(_e[$ "name"]));
+    }
+    return _host;
 }
 
 // --- night and morning ----------------------------------------------------------------
@@ -181,11 +332,13 @@ function mt_money_note_report(_gold) {
 function mt_money_filter_gold(_value, _ctx) {
     if (_value == undefined) { return undefined; }
     var _m = mt_money_state();
-    if (_m.paying || !mt_night_active() || ARI == undefined) { return undefined; }
+    if (_m.paying || ARI == undefined) { return undefined; }
+    if (!mt_night_active()) { return mt_money_sold_alone(_value); }
     if (!_m.cancelled && ARI.end_of_day_sequence == true) {
         // The first change during the overnight summary is the shipping bin's.
         _m.cancelled = true;
         _m.local_bin = _value;
+        if (mt_is_host()) { _m.bin_sold = mt_money_bin_sold(); }
         return 0;
     }
     if (_m.mode == "shared") {
@@ -201,6 +354,25 @@ function mt_money_filter_gold(_value, _ctx) {
     return undefined;
 }
 
+// The host plays a night alone: what farmhands had put in is theirs all the same.
+function mt_money_sold_alone(_value) {
+    var _m = mt_money_state();
+    if (mt_farm_is_farmhand() || _m.mode != "separate" || ARI.end_of_day_sequence != true || _m[$ "alone_day"] == CALENDAR.time) { return undefined; }
+    _m.alone_day = CALENDAR.time;
+    if (array_length(struct_get_names(_m.ledger)) == 0) { return undefined; }
+    try {
+        var _owners = mt_money_bin_sold();
+        var _theirs = -(_owners[$ "host"] ?? 0);
+        var _names = struct_get_names(_owners);
+        for (var _i = 0; _i < array_length(_names); _i++) { _theirs += _owners[$ _names[_i]]; }
+        if (_theirs <= 0 || _theirs > _value) { return undefined; }
+        return _value - _theirs + mt_money_pay_absent(_owners, CALENDAR.time) - (_owners[$ "host"] ?? 0);
+    } catch (_e) {
+        mmapi_warn_rate_limited("mt_bin_alone", MT_MOD, "could not pay the farmhands for the bin: " + string(_e));
+        return undefined;
+    }
+}
+
 // game.new_day: the morning is in place, pay this player's share once.
 function mt_money_on_new_day(_ctx) {
     var _m = mt_money_state();
@@ -211,6 +383,7 @@ function mt_money_on_new_day(_ctx) {
         mt_money_apply_mode(_m.pending);
     }
     _m.night_shares = undefined;
+    _m.bin_sold = undefined;
 }
 
 // Host: a guest pays itself its share in its own morning and reports it later.
@@ -249,7 +422,10 @@ function mt_money_pay_share() {
     // The host's own summary has emptied the bin: it gets all of it.
     // Also when it has just lost its own server (nobody is host then).
     var _alone = _m.plan == undefined && _m.cancelled && !mt_farm_is_farmhand();
-    if (_alone) { _share = _bin; }
+    if (_alone) {
+        _share = _bin;
+        if (_m.mode == "separate" && is_struct(_m[$ "bin_sold"])) { _share = mt_money_pay_absent(_m.bin_sold, CALENDAR.time); }
+    }
     if (_m.plan != undefined) { _share = _m.plan.share; _bin = _m.plan.bin; _day = _m.plan.day; }
     // A guest whose wallet became shared this morning already has its share in
     // the host's balance (X30).

@@ -2396,7 +2396,11 @@ function mt_sync_host_receive(_peer, _t, _d) {
     for (var _p = 0; _p < array_length(_rt.peer_ids); _p++) {
         if (_rt.peer_ids[_p] != _peer.id) { mt_send(_rt.peer_ids[_p], _msg); }
     }
+    // With separate money the bin pays whoever filled it.
+    var _bin = mt_money_is_bin(_t, _msg);
+    if (_bin) { mt_money_bin_changed("host"); }
     mt_sync_apply_change(_t, _msg);
+    if (_bin) { mt_money_bin_changed(mt_money_state().peer_fhid[$ string(_peer.id)] ?? "host"); }
 }
 
 function mt_sync_apply_change(_t, _d) {

@@ -3,7 +3,7 @@ make the night start twice with an empty bin; both players are paid their share.
 import time
 
 from gametest import expect, expect_equal, until
-from gametest.scenarios._wallet import bin_baselined, bin_same
+from gametest.scenarios._wallet import bin_baselined, both_ship
 from gametest.scenarios._night import cal, finish_night, go_home
 
 NAME = "night_drop_at_summary"
@@ -17,8 +17,7 @@ def run(session):
     session.connect()
     host, guest = session.host, session.guests[0]
     bin_baselined(session.all)
-    host.cmd({"cmd": "bin_put", "count": 10})
-    total = bin_same(session.all)
+    total = both_ship(session, 5)
     expect(total > 0, f"the bin is worth something ({total})")
     g0 = {g.name: g.cmd({"cmd": "gold_get"})["gold"] for g in session.all}
     go_home(session.all)
