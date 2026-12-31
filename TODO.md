@@ -18,7 +18,7 @@ None known.
 
 - The rules built on 2026-12-31 have never run in the game, only the compile check: `player_kick_ban`,
   `house_upgrade_farmhand`, `health_gone`, `clock_all_menus`, `clock_craft_time`, `clock_no_skip`,
-  `money_bin_split`, `money_bin_absent`, `story_apart`, `story_together`, `ranch_night_everyone`,
+  `money_bin_split`, `money_bin_absent`, `story_apart`, `story_together`, `magic_key_for_all`, `ranch_night_everyone`,
   and the scenarios that ship something (`--tag wallet`).
 - More than ten players at once in the game.
 - The main story played by hand from start to end with two players. The test skips the scenes.
