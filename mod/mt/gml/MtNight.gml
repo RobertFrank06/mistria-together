@@ -221,7 +221,10 @@ function mt_night_share_for(_shares, _id) {
         _out[$ _k] = _shares[$ _k];
         var _known = (_k == string(_rt.self_id) || _k == string(_id));
         for (var _p = 0; _p < array_length(_rt.peer_ids); _p++) { if (_k == string(_rt.peer_ids[_p])) { _known = true; } }
-        if (!_known && _orphan == undefined) { _orphan = _k; }
+        // Of two who left, the share is that of the farmhand who is back.
+        var _was = (mt_money_state()[$ "share_fh"] ?? {})[$ _k];
+        var _is = mt_money_state().peer_fhid[$ string(_id)];
+        if (!_known && _orphan == undefined && (_was == undefined || _is == undefined || _was == _is)) { _orphan = _k; }
     }
     if (_out[$ string(_id)] == undefined && _orphan != undefined) {
         _out[$ string(_id)] = _out[$ _orphan];
@@ -297,7 +300,7 @@ function mt_night_host_check() {
     if (_held.mode == "separate") {
         if (!_held.cancelled) { mt_money_bin_changed("host"); }
         var _owners = _held.cancelled ? _held[$ "bin_sold"] : mt_money_bin_owners(mt_money_bin_state());
-        if (is_struct(_owners)) { _shares = mt_money_bin_shares(_owners, _n.day); }
+        if (is_struct(_owners)) { _shares = mt_money_bin_shares(_owners, _bin, _n.day); }
     }
     _n.ng = { day: _n.day, bin: _bin, shares: _shares };
     mt_send(MT_TO_ALL, { t: "ng", day: _n.day, bin: _bin, shares: _shares });

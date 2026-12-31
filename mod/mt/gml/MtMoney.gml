@@ -183,16 +183,26 @@ function mt_money_bin_sold() {
     return _owners;
 }
 
+// The host's part is what the bin brought (`_total`) without everyone else's.
+function mt_money_bin_rest(_owners, _total) {
+    var _names = struct_get_names(_owners);
+    for (var _i = 0; _i < array_length(_names); _i++) { if (_names[_i] != "host") { _total -= _owners[$ _names[_i]]; } }
+    _owners.host = max(0, _total);
+}
+
 // Host: the share of every player online, by player number. The farmhands who are not
 // here find theirs in the ledger.
-function mt_money_bin_shares(_owners, _day) {
+function mt_money_bin_shares(_owners, _total, _day) {
     var _rt = __mt_rt();
     var _m = mt_money_state();
     var _shares = {};
+    mt_money_bin_rest(_owners, _total);
+    _m.share_fh = {};
     for (var _i = 0; _i < array_length(_rt.peer_ids); _i++) {
         var _pid = string(_rt.peer_ids[_i]);
         var _fh = _m.peer_fhid[$ _pid];
         _shares[$ _pid] = 0;
+        if (_fh != undefined) { _m.share_fh[$ _pid] = _fh; }
         if (_fh == undefined || _fh == "host" || _owners[$ _fh] == undefined) { continue; }
         _shares[$ _pid] = _owners[$ _fh];
         struct_remove(_owners, _fh);
@@ -362,11 +372,8 @@ function mt_money_sold_alone(_value) {
     if (array_length(struct_get_names(_m.ledger)) == 0) { return undefined; }
     try {
         var _owners = mt_money_bin_sold();
-        var _theirs = -(_owners[$ "host"] ?? 0);
-        var _names = struct_get_names(_owners);
-        for (var _i = 0; _i < array_length(_names); _i++) { _theirs += _owners[$ _names[_i]]; }
-        if (_theirs <= 0 || _theirs > _value) { return undefined; }
-        return _value - _theirs + mt_money_pay_absent(_owners, CALENDAR.time) - (_owners[$ "host"] ?? 0);
+        mt_money_bin_rest(_owners, _value);
+        return _owners.host == _value ? undefined : mt_money_pay_absent(_owners, CALENDAR.time);
     } catch (_e) {
         mmapi_warn_rate_limited("mt_bin_alone", MT_MOD, "could not pay the farmhands for the bin: " + string(_e));
         return undefined;
@@ -424,7 +431,10 @@ function mt_money_pay_share() {
     var _alone = _m.plan == undefined && _m.cancelled && !mt_farm_is_farmhand();
     if (_alone) {
         _share = _bin;
-        if (_m.mode == "separate" && is_struct(_m[$ "bin_sold"])) { _share = mt_money_pay_absent(_m.bin_sold, CALENDAR.time); }
+        if (_m.mode == "separate" && is_struct(_m[$ "bin_sold"])) {
+            mt_money_bin_rest(_m.bin_sold, _bin);
+            _share = mt_money_pay_absent(_m.bin_sold, CALENDAR.time);
+        }
     }
     if (_m.plan != undefined) { _share = _m.plan.share; _bin = _m.plan.bin; _day = _m.plan.day; }
     // A guest whose wallet became shared this morning already has its share in
