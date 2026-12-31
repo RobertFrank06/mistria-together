@@ -110,7 +110,7 @@ Rules that follow from the table:
   never in the game's own save, which cannot load a child without a spouse of the
   town. Players in bed lie in it, two beside each other.
 - Everyone lives in the host's house: farmhands get no cabin of their own, and a farmhand's spouse and children move into the host's house (maintainer's decision, 2026-12-10).
-- Buildings belong to the host's save: only the host finishes, removes or renames one, or upgrades the house. Anyone buys and sells animals and changes wallpaper and flooring (maintainer, 2026-12-27): a guest's change goes to the host, which passes it on; an animal bought for a coop that has just filled up is given back with its price. A farmhand who tries is told so and loses nothing. A guest can still place a blueprint and fill its box, which sync like other objects; a guest's "Build" asks the host, which finishes it (X46, X47, X52, X54, X55).
+- Buildings belong to the host's save: only the host finishes, removes or renames one. Anyone upgrades the house (maintainer, 2026-12-31). Anyone buys and sells animals and changes wallpaper and flooring (maintainer, 2026-12-27): a guest's change goes to the host, which passes it on; an animal bought for a coop that has just filled up is given back with its price. A farmhand who tries is told so and loses nothing. A guest can still place a blueprint and fill its box, which sync like other objects; a guest's "Build" asks the host, which finishes it (X46, X47, X52, X54, X55).
 - What lies on the ground is everybody's, whoever threw, dug or shook it out: one player picks it up, the host decides who. What appears at a player's own feet (a catch, what did not fit in the bag) is theirs for 3 seconds first.
 - The animals walk the same way for everyone: in each place the game of one player there moves them, the others follow (`am`). An animal in somebody's arms is not also on the ground.
 - The daycare is shared like the animals: anyone may send an animal there or take it back, and the move is replayed on every game (`dc`, X43). The host decides when two moves of one animal cross: a guest's move counts only if the host still has the animal where the guest had it (Y2).
@@ -118,17 +118,24 @@ Rules that follow from the table:
   A farmhand starts
   without the prologue and sees the world as the host has opened it.
   The opening and the pet's scenes stay the host's.
-- **The story is played together** (maintainer, 2026-12-27; replaces X50). Whoever
-  comes to a story scene first starts it for everyone; it plays in each game with
-  that player's own character, and each may skip it. A player in the mines sees
-  it on leaving them, or the next morning. The list of scenes is fixed in the mod (`mt_story_scenes`).
+- **The story is played together** (maintainer, 2026-12-27; replaces X50). A story
+  scene plays for the players in the place where it starts, each with their own
+  character, and each may skip it. Everyone else only gets its result (what it
+  unlocks, the quests it starts), wherever they are (maintainer, 2026-12-31). The list of scenes is fixed in the mod (`mt_story_scenes`).
 - **Quests of the story, the town and the request board have one progress.** What
   one player starts, moves on or finishes counts for all. Items asked for are
-  taken from who hands them in; every player online gets the reward's items,
-  gold and renown count once where they are shared. The board is the host's.
+  taken from who hands them in. The reward's items go to the players who were there,
+  as a boss's loot in Terraria; gold and renown count once where they are shared.
+- **Nobody gets stuck for want of an item.** An item the story needs (a key, a tool)
+  goes to every player of the farm; one who is offline gets it on coming back.
+  All other loot is for whoever picks it up (maintainer, 2026-12-31).
+- **The request board.** The board is the host's.
+- Experience and coat colours that shared animals give overnight go to every player
+  online that night (maintainer, 2026-12-31).
 - A newcomer takes over where the farm is: old scenes count as seen (with the
   spell one teaches), quests stand where they stand, without the old rewards. Only the
   tools those scenes and quests hand out, and the seeds of the first day, it gets as well.
+  Skills start at zero, and good gear comes from friends.
 - **Villagers** follow the host's schedules in every game, and do what they do there (which
   shelf they look at, where they sit): the same spot, give or take a few steps on the way.
   A player's own spouse is theirs.
@@ -159,17 +166,21 @@ Rules that follow from the table:
 
 - There is one session clock. The host's game owns it and every player's game
   follows it.
-- **The session clock never waits for a player.** Opening a menu, an
+- **The session clock never waits for one player.** Opening a menu, an
   inventory, a shop, a dialogue or a story scene freezes only that player's own
   game. When it closes, their game catches up to the session clock.
-- Nothing pauses shared time, and there is no pause for everyone (maintainer,
-  2026-12-30: nobody needs it).
+- Only when every player has a menu open does shared time stand still, until the first
+  one closes it (maintainer, 2026-12-31). There is no pause button.
 - Before the first farmhand joins, the host's game behaves exactly as in
   single player.
-- Actions that skip time in single player (recipes with a duration, scenes
-  that jump the clock, oversleeping after passing out) do not move the session
-  clock. The acting player gets the result without the skip.
-- At 2:00 every player who is not already waiting for the night passes out.
+- A recipe with a duration moves the session clock for everyone, as in single player.
+  Only the player who crafts sees the animation; it never interrupts the others
+  (maintainer, 2026-12-31).
+- Other actions that skip time in single player (scenes that jump the clock,
+  oversleeping after passing out) do not move the session clock. The acting player
+  gets the result without the skip.
+- At 2:00 every player who is not already waiting for the night passes out. Whoever is
+  in bed is safe, however long the others stay up.
   A player who is in a menu or scene at that moment passes out when it closes.
 - Day length follows the host's setting.
 
@@ -177,11 +188,15 @@ Rules that follow from the table:
 
 - Going to bed means "I am ready for the night", not "start the night". The
   player lies down, sees who is ready and who is not, and can get up again.
-- A player is also ready when they pass out, die, or finish any scene that
+- A player who runs out of health sees the game's scene at the clinic and then wakes up
+  at home at once, the same day, with 75 % health and three quarters of the stamina they
+  had left (not of the full bar: dying must never refill it). No gold or items are lost. The day goes on for everyone, and the clock does not jump. What
+  spares a player the penalty alone does so here too (maintainer, 2026-12-31).
+- A player is also ready when they pass out, or finish any scene that
   ends the day in single player. Such a player cannot get up again; they wait
   at their overnight summary.
 - The night starts when every online player is ready. The host announces it.
-- The host can choose "most in bed" instead: when more than half of the players are
+- That is the default. The host can choose "most in bed" instead: when more than half of the players are
   ready, the others are told, and the night starts 20 seconds later for them too,
   as an ordinary night, without the costs of passing out. Their open menus close; a
   scene plays to its end first. If somebody gets up in between, it is called off.
@@ -214,14 +229,13 @@ all of it is recorded in the host's save.
   Each save file of a farm has its own: loading an older one brings back the
   wallet and gold of that save.
 - Separate: each player has their own gold. A farmhand's earning and spending
-  happen in its own game and are reported to the host's ledger. Income from
-  the shipping bin is totalled by the host and split evenly between the
-  players online when the night starts.
+  happen in its own game and are reported to the host's ledger. The shipping
+  bin pays each player for what they put in (maintainer, 2026-12-31).
   A farmhand pays itself its share in its own morning; until it reports that,
   the host's ledger notes it as owed, so one that quits or crashes at the
   summary gets it when it comes back.
-- Shared: the farm has one balance, held by the host. Every player's earnings
-  and spending apply to it, and nobody can spend below zero.
+- Shared: the farm has one balance, held by the host. Every player's earnings,
+  the shipping bin's too, and spending apply to it, and nobody can spend below zero.
 - Switching from separate to shared adds the host's gold and every farmhand's
   ledger balance together, including farmhands who are offline. Switching
   from shared to separate splits the balance evenly between the host and
@@ -268,7 +282,8 @@ all of it is recorded in the host's save.
   hit it last, so that is who it goes for. A player in a menu hands them on, so
   they do not stand still for the others. The other games move it along. Its
   drops lie there for everyone. What it throws is seen by everyone and hurts only
-  whom it is after. A mimic belongs to whoever opened it.
+  whom it is after. A mimic belongs to whoever opened it. They are as strong as in
+  single player, however many play.
 - A treasure room or ritual room is a place of its own, for whoever is in it.
 
 ## 9. Not synchronized
@@ -326,7 +341,8 @@ navigable without leaving the screen.
 - A **Multiplayer** button in the game's journal (the menu that Escape opens) opens
   a small panel: who is online (with ping), the last chat lines, **Say something**,
   **Settings**, and **Leave** / **Stop hosting** with a confirmation. The host also
-  gets **Invite friends**. No key of its own.
+  gets **Invite friends**, and can **Kick** a player (once) or **Ban** one (for good, kept
+  with the farm, and the host can undo it) (maintainer, 2026-12-31). No key of its own.
 - **Invite friends** lists all Steam friends, those in the game first, then online,
   then offline, and stays open for the next one.
 - **Settings** in the panel: who can join, money, names above players, and the
@@ -460,7 +476,7 @@ download 60, and every failure ends in starting the game.
 | 2026-11-13 | Dedicated Mistria-styled multiplayer menu instead of chained popups | Clear Join/Host/Settings entry and room for friend lists (structure replaced on 2026-12-02) |
 | 2026-11-14 | Farmhand character stored on the farmhand's own computer | The game can only load a whole save; keeps solo saves untouched and needs no partial character loading |
 | 2026-11-14 | Session clock never waits for menus or scenes; only the host's pause stops it | Matches Stardew; one player's inventory must not freeze everyone |
-| 2026-11-14 | Both wallet modes, separate is the default | Matches Stardew; separate is the safer default (where gold is recorded changed on 2026-12-02) |
+| 2026-11-14 | Both wallet modes (separate was the default until 2026-12-27; now shared is) | Matches Stardew (where gold is recorded changed on 2026-12-02) |
 | 2026-12-02 | Gold is recorded only in the host's save (a ledger per farmhand), as in Stardew | Two records of the same gold (the host's pool and each farmhand's save) caused every wallet bug so far, and created gold when a guest left |
 | 2026-12-02 | Menus follow Terraria's structure: Join and Host tabs, host settings before Play, no permanent HUD, personal preferences in the game's Settings | Fewer steps, hosting picks the farm directly, and the settings players never needed are out of sight |
 | 2026-12-10 | Town rank is shared by default, with a separate setting; most progress is shared, settings to keep parts apart can follow | The rank opens town upgrades, which are world progress |
@@ -475,6 +491,13 @@ download 60, and every failure ends in starting the game.
 | 2026-12-28 | Updates install themselves | Both players need the same version, and doing it by hand every time kept people from playing |
 | 2026-12-29 | After the second evening of real play: no messages on the left about hosting, joining and sharing; friends' companions ask each other for open farms; a farmhand gets the tools the story hands out | The messages told nobody anything new, the farm did not show up for a Steam friend, and a farmhand had only a sword |
 | 2026-12-30 | No pausing for everyone (replaces the host's pause of 2026-11-14) | Nobody needed it, and it was one more button |
+| 2026-12-31 | Time stands still while every player is in a menu | A break together, without a button and without one player stopping the others |
+| 2026-12-31 | A story scene plays only for the players who are there; the others get its result | It must not interrupt somebody busy elsewhere, and nobody may miss what it unlocks |
+| 2026-12-31 | Quest items for the players who were there; items the story needs for everyone | As loot in Terraria, but nobody gets stuck |
+| 2026-12-31 | Out of health: the clinic scene, then awake at home the same day with 75 % health and three quarters of the stamina that was left | Alone the next morning comes at once; together it would mean waiting for the others to go to bed |
+| 2026-12-31 | Crafting time passes for everyone | The time is the farm's, and crafting should cost what it costs in single player |
+| 2026-12-31 | With separate money the shipping bin pays whoever put the item in | Separate money means each earns their own, as in Stardew |
+| 2026-12-31 | Kick and ban; anyone upgrades the house; animals' overnight rewards for everyone online | The farm is everyone's, and the host needs a way to remove somebody |
 
 ## 17. References
 

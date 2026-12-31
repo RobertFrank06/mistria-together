@@ -14,6 +14,22 @@ None known.
 - Starting the game again while an update is going in, without the line in Steam's launch
   options: the game may start with half of it.
 
+## Decided, not built yet
+
+The rules are in DESIGN.md, the whole list in docs/MECHANICS.md (decisions of 2026-12-31).
+
+- The host can kick a player, or ban one and undo it, in the Multiplayer panel.
+- Out of health: the clinic scene, then awake at home at once, the same day, with 75 % health
+  and three quarters of the stamina that was left.
+- A story scene plays only for the players in the same place; the others get its result.
+- Quest items go to the players who were there. Items the story needs go to everyone, also to
+  who was offline.
+- Time stands still while every player has a menu open.
+- Crafting that takes time moves the clock for everyone; only the crafter sees the animation.
+- Farmhands can upgrade the house.
+- Overnight ranching experience and coat colours for every player online.
+- With separate money the shipping bin pays whoever put the item in (now: split evenly).
+
 ## Not tested yet
 
 - More than ten players at once in the game.
@@ -43,7 +59,6 @@ None known.
 
 ## Later
 
-- The host can kick a player.
 - A server: the game runs without a window and hosts a farm by itself, with nobody playing
   the host.
 
@@ -54,6 +69,5 @@ None known.
   game alone. Its items and gold are not.
 - On a slow connection chat and pickups wait while the farm is being sent: half a second at
   1 Mbit/s.
-- With separate money the shipping bin is split evenly, whoever put things in.
 - Each player's own: date photos, fish, daily shop items.
 - Everyone in a session is trusted: the mod does not protect against a cheating friend.

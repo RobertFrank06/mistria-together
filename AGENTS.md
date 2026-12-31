@@ -75,8 +75,9 @@ it (2026-12-27; lost or doubled items are S1 there).
   one.
 - Keep game networking in the Rust companion; GML communicates through the
   file bridge.
-- Treat farm/world state as host-owned and player inventory, skills,
-  relationships, character identity, and story as personal. Gold is recorded
+- Treat farm/world state, the story and the shared quests as host-owned, and
+  player inventory, skills, relationships and character identity as personal
+  (`DESIGN.md` section 3). Gold is shared by default and recorded
   in the host's save (the wallet ledger, `DESIGN.md` section 6). Verify save/load
   ownership before expanding synchronization.
 - Never overwrite an existing guest-save backup on reconnect. The first-join
