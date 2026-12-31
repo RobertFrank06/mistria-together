@@ -20,7 +20,6 @@ None known.
   `house_upgrade_farmhand`, `health_gone`, `clock_all_menus`, `clock_craft_time`, `clock_no_skip`,
   `money_bin_split`, `money_bin_absent`, `story_apart`, `story_together`, `ranch_night_everyone`,
   and the scenarios that ship something (`--tag wallet`).
-- A farmhand who takes the seed of the magic key and stays away may hold up the story.
 - More than ten players at once in the game.
 - The main story played by hand from start to end with two players. The test skips the scenes.
 - More than one in-game week in a row of ordinary play, and other seasons than spring.

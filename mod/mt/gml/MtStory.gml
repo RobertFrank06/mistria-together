@@ -262,6 +262,8 @@ function mt_story_quest_tick(_s) {
         }
     }
     _s.known = _now;
+    // Everyone had a key to the priestess' door. Used now: another would open it again.
+    if (_now[$ "find_the_magic_key"] == -1 && ARI.inventory.item_id_quantity(ItemId.MagicKey) > 0) { ARI.inventory.remove(ItemId.MagicKey); }
     if (mt_is_host()) {
         var _board = REQUEST_BOARD == undefined ? [] : REQUEST_BOARD.to_array();
         // Each day anew: every game makes a board of its own overnight.
@@ -331,6 +333,12 @@ function mt_story_quest_set(_q, _stage, _reward, _there = true) {
     QUEST_LOG.active.insert(_q, _active);
     mt_items_quest_boxes();         // a box that came with the world gets its quest's name first
     _active.initialize_requirements_on_task(_to);
+    if (_reward && _q == "find_the_magic_key" && _to == 5) {
+        // Whoever has the only key may stay away: one for each.
+        var _st = mt_story_state();
+        if (_st[$ "gifts"] == undefined) { _st.gifts = []; }
+        array_push(_st.gifts, [ItemId.MagicKey, 1]);
+    }
     if (_reward) { mt_log((_fresh ? "new quest: " : "quest goes on: ") + _name); }
 }
 
@@ -355,6 +363,7 @@ function mt_story_gifts(_scenes, _quests) {
             if (_scenes[_i] == "farm_introduction" || mt_story_needed(_it.item_id)) { array_push(_out, [_it.item_id, _it.quantity]); }
         }
     }
+    if (_quests[$ "find_the_magic_key"] == 5) { array_push(_out, [ItemId.MagicKey, 1]); }
     var _names = struct_get_names(_quests);
     for (var _q = 0; _q < array_length(_names); _q++) {
         var _quest = _quests[$ _names[_q]] == -1 ? QUESTS.get(_names[_q]) : undefined;
