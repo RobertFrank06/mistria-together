@@ -124,6 +124,7 @@ function mt_farm_save_collect() {
             _f.tag.rank = _f[$ "rank_separate"] == true ? "separate" : "shared";
             _f.tag.farm_name = string(ARI.farm_name);
             _f.tag.host_name = string(ARI.name);
+            _f.tag.banned = mt_farm_banned();
             mt_farm_note_file(_f.tag);
         }
         return _f.tag;
@@ -167,7 +168,7 @@ function mt_farm_use_file(_tag, _path) {
 function mt_farm_ensure_host_tag() {
     var _f = mt_farm_state();
     if (is_struct(_f.tag) || is_struct(_f.pending) || ARI == undefined) { return; }
-    _f.tag = { v: 1, role: "host", farm_id: mt_farm_id(), farm_name: string(ARI.farm_name), host_name: string(ARI.name), wallet: mt_money_state().mode, farmhands: mt_money_state().ledger, mines_own: _f[$ "mines_pref"] == false, bedtime: _f[$ "bed_most"] == true ? "most" : "all", rank: _f[$ "rank_separate"] == true ? "separate" : "shared", password: _f[$ "host_password"] ?? "", access: _f[$ "host_access"] ?? "friends" };
+    _f.tag = { v: 1, role: "host", farm_id: mt_farm_id(), farm_name: string(ARI.farm_name), host_name: string(ARI.name), wallet: mt_money_state().mode, farmhands: mt_money_state().ledger, mines_own: _f[$ "mines_pref"] == false, bedtime: _f[$ "bed_most"] == true ? "most" : "all", rank: _f[$ "rank_separate"] == true ? "separate" : "shared", password: _f[$ "host_password"] ?? "", access: _f[$ "host_access"] ?? "friends", banned: mt_farm_banned() };
 }
 
 function mt_farm_save_apply(_data) {
@@ -192,6 +193,7 @@ function mt_farm_save_apply(_data) {
     // The host's ledger comes back with its farm (DESIGN.md section 6).
     _m.ledger = (_host_tag && is_struct(_t[$ "farmhands"])) ? _t.farmhands : {};
     _f.couples = (_host_tag && is_array(_t[$ "couples"])) ? _t.couples : [];
+    _f.banned = (_host_tag && is_array(_t[$ "banned"])) ? _t.banned : [];
     // 1.3 kept a farmhand's own gold aside in its tag; the host's ledger replaces it.
     if (is_struct(_f.tag) && _f.tag[$ "personal"] != undefined) { struct_remove(_f.tag, "personal"); }
     _f.pending = undefined;
@@ -609,13 +611,15 @@ function mt_farm_on_title() {
     _f.rank_separate = false;
     _f.bed_most = false;
     _f.couples = [];
+    _f.banned = [];
+    _f.sent_away = undefined;
     _f.host_password = "";
     _f.host_access = undefined;
     struct_remove(__mt_rt(), "money");
     __mt_rt().rank_owed = undefined;
     __mt_rt().rank_got = undefined;
     __mt_rt().tree_got = undefined;
-    var _of_farm = ["bag", "wed_ours", "naming", "lying", "woke_side", "seal_owed"];
+    var _of_farm = ["bag", "wed_ours", "naming", "lying", "woke_side", "seal_owed", "house_owed", "house_done", "room_again"];
     for (var _i = 0; _i < array_length(_of_farm); _i++) {
         if (struct_exists(__mt_rt(), _of_farm[_i])) { struct_remove(__mt_rt(), _of_farm[_i]); }
     }
@@ -700,6 +704,117 @@ function mt_farm_leave(_notice) {
     mt_menu_set("off");
     if (!mt_in_world()) { return; }
     try { Game.exit_to_menu(); } catch (_e) { mmapi_warn_rate_limited("mt_farm_exit", MT_MOD, "could not leave: " + string(_e)); }
+}
+
+// --- kicked and banned (DESIGN.md section 10) ---------------------------------------
+
+// Names this player's computer, so that a banned player does not come back as a new
+// farmhand. A random number, kept in the settings; it says nothing about anybody.
+function mt_farm_player_id() {
+    var _c = mt_config();
+    if (_c.player_id == "") {
+        _c.player_id = string(floor(date_current_datetime() * 86400000) % 100000000000) + "-"
+            + string(get_timer() % 1000000) + "-" + string(irandom(999999));
+        mt_menu_save_config();
+    }
+    return _c.player_id;
+}
+
+// Host: who may never come back, [{ fh, pid, name }].
+function mt_farm_banned() {
+    var _f = mt_farm_state();
+    if (!is_array(_f[$ "banned"])) { _f.banned = []; }
+    return _f.banned;
+}
+
+// Whether the entry `_b` means the farmhand `_fh` or the computer `_pid`.
+function mt_farm_ban_is(_b, _fh, _pid) {
+    if (!is_struct(_b)) { return false; }
+    return (_fh != "" && _b[$ "fh"] == _fh) || (_pid != "" && _b[$ "pid"] == _pid);
+}
+
+function mt_farm_is_banned(_fh, _pid) {
+    var _list = mt_farm_banned();
+    for (var _i = 0; _i < array_length(_list); _i++) { if (mt_farm_ban_is(_list[_i], _fh, _pid)) { return true; } }
+    return false;
+}
+
+// Host: a player said hello. True if it is a banned one, which is sent away again.
+function mt_farm_refuses(_peer, _d) {
+    if (!mt_is_host()) { return false; }
+    _peer.pid = is_string(_d[$ "pid"]) ? string_copy(_d.pid, 1, 40) : "";
+    var _fh = is_string(_d[$ "fh"]) ? string_copy(_d.fh, 1, 40) : "";
+    if (!mt_farm_is_banned(_fh, _peer.pid)) { return false; }
+    if (_peer[$ "refused"] != true) { mt_log("player " + string(_peer.id) + " is banned from this farm; refused"); }
+    _peer.refused = true;
+    mt_farm_tell_out(_peer, true);
+    return true;
+}
+
+// Host: tell a player to go. One whose game does not is left out after five seconds.
+function mt_farm_tell_out(_peer, _ban) {
+    mt_send(_peer.id, { t: "ko", b: _ban ? 1 : 0 });
+    if (_peer[$ "out_at"] == undefined) { _peer.out_at = __mt_rt().frame + 300; }
+}
+
+// Host, per frame.
+function mt_farm_tick_out() {
+    if (!mt_is_host()) { return; }
+    var _rt = __mt_rt();
+    for (var _i = array_length(_rt.peer_ids) - 1; _i >= 0; _i--) {
+        var _peer = mt_peer(_rt.peer_ids[_i]);
+        if (_peer != undefined && _peer[$ "out_at"] != undefined && _rt.frame >= _peer.out_at) { mt_net_left(_peer.id); }
+    }
+}
+
+// Host: `_who` = { id, name, fh, pid } of a player in the session.
+function mt_farm_kick(_who, _ban) {
+    if (!mt_is_host()) { return; }
+    if (_ban && (_who.fh != "" || _who.pid != "") && !mt_farm_is_banned(_who.fh, _who.pid)) {
+        array_push(mt_farm_banned(), { fh: _who.fh, pid: _who.pid, name: _who.name });
+        mt_farm_bans_into_save();
+    }
+    mt_log((_ban ? "banned " : "kicked ") + "player " + string(_who.id));
+    // Gone meanwhile, or the number is somebody else's by now.
+    var _peer = mt_peer(_who.id);
+    if (_peer != undefined && (_peer[$ "fhkey"] ?? "") == _who.fh) { mt_farm_tell_out(_peer, _ban); }
+}
+
+function mt_farm_unban(_index) {
+    var _list = mt_farm_banned();
+    if (_index < 0 || _index >= array_length(_list)) { return; }
+    array_delete(_list, _index, 1);
+    mt_farm_bans_into_save();
+}
+
+// At once, not with the next save: a host that quits without sleeping still means it.
+function mt_farm_bans_into_save() {
+    var _tag = mt_farm_read_tag(mt_farm_id());
+    if (!is_struct(_tag) || _tag[$ "role"] != "host") { return; }
+    _tag.banned = mt_farm_banned();
+    save_text_file(mmapi_modsave_file(MT_MOD, string(mt_farm_id())), json_stringify(_tag));
+}
+
+// Guest: the host sent this player away.
+function mt_farm_sent_away(_ban) {
+    var _f = mt_farm_state();
+    if (!mt_farm_is_farmhand() || _f[$ "sent_away"] != undefined) { return; }
+    _f.sent_away = _ban ? "The host has banned you from this farm." : "The host has removed you from the farm. You can join again.";
+    mt_money_report_now();
+    // In a scene or at the summary it cannot leave yet, but the others do not wait for it.
+    if (!mt_farm_tick_sent_away()) { mt_menu_set("off"); }
+}
+
+// Per frame. True once it is on its way to the title.
+function mt_farm_tick_sent_away() {
+    var _f = mt_farm_state();
+    if (_f[$ "sent_away"] == undefined) { return false; }
+    if (!mt_in_world() || MIST.is_running() || TAXI.is_traveling() || ANCHOR.get_menu(Menu.Eod) != undefined) { return false; }
+    var _text = _f.sent_away;
+    _f.sent_away = undefined;
+    mt_farm_save_leaving();
+    mt_farm_leave(_text);
+    return true;
 }
 
 // Per frame: a farmhand whose join was refused for good (wrong password, full

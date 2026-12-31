@@ -116,6 +116,7 @@ function mt_players_send_hello(_to) {
         hk: mt_farm_host_key(),
         fh: mt_farm_fhid(),
         run: mt_run_id(),
+        pid: mt_farm_player_id(),
         pl: mt_money_state().plan != undefined ? 1 : 0,
         ver: MT_VERSION,
         gv: mt_players_game_version(),
@@ -417,6 +418,7 @@ function mt_players_on_hello(_peer, _d) {
     // As long as the companion lets a name be (32): a peer could send any length.
     if (is_string(_d[$ "name"])) { _peer.name = string_copy(_d.name, 1, 32); }
     if (is_string(_d[$ "farm"])) { _peer.farm = string_copy(_d.farm, 1, 64); }
+    if (mt_farm_refuses(_peer, _d)) { return; }
     if (_peer.id == __mt_rt().host_id && is_string(_d[$ "fid"]) && _d.fid != "") { mt_farm_check_host(_d.fid, _d[$ "hk"]); }
     mt_net_back_again(_peer, _d[$ "run"]);
     mt_money_on_hello(_peer, _d);

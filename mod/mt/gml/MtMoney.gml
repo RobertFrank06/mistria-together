@@ -338,7 +338,10 @@ function mt_money_switch(_mode) {
         mt_send(MT_TO_ALL, { t: "gm", mode: "shared", gold: _sum });
     } else {
         var _ids = ["host"];
-        for (var _h = 0; _h < array_length(_fhids); _h++) { array_push(_ids, _fhids[_h]); }
+        for (var _h = 0; _h < array_length(_fhids); _h++) {
+            // Nothing for somebody who can never fetch it.
+            if (!mt_farm_is_banned(_fhids[_h], "")) { array_push(_ids, _fhids[_h]); }
+        }
         var _shares = mt_money_split(ARI.gold, _ids, "host");
         _m.mode = "separate";
         ARI.set_gold(_shares[$ "host"] ?? 0);

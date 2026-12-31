@@ -321,21 +321,6 @@ function mt_progress_host_build(_d) {
     }
 }
 
-// instance.created for Ryis' ledger: the house upgrades, the second floor and
-// the farm expansion belong to the host's save; a guest that buys them pays
-// for something the next morning's snapshot undoes (X47). Its shop stays.
-function mt_progress_guard_ryis(_inst) {
-    try {
-        _inst.__mt_spawn_menu = _inst.spawn_menu;
-        _inst.spawn_menu = method(_inst, function() {
-            self.__mt_spawn_menu();
-            if (!mt_night_active() || mt_is_host() || self[$ "mcp"] == undefined) { return; }
-            for (var _b = 1; _b < self.mcp.buttons.count(); _b++) { self.mcp.buttons.get(_b).set_unlocked(false); }
-        });
-    } catch (_e) {
-        mmapi_warn_rate_limited("mt_ryis_guard", MT_MOD, "could not guard Ryis' ledger: " + string(_e));
-    }
-}
 
 // Every animal as this game has it, for the host to tell later what changed since
 // a world was sent (mt_progress_animals_catch_up).
@@ -789,8 +774,11 @@ function mt_progress_tick() {
         _p.rings = undefined;
         _p.ring_mark = undefined;
         _p.ring_pass = undefined;
+        _p.house = undefined;
         return;
     }
+    try { mt_house_scan(); mt_house_room_tick(); }
+    catch (_eh) { mmapi_warn_rate_limited("mt_house", MT_MOD, "house scan failed: " + string(_eh)); }
     if (_rt.frame % 15 == 4) {
         try { mt_ranch_trough_scan(); }
         catch (_et) { mmapi_warn_rate_limited("mt_trough", MT_MOD, "trough scan failed: " + string(_et)); }

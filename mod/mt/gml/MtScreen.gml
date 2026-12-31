@@ -889,7 +889,8 @@ function mt_panel_open(_unused = 0) {
         var _couple = mt_couple_line();
         // Through a relay the farm is not on this computer.
         var _invite = mt_is_host() && mt_steam().on && mt_config().relay == "";
-        var _rows = 2 + (_couple != undefined ? 1 : 0) + (_invite ? 1 : 0);
+        var _manage = mt_is_host() && (array_length(_people) > 0 || array_length(mt_farm_banned()) > 0);
+        var _rows = 2 + (_couple != undefined ? 1 : 0) + (_invite || _manage ? 1 : 0);
         var _lines = floor((ANCHOR.screen_canvas.height - 8 - _s.y - 12 - _rows * 27) / 15);
         var _said = min(array_length(_chat), 3, max(1, _lines - array_length(_people)));
         var _others = array_length(_people);
@@ -904,7 +905,9 @@ function mt_panel_open(_unused = 0) {
             mt_screen_label(_s, mt_ui_fit(_chat[_c].n, 10) + ": " + _chat[_c].m);
         }
         if (_couple != undefined) { mt_screen_button(_s, _couple, mt_couple_open); }
-        if (_invite) { mt_screen_button(_s, "Invite friends", mt_steam_invite_open); }
+        var _cols = (_invite ? 1 : 0) + (_manage ? 1 : 0);
+        if (_invite) { mt_screen_button(_s, "Invite friends", mt_steam_invite_open, [], 0, _cols); }
+        if (_manage) { mt_screen_button(_s, "Players", mt_people_open, [], _cols - 1, _cols); }
         mt_screen_button(_s, "Say something", mt_chat_open, [], 0, 2);
         mt_screen_button(_s, "Settings", mt_farm_settings_open, [], 1, 2);
     } else if (_mode == "off") {
@@ -930,6 +933,44 @@ function mt_panel_open(_unused = 0) {
         mt_screen_button(_s, "Close", undefined);
     }
     mt_screen_done(_s);
+}
+
+// The host's list of who is here (to kick or ban) and who is banned (to take it back).
+function mt_people_open(_unused = 0) {
+    if (!mt_is_host()) { mt_panel_open(); return; }
+    var _s = mt_window("people", "Players");
+    mt_window_list(_s);
+    var _people = mt_panel_people();
+    if (array_length(_people) == 0) { mt_window_note(_s, "Nobody else is here."); }
+    for (var _i = 0; _i < array_length(_people); _i++) {
+        var _p = _people[_i];
+        var _who = { id: _p.id, name: string(_p.name), fh: _p[$ "fhkey"] ?? "", pid: _p[$ "pid"] ?? "" };
+        mt_window_row(_s, _who.name, _who.name, "", "Remove", false, mt_people_remove, [_who]);
+    }
+    var _banned = mt_farm_banned();
+    if (array_length(_banned) > 0) { mt_window_heading(_s, spr_ui_generic_lock_icon, "Banned"); }
+    for (var _b = 0; _b < array_length(_banned); _b++) {
+        var _name = string(_banned[_b][$ "name"]);
+        mt_window_row(_s, "banned:" + _name, _name, "", "Let back in", false, mt_people_unban, [_b]);
+    }
+    mt_window_button(_s, "Back", mt_panel_open, [], 0, 1);
+    ANCHOR.set_active_pilot(_s.popup.pilot);
+}
+
+function mt_people_remove(_who) {
+    mt_popup("people_remove", "Remove " + mt_ui_fit(_who.name, 14), "Kick: they can join again. Ban: they cannot, until you let them back in.", [
+        ["Cancel", mt_people_open], ["Kick", mt_people_out, [_who, false]], ["Ban", mt_people_out, [_who, true]],
+    ]);
+}
+
+function mt_people_out(_who, _ban) {
+    mt_farm_kick(_who, _ban);
+    mt_panel_open();
+}
+
+function mt_people_unban(_index) {
+    mt_farm_unban(_index);
+    mt_people_open();
 }
 
 // Settings while playing together: the farm's (host), and the player's own.

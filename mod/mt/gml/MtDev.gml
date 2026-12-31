@@ -127,7 +127,7 @@ function mt_dev_reset(_cmd) {
     // registrations, the ipc folder and the title button.
     var _modules = ["farm", "money", "sync", "items", "bag", "arrive", "arrive_loc", "dev_no_step", "night", "mines", "progress", "story", "couple", "lying", "woke_side", "wed_ours", "wed_name", "naming", "mp",
         "session_password", "host_setup", "host_new", "join_addr", "ui_page", "ui_input", "menu_opening",
-        "host_error_shown", "session_asked", "flush_fail", "dev_fail_writes", "dev_fail_control", "control_wait", "dev_hold_apply", "dev_corrupt_batch", "dev_apply_throws", "dev_tick_throws", "tick_errors", "dev_ghost_draw_fails", "dev_chest_wait", "game_wake", "dev_lan", "dev_steam", "dev_people", "dev_fade", "dev_update", "dev_update_by_hand", "update_told", "steam_join_seen", "join_after", "beat_at", "beat_last", "session_access", "dev_esc", "text_escaped", "pending_join", "pending_friend_addr", "dev_keys", "dev_gv", "dev_mods", "mine_keep", "arena_won", "heard_frame", "batch_tries", "pose_all_frame", "money_seq", "tree_got", "rank_owed", "rank_got", "dev_lose_tree", "dev_lose_rank", "dev_slow", "dev_menu", "pause_left", "herd", "seal_owed"];
+        "host_error_shown", "session_asked", "flush_fail", "dev_fail_writes", "dev_fail_control", "control_wait", "dev_hold_apply", "dev_corrupt_batch", "dev_apply_throws", "dev_tick_throws", "tick_errors", "dev_ghost_draw_fails", "dev_chest_wait", "game_wake", "dev_lan", "dev_steam", "dev_people", "dev_fade", "dev_update", "dev_update_by_hand", "update_told", "steam_join_seen", "join_after", "beat_at", "beat_last", "session_access", "dev_esc", "text_escaped", "pending_join", "pending_friend_addr", "dev_keys", "dev_gv", "dev_mods", "mine_keep", "arena_won", "heard_frame", "batch_tries", "pose_all_frame", "money_seq", "tree_got", "rank_owed", "rank_got", "dev_lose_tree", "dev_lose_rank", "dev_slow", "dev_menu", "pause_left", "herd", "seal_owed", "house_owed", "house_done", "room_again"];
     for (var _m = 0; _m < array_length(_modules); _m++) {
         if (struct_exists(_rt, _modules[_m])) { struct_remove(_rt, _modules[_m]); }
     }
@@ -2995,6 +2995,30 @@ function mt_sync_dev_command(_cmd) {
             _val = { unlocked: [] };
             for (var _rb = 0; _rb < _ry.mcp.buttons.count(); _rb++) { array_push(_val.unlocked, _ry.mcp.buttons.get(_rb).unlocked == true); }
             _ry.mcp.popup.close();
+            break;
+        case "ryis_press":
+            // Press the n-th option of the ledger's menu, as a player does.
+            __mt_rt().dev_ryis.spawn_menu();
+            ANCHOR.tap_node(__mt_rt().dev_ryis.mcp.buttons.get(_cmd.n));
+            break;
+        case "popup_press":
+            // Press the n-th button of the open window (0 = the first).
+            var _pw = ANCHOR.get_menu(Menu.Popup);
+            _val = { open: _pw != undefined, unlocked: false };
+            if (_pw == undefined || _pw.buttons.count() <= _cmd.n) { break; }
+            _val.unlocked = _pw.buttons.get(_cmd.n).unlocked == true;
+            if (_cmd[$ "look"] != true) { ANCHOR.tap_node(_pw.buttons.get(_cmd.n)); }
+            break;
+        case "house":
+            // The house and the farm's size, and what the next step of the house costs.
+            var _hn = DECOR.sell_data[min(DECOR.size_upgrade + 1, HomeUpgrade.LEN - 1)];
+            _val = mt_house_now();
+            _val.gold = _hn.gold_cost;
+            _val.items = [];
+            for (var _hi = 0; _hi < _hn.requirements.count(); _hi++) {
+                var _hr = _hn.requirements.get(_hi);
+                array_push(_val.items, { item: item_id_to_string(_hr.item_id), count: _hr.quantity, have: ARI.inventory.item_id_quantity(_hr.item_id) });
+            }
             break;
         case "plate_press":
             // Interact with the first building sign in the room (X54).
