@@ -147,7 +147,7 @@ function mt_farm_note_file(_tag) {
             if (file_exists(CONFIG_DIRECTORY + "/saves/" + _names[_i])) { _files[$ _names[_i]] = _old[$ _names[_i]]; }
         }
         // A copy: the ledger goes on changing after this save.
-        _files[$ _now] = json_parse(json_stringify({ wallet: _tag.wallet, farmhands: _tag.farmhands }));
+        _files[$ _now] = json_parse(json_stringify({ wallet: _tag.wallet, farmhands: _tag.farmhands, bin: _tag[$ "bin"] ?? {} }));
         _tag.files = _files;
     } catch (_e) {
         mmapi_warn_rate_limited("mt_farm_files", MT_MOD, "could not note the save's gold: " + string(_e));
@@ -161,6 +161,8 @@ function mt_farm_use_file(_tag, _path) {
     if (!is_struct(_e) || !is_struct(_e[$ "farmhands"])) { return; }
     _tag.wallet = _e[$ "wallet"] == "shared" ? "shared" : "separate";
     _tag.farmhands = json_parse(json_stringify(_e.farmhands));
+    // Who put what into the bin of that save.
+    _tag.bin = json_parse(json_stringify(_e[$ "bin"] ?? {}));
 }
 
 // A farm hosted for the first time has no tag yet. It is made as soon as the
