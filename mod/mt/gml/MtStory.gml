@@ -5,19 +5,22 @@
 // - Villagers: every game runs them by the shared clock, and with the host's
 //   schedule for each (`vs`), so they are in the same place.
 // - Quests: the story's, the town's and the request board's have one progress.
-//   A quest that moves on in one game moves on in all (`qs`), each player gets
-//   its items; gold and renown are counted once when they are shared. The
-//   board itself is the host's (`rb`). Heart quests, festivals and the fishing
-//   and bug challenges stay each player's own.
-// - The story: whoever comes to a story scene first starts it for everyone
-//   (`st`). It plays in each game with that player's own character. A newcomer
-//   takes over where the farm is (`qa`), without the scenes and rewards before.
+//   A quest that moves on in one game moves on in all (`qs`). Its items go to the
+//   players who were there, what the story needs (mt_story_needed) to everyone; gold
+//   and renown are counted once when they are shared. The board itself is the host's
+//   (`rb`). Heart quests, festivals and the fishing and bug challenges stay each
+//   player's own.
+// - The story: whoever comes to a story scene first starts it for everyone in the
+//   same place (`st`). It plays in each game with that player's own character. The
+//   others get what came of it once it is over (`sr`). A newcomer takes over where
+//   the farm is (`qa`), without the scenes and rewards before.
 
 function mt_story_state() {
     var _rt = __mt_rt();
     if (_rt[$ "story"] == undefined) {
         _rt.story = { due: [], quests: [], known: undefined, waiting: undefined, ready: false, running: "", idle: 0,
-            schedules: undefined, tried: {}, busy: {}, busy_sent: {}, sent_vs: "", sent_rb: "", sent_fa: "" };
+            schedules: undefined, tried: {}, busy: {}, busy_sent: {}, sent_vs: "", sent_rb: "", sent_fa: "",
+            due_at: {}, away: {}, results: [], last: "" };
     }
     return _rt.story;
 }
@@ -72,6 +75,41 @@ function mt_story_mark_seen(_id) {
     }
 }
 
+// The place this player counts as being in: during a scene, where it began.
+function mt_story_place() {
+    if (MIST != undefined && MIST.is_running() && MIST.player_location_position_start != undefined) {
+        var _at = MIST.player_location_position_start.location_id;
+        if (GRID == undefined || GRID.location_id != _at) { return string(_at); }
+    }
+    return mt_location_key();
+}
+
+// Whether a player at `_place` (undefined: wherever) has this one beside it.
+function mt_story_beside(_place) { return !is_string(_place) || _place == "" || _place == mt_story_place(); }
+
+// A scene the others played while this player was elsewhere: what it leaves behind.
+function mt_story_scene_result(_s, _r) {
+    var _id = _r.i;
+    struct_remove(_s.away, _id);
+    mt_story_mark_seen(_id);
+    mt_story_apply_facts(_r.f);
+    var _c = CUTSCENES.get(_id);
+    if (_c == undefined) { return; }
+    trigger_scene_object_removals(_id);
+    for (var _i = 0; _i < array_length(_c.heart_level_changes); _i++) {
+        var _h = _c.heart_level_changes[_i];
+        if (NPCS[_h.npc_id].heart_level() < _h.heart_level) { NPCS[_h.npc_id].set_heart_level(_h.heart_level); }
+    }
+    if (_id == "upgrade_the_saturday_market_plaza") {
+        spawn_prios_on_map(GRIDS[LocationId.Town], location_id_to_gm_room(LocationId.Town), "PriorityObjectsPlazaFixed", spawn_priority_object);
+        fix_plaza_footsteps();
+    }
+    var _give = mt_story_gifts([_id], {});
+    if (_s[$ "gifts"] == undefined) { _s.gifts = []; }
+    for (var _g = 0; _g < array_length(_give); _g++) { array_push(_s.gifts, _give[_g]); }
+    mt_log("story: " + _id + " played without this player");
+}
+
 // --- each frame --------------------------------------------------------------
 
 function mt_story_tick() {
@@ -107,33 +145,59 @@ function mt_story_scene_tick(_s) {
         _s.idle = 0;
         var _id = MIST.active_cutscene == undefined ? "" : MIST.active_cutscene.id;
         if (_id == _s.running) { return; }
+        mt_story_scene_over(_s);
         _s.running = _id;
+        struct_remove(_s.away, _id);
         // A scene of the night plays in every game by itself.
         if (array_contains(mt_story_scenes(), _id) && _s[$ "joined"] != _id && !MIST.active_cutscene.when_sleeping) {
-            mt_send(MT_TO_ALL, { t: "st", i: _id });
+            var _st = { t: "st", i: _id };
+            if (_s[$ "for_all"] != _id) { _st.w = mt_story_place(); }
+            mt_send(MT_TO_ALL, _st);
         }
         for (var _i = array_length(_s.due) - 1; _i >= 0; _i--) { if (_s.due[_i] == _id) { array_delete(_s.due, _i, 1); } }
         return;
     }
+    mt_story_scene_over(_s);
     _s.running = "";
     _s.idle += 1;
+    if (_s.idle > 20 && array_length(_s.results) > 0 && ARI.end_of_day_status == undefined && instance_exists(obj_ari) && !TAXI.is_traveling()) {
+        var _r = _s.results[0];
+        array_delete(_s.results, 0, 1);
+        if (_s.away[$ _r.i] == true) { mt_story_scene_result(_s, _r); }
+    }
     if (array_length(_s.due) == 0) { return; }
     // Going to bed: it plays the next morning, so nobody misses what it gives.
     if (ARI.end_of_day_status != undefined) { return; }
     // When the player is free. Not out of the mines: the trip would be lost.
     if (_s.idle < 30 || !instance_exists(obj_ari) || TAXI.is_traveling() || game_paused() || ANCHOR.get_menu(Menu.Textbox) != undefined
         || ANCHOR.get_menu(Menu.Popup) != undefined || GRID == undefined) { return; }
-    if (GRID.location_id == LocationId.Dungeon) { return; }
     var _next = _s.due[0];
+    if (!mt_story_beside(_s.due_at[$ _next])) {
+        // Gone before it could start here.
+        array_delete(_s.due, 0, 1);
+        _s.away[$ _next] = true;
+        return;
+    }
+    if (GRID.location_id == LocationId.Dungeon) { return; }
     array_delete(_s.due, 0, 1);
     _s.joined = _next;
     _s.idle = 0;
     MIST.request_scene(_next);
     if (_s[$ "seal_scene"] == _next) {
         MIST.arbitrary_quest_to_progress = QUEST_LOG.active.get(fiddle_get("seals/" + _s.seal_name + "/quest"));
-        _s.joined = undefined;      // begun here: the others are told
+        _s.joined = undefined;      // begun here: the others are told, wherever they are
+        _s.for_all = _next;
         _s.seal_scene = undefined;
     }
+}
+
+// The scene that ran here has just ended: those who were not there get what came of it.
+function mt_story_scene_over(_s) {
+    if (_s.running == "") { return; }
+    _s.last = _s.running;
+    var _c = CUTSCENES.get(_s.running);
+    if (_c == undefined || _c.when_sleeping || !array_contains(mt_story_scenes(), _s.running) || !MIST.scene_history.contains(_s.running)) { return; }
+    mt_send(MT_TO_ALL, { t: "sr", i: _s.running, f: mt_story_facts() });
 }
 
 // --- quests --------------------------------------------------------------------
@@ -179,7 +243,7 @@ function mt_story_quest_tick(_s) {
         _s.quests = [];
         for (var _i = 0; _i < array_length(_todo); _i++) {
             var _before = mt_story_quest_map()[$ _todo[_i].q];
-            try { mt_story_quest_set(_todo[_i].q, _todo[_i].s, true); }
+            try { mt_story_quest_set(_todo[_i].q, _todo[_i].s, true, _todo[_i][$ "there"] != false); }
             catch (_e) { mmapi_warn_rate_limited("mt_story_quest", MT_MOD, "quest " + string(_todo[_i].q) + ": " + string(_e)); }
             // Not this player's doing: not sent on. Where this game was further already,
             // nothing changed, and what the player did meanwhile is still to be sent.
@@ -191,7 +255,11 @@ function mt_story_quest_tick(_s) {
     var _names = struct_get_names(_now);
     for (var _n = 0; _n < array_length(_names); _n++) {
         var _name = _names[_n];
-        if (_now[$ _name] != _s.known[$ _name]) { mt_send(MT_TO_ALL, { t: "qs", q: _name, s: _now[$ _name] }); }
+        if (_now[$ _name] != _s.known[$ _name]) {
+            var _qs = { t: "qs", q: _name, s: _now[$ _name], w: mt_story_place() };
+            if (_s.idle < 120 && _s.last != "") { _qs.i = _s.last; }     // it came of this scene
+            mt_send(MT_TO_ALL, _qs);
+        }
     }
     _s.known = _now;
     if (mt_is_host()) {
@@ -217,8 +285,9 @@ function mt_story_off_board(_q) {
 
 // Bring a quest to a stage (-1 = done). Never back. With `_reward`, this player
 // gets what the stages passed give, except what the farm has once: gold in a
-// shared purse, renown in a shared rank, and the next quest (it is told itself).
-function mt_story_quest_set(_q, _stage, _reward) {
+// shared purse, renown in a shared rank, and the next quest (it is told itself). Who was
+// not `_there` gets only what the story needs.
+function mt_story_quest_set(_q, _stage, _reward, _there = true) {
     if (!mt_story_quest_shared(_q) || QUEST_LOG.completed.contains(_q)) { return; }
     var _quest = QUESTS.get(_q);
     var _active = QUEST_LOG.active.get(_q);
@@ -235,18 +304,18 @@ function mt_story_quest_set(_q, _stage, _reward) {
         _old.progress = function() { return undefined; };
     }
     if (_reward) {
-        for (var _i = _was; _i < _to; _i++) { grant_quest_rewards(mt_story_rewards(_quest.tasks.get(_i).reward_list)); }
+        for (var _i = _was; _i < _to; _i++) { grant_quest_rewards(mt_story_rewards(_quest.tasks.get(_i).reward_list, _there)); }
     }
     mt_story_off_board(_q);
     if (_stage < 0) {
         QUEST_LOG.active.insert(_q, _active);
         var _before = ARI.pending_renown_entries.count();
         QUEST_LOG.complete(_q);
-        if (mt_story_rank_shared() || !_reward) {
+        if (mt_story_rank_shared() || !_reward || !_there) {
             while (ARI.pending_renown_entries.count() > _before) { ARI.pending_renown_entries.pop(); }
         }
         if (_reward) {
-            grant_quest_rewards(mt_story_rewards(_quest.reward_list));
+            grant_quest_rewards(mt_story_rewards(_quest.reward_list, _there));
             mt_log("quest done together: " + _name);
         }
         if (_q == "the_dragonsworn_tablet") {
@@ -265,6 +334,13 @@ function mt_story_quest_set(_q, _stage, _reward) {
     if (_reward) { mt_log((_fresh ? "new quest: " : "quest goes on: ") + _name); }
 }
 
+// Nobody can go on in the story without it: tools, and the scroll for the fire seal
+// for as long as that is closed.
+function mt_story_needed(_item) {
+    if (ITEM_PROTOTYPES[_item][$ "tool_type"] != undefined) { return true; }
+    return _item == ItemId.SealingScroll && !QUEST_LOG.completed.contains("breaking_the_fire_seal");
+}
+
 // What a character gets at the start and from the story's first quests, its tools
 // above all. A farmhand that comes later has missed those scenes, so it gets the
 // things here: once each, and no tool of a kind it already has.
@@ -276,7 +352,7 @@ function mt_story_gifts(_scenes, _quests) {
         for (var _g = 0; _g < array_length(_c.given_items); _g++) {
             var _it = _c.given_items[_g];
             // The seeds of the first day too.
-            if (_scenes[_i] == "farm_introduction" || ITEM_PROTOTYPES[_it.item_id][$ "tool_type"] != undefined) { array_push(_out, [_it.item_id, _it.quantity]); }
+            if (_scenes[_i] == "farm_introduction" || mt_story_needed(_it.item_id)) { array_push(_out, [_it.item_id, _it.quantity]); }
         }
     }
     var _names = struct_get_names(_quests);
@@ -285,7 +361,7 @@ function mt_story_gifts(_scenes, _quests) {
         if (_quest == undefined) { continue; }
         for (var _r = 0; _r < _quest.reward_list.count(); _r++) {
             var _w = _quest.reward_list.get(_r);
-            if (_w.type == QuestRewardType.Item && ITEM_PROTOTYPES[_w.item][$ "tool_type"] != undefined) { array_push(_out, [_w.item, _w.amount]); }
+            if (_w.type == QuestRewardType.Item && mt_story_needed(_w.item)) { array_push(_out, [_w.item, _w.amount]); }
         }
     }
     return _out;
@@ -318,11 +394,12 @@ function mt_story_rank_shared() {
     return mt_is_host() ? mt_progress_rank_shared() : mt_story_state()[$ "one_rank"] != false;
 }
 
-function mt_story_rewards(_list) {
+function mt_story_rewards(_list, _there = true) {
     var _out = List();
     for (var _i = 0; _i < _list.count(); _i++) {
         var _r = _list.get(_i);
         if (_r.type == QuestRewardType.Quest) { continue; }
+        if (!_there && (_r.type != QuestRewardType.Item || !mt_story_needed(_r.item))) { continue; }
         if (_r.type == QuestRewardType.Gold && mt_money_shared()) { continue; }
         if (_r.type == QuestRewardType.Renown && mt_story_rank_shared()) { continue; }
         _out.push(_r);
@@ -641,6 +718,8 @@ function mt_story_seal_tick(_s) {
     var _f = fiddle_get("seals/" + _c);
     var _quest = QUEST_LOG.active.get(_f.quest);
     if (_quest == undefined || _quest.current_stage != _f.stage) { return; }
+    // It plays for the farmhand who gave it.
+    if (_f[$ "cutscene"] != undefined && _s.away[$ _f.cutscene] == true) { return; }
     if (_f[$ "cutscene"] == undefined) {
         _quest.progress();
         drop_item(ItemId.SeedMagicKey, obj_ari.x, obj_ari.y);
@@ -713,9 +792,20 @@ function mt_story_on_message(_peer, _t, _d) {
     var _s = mt_story_state();
     var _from_host = _peer.id == __mt_rt().host_id;
     if (_t == "st" && is_string(_d[$ "i"]) && array_contains(mt_story_scenes(), _d.i)) {
-        if ((!_s.ready || (MIST != undefined && !MIST.scene_history.contains(_d.i))) && _s.running != _d.i && !array_contains(_s.due, _d.i)) { array_push(_s.due, _d.i); }
+        if ((!_s.ready || (MIST != undefined && !MIST.scene_history.contains(_d.i))) && _s.running != _d.i && !array_contains(_s.due, _d.i)) {
+            if (MIST != undefined && mt_story_beside(_d[$ "w"])) {
+                array_push(_s.due, _d.i);
+                _s.due_at[$ _d.i] = _d[$ "w"];
+            } else { _s.away[$ _d.i] = true; }
+        }
     }
-    if (_t == "qs" && is_string(_d[$ "q"]) && is_numeric(_d[$ "s"])) { array_push(_s.quests, { q: _d.q, s: _d.s }); }
+    if (_t == "sr" && is_string(_d[$ "i"]) && array_contains(mt_story_scenes(), _d.i)) { array_push(_s.results, { i: _d.i, f: _d[$ "f"] }); }
+    if (_t == "qs" && is_string(_d[$ "q"]) && is_numeric(_d[$ "s"])) {
+        // Beside the one who did it, or in the scene it came of.
+        var _qi = _d[$ "i"];
+        var _there = mt_story_beside(_d[$ "w"]) || (is_string(_qi) && (_s.running == _qi || _s.last == _qi || array_contains(_s.due, _qi)));
+        array_push(_s.quests, { q: _d.q, s: _d.s, there: _there });
+    }
     if (_t == "se") { mt_story_seal_heard(_peer, _d); }
     if (_t == "qa" && _from_host && !_s.ready) { _s.waiting = _d; }
     if (_t == "rb" && _from_host && is_numeric(_d[$ "c"])) { _s.board = { c: _d.c, l: _d[$ "l"] }; }

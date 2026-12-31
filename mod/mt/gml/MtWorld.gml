@@ -284,7 +284,7 @@ function mt_world_on_message(_peer, _t, _d) {
         if (mt_is_host() && is_numeric(_d[$ "d"]) && _d.d > 0 && mt_world_state().st_active && !mt_world_state().st_night) { mt_world_craft_time(_d.d); }
         return;
     }
-    if (_t == "st" || _t == "qs" || _t == "qa" || _t == "rb" || _t == "sf" || _t == "vs" || _t == "va" || _t == "se") {
+    if (_t == "st" || _t == "sr" || _t == "qs" || _t == "qa" || _t == "rb" || _t == "sf" || _t == "vs" || _t == "va" || _t == "se") {
         try { mt_story_on_message(_peer, _t, _d); } catch (_est) { mmapi_warn_rate_limited("mt_story_msg", MT_MOD, "could not apply " + _t + ": " + string(_est)); }
         return;
     }

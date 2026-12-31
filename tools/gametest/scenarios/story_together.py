@@ -1,7 +1,7 @@
 """The story and the town's quests are played together (MtStory.gml): a scene one
-player starts plays for everyone, a quest moves on for all, and a newcomer
-starts where the farm is without the old scenes."""
-from gametest import expect, settle, until
+player starts plays for everyone beside it, a quest moves on for all, and a newcomer
+starts where the farm is without the old scenes. (Who is elsewhere: story_apart.)"""
+from gametest import expect, settle, teleport, until
 
 NAME = "story_together"
 TAGS = ("progress", "scene")
@@ -27,6 +27,7 @@ def run(session):
     expect(s["enabled"] == st(host)["enabled"], "the farmhand is in the story like the host")
     for starter, other, scene in ((host, guest, SCENES[0]), (guest, host, SCENES[1])):
         until(lambda: not st(starter)["running"] and not st(other)["running"], "nobody in a scene", 20)
+        teleport(session.all, "farm", 800, 800)
         starter.cmd({"cmd": "scene_play", "id": scene})
         until(lambda: st(other)["running"] == scene, f"{scene} to play for {other.name} too", 20)
         for g in (starter, other):
