@@ -4,7 +4,7 @@ import time
 from gametest import Failure, expect, until
 from gametest.scenarios._night import cal, finish_night, go_home
 
-from gametest.scenarios._wallet import bin_baselined, bin_same, expect_ledger_matches
+from gametest.scenarios._wallet import bin_baselined, both_ship, expect_ledger_matches
 
 NAME = "money_faint_no_early_pay"
 TAGS = ("wallet",)
@@ -17,8 +17,7 @@ def run(session):
     session.connect()
     host, guest = session.host, session.guests[0]
     bin_baselined(session.all)
-    host.cmd({"cmd": "bin_put", "count": 4})
-    total = bin_same(session.all)
+    total = both_ship(session, 2)
     g0 = guest.cmd({"cmd": "gold_get"})["gold"]
     go_home(session.all)
     c0 = cal(host)

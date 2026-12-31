@@ -1,4 +1,4 @@
-"""A time skip made by one player does not move the session clock."""
+"""Waking up late (or a scene that skips time) moves nobody else's clock."""
 import time
 
 from gametest import expect
@@ -16,7 +16,7 @@ def run(session):
     host, guest = session.host, session.guests[0]
     wait_close(host, guest, 150, "the clocks to settle after connecting")
     before = full(host)["st"]
-    guest.cmd({"cmd": "clock", "jump": clk(guest) + 3600})
+    guest.cmd({"cmd": "clock", "jump": clk(guest) + 3600, "late": True})
     time.sleep(1.5)
     st_h, st_g = full(host)["st"], full(guest)["st"]
     expect(st_h - before < 400, f"host session time did not jump ({before} -> {st_h})")

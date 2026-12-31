@@ -4,7 +4,7 @@ finishes the night. When the farmhand joins again it has its old gold plus its
 half of the bin."""
 from gametest import expect, expect_equal, join_farmhand, until
 from gametest.scenarios._night import cal, finish_night, go_home
-from gametest.scenarios._wallet import bin_baselined, bin_same, gold, ledger, setup_golds, wait_gold
+from gametest.scenarios._wallet import bin_baselined, both_ship, gold, ledger, setup_golds, wait_gold
 
 NAME = "night_leave_keeps_share"
 TAGS = ("wallet", "night")
@@ -22,8 +22,7 @@ def run(session):
     expect_equal(ledger(host)["mode"], "separate", "separate wallets")
     guest.cmd({"cmd": "save"})
     bin_baselined(session.all)
-    host.cmd({"cmd": "bin_put", "count": 10})
-    total = bin_same(session.all)
+    total = both_ship(session, 5)
     share = total // 2
     expect(share > 0, f"the bin is worth something ({total})")
     go_home(session.all)

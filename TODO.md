@@ -16,6 +16,10 @@ None known.
 
 ## Not tested yet
 
+- The rules built on 2026-12-31 have never run in the game, only the compile check: `player_kick_ban`,
+  `house_upgrade_farmhand`, `health_gone`, `clock_all_menus`, `clock_craft_time`, `clock_no_skip`,
+  `money_bin_split`, `money_bin_absent`, `story_apart`, `story_together`, `magic_key_for_all`, `ranch_night_everyone`,
+  and the scenarios that ship something (`--tag wallet`).
 - More than ten players at once in the game.
 - The main story played by hand from start to end with two players. The test skips the scenes.
 - More than one in-game week in a row of ordinary play, and other seasons than spring.
@@ -43,7 +47,6 @@ None known.
 
 ## Later
 
-- The host can kick a player.
 - A server: the game runs without a window and hosts a farm by itself, with nobody playing
   the host.
 
@@ -54,6 +57,5 @@ None known.
   game alone. Its items and gold are not.
 - On a slow connection chat and pickups wait while the farm is being sent: half a second at
   1 Mbit/s.
-- With separate money the shipping bin is split evenly, whoever put things in.
 - Each player's own: date photos, fish, daily shop items.
 - Everyone in a session is trusted: the mod does not protect against a cheating friend.

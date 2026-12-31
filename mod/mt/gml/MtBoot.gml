@@ -14,7 +14,7 @@
 #macro MT_VERSION "1.7.3"
 // Bumped whenever game-to-game messages change shape. Peers with a different
 // value are refused by the companion before they ever reach the game.
-#macro MT_PROTO 33
+#macro MT_PROTO 34
 #macro MT_CONFIG_VERSION 2
 
 #macro MT_TO_ALL -1
@@ -122,6 +122,8 @@ function mt_config() {
         auto_update: mmapi_config_bool(_src, "auto_update", true),
         // Keep the game running when the window loses focus while online.
         no_focus_pause: mmapi_config_bool(_src, "no_focus_pause", true),
+        // This computer's random number, by which a host's ban knows it (MtFarm.gml).
+        player_id: is_string(_src[$ "player_id"]) ? string_copy(_src.player_id, 1, 40) : "",
     };
     mmapi_config_write(MT_MOD, MT_CONFIG_VERSION, _rt.cfg);
     return _rt.cfg;
@@ -197,6 +199,7 @@ function mt_tick() {
     if (_in_world) { try { mt_host_tick_new(); } catch (_e) { mt_tick_error("host_new", _e); } }
     if (_in_world) { try { mt_farm_wrap_exit(); } catch (_e) { mt_tick_error("farm_exit", _e); } }
     try { mt_farm_tick_offline(); } catch (_e) { mt_tick_error("farm_offline", _e); }
+    try { mt_farm_tick_sent_away(); mt_farm_tick_out(); } catch (_e) { mt_tick_error("farm_out", _e); }
     if (_in_world) {
         try { mt_map_tick(); } catch (_e) { mt_tick_error("map", _e); }
         try { mt_journal_tick(); } catch (_e) { mt_tick_error("journal", _e); }
@@ -206,6 +209,7 @@ function mt_tick() {
     if ((!_rt.online || mt_net_silent()) && _in_world) {
         try { mt_items_hold_cut_off(); } catch (_e) { mt_tick_error("cut_off_items", _e); }
     }
+    if (_in_world) { try { mt_night_tick_health(); } catch (_e) { mt_tick_error("health", _e); } }
     try { mt_couple_always_tick(); } catch (_e) { mt_tick_error("couple_day", _e); }
     // Before the pose is sent, so that nobody sees a sleeper stand for a moment. Also
     // offline: whoever lay in bed when the connection dropped gets up.
@@ -259,12 +263,13 @@ function mt_register() {
     mmapi_on("ui.menu_opened", mt_progress_guard_menus);
     mmapi_on("ui.menu_opened", mt_progress_rank_on_menu);
     mmapi_on("ui.menu_opened", mt_progress_perks_on_menu);
+    mmapi_on("ui.menu_opened", mt_money_on_menu);
     mmapi_guard("items.use_guard", mt_progress_guard_decor);
     mmapi_guard("dialogue.romance_prompt_guard", mt_progress_guard_romance);
     mmapi_on("instance.created", mt_progress_guard_plate, { object: obj_farm_plate });
-    mmapi_on("instance.created", mt_progress_guard_ryis, { object: obj_ryis_store });
     mmapi_on("ui.draw_gui", mt_ui_draw_gui);
     mmapi_on("game.new_day", mt_world_on_new_day);
+    mmapi_on("player.died", mt_night_on_died);
     mmapi_on("museum.donate_item", mt_progress_on_donate);
     mmapi_on("items.dropped", mt_items_on_dropped);
     mmapi_on("instance.created", mt_items_on_created, { object: obj_item });

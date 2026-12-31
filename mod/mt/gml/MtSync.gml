@@ -399,6 +399,7 @@ function mt_sync_job_finish(_job) {
         farm_expanded: FARM_EXPANDED,
         home_upgrade: DECOR.size_upgrade,
         upper_floor: DECOR.upper_floor == true,
+        home_look: DECOR.variant ?? -1,
         daycare: _daycare,
         floorings: DECOR.serialize_floorings(),
         wallpapers: DECOR.serialize_wallpapers(),
@@ -784,6 +785,7 @@ function mt_sync_apply_snapshot(_snap, _terrain_buffer, _stage = undefined) {
     var _home_upgrade = _snap[$ "home_upgrade"];
     // The second floor is bought once for the shared house (X47).
     if (_snap[$ "upper_floor"] != undefined) { DECOR.upper_floor = _snap.upper_floor == true; }
+    if (is_numeric(_snap[$ "home_look"]) && _snap.home_look >= 0 && _snap.home_look < HomeVariant.LEN) { DECOR.variant = _snap.home_look; }
     // The host's daycare list replaces the guest's (X43); the coops come with the locations.
     if (is_array(_snap[$ "daycare"])) {
         try { DAYCARE = deserialize_daycare(_snap.daycare); } catch (_edc) { mt_warn("snapshot: daycare failed: " + string(_edc)); }
@@ -863,7 +865,33 @@ function mt_sync_apply_snapshot(_snap, _terrain_buffer, _stage = undefined) {
 
     mt_dev_check_apply_throws();
 
-    // Re-enter the room we are standing in so it is rebuilt from the new grid.
+    mt_sync_enter_again();
+
+    var _s = mt_sync_state();
+    if (_applied < array_length(_locations)) {
+        // Part of the world did not load: do not treat it as adopted, ask again.
+        mt_warn("world snapshot only partly applied (" + string(_applied) + "/" + string(array_length(_locations))
+            + "), failed: " + string(_failed));
+        mt_sync_apply_failed(array_length(_failed) > 0 ? string(_failed[0]) : "unknown place");
+        return;
+    }
+    _s.apply_failures = 0;
+    _s.adopted = true;
+    var _got = __mt_rt()[$ "tree_got"];
+    if (_got != undefined && _got.day == CALENDAR.time) { mt_send(MT_TO_HOST, _got); }
+    _s.applied += 1;
+    // The first look at its animals now, not up to a second later: what a player does
+    // with one before that look would not be told.
+    try { mt_progress_animals_scan(); } catch (_ean) { mmapi_warn_rate_limited("mt_sync_animals", MT_MOD, "animals: " + string(_ean)); }
+    _s.grid = undefined;    // re-baseline change detection against the new grid
+    mt_log("applied world snapshot (" + string(_applied) + "/" + string(array_length(_locations)) + " locations) in "
+        + string(round((get_timer() - _started) / 1000)) + " ms"
+        + (_stage == undefined ? "" : ", after " + string(_stage.frames) + " frames of up to " + string(round(_stage.longest / 1000)) + " ms"));
+    _os.apply_us = get_timer() - _started;
+}
+
+// Re-enter the room we are standing in so it is rebuilt from its grid.
+function mt_sync_enter_again() {
     var _was = GRID;
     if (_was != undefined && _was.location_id != LocationId.Dungeon) {
         var _dyn_index = _was.dyn_index;
@@ -891,28 +919,6 @@ function mt_sync_apply_snapshot(_snap, _terrain_buffer, _stage = undefined) {
         }
         TAXI.taxi_player(_itinerary);
     }
-
-    var _s = mt_sync_state();
-    if (_applied < array_length(_locations)) {
-        // Part of the world did not load: do not treat it as adopted, ask again.
-        mt_warn("world snapshot only partly applied (" + string(_applied) + "/" + string(array_length(_locations))
-            + "), failed: " + string(_failed));
-        mt_sync_apply_failed(array_length(_failed) > 0 ? string(_failed[0]) : "unknown place");
-        return;
-    }
-    _s.apply_failures = 0;
-    _s.adopted = true;
-    var _got = __mt_rt()[$ "tree_got"];
-    if (_got != undefined && _got.day == CALENDAR.time) { mt_send(MT_TO_HOST, _got); }
-    _s.applied += 1;
-    // The first look at its animals now, not up to a second later: what a player does
-    // with one before that look would not be told.
-    try { mt_progress_animals_scan(); } catch (_ean) { mmapi_warn_rate_limited("mt_sync_animals", MT_MOD, "animals: " + string(_ean)); }
-    _s.grid = undefined;    // re-baseline change detection against the new grid
-    mt_log("applied world snapshot (" + string(_applied) + "/" + string(array_length(_locations)) + " locations) in "
-        + string(round((get_timer() - _started) / 1000)) + " ms"
-        + (_stage == undefined ? "" : ", after " + string(_stage.frames) + " frames of up to " + string(round(_stage.longest / 1000)) + " ms"));
-    _os.apply_us = get_timer() - _started;
 }
 
 // Days since the farm began. The game's `get_days` starts again every season.
@@ -2390,7 +2396,11 @@ function mt_sync_host_receive(_peer, _t, _d) {
     for (var _p = 0; _p < array_length(_rt.peer_ids); _p++) {
         if (_rt.peer_ids[_p] != _peer.id) { mt_send(_rt.peer_ids[_p], _msg); }
     }
+    // With separate money the bin pays whoever filled it.
+    var _bin = mt_money_is_bin(_t, _msg);
+    if (_bin) { mt_money_bin_changed("host"); }
     mt_sync_apply_change(_t, _msg);
+    if (_bin) { mt_money_bin_changed(mt_money_state().peer_fhid[$ string(_peer.id)] ?? "host"); }
 }
 
 function mt_sync_apply_change(_t, _d) {
@@ -2443,6 +2453,8 @@ function mt_sync_on_message(_peer, _t, _d) {
         case "wa":
             if (mt_is_host() && is_numeric(_d[$ "ws"])) { mt_sync_resend(_peer.id, _d.ws); }
             if (mt_is_host()) { mt_sync_send_photos(_peer.id); }
+            // Bought while that world was on its way.
+            if (mt_is_host()) { mt_send(_peer.id, { t: "hu", s: DECOR.size_upgrade, u: DECOR.upper_floor == true ? 1 : 0, v: DECOR.variant ?? -1 }); }
             if (mt_is_host() && _s[$ "animal_bases"] != undefined && _s.animal_bases.cal == CALENDAR.time) {
                 var _base = _s.animal_bases.at[$ string(_d[$ "ws"])];
                 if (_base != undefined) {

@@ -333,11 +333,164 @@ function mt_ranch_catch_up(_to, _animals, _decor) {
     }
 }
 
+// --- the house and the size of the farm -------------------------------------------------
+// Anyone buys at Ryis' ledger. The game of who bought it shows it at once, the host
+// decides: of two who bought the same step at once one gets the price back.
+
+function mt_house_now() {
+    return { s: DECOR.size_upgrade, u: DECOR.upper_floor == true ? 1 : 0, v: DECOR.variant ?? -1, x: FARM_EXPANDED == true ? 1 : 0 };
+}
+
+// Every frame: has something been bought here?
+function mt_house_scan() {
+    var _s = mt_sync_state();
+    var _host = mt_is_host();
+    if (!_host && !_s.adopted) { return; }
+    var _p = mt_progress_state();
+    var _was = _p[$ "house"];
+    if (_was == undefined || _p[$ "house_applied"] != _s.applied) {
+        // The host's world is new here: what it does not know of yet, once more.
+        _p.house = mt_house_now();
+        _p.house_applied = _s.applied;
+        if (!_host) { mt_house_send_owed(); }
+        return;
+    }
+    if (_was.s == DECOR.size_upgrade && _was.u == (DECOR.upper_floor == true ? 1 : 0) && _was.v == (DECOR.variant ?? -1) && _was.x == (FARM_EXPANDED == true ? 1 : 0)) { return; }
+    var _now = mt_house_now();
+    _p.house = _now;
+    if (_host) {
+        mt_send(MT_TO_ALL, { t: "hu", s: _now.s, u: _now.u, v: _now.v });
+        // The new field comes with a whole world: what grows there is random.
+        if (_now.x != _was.x) { _s.send_all_at = __mt_rt().frame + 60; }
+        return;
+    }
+    if (_now.s > _was.s) { mt_house_bought("size", _now.s); }
+    if (_now.u > _was.u) { mt_house_bought("upper", 1); }
+    if (_now.v != _was.v) { mt_house_bought("look", _now.v); }
+    if (_now.x > _was.x) { mt_house_bought("farm", 1); }
+}
+
+function mt_house_bought(_what, _level) {
+    var _rt = __mt_rt();
+    if (_rt[$ "house_owed"] == undefined) { _rt.house_owed = []; }
+    _rt.house_count = (_rt[$ "house_count"] ?? 0) + 1;
+    var _buy = { t: "hu", b: _what, l: _level, n: mt_run_id() + "-" + string(_rt.house_count) };
+    array_push(_rt.house_owed, _buy);
+    mt_send(MT_TO_HOST, _buy);
+}
+
+function mt_house_send_owed() {
+    var _owed = __mt_rt()[$ "house_owed"] ?? [];
+    for (var _i = 0; _i < array_length(_owed); _i++) { mt_send(MT_TO_HOST, _owed[_i]); }
+}
+
+// Host: a guest bought something. Whether that counts.
+function mt_house_take(_d) {
+    switch (_d[$ "b"]) {
+        case "size":
+            if (_d.l != DECOR.size_upgrade + 1 || _d.l >= HomeUpgrade.LEN) { return false; }
+            mt_house_apply(_d.l, 0, undefined);
+            break;
+        case "upper":
+            if (DECOR.upper_floor == true) { return false; }
+            mt_house_apply(DECOR.size_upgrade, 1, undefined);
+            break;
+        case "look":
+            mt_house_apply(DECOR.size_upgrade, 0, _d.l);
+            return true;
+        case "farm":
+            if (FARM_EXPANDED == true) { return false; }
+            expand_farm();
+            if (CURRENT_LOCATION_ID == LocationId.Farm) {
+                mt_sync_state().grid = undefined;
+                __mt_rt().room_again = CURRENT_LOCATION_ID;
+            }
+            return true;
+        default: return false;
+    }
+    array_push(GAME_STATS.home_upgrades, { upgrade: _d.b == "upper" ? "upper_floor" : home_upgrade_to_string(_d.l), day: total_days() });
+    return true;
+}
+
+// Never smaller than it is: a step bought here can be on its way to the host still.
+function mt_house_apply(_size, _upper, _look) {
+    var _changed = false;
+    if (is_numeric(_size) && _size > DECOR.size_upgrade && _size < HomeUpgrade.LEN && GRIDS[LocationId.PlayerHome] != undefined) {
+        DECOR.apply_house_upgrade(GRIDS[LocationId.PlayerHome], _size);
+        _changed = true;
+    }
+    if (_upper == 1 && DECOR.upper_floor != true) { DECOR.upper_floor = true; _changed = true; }
+    if (is_numeric(_look) && _look >= 0 && _look < HomeVariant.LEN && _look != DECOR.variant) { DECOR.variant = _look; _changed = true; }
+    if (!_changed) { return; }
+    refresh_achievements([Requirement.HasHomeUpgrade, Requirement.HasUpperFloor]);
+    if (CURRENT_LOCATION_ID != undefined && (is_home_location(CURRENT_LOCATION_ID) || CURRENT_LOCATION_ID == LocationId.Farm)) { __mt_rt().room_again = CURRENT_LOCATION_ID; }
+}
+
+function mt_house_on_message(_peer, _d) {
+    var _rt = __mt_rt();
+    if (mt_is_host()) {
+        if (!is_string(_d[$ "b"]) || !is_numeric(_d[$ "l"]) || !is_string(_d[$ "n"])) { return; }
+        // Sent again after a lost connection: the same answer.
+        if (_rt[$ "house_done"] == undefined) { _rt.house_done = {}; }
+        if (_rt.house_done[$ _d.n] == undefined) {
+            mt_house_scan();        // what the host itself just bought counts first
+            _rt.house_done[$ _d.n] = mt_house_take(_d);
+            mt_house_scan();
+        }
+        mt_send(_peer.id, { t: "hu", s: DECOR.size_upgrade, u: DECOR.upper_floor == true ? 1 : 0, v: DECOR.variant ?? -1, n: _d.n, ok: _rt.house_done[$ _d.n] ? 1 : 0 });
+        return;
+    }
+    // What this player bought a moment ago goes to the host first.
+    mt_house_scan();
+    var _owed = _rt[$ "house_owed"] ?? [];
+    for (var _i = 0; _i < array_length(_owed); _i++) {
+        if (_owed[_i].n != _d[$ "n"]) { continue; }
+        if (_d[$ "ok"] != 1) { mt_house_pay_back(_owed[_i]); }
+        array_delete(_owed, _i, 1);
+        break;
+    }
+    // A look picked here and not known to the host yet stays.
+    var _own_look = false;
+    for (var _k = 0; _k < array_length(_owed); _k++) { if (_owed[_k].b == "look") { _own_look = true; } }
+    mt_house_apply(_d[$ "s"], _d[$ "u"], _own_look ? undefined : _d[$ "v"]);
+    if (mt_progress_state()[$ "house"] != undefined) { mt_progress_state().house = mt_house_now(); }
+}
+
+function mt_house_pay_back(_buy) {
+    var _gold = 0;
+    var _items = undefined;
+    if (_buy.b == "farm") { _gold = EXPANSION_COST.gold; _items = EXPANSION_COST.items; }
+    else if (_buy.b == "size" || _buy.b == "upper") {
+        var _data = _buy.b == "upper" ? DECOR.upper_floor_sell_data : DECOR.sell_data[_buy.l];
+        _gold = _data.gold_cost;
+        _items = _data.requirements;
+    }
+    if (_items == undefined) { return; }
+    ARI.modify_gold(_gold);
+    for (var _i = 0; _i < _items.count(); _i++) {
+        var _it = _items.get(_i);
+        ARI.give_item(_it.item_id, _it[$ "quantity"] ?? _it[$ "count"], false, false, false);
+    }
+    mt_ui_toast("Somebody else had just bought that: you got the price back");
+}
+
+// The place this player is in has changed its shape: come in again, once nothing is open.
+function mt_house_room_tick() {
+    var _rt = __mt_rt();
+    if (_rt[$ "room_again"] == undefined) { return; }
+    if (_rt.room_again != CURRENT_LOCATION_ID) { _rt.room_again = undefined; return; }
+    if (!mt_in_world() || PAUSE_STATUS != 0 || TAXI.itinerary != undefined || TAXI.is_traveling() || MIST.is_running()) { return; }
+    if (ARI.end_of_day_status != undefined || _rt[$ "lying"] != undefined || mt_night_state().gate_open) { return; }
+    _rt.room_again = undefined;
+    mt_sync_enter_again();
+}
+
 function mt_ranch_on_message(_peer, _t, _d) {
     try {
         var _host = mt_is_host();
         if (!_host && _peer.id != __mt_rt().host_id) { return; }
         switch (_t) {
+            case "hu": mt_house_on_message(_peer, _d); break;
             case "aa":
                 if (!is_struct(_d[$ "a"]) || !is_numeric(_d.a[$ "idx"]) || !is_numeric(_d[$ "w"])) { return; }
                 var _in = mt_ranch_add(_d.w, _d.a);

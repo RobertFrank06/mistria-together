@@ -75,12 +75,16 @@ While you play, open the journal and press **Multiplayer**: who is here, invite 
 | The story, town quests and the request board | Heart quests and mail |
 | Mines and their monsters, museum, town rank | Fish and bugs you catch |
 
-The day ends when everyone is in bed (or most players, if the host likes), and two of you fit in one. You can also marry each other: hold a flower or an engagement ring next to the other player and propose, pick the day, and the town comes to your wedding. After that you can have children together. Menus do not stop the clock.
+The day ends when everyone is in bed (or most players, if the host likes), and two of you fit in one. You can also marry each other: hold a flower or an engagement ring next to the other player and propose, pick the day, and the town comes to your wedding. After that you can have children together. Menus do not stop the clock, unless everyone has one open. Making something that takes time moves the clock for everyone.
 
 ## Good to know
 
-- A story scene plays for everyone, each with their own character. If you are in the mines, yours plays when you come out.
-- Only the host can upgrade the house, and remove or rename buildings.
+- A story scene plays for everyone in the same place, each with their own character. If you are elsewhere you play on, and still get what it unlocks.
+- Quest rewards go to the players who were there. What the story needs goes to everyone.
+- Out of health, you wake up at Valen's and then at home, the same day, a bit weaker.
+- With separate money, the shipping bin pays whoever put the item in.
+- Anyone can upgrade the house. Only the host can remove or rename buildings.
+- The host can remove a player, or ban them, under **Multiplayer > Players** in the journal.
 - The pet is the host's, but everyone can pet it.
 - The map in the journal shows where the others are.
 - If the host closes the game without sleeping, that day is lost, as in a solo game.

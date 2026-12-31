@@ -5,7 +5,7 @@ import time
 
 from gametest import expect, expect_equal, until
 from gametest.scenarios._night import cal, finish_night, go_home
-from gametest.scenarios._wallet import bin_baselined, bin_same, gold, ledger, setup_golds, wait_gold
+from gametest.scenarios._wallet import bin_baselined, both_ship, gold, ledger, setup_golds, wait_gold
 
 NAME = "night_rejoin_keeps_share"
 TAGS = ("wallet", "night")
@@ -20,8 +20,7 @@ def run(session):
     setup_golds(session, 1000, 500)
     guest.cmd({"cmd": "save"})
     bin_baselined(session.all)
-    host.cmd({"cmd": "bin_put", "count": 10})
-    total = bin_same(session.all)
+    total = both_ship(session, 5)
     share = total // 2
     go_home(session.all)
     c0 = cal(host)

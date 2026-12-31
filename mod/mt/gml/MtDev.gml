@@ -127,7 +127,7 @@ function mt_dev_reset(_cmd) {
     // registrations, the ipc folder and the title button.
     var _modules = ["farm", "money", "sync", "items", "bag", "arrive", "arrive_loc", "dev_no_step", "night", "mines", "progress", "story", "couple", "lying", "woke_side", "wed_ours", "wed_name", "naming", "mp",
         "session_password", "host_setup", "host_new", "join_addr", "ui_page", "ui_input", "menu_opening",
-        "host_error_shown", "session_asked", "flush_fail", "dev_fail_writes", "dev_fail_control", "control_wait", "dev_hold_apply", "dev_corrupt_batch", "dev_apply_throws", "dev_tick_throws", "tick_errors", "dev_ghost_draw_fails", "dev_chest_wait", "game_wake", "dev_lan", "dev_steam", "dev_people", "dev_fade", "dev_update", "dev_update_by_hand", "update_told", "steam_join_seen", "join_after", "beat_at", "beat_last", "session_access", "dev_esc", "text_escaped", "pending_join", "pending_friend_addr", "dev_keys", "dev_gv", "dev_mods", "mine_keep", "arena_won", "heard_frame", "batch_tries", "pose_all_frame", "money_seq", "tree_got", "rank_owed", "rank_got", "dev_lose_tree", "dev_lose_rank", "dev_slow", "dev_menu", "pause_left", "herd", "seal_owed"];
+        "host_error_shown", "session_asked", "flush_fail", "dev_fail_writes", "dev_fail_control", "control_wait", "dev_hold_apply", "dev_corrupt_batch", "dev_apply_throws", "dev_tick_throws", "tick_errors", "dev_ghost_draw_fails", "dev_chest_wait", "game_wake", "dev_lan", "dev_steam", "dev_people", "dev_fade", "dev_update", "dev_update_by_hand", "update_told", "steam_join_seen", "join_after", "beat_at", "beat_last", "session_access", "dev_esc", "text_escaped", "pending_join", "pending_friend_addr", "dev_keys", "dev_gv", "dev_mods", "mine_keep", "arena_won", "heard_frame", "batch_tries", "pose_all_frame", "money_seq", "tree_got", "rank_owed", "rank_got", "dev_lose_tree", "dev_lose_rank", "dev_slow", "dev_menu", "pause_left", "herd", "seal_owed", "house_owed", "house_done", "room_again", "stamina_left", "scroll_away"];
     for (var _m = 0; _m < array_length(_modules); _m++) {
         if (struct_exists(_rt, _modules[_m])) { struct_remove(_rt, _modules[_m]); }
     }
@@ -323,14 +323,20 @@ function mt_dev_run(_cmd) {
             break;
         case "clock":
             // set: move session time (host) or the local clock (forward only);
-            // jump: call CLOCK.jump as the game would (wrapped while online);
+            // jump: call CLOCK.jump as a recipe does (wrapped while online), `late`: as
+            // waking up late does;
             // st: set session time directly on the host.
             var _w = mt_world_state();
             if (_cmd[$ "set"] != undefined) {
                 if (mt_is_host() && _w.st_active) { _w.st = _cmd.set; _w.time_sent_frame = -100000; }
                 else { mt_clock_jump_real(_cmd.set); }
             }
-            if (_cmd[$ "jump"] != undefined) { CLOCK.jump(_cmd.jump); }
+            if (_cmd[$ "jump"] != undefined) {
+                var _was_eod = ARI.end_of_day_status;
+                if (_cmd[$ "late"] == true) { ARI.end_of_day_status = EndOfDayStatus.Fainted; }
+                CLOCK.jump(_cmd.jump);
+                ARI.end_of_day_status = _was_eod;
+            }
             _val = {
                 clk: CLOCK.time, cal: CALENDAR.time, paused: game_paused(),
                 st: floor(_w.st), driven: mt_world_clock_driven(),
@@ -827,6 +833,22 @@ function mt_dev_run(_cmd) {
             if (is_numeric(_cmd[$ "amount"])) { ARI.gain_xp(string_to_skill(_cmd.skill), _cmd.amount); }
             _val = { xp: ARI.skill_xp[string_to_skill(_cmd.skill)] };
             break;
+        case "ranch_unlocks":
+            // `forget`: this player has never had the coat `forget` of a chicken.
+            if (is_string(_cmd[$ "forget"])) { ARI.animal_variant_unlocks[AnimalKind.Chicken].remove(_cmd.forget); }
+            _val = { chicken: ARI.animal_variant_unlocks[AnimalKind.Chicken].keys(), coats: [] };
+            var _rua = get_all_animals();
+            for (var _rui = 0; _rui < _rua.count(); _rui++) { array_push(_val.coats, _rua.get(_rui).variant); }
+            break;
+        case "eggs_ready":
+            // What is being hatched comes out tonight.
+            var _erb = get_buildings();
+            for (var _eri = 0; _eri < _erb.count(); _eri++) {
+                if (_erb.get(_eri)[$ "stable"] == undefined) { continue; }
+                var _erf = _erb.get(_eri).stable.incubating_fetuses;
+                for (var _erk = 0; _erk < _erf.count(); _erk++) { _erf.get(_erk).days = 99; }
+            }
+            break;
         case "bag_count":
             _val = { n: 0 };
             for (var _bci = 0; _bci < ARI.inventory.slots.count(); _bci++) {
@@ -875,6 +897,17 @@ function mt_dev_run(_cmd) {
             // The hurt state, as the game's scenes enter it (Std.gml).
             obj_ari.fsm.change_state(PlayerState.Hurt);
             _val = { ok: true };
+            break;
+        case "die":
+            // Out of health, as the last hit does it.
+            ARI.set_health(0);
+            _val = { died: obj_ari.should_die() };
+            break;
+        case "health":
+            if (_cmd[$ "stamina"] != undefined) { ARI.set_stamina(_cmd.stamina, true, true); }
+            if (_cmd[$ "scroll"] != undefined) { ARI.has_protection_scroll = _cmd.scroll == true; }
+            _val = { health: ARI.get_health(), max: ARI.get_max_health(), stamina: ARI.get_stamina(), scroll: ARI.has_protection_scroll == true,
+                ending: ARI.end_of_day_status != undefined, home: is_home_location(CURRENT_LOCATION_ID), scene: MIST.is_running() && MIST.active_cutscene != undefined ? MIST.active_cutscene.id : "" };
             break;
         case "swim":
             // Into the nearest water cell (within 40 cells) and the swim state,
@@ -1699,6 +1732,18 @@ function mt_dev_run(_cmd) {
             array_push(_r, { name: "split_odd_to_host", ok: _sp[$ "1"] == 101 && _sp[$ "2"] == 100 });
             var _sp3 = mt_money_split(10, [1, 2, 3], 2);
             array_push(_r, { name: "split_three_total", ok: _sp3[$ "1"] + _sp3[$ "2"] + _sp3[$ "3"] == 10 && _sp3[$ "2"] == 4 });
+            // Two put turnips in, one takes some of its own out again, then the other all it finds.
+            var _bs1 = { now: {}, own: {} };
+            var _bw = [["host", 5], ["a", 8], ["host", 6], ["a", 2]];
+            for (var _bi = 0; _bi < array_length(_bw); _bi++) {
+                var _bnow = { t: { n: _bw[_bi][1], v: 10 } };
+                mt_money_bin_note(_bs1, _bnow, _bw[_bi][0]);
+                _bs1.now = _bnow;
+                if (_bi == 1) { var _bo = mt_money_bin_owners(_bs1); array_push(_r, { name: "bin_two", ok: _bo.host == 50 && _bo.a == 30 }); }
+                if (_bi == 2) { var _bo2 = mt_money_bin_owners(_bs1); array_push(_r, { name: "bin_own_first", ok: _bo2.host == 30 && _bo2.a == 30 }); }
+            }
+            var _bo3 = mt_money_bin_owners(_bs1);
+            array_push(_r, { name: "bin_rest", ok: _bo3.host == 20 && (_bo3[$ "a"] ?? 0) == 0 });
             array_push(_r, { name: "split_none", ok: array_length(struct_get_names(mt_money_split(5, [], 1))) == 0 });
             array_push(_r, { name: "advice_port", ok: string_pos("port", mt_host_error_advice("cannot host: cannot listen on 0.0.0.0:7777")) > 0 });
             array_push(_r, { name: "advice_password", ok: string_pos("password", mt_host_error_advice("wrong password: this relay has a password of its own")) > 0 });
@@ -2995,6 +3040,30 @@ function mt_sync_dev_command(_cmd) {
             _val = { unlocked: [] };
             for (var _rb = 0; _rb < _ry.mcp.buttons.count(); _rb++) { array_push(_val.unlocked, _ry.mcp.buttons.get(_rb).unlocked == true); }
             _ry.mcp.popup.close();
+            break;
+        case "ryis_press":
+            // Press the n-th option of the ledger's menu, as a player does.
+            __mt_rt().dev_ryis.spawn_menu();
+            ANCHOR.tap_node(__mt_rt().dev_ryis.mcp.buttons.get(_cmd.n));
+            break;
+        case "popup_press":
+            // Press the n-th button of the open window (0 = the first).
+            var _pw = ANCHOR.get_menu(Menu.Popup);
+            _val = { open: _pw != undefined, unlocked: false };
+            if (_pw == undefined || _pw.buttons.count() <= _cmd.n) { break; }
+            _val.unlocked = _pw.buttons.get(_cmd.n).unlocked == true;
+            if (_cmd[$ "look"] != true) { ANCHOR.tap_node(_pw.buttons.get(_cmd.n)); }
+            break;
+        case "house":
+            // The house and the farm's size, and what the next step of the house costs.
+            var _hn = DECOR.sell_data[min(DECOR.size_upgrade + 1, HomeUpgrade.LEN - 1)];
+            _val = mt_house_now();
+            _val.gold = _hn.gold_cost;
+            _val.items = [];
+            for (var _hi = 0; _hi < _hn.requirements.count(); _hi++) {
+                var _hr = _hn.requirements.get(_hi);
+                array_push(_val.items, { item: item_id_to_string(_hr.item_id), count: _hr.quantity, have: ARI.inventory.item_id_quantity(_hr.item_id) });
+            }
             break;
         case "plate_press":
             // Interact with the first building sign in the room (X54).

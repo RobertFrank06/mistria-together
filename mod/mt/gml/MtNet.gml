@@ -138,8 +138,11 @@ function mt_net_dispatch(_from, _d) {
     if (!_rt.online) { return; }
     var _peer = mt_peer(_from);
     if (_peer == undefined) { return; }
+    // Banned: nothing of it reaches the farm while it is on its way out.
+    if (_peer[$ "refused"] == true && _t != "hi") { return; }
 
     switch (_t) {
+        case "ko":  if (_peer.id == _rt.host_id) { mt_farm_sent_away(_d[$ "b"] == 1); } break;
         case "p":   mt_players_on_pose(_peer, _d); break;
         case "ps":  mt_players_on_state(_peer, _d); break;
         case "hi":  mt_players_on_hello(_peer, _d); break;

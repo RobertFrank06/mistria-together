@@ -5,9 +5,10 @@
 // it every frame unless the host paused the session; guests receive it and
 // extrapolate between messages. Every machine keeps its own CLOCK.time close
 // to `st`, but only while its own game is not paused, so a menu, shop or
-// scene freezes only that player's game and it catches up afterwards. Time
-// skips (recipes, scene time jumps, oversleeping) are ignored while others
-// are online: CLOCK.jump is wrapped (mt_clock_jump).
+// scene freezes only that player's game and it catches up afterwards. Only while
+// every player's game is paused does `st` stand still (mt_world_all_paused). Time
+// skips of scenes and oversleeping are ignored while others are online, those of
+// a recipe move `st` for everyone: CLOCK.jump is wrapped (mt_clock_jump).
 
 #macro MT_TIME_INTERVAL 30
 // A local clock this far behind `st` (game seconds) catches up with a jump
@@ -35,6 +36,7 @@ function mt_world_reset() {
         st: 0,                  // session time, game seconds of the day
         st_active: false,       // host: st is being driven (a guest is online)
         st_night: false,        // host: a night is running (Phase 2)
+        still: false,           // every player has a menu open: `st` stands still
         mine_itin: undefined,   // the day's dungeon rooms, chosen by the host
         mines: false,           // shared mine floors (the host's setting)
         mine_seed: 1,           // session seed for floor generation
@@ -77,6 +79,7 @@ function mt_world_time_message() {
         clk: CLOCK.time,
         st: floor(_w.st),
         night: _w.st_night ? 1 : 0,
+        hs: _w.still ? 1 : undefined,
         mpd: MINUTES_PER_DAY,
         mn: _w.mines ? 1 : 0,
         ms: _w.mine_seed,
@@ -85,6 +88,23 @@ function mt_world_time_message() {
         us: WEATHER.under_spell == true ? 1 : 0,
         fb: SETTINGS.get("can_burn_fruit_trees") == false ? 0 : 1,
     };
+}
+
+// Host: is nobody playing right now, each with a menu, a shop or a scene open? Who waits
+// at the overnight summary does not count, unless all of them do.
+function mt_world_all_paused() {
+    var _rt = __mt_rt();
+    var _ready = mt_night_state().ready;
+    var _held = 0;
+    if (mt_night_state().held) { _held += 1; }
+    else if (!mt_in_world() || !game_paused()) { return false; }
+    for (var _i = 0; _i < array_length(_rt.peer_ids); _i++) {
+        var _id = _rt.peer_ids[_i];
+        if (_ready[$ string(_id)] != undefined && _ready[$ string(_id)].held) { _held += 1; continue; }
+        var _p = mt_peer(_id);
+        if (_p == undefined || _p.state[$ "pz"] != 1) { return false; }
+    }
+    return _held <= array_length(_rt.peer_ids);
 }
 
 // Wrap CLOCK.jump once per Clock (a new one is built every morning).
@@ -97,10 +117,25 @@ function mt_world_wrap_clock() {
 // What the game (recipes, scenes, oversleeping) calls instead of the real jump.
 function mt_clock_jump(_time) {
     if (mt_world_clock_driven() && !__mt_rt().jump_allowed) {
+        // Neither a scene nor waking up late: something that takes its time was made.
+        if (MIST.active_cutscene == undefined && ARI.end_of_day_status == undefined && _time > CLOCK.time) {
+            mt_world_craft_time(_time - CLOCK.time);
+            mt_clock_jump_real(_time);
+            return;
+        }
         mmapi_log_debug(MT_MOD, "ignored a time skip to " + string(_time) + " while playing together");
         return;
     }
     mt_clock_jump_real(_time);
+}
+
+// A recipe took `_took` game seconds: they pass for everyone, but never past midnight,
+// as alone, where nothing can be made that would take longer.
+function mt_world_craft_time(_took) {
+    var _w = mt_world_state();
+    _w.st = max(_w.st, min(hours(24), _w.st + _took));
+    if (mt_is_host()) { _w.time_sent_frame = -100000; }
+    else { mt_send(MT_TO_HOST, { t: "tj", d: _took }); }
 }
 
 // The game's own jump, used by the mod to catch a clock up.
@@ -150,18 +185,20 @@ function mt_world_tick_clock() {
         if (mt_is_host()) {
             if (array_length(_rt.peer_ids) > 0) {
                 if (!_w.st_active) { _w.st = CLOCK.time; _w.st_active = true; }
-                if (!_w.st_night) { _w.st = min(MT_DAY_END, _w.st + GAME_SECONDS_PER_FRAME); }
+                _w.still = mt_world_all_paused();
+                if (!_w.st_night && !_w.still) { _w.st = min(MT_DAY_END, _w.st + GAME_SECONDS_PER_FRAME); }
             } else {
+                _w.still = false;
                 _w.st = CLOCK.time;
                 _w.st_active = false;
             }
-            var _key = string(_w.st_night) + string(MINUTES_PER_DAY) + string(_w.mines);
+            var _key = string(_w.still) + string(_w.st_night) + string(MINUTES_PER_DAY) + string(_w.mines);
             if (_key != _w.time_sent_key) { _w.time_sent_key = _key; _w.time_sent_frame = -100000; }
             if (_rt.frame - _w.time_sent_frame >= MT_TIME_INTERVAL) {
                 _w.time_sent_frame = _rt.frame;
                 if (array_length(_rt.peer_ids) > 0) { mt_send(MT_TO_ALL, mt_world_time_message()); }
             }
-        } else if (_w.have_time && !_w.st_night) {
+        } else if (_w.have_time && !_w.st_night && !_w.still) {
             _w.st = min(MT_DAY_END, _w.st + GAME_SECONDS_PER_FRAME);
         }
         mt_world_follow();
@@ -176,7 +213,8 @@ function mt_world_tick_summary() {
     var _rt = __mt_rt();
     var _w = mt_world_state();
     if (!_w.st_active || _w.st_night) { return; }
-    _w.st = min(MT_DAY_END, _w.st + GAME_SECONDS_PER_FRAME);
+    _w.still = mt_world_all_paused();
+    if (!_w.still) { _w.st = min(MT_DAY_END, _w.st + GAME_SECONDS_PER_FRAME); }
     if (_rt.frame % MT_TIME_INTERVAL != 0) { return; }
     try { mt_send(MT_TO_ALL, mt_world_time_message()); }
     catch (_et) { mmapi_warn_rate_limited("mt_time_summary", MT_MOD, "could not send the clock at the summary: " + string(_et)); }
@@ -188,6 +226,7 @@ function mt_world_on_time(_peer, _d) {
     if (CLOCK == undefined || CALENDAR == undefined) { return; }
     var _w = mt_world_state();
     _w.st_night = _d[$ "night"] == 1;
+    _w.still = _d[$ "hs"] == 1;
     _w.mines = _d[$ "mn"] == 1;
     if (is_numeric(_d[$ "ms"])) { _w.mine_seed = _d.ms; }
     // Fire on fruit trees follows the host's setting: the trees are the farm's
@@ -240,7 +279,12 @@ function mt_world_on_message(_peer, _t, _d) {
         mt_world_on_time(_peer, _d);
         return;
     }
-    if (_t == "st" || _t == "qs" || _t == "qa" || _t == "rb" || _t == "sf" || _t == "vs" || _t == "va" || _t == "se") {
+    if (_t == "tj") {
+        // Not one that arrives when the day is over.
+        if (mt_is_host() && is_numeric(_d[$ "d"]) && _d.d > 0 && mt_world_state().st_active && !mt_world_state().st_night) { mt_world_craft_time(_d.d); }
+        return;
+    }
+    if (_t == "st" || _t == "sr" || _t == "qs" || _t == "qa" || _t == "rb" || _t == "sf" || _t == "vs" || _t == "va" || _t == "se") {
         try { mt_story_on_message(_peer, _t, _d); } catch (_est) { mmapi_warn_rate_limited("mt_story_msg", MT_MOD, "could not apply " + _t + ": " + string(_est)); }
         return;
     }
@@ -260,7 +304,7 @@ function mt_world_on_message(_peer, _t, _d) {
         mt_items_on_message(_peer, _t, _d);
         return;
     }
-    if (_t == "mu" || _t == "md" || _t == "an" || _t == "wu" || _t == "wg" || _t == "bq" || _t == "bn" || _t == "dc" || _t == "ft" || _t == "rg" || _t == "rt" || _t == "pk" || _t == "ms" || _t == "ch" || _t == "pp") {
+    if (_t == "mu" || _t == "md" || _t == "an" || _t == "wu" || _t == "wg" || _t == "bq" || _t == "bn" || _t == "dc" || _t == "ft" || _t == "rg" || _t == "rt" || _t == "ra" || _t == "pk" || _t == "ms" || _t == "ch" || _t == "pp") {
         mt_progress_on_message(_peer, _t, _d);
         return;
     }
@@ -272,7 +316,7 @@ function mt_world_on_message(_peer, _t, _d) {
         try { mt_herd_on_message(_peer, _d); } catch (_eam) { mmapi_warn_rate_limited("mt_herd_msg", MT_MOD, "could not move the animals: " + string(_eam)); }
         return;
     }
-    if (_t == "aa" || _t == "ar" || _t == "ax" || _t == "de" || _t == "tf") {
+    if (_t == "aa" || _t == "ar" || _t == "ax" || _t == "de" || _t == "tf" || _t == "hu") {
         mt_ranch_on_message(_peer, _t, _d);
         return;
     }
@@ -300,6 +344,8 @@ function mt_world_filter_time_advance(_value, _ctx) {
 
 function mt_world_on_new_day(_ctx) {
     mt_progress_perks_release();
+    try { mt_progress_ranch_morning(); }
+    catch (_er) { mmapi_warn_rate_limited("mt_ranch_morning", MT_MOD, "ranching overnight: " + string(_er)); }
     mt_night_on_new_day(_ctx);
     mt_money_on_new_day(_ctx);
     if (mt_is_host()) { mt_progress_send_all(MT_TO_ALL); }

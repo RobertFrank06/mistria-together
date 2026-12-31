@@ -7,9 +7,10 @@
 //     The player waits in a popup; the game's real sleep scene runs only when
 //     the host announces the night.
 //   * Held (not cancellable): the game's own day-ending path already started
-//     (passing out, dying, a day-ending scene), so the player sits at the
+//     (passing out, a day-ending scene), so the player sits at the
 //     overnight summary with its "next day" button locked until the night
 //     starts.
+//   * Out of health ends nobody's day: the clinic scene, then awake at home.
 // Messages: nr {r, held} any -> host; ns {ready, total} host -> all;
 // ng {day} host -> all.
 
@@ -220,7 +221,10 @@ function mt_night_share_for(_shares, _id) {
         _out[$ _k] = _shares[$ _k];
         var _known = (_k == string(_rt.self_id) || _k == string(_id));
         for (var _p = 0; _p < array_length(_rt.peer_ids); _p++) { if (_k == string(_rt.peer_ids[_p])) { _known = true; } }
-        if (!_known && _orphan == undefined) { _orphan = _k; }
+        // Of two who left, the share is that of the farmhand who is back.
+        var _was = (mt_money_state()[$ "share_fh"] ?? {})[$ _k];
+        var _is = mt_money_state().peer_fhid[$ string(_id)];
+        if (!_known && _orphan == undefined && (_was == undefined || _is == undefined || _was == _is)) { _orphan = _k; }
     }
     if (_out[$ string(_id)] == undefined && _orphan != undefined) {
         _out[$ string(_id)] = _out[$ _orphan];
@@ -292,7 +296,12 @@ function mt_night_host_check() {
     // empties the bin, and the payment was held back until now.
     var _held = mt_money_state();
     var _bin = _held.cancelled ? _held.local_bin : mt_money_bin_total();
-    var _shares = mt_money_state().mode == "shared" ? mt_money_split(_bin, [_rt.self_id], _rt.self_id) : mt_money_split(_bin, _online, _rt.self_id);
+    var _shares = mt_money_split(_bin, [_rt.self_id], _rt.self_id);
+    if (_held.mode == "separate") {
+        if (!_held.cancelled) { mt_money_bin_changed("host"); }
+        var _owners = _held.cancelled ? _held[$ "bin_sold"] : mt_money_bin_owners(mt_money_bin_state());
+        if (is_struct(_owners)) { _shares = mt_money_bin_shares(_owners, _bin, _n.day); }
+    }
     _n.ng = { day: _n.day, bin: _bin, shares: _shares };
     mt_send(MT_TO_ALL, { t: "ng", day: _n.day, bin: _bin, shares: _shares });
     mt_money_on_night(_n.day, _bin, _shares);
@@ -442,6 +451,49 @@ function mt_night_end_day(_status) {
     if (ARI.end_of_day_status != undefined) { return; }     // already ending
     ARI.end_of_day_status = _status;
     pass_out(_status == EndOfDayStatus.Fainted);
+}
+
+// --- out of health ------------------------------------------------------------------
+
+// Whether running out of health means waking up at home today. A farmhand's day never
+// ends without the others, also while its connection is gone.
+function mt_night_wakes_today() {
+    return (mt_night_active() || mt_farm_is_farmhand()) && !mt_night_state().gate_open && ANCHOR.get_menu(Menu.Eod) == undefined;
+}
+
+// Per frame in the world. The game takes the stamina away as the player falls: keep it.
+function mt_night_tick_health() {
+    var _rt = __mt_rt();
+    if (ARI.end_of_day_status == undefined) { _rt.stamina_left = ARI.get_stamina(); return; }
+    // With a protection scroll the game would end the day at once, without the scene:
+    // it looks for the scroll when the screen is dark, some frames from now.
+    if (ARI.get_health() <= 0 && ARI.has_protection_scroll && ARI.end_of_day_status == EndOfDayStatus.Protected && mt_night_wakes_today()) {
+        ARI.has_protection_scroll = false;
+        _rt.scroll_away = true;
+    }
+}
+
+// player.died: the clinic scene has just begun.
+function mt_night_on_died(_ctx) {
+    var _rt = __mt_rt();
+    try {
+        var _safe = ARI.end_of_day_status == EndOfDayStatus.Protected || !SETTINGS.get("oversleep_penalty");
+        if (_rt[$ "scroll_away"] == true) { _rt.scroll_away = undefined; ARI.has_protection_scroll = true; }
+        var _today = mt_night_wakes_today();
+        var _scene = MIST.active_cutscene;
+        if (_scene == undefined || _scene.id != "dying") { return; }
+        // The settings of the scene stay for the next time: set both ways.
+        _scene.ends_day = !_today;
+        _scene.end_position = _today ? "bed" : undefined;
+        if (!_today) { return; }
+        var _part = _safe ? 1 : 0.75;
+        ARI.end_of_day_status = undefined;
+        ARI.set_health(ARI.get_max_health() * _part, false, true);
+        ARI.set_stamina((_rt[$ "stamina_left"] ?? 0) * _part, true, true);
+        mt_log("out of health: awake at home after the scene");
+    } catch (_e) {
+        mmapi_warn_rate_limited("mt_night_died", MT_MOD, "could not keep the day going: " + string(_e));
+    }
 }
 
 // Two seconds after waking up (also after joining) the game clears the status. A
